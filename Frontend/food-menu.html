@@ -865,9 +865,20 @@
             .award-badge { margin-top: 0.5rem; }
             .hero-right { width: 100%; align-items: center; padding: 0; text-align: center; }
             .side-title { align-self: center; text-align: center; margin-top: 1rem; }
-            .nav { display: none; }
+            .header { flex-wrap: wrap; gap: 0.65rem; padding: 1rem 4%; }
+            .nav {
+                order: 3;
+                width: 100%;
+                overflow-x: auto;
+                flex-wrap: nowrap;
+                scrollbar-width: none;
+                -webkit-overflow-scrolling: touch;
+            }
+            .nav::-webkit-scrollbar { display: none; }
+            .nav-item { white-space: nowrap; flex-shrink: 0; }
         }
     </style>
+  <link rel="stylesheet" href="/assets/css/royal-responsive.css">
 </head>
 <body>
     <div id="bubbles-container"></div>
@@ -1784,5 +1795,6 @@
         renderCart();
         animate();
     </script>
+  <script src="/assets/js/royal-responsive.js" defer></script>
 </body>
 </html>

@@ -209,7 +209,8 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
 #clAuthGate .submit{height:50px;border:0;border-radius:11px;background:linear-gradient(100deg,#ffb949,var(--royal-orange));color:#fff;display:flex;align-items:center;justify-content:center;gap:12px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 10px 24px #ff9f1c36}#clAuthGate .secure{display:flex;justify-content:center;gap:7px;color:#8c8293;font-size:9px;margin-top:1px}#clAuthGate .secure span{color:#e89417}
 #clAuthGate .role-access{margin-top:14px;padding-top:12px;border-top:1px solid #ece9f0}#clAuthGate .role-label{display:block;margin:0 0 8px;color:#8c8293;font-size:8px;font-weight:800;letter-spacing:1px}#clAuthGate .roles{display:flex;flex-wrap:wrap;gap:6px}#clAuthGate .role-chip{border:1px solid var(--royal-border);border-radius:999px;background:#fff;color:#6f6478;padding:7px 9px;font-size:9px;font-weight:700;cursor:pointer}#clAuthGate .role-chip:hover,#clAuthGate .role-chip.active{border-color:var(--royal-orange);color:#a35c00;background:var(--royal-orange-soft)}#clAuthGate .guest{display:block;margin:12px auto 0;border:0;background:transparent;color:#8c8293;font-size:10px;text-decoration:underline;cursor:pointer}
 @media(max-width:680px){#clAuthGate .auth-shell{grid-template-columns:1fr;min-height:0;max-height:calc(100dvh - 24px);overflow:auto;border-radius:20px}#clAuthGate .auth-brand{min-height:112px;flex-direction:row;justify-content:flex-start;gap:15px;padding:16px 20px;text-align:left}#clAuthGate .brand-mark{width:54px;height:54px;border-radius:16px;font-size:28px}#clAuthGate .brand-copy{gap:5px}#clAuthGate .brand-copy strong{font-size:18px}#clAuthGate .brand-copy span{font-size:8px}#clAuthGate .brand-copy small{font-size:9px}#clAuthGate .brand-orbit{width:220px;height:120px;left:50%;top:0}#clAuthGate .auth-content{max-height:none;overflow:visible;padding:25px 21px 20px}#clAuthGate .auth-close{right:12px;top:12px;width:33px;height:33px}}
-</style></head>
+</style>  <link rel="stylesheet" href="/assets/css/royal-responsive.css">
+</head>
 <body class="min-h-screen flex flex-col selection:bg-crimson-600 selection:text-white">
 
   <!-- FLOATING TOAST NOTIFICATIONS (LOW STOCK <=2, ONLINE APP ORDERS, BILLING) -->
@@ -2371,6 +2372,7 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
 </head>
 <body onload="setTimeout(function(){ window.print(); }, 200);">
   ${printContent}
+  <script src="/assets/js/royal-responsive.js" defer></script>
 </body>
 </html>`);
           printWin.document.close();
