@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Royal Cinema — Digital Thermal E-Invoice</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="alternate icon" href="/favicon.ico">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Courier New', Courier, monospace;
+      background: #f5f0eb;
+      color: #111827;
+      min-height: 100vh;
+      padding: 20px 12px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .topbar-actions {
+      width: 100%;
+      max-width: 380px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .brand-pill {
+      font-size: 11px;
+      font-weight: 800;
+      color: #ea580c;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      padding: 5px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+    }
+    .btn-print {
+      background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);
+    }
+    .receipt-sheet {
+      width: 100%;
+      max-width: 380px;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 20px 18px;
+      box-shadow: 0 12px 32px rgba(17, 24, 39, 0.08);
+    }
+    .center { text-align: center; }
+    .divider { border-bottom: 1px dashed #1f2937; margin: 10px 0; }
+    .divider-dot { border-bottom: 1px dotted #1f2937; margin: 6px 0; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .row .label { color: #374151; }
+    .row .val { font-weight: 700; text-align: right; word-break: break-word; }
+    .items-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .grand-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 15px;
+      font-weight: 900;
+      padding-top: 4px;
+    }
+    .paid-badge {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #ecfdf5;
+      color: #047857;
+      font-weight: 800;
+      font-size: 11px;
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .topbar-actions { display: none !important; }
+      .receipt-sheet { border: none; box-shadow: none; max-width: 80mm; padding: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar-actions">
+    <span class="brand-pill">DIGITAL E-INVOICE</span>
+    <button type="button" class="btn-print" onclick="window.print()">Download PDF / Print</button>
+  </div>
+
+  <main class="receipt-sheet" id="receiptContainer">
+    <div class="center" style="padding:24px 0;font-size:13px;color:#6b7280;">Loading your bill...</div>
+  </main>
+
+  <script>
+    function esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    function decodePayload(b64u) {
+      const pad = b64u.length % 4 === 0 ? '' : '='.repeat(4 - (b64u.length % 4));
+      const b64 = b64u.replace(/-/g, '+').replace(/_/g, '/') + pad;
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const jsonStr = new TextDecoder().decode(bytes);
+      return JSON.parse(jsonStr);
+    }
+
+    (function renderDigitalReceipt() {
+      const container = document.getElementById('receiptContainer');
+      const params = new URLSearchParams(window.location.search);
+      const d = params.get('d');
+      if (!d) {
+        container.innerHTML = '<div class="center" style="padding:20px 0;"><strong>No invoice payload found.</strong><p style="margin-top:6px;font-size:12px;color:#6b7280;">Please scan a valid Royal Cinema thermal receipt QR code.</p></div>';
+        return;
+      }
+
+      try {
+        const o = decodePayload(d);
+        const items = Array.isArray(o.items) ? o.items : [];
+        const subtotal = Number(o.sub ?? o.subtotal ?? 0);
+        const cgst = Number(o.cgst ?? 0);
+        const sgst = Number(o.sgst ?? 0);
+        const total = Number(o.tot ?? o.totalWithGst ?? (subtotal + cgst + sgst));
+
+        container.innerHTML = `
+          <div class="center">
+            <div style="font-size:15px;font-weight:900;letter-spacing:-0.3px;">${esc(o.merchant || 'CITY LITE CINEMA & F&B')}</div>
+            <div style="font-size:11.5px;margin-top:2px;">${esc(o.station || 'Concessions Foyer · Station #02')}</div>
+            <div style="font-size:11px;color:#4b5563;">${esc(o.address || 'Highway Crossroad, Palanpur, GJ 385001')}</div>
+            <div style="font-size:11px;font-weight:800;margin-top:4px;">GSTIN: ${esc(o.gstin || '24AAAPC1234H1ZV')}</div>
+            <div style="font-size:10.5px;color:#4b5563;">FSSAI Lic: ${esc(o.fssai || '10724000012345')} · SAC: 996331</div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="row"><span class="label">TAX INVOICE:</span><span class="val">#${esc(o.id || o.orderId || 'CLP-0000')}</span></div>
+          <div class="row"><span class="label">KOT TOKEN:</span><span class="val">${esc(o.kot || o.kotId || 'KOT #1051')}</span></div>
+          <div class="row"><span class="label">DATE/TIME:</span><span class="val" style="font-weight:400;">${esc((o.dt || '') + (o.tm ? ' ' + o.tm : ''))}</span></div>
+          <div class="row"><span class="label">CUSTOMER:</span><span class="val" style="font-weight:400;">${esc(o.cust || o.customerName || 'Walk-in Guest')}</span></div>
+          <div class="row"><span class="label">DELIVERY:</span><span class="val" style="font-weight:400;">${esc(o.loc || o.seatOrLocation || 'Counter Pickup')}</span></div>
+          <div class="row"><span class="label">ORDER SOURCE:</span><span class="val">${esc(o.src || o.source || 'Counter POS')}</span></div>
+          <div class="row"><span class="label">CASHIER:</span><span class="val" style="font-weight:400;">${esc(o.cashier || 'Sunita Mehta (Op #02)')}</span></div>
+
+          <div class="divider"></div>
+
+          <div class="items-head"><span>ITEM</span><span>QTY x RATE = AMT</span></div>
+          ${items.map(it => {
+            const name = it.n ?? it.name ?? 'Item';
+            const qty = Number(it.q ?? it.qty ?? 1);
+            const price = Number(it.p ?? it.price ?? 0);
+            return `<div class="row"><span>${esc(name)}</span><span class="val" style="font-weight:400;">${qty} x ${price} = ₹${(qty * price).toFixed(2)}</span></div>`;
+          }).join('')}
+
+          <div class="divider"></div>
+
+          <div class="row"><span class="label">Items Taxable Subtotal:</span><span>₹${subtotal.toFixed(2)}</span></div>
+          <div class="row"><span class="label">CGST @ 2.5% (F&amp;B):</span><span>₹${cgst.toFixed(2)}</span></div>
+          <div class="row"><span class="label">SGST @ 2.5% (F&amp;B):</span><span>₹${sgst.toFixed(2)}</span></div>
+          <div class="divider-dot"></div>
+          <div class="grand-row"><span>GRAND TOTAL (Incl. GST):</span><span>₹${total.toFixed(2)}</span></div>
+          <div class="row" style="margin-top:4px;"><span class="label">PAYMENT RECEIVED (${esc(o.mode || o.paymentMode || 'Cash')}):</span><span class="paid-badge">PAID</span></div>
+
+          <div class="divider"></div>
+          <div class="center" style="font-size:11px;color:#4b5563;padding-top:4px;">
+            Thank You for Visiting City Lite Cinema!
+          </div>
+        `;
+      } catch (err) {
+        container.innerHTML = '<div class="center" style="padding:20px 0;color:#b91c1c;"><strong>Invalid or corrupted E-Invoice QR data.</strong></div>';
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -2232,9 +2232,29 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
       document.getElementById('receiptModalTitle').textContent = `80mm Thermal Receipt & QR • #${order.orderId}`;
       document.getElementById('receiptRightTimestamp').textContent = `${order.date} · ${order.time}`;
 
-      // Build QR payload containing verified invoice details
-      const qrText = `CITY LITE CINEMA PALANPUR | GSTIN:24AAAPC1234H1ZV | INV:${order.orderId} | CUST:${order.customerName} | SUB:INR ${order.subtotal} | CGST2.5%:INR ${order.cgst} | SGST2.5%:INR ${order.sgst} | TOTAL:INR ${order.totalWithGst} | MODE:${order.paymentMode}`;
-      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(qrText)}`;
+      // Build scannable web URL so scanning the QR opens the exact digital thermal bill on the customer phone
+      const compactOrder = {
+        id: order.orderId,
+        kot: order.kotId,
+        dt: order.date,
+        tm: order.time,
+        cust: order.customerName,
+        loc: order.seatOrLocation,
+        src: order.source,
+        mode: order.paymentMode,
+        sub: Number(order.subtotal.toFixed(2)),
+        cgst: Number(order.cgst.toFixed(2)),
+        sgst: Number(order.sgst.toFixed(2)),
+        tot: Number(order.totalWithGst.toFixed(2)),
+        items: (order.items || []).map(i => ({ n: i.name, q: i.qty, p: i.price }))
+      };
+      const utf8Bytes = new TextEncoder().encode(JSON.stringify(compactOrder));
+      let binStr = "";
+      utf8Bytes.forEach(b => { binStr += String.fromCharCode(b); });
+      const b64u = btoa(binStr).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      const origin = (window.location.protocol.startsWith("http") && !/localhost|127\.0\.0\.1/i.test(window.location.hostname)) ? window.location.origin : "https://royalcinema.in";
+      const invoiceMobileUrl = `${origin}/e-invoice.html?d=${encodeURIComponent(b64u)}`;
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(invoiceMobileUrl)}`;
 
       // Populate 80mm Thermal Print Slip
       document.getElementById('thermalPrintArea').innerHTML = `
@@ -2301,6 +2321,7 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
             <span>Verified Paid (${order.paymentMode}):</span>
             <span>₹${order.totalWithGst.toFixed(2)}</span>
           </div>
+          <div class="pt-2"><a href="${invoiceMobileUrl}" target="_blank" class="inline-flex items-center gap-1.5 text-[11px] font-sans font-bold text-[#ea580c] underline">Open Customer Mobile E-Invoice &rarr;</a></div>
         </div>
       `;
 
