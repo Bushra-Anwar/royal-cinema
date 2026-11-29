@@ -93,7 +93,7 @@ async function handleApiRequest(req, res) {
     const userRole = roleRbacService.normalizeRole(rawRole);
     // Food Provider: strictly concession counter operations only
     if (userRole === roleRbacService.ROLES.FOOD_PROVIDER) {
-      const forbiddenPrefixes = ['/api/company', '/api/saas', '/api/client/branch', '/api/user/add', '/api/user/delete', '/api/user/all', '/api/subscription'];
+      const forbiddenPrefixes = ['/api/company', '/api/saas', '/api/client/branch', '/api/client/invoices', '/api/ebills', '/api/user/add', '/api/user/delete', '/api/user/all', '/api/subscription'];
       if (forbiddenPrefixes.some(p => pathname.startsWith(p))) {
         sendJson(res, 403, { ok: false, error: 'Forbidden: Food Provider has concession counter access only.' });
         return true;
@@ -474,10 +474,15 @@ async function handleApiRequest(req, res) {
   // ═══════════════════════════════════════════════════════════
   if (pathname === '/api/ebills' && method === 'GET') {
     let list = db.getEBills();
+    const companyId = String(parsedUrl.query.companyId || req.headers['x-company-id'] || '').trim();
     const q = (parsedUrl.query.search || '').trim().toLowerCase();
     const status = (parsedUrl.query.status || '').trim();
     const dateFrom = (parsedUrl.query.dateFrom || '').trim();
     const dateTo = (parsedUrl.query.dateTo || '').trim();
+
+    if (companyId) {
+      list = list.filter(b => !b.companyId || b.companyId === companyId);
+    }
 
     if (q) {
       list = list.filter(b =>
@@ -562,6 +567,7 @@ async function handleApiRequest(req, res) {
 
     const newBill = {
       id: 'eb-' + Date.now(),
+      companyId: String(body.companyId || req.headers['x-company-id'] || '').trim() || null,
       billNumber,
       invoiceNumber,
       customerName,

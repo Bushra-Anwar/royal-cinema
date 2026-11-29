@@ -995,6 +995,28 @@ body {
   <script>
     let globalBranches = [];
     let currentCompanyId = null;
+    let currentUserRole = null;
+
+    function resolvePortalContext() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const qCid = params.get('companyId');
+        if (qCid) currentCompanyId = qCid.trim();
+        const raw = localStorage.getItem('royal_erp_session');
+        if (raw) {
+          const sess = JSON.parse(raw);
+          if (!currentCompanyId && sess && sess.companyId) currentCompanyId = String(sess.companyId).trim();
+          if (sess && sess.role) currentUserRole = String(sess.role).trim();
+        }
+      } catch (e) {}
+    }
+
+    function getPortalHeaders(extra = {}) {
+      const h = { ...extra };
+      if (currentUserRole) h['x-user-role'] = currentUserRole;
+      if (currentCompanyId) h['x-company-id'] = currentCompanyId;
+      return h;
+    }
 
     function switchPortalTab(tabKey, navEl) {
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
@@ -1016,15 +1038,22 @@ body {
         settings: 'Account Settings'
       };
       document.getElementById('breadcrumbCurrent').textContent = breadcrumbMap[tabKey] || tabKey;
+      if (tabKey === 'ebill') loadEBills();
     }
 
     async function loadPortalData() {
+      // Load E-Bills independently so branch/invoice failures never block E-Bill KPIs
+      loadEBills();
+
       try {
-        const res = await fetch('/api/client/branches');
+        const branchUrl = currentCompanyId
+          ? '/api/client/branches?companyId=' + encodeURIComponent(currentCompanyId)
+          : '/api/client/branches';
+        const res = await fetch(branchUrl, { headers: getPortalHeaders() });
         const data = await res.json();
 
         if (data && data.ok) {
-          currentCompanyId = data.companyId;
+          currentCompanyId = data.companyId || currentCompanyId;
           document.getElementById('clientCompanyName').textContent = data.companyName;
           document.getElementById('setCompanyName').value = data.companyName;
           globalBranches = data.branches || [];
@@ -1034,23 +1063,27 @@ body {
           renderDevices(globalBranches);
           updateKPIs(globalBranches);
         }
+      } catch (err) {
+        console.error('Branches load error:', err);
+      }
 
+      try {
         // Load Invoices
-        const invRes = await fetch('/api/client/invoices');
+        const invRes = await fetch('/api/client/invoices', { headers: getPortalHeaders() });
         const invoices = await invRes.json();
-        renderInvoices(invoices);
+        renderInvoices(Array.isArray(invoices) ? invoices : []);
+      } catch (err) {
+        console.error('Invoices load error:', err);
+      }
 
-        // Load E-Bills
-        await loadEBills();
-
+      try {
         // Load Tickets
-        const tktRes = await fetch('/api/support/tickets');
+        const tktRes = await fetch('/api/support/tickets', { headers: getPortalHeaders() });
         const ticketsData = await tktRes.json();
         const tickets = Array.isArray(ticketsData) ? ticketsData : (ticketsData.tickets || []);
         renderTickets(tickets);
-
       } catch (err) {
-        console.error('Portal load error:', err);
+        console.error('Tickets load error:', err);
       }
     }
 
@@ -1459,16 +1492,29 @@ body {
 
     async function loadEBills() {
       try {
-        const res = await fetch('/api/ebills');
+        const url = currentCompanyId
+          ? '/api/ebills?companyId=' + encodeURIComponent(currentCompanyId)
+          : '/api/ebills';
+        const res = await fetch(url, { headers: getPortalHeaders() });
         const data = await res.json();
         if (data && data.ok) {
           globalEBills = data.ebills || [];
           updateEBillKPIs();
           renderEBillHistory();
           updateNextRefPreview();
+        } else {
+          const tbody = document.getElementById('ebillHistoryTbody');
+          if (tbody) {
+            const msg = (data && (data.error || data.message)) || 'Unable to load E-Bills.';
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#b91c1c;padding:24px;">${escapeHtml(msg)}</td></tr>`;
+          }
         }
       } catch (e) {
         console.error('Failed to load E-Bills:', e);
+        const tbody = document.getElementById('ebillHistoryTbody');
+        if (tbody) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#b91c1c;padding:24px;">Failed to load E-Bills. Please refresh or try again.</td></tr>';
+        }
       }
     }
 
@@ -1504,8 +1550,9 @@ body {
       try {
         const res = await fetch('/api/ebills', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getPortalHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
+            companyId: currentCompanyId,
             customerName,
             mobileNumber,
             billingDate,
@@ -1810,7 +1857,7 @@ body {
       try {
         const res = await fetch('/api/ebills/status', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getPortalHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ id, paymentStatus, paidAmount })
         });
         const data = await res.json();
@@ -1830,6 +1877,7 @@ body {
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      resolvePortalContext();
       if (window.lucide) lucide.createIcons();
       resetEBillForm();
       loadPortalData();
