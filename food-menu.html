@@ -868,21 +868,39 @@
             }
             .nav::-webkit-scrollbar { display: none; }
             .nav-item { white-space: nowrap; flex-shrink: 0; }
-            .hero { height: auto; min-height: auto; padding: 0.75rem 4% 2.5rem; }
-            .hero-content { flex-direction: column; align-items: center; text-align: center; gap: 1.25rem; }
+            .hero { height: auto; min-height: auto; padding: 0.5rem 4% 2.5rem; }
+            .hero-content { flex-direction: column; align-items: center; text-align: center; gap: 1.15rem; position: relative; }
+
+            /* 1. Dedicated Top Visual Stage Area */
             .hero-center {
                 position: relative;
+                width: 100%;
                 height: auto;
-                min-height: 250px;
+                min-height: 235px;
                 order: -1;
                 flex-direction: column;
-                padding: 0.5rem 0 0.75rem;
+                padding: 0.75rem 0;
                 z-index: 15;
+                pointer-events: none;
             }
-            .main-product-3d { position: relative; top: auto; left: auto; transform: rotate(12deg); width: min(64vw, 260px); height: min(64vw, 260px); }
-            .food-stage-3d { width: min(60vw, 240px); height: min(60vw, 240px); }
+            .main-product-3d {
+                position: relative;
+                top: auto;
+                left: auto;
+                transform: rotate(10deg);
+                width: min(58vw, 235px);
+                height: min(58vw, 235px);
+                pointer-events: none !important;
+                touch-action: pan-y;
+            }
+            .food-stage-3d {
+                width: min(56vw, 225px);
+                height: min(56vw, 225px);
+                pointer-events: none;
+                cursor: default;
+            }
             .photo-layer-wrap { flex-direction: column; }
-            .photo-main-card { width: 84%; height: 84%; aspect-ratio: 1 / 1; }
+            .photo-main-card { width: 82%; height: 82%; aspect-ratio: 1 / 1; }
             .photo-combo-item.slot-right { width: 38%; height: 38%; right: -2%; bottom: 4%; }
             .photo-combo-item.slot-left { width: 36%; height: 36%; left: -2%; bottom: 4%; }
             .photo-combo-item.slot-top { width: 30%; height: 30%; right: 2%; top: 2%; }
@@ -896,49 +914,68 @@
                 max-width: 90vw;
                 text-align: center;
             }
-            .drag-360-hint {
-                position: relative;
-                bottom: auto;
-                left: auto;
-                transform: none;
-                margin: 0 auto;
-                order: -1;
-                width: fit-content;
-                font-size: 0.7rem;
-                padding: 0.35rem 0.85rem;
-            }
-            .hero-left { align-items: center; padding: 0.5rem 0; gap: 0.9rem; max-width: 100%; width: 100%; z-index: 100; }
-            .main-title { font-size: clamp(2.7rem, 11vw, 3.8rem); line-height: 0.95; white-space: normal; }
-            .description { font-size: 0.94rem; line-height: 1.5; max-width: 92vw; }
-            .price-meta { justify-content: center; }
-            .price-tag { font-size: 1.9rem; }
-            .award-badge { margin-top: 0.5rem; justify-content: center; }
-            .hero-right { width: 100%; align-items: center; padding: 0.5rem 0 0; text-align: center; z-index: 100; }
-            .product-carousel { align-items: center; }
-            .side-title { align-self: center; text-align: center; margin-top: 0.75rem; font-size: clamp(2.2rem, 9vw, 3.2rem); white-space: normal; }
-            /* Keep decorative floating food sprites strictly BEHIND text & within mobile screen */
+            .drag-360-hint { display: none; }
+
+            /* 2. Confine ALL Floating Decorations Strictly Inside the Top 245px Visual Area */
             .berries-container, .berries-container-bg, .leaves-container {
-                z-index: 2;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: auto;
+                height: 245px;
+                z-index: 5;
                 overflow: hidden;
-                opacity: 0.55;
+                opacity: 0.78;
+                transform: none !important;
             }
-            .b1 { top: 3%; left: 3%; width: 64px; height: 64px; }
-            .b2 { top: 20%; left: 78%; width: 52px; height: 52px; }
-            .b3 { top: 8%; left: 76%; width: 68px; height: 68px; }
-            .b4 { top: 2%; left: 18%; width: 48px; height: 48px; }
-            .b5 { top: 30%; left: 3%; width: 52px; height: 52px; }
-            .b6 { top: 34%; left: 80%; width: 56px; height: 56px; }
-            .b7, .b8, .b9 { width: 40px; height: 40px; opacity: 0.45; }
-            .l1, .l2, .l3, .l4 { width: 38px; height: 38px; opacity: 0.35; }
+            .b1 { top: 8%; left: 5%; width: 46px; height: 46px; }
+            .b2 { top: 64%; left: 7%; width: 40px; height: 40px; }
+            .b3 { top: 10%; left: 79%; width: 50px; height: 50px; }
+            .b4 { top: 62%; left: 79%; width: 42px; height: 42px; }
+            .b7 { top: 38%; left: 84%; width: 32px; height: 32px; opacity: 0.5; }
+            .b5, .b6, .b8, .b9, .l2, .l3, .l4 { display: none !important; }
+            .l1 { top: 36%; left: 4%; width: 32px; height: 32px; opacity: 0.45; }
+
+            /* 3. Clean Separated Product Info & CTA Area */
+            .hero-left {
+                order: 1;
+                align-items: center;
+                padding: 0.25rem 0;
+                gap: 0.95rem;
+                max-width: 100%;
+                width: 100%;
+                z-index: 100;
+            }
+            .main-title { font-size: clamp(2.45rem, 10.5vw, 3.6rem); line-height: 0.98; white-space: normal; }
+            .description { font-size: 0.94rem; line-height: 1.55; max-width: 92vw; }
+            .price-meta { justify-content: center; flex-wrap: wrap; }
+            .price-tag { font-size: 1.9rem; }
+            .cta-group { width: 100%; display: flex; justify-content: center; }
+            .award-badge {
+                margin-top: 0.5rem;
+                justify-content: center;
+                padding: 0.75rem 1.1rem;
+                background: rgba(0, 0, 0, 0.28);
+                border: 1px solid rgba(255, 255, 255, 0.14);
+                border-radius: 16px;
+                width: fit-content;
+                max-width: 92vw;
+            }
+
+            /* 4. Carousel & Footer Area */
+            .hero-right { order: 2; width: 100%; align-items: center; padding: 0.5rem 0 1rem; text-align: center; z-index: 100; }
+            .product-carousel { align-items: center; }
+            .side-title { align-self: center; text-align: center; margin-top: 0.75rem; font-size: clamp(2.1rem, 8.5vw, 3rem); white-space: normal; }
         }
 
         @media (max-width: 430px) {
-            .food-stage-3d { width: min(54vw, 200px); height: min(54vw, 200px); }
-            .main-product-3d { width: min(56vw, 210px); height: min(56vw, 210px); }
-            .hero-center { min-height: 215px; }
-            .main-title { font-size: clamp(2.35rem, 10.5vw, 3.1rem); }
-            .b1, .b3 { width: 50px; height: 50px; }
-            .b2, .b4, .b5, .b6 { width: 42px; height: 42px; }
+            .food-stage-3d { width: min(54vw, 195px); height: min(54vw, 195px); }
+            .main-product-3d { width: min(56vw, 205px); height: min(56vw, 205px); }
+            .hero-center { min-height: 210px; }
+            .berries-container, .berries-container-bg, .leaves-container { height: 220px; }
+            .main-title { font-size: clamp(2.25rem, 10vw, 3rem); }
+            .b1, .b3 { width: 42px; height: 42px; }
+            .b2, .b4 { width: 36px; height: 36px; }
         }
     </style>
   <link rel="stylesheet" href="/assets/css/royal-responsive.css">
@@ -1480,17 +1517,18 @@
                 : 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/cherry.glb';
             const spritePool = getFloatSpritesForItem(item);
 
+            const isMobileView = window.innerWidth <= 1200;
             allBerries.forEach((berry, idx) => {
                 const bW = berry.offsetWidth / 2;
                 const bH = berry.offsetHeight / 2;
-                const centerX = (window.innerWidth / 2 - berry.offsetLeft - bW);
-                const centerY = (window.innerHeight / 2 - berry.offsetTop - bH);
+                const centerX = isMobileView ? 0 : (window.innerWidth / 2 - berry.offsetLeft - bW);
+                const centerY = isMobileView ? 0 : (window.innerHeight / 2 - berry.offsetTop - bH);
 
                 const startAngle = parseFloat(berry.dataset.angle) || 0;
                 const currentBaseX = parseFloat(berry.dataset.baseX) || 0;
                 const currentBaseY = parseFloat(berry.dataset.baseY) || 0;
-                const nextBaseX = (Math.random() - 0.5) * 180;
-                const nextBaseY = (Math.random() - 0.5) * 180;
+                const nextBaseX = isMobileView ? 0 : (Math.random() - 0.5) * 180;
+                const nextBaseY = isMobileView ? 0 : (Math.random() - 0.5) * 180;
 
                 gsap.set(berry, { rotation: startAngle, x: currentBaseX, y: currentBaseY });
 
@@ -1579,6 +1617,7 @@
         let stageRotY = 0, stageRotX = 0;
 
         foodStage3d.addEventListener('pointerdown', (e) => {
+            if (window.innerWidth <= 1200) return;
             dragStageActive = true;
             dragStartX = e.clientX;
             dragStartY = e.clientY;
@@ -1638,50 +1677,60 @@
 
         function animate() {
             const time = Date.now() * 0.001;
+            const isMobileView = window.innerWidth <= 1200;
             currentMouse.x += (mouse.x - currentMouse.x) * 0.05;
             currentMouse.y += (mouse.y - currentMouse.y) * 0.05;
 
-            // Real-time 3D cursor tilt for <model-viewer> (when not dragging 360)
-            if (!isDragging3DCan || isSwitching) {
-                modelViewer.cameraOrbit = `${(currentMouse.x * 40) + switchSpin}deg ${90 + (currentMouse.y * 20)}deg 380%`;
-            }
-            if (!dragStageActive && !isSwitching) {
-                stageRotY += (0 - stageRotY) * 0.03;
-                stageRotX += (0 - stageRotX) * 0.03;
-            }
-            foodStage3d.style.transform = `rotateY(${stageRotY + (currentMouse.x * 28) + switchSpin}deg) rotateX(${stageRotX + (currentMouse.y * -20)}deg)`;
+            if (isMobileView) {
+                if (modelViewer.hasAttribute('camera-controls')) modelViewer.removeAttribute('camera-controls');
+                modelViewer.cameraOrbit = `${switchSpin}deg 90deg 380%`;
+                foodStage3d.style.transform = `rotateY(${switchSpin}deg)`;
+                berriesFG.style.transform = 'none';
+                berriesBG.style.transform = 'none';
+                leavesBG.style.transform = 'none';
+            } else {
+                if (!modelViewer.hasAttribute('camera-controls')) modelViewer.setAttribute('camera-controls', '');
+                if (!isDragging3DCan || isSwitching) {
+                    modelViewer.cameraOrbit = `${(currentMouse.x * 40) + switchSpin}deg ${90 + (currentMouse.y * 20)}deg 380%`;
+                }
+                if (!dragStageActive && !isSwitching) {
+                    stageRotY += (0 - stageRotY) * 0.03;
+                    stageRotX += (0 - stageRotX) * 0.03;
+                }
+                foodStage3d.style.transform = `rotateY(${stageRotY + (currentMouse.x * 28) + switchSpin}deg) rotateX(${stageRotX + (currentMouse.y * -20)}deg)`;
 
-            berriesFG.style.transform = `translate(${currentMouse.x * 60}px, ${currentMouse.y * 60}px)`;
-            berriesBG.style.transform = `translate(${currentMouse.x * -30}px, ${currentMouse.y * -30}px)`;
-            leavesBG.style.transform = `translate(${currentMouse.x * -15}px, ${currentMouse.y * -15}px)`;
+                berriesFG.style.transform = `translate(${currentMouse.x * 60}px, ${currentMouse.y * 60}px)`;
+                berriesBG.style.transform = `translate(${currentMouse.x * -30}px, ${currentMouse.y * -30}px)`;
+                leavesBG.style.transform = `translate(${currentMouse.x * -15}px, ${currentMouse.y * -15}px)`;
+            }
 
             if (!isSwitching) {
                 allBerries.forEach((berry, i) => {
-                    const berryRect = berry.getBoundingClientRect();
-                    const berryX = berryRect.left + berryRect.width / 2;
-                    const berryY = berryRect.top + berryRect.height / 2;
-
-                    const diffX = mouse.px - berryX;
-                    const diffY = mouse.py - berryY;
-                    const distance = Math.sqrt(diffX * diffX + diffY * diffY);
-
                     let targetRx = 0, targetRy = 0, speedMult = 1;
-                    if (distance < 400 && distance > 0) {
-                        const force = (400 - distance) / 400;
-                        targetRx = (diffX / distance) * force * -80;
-                        targetRy = (diffY / distance) * force * -80;
-                        speedMult = 1 + force * 5;
+                    if (!isMobileView) {
+                        const berryRect = berry.getBoundingClientRect();
+                        const berryX = berryRect.left + berryRect.width / 2;
+                        const berryY = berryRect.top + berryRect.height / 2;
+                        const diffX = mouse.px - berryX;
+                        const diffY = mouse.py - berryY;
+                        const distance = Math.sqrt(diffX * diffX + diffY * diffY);
+                        if (distance < 400 && distance > 0) {
+                            const force = (400 - distance) / 400;
+                            targetRx = (diffX / distance) * force * -80;
+                            targetRy = (diffY / distance) * force * -80;
+                            speedMult = 1 + force * 5;
+                        }
                     }
 
                     let rx = parseFloat(berry.dataset.rx) || 0;
                     let ry = parseFloat(berry.dataset.ry) || 0;
                     let angle = parseFloat(berry.dataset.angle) || 0;
-                    let baseX = parseFloat(berry.dataset.baseX) || 0;
-                    let baseY = parseFloat(berry.dataset.baseY) || 0;
+                    let baseX = isMobileView ? 0 : (parseFloat(berry.dataset.baseX) || 0);
+                    let baseY = isMobileView ? 0 : (parseFloat(berry.dataset.baseY) || 0);
 
                     rx += (targetRx - rx) * 0.1;
                     ry += (targetRy - ry) * 0.1;
-                    angle += 0.2 * speedMult;
+                    angle += (isMobileView ? 0.12 : 0.2) * speedMult;
 
                     berry.dataset.rx = rx;
                     berry.dataset.ry = ry;
@@ -1689,8 +1738,8 @@
 
                     const dur = [5, 7, 6, 8, 5.5, 6.5, 9, 11, 10][i % 9];
                     const phase = (time + i * 0.7) * (Math.PI * 2 / dur);
-                    const floatY = Math.sin(phase) * 15;
-                    const floatAngle = Math.cos(phase) * 6;
+                    const floatY = Math.sin(phase) * (isMobileView ? 5 : 15);
+                    const floatAngle = Math.cos(phase) * (isMobileView ? 3 : 6);
 
                     berry.style.transform = `translate(calc(${rx + baseX}px), calc(${ry + baseY}px + ${floatY}px)) rotate(calc(${angle}deg + ${floatAngle}deg))`;
                 });
@@ -1699,9 +1748,9 @@
             document.querySelectorAll('.leaf').forEach((leaf, i) => {
                 const dur = 10 + i * 2;
                 const phase = (time + i * 1.2) * (Math.PI * 2 / dur);
-                const floatY = Math.sin(phase) * 20;
-                const floatX = Math.cos(phase * 0.5) * 15;
-                const floatAngle = Math.sin(phase * 0.3) * 15;
+                const floatY = Math.sin(phase) * (isMobileView ? 5 : 20);
+                const floatX = Math.cos(phase * 0.5) * (isMobileView ? 4 : 15);
+                const floatAngle = Math.sin(phase * 0.3) * (isMobileView ? 6 : 15);
                 leaf.style.transform = `translate(${floatX}px, ${floatY}px) rotate(${floatAngle}deg)`;
             });
 
