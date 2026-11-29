@@ -33,17 +33,21 @@ function getSubscription(companyId) {
 
 function updateSubscription(companyId, updateData) {
   const companies = getCompanies();
-  const targetIdx = companyId
-    ? companies.findIndex(c => c.id === companyId)
+  const resolvedCompanyId = companyId || (updateData && updateData.companyId) || null;
+  const targetIdx = resolvedCompanyId
+    ? companies.findIndex(c => c.id === resolvedCompanyId)
     : 0;
 
   if (targetIdx === -1 || !companies[targetIdx]) {
     return { ok: false, message: 'Company not found' };
   }
 
+  const cleanUpdate = { ...(updateData || {}) };
+  delete cleanUpdate.companyId;
+
   companies[targetIdx].subscription = {
     ...(companies[targetIdx].subscription || {}),
-    ...updateData
+    ...cleanUpdate
   };
 
   saveCompanies(companies);

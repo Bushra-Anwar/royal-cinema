@@ -1915,9 +1915,17 @@ button, input, select { font: inherit; }
 
         <!-- Subscribed Clients Table -->
         <div style="margin-top:20px">
-          <div style="font-size:14px;font-weight:800;color:#161212;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between">
+          <div style="font-size:14px;font-weight:800;color:#161212;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
             <span><i data-lucide="building-2" class="tab-icon-lucide"></i> All Subscribed Cinema Clients &amp; Workstation Licenses</span>
-            <span style="font-size:11px;color:#64748b">Changes apply immediately to client workstations</span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input type="text" id="saClientSearch" oninput="renderFilteredSuperAdminClients()" placeholder="Search cinema, admin or email..." style="height:34px;border:1.5px solid #e2e8f0;border-radius:8px;padding:0 10px;font-size:12px;min-width:210px;">
+              <select id="saClientStatusFilter" onchange="renderFilteredSuperAdminClients()" style="height:34px;border:1.5px solid #e2e8f0;border-radius:8px;padding:0 10px;font-size:12px;background:#fff;">
+                <option value="all">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+              </select>
+              <span style="font-size:11px;color:#64748b">Changes apply immediately</span>
+            </div>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -1938,7 +1946,7 @@ button, input, select { font: inherit; }
           </div>
         </div>
       </section>
-      <!-- 💳 SUBSCRIPTION & PAYMENT TRACKER (REQUESTED FEATURE) -->
+      <!-- SUBSCRIPTION & BILLING SERVICE -->
       <section class="sub-banner">
         <div class="sub-banner-header">
           <div>
@@ -1950,29 +1958,34 @@ button, input, select { font: inherit; }
               Client: <strong id="subCompanyName" style="color:#161212">Royal Cinema &mdash; Palanpur Flagship</strong> &bull; Live Cloud Multi-Station License
             </p>
           </div>
-          <button class="add-btn" id="editSubBtn" style="background:#ffffff;color:#161212;border:1px solid #cbd5e1;box-shadow:0 2px 6px rgba(0,0,0,0.04)">
-            <i data-lucide="edit-3" class="tab-icon-lucide"></i> Update Subscription / Record Payment
-          </button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="client-portal.html" target="_blank" class="add-btn" style="background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;text-decoration:none;box-shadow:none;">
+              <i data-lucide="receipt" class="tab-icon-lucide"></i> Open E-Bill &amp; Invoices
+            </a>
+            <button class="add-btn" id="editSubBtn" style="background:#ffffff;color:#161212;border:1px solid #cbd5e1;box-shadow:0 2px 6px rgba(0,0,0,0.04)">
+              <i data-lucide="edit-3" class="tab-icon-lucide"></i> Update Subscription / Record Payment
+            </button>
+          </div>
         </div>
 
         <div class="sub-metrics-grid">
-          <!-- 1. Kitne ko bhara -->
+          <!-- 1. Amount Paid -->
           <div class="sub-box highlight-green">
-            <div class="sub-box-label">KITNE KO BHARA (AMOUNT PAID)</div>
+            <div class="sub-box-label">AMOUNT PAID</div>
             <div class="sub-box-val" id="subAmountPaid">₹25,000</div>
             <div class="sub-box-sub">Paid on: <strong id="subPaidDate" style="color:#166534">14 Nov 2026</strong></div>
           </div>
 
-          <!-- 2. Kab tak bharna hai / Valid Till -->
+          <!-- 2. Valid Till -->
           <div class="sub-box highlight-blue">
-            <div class="sub-box-label">KAB TAK BHARNA HAI (VALID TILL)</div>
+            <div class="sub-box-label">VALID TILL</div>
             <div class="sub-box-val" id="subValidTill">14 Nov 2027</div>
             <div class="sub-box-sub" id="subDaysLeft">365 Days Remaining</div>
           </div>
 
-          <!-- 3. Kab bharne ka hai / Next Due Date -->
+          <!-- 3. Next Due Date -->
           <div class="sub-box highlight-gold">
-            <div class="sub-box-label">KAB BHARNE KA HAI (NEXT DUE DATE)</div>
+            <div class="sub-box-label">NEXT DUE DATE</div>
             <div class="sub-box-val" id="subNextDue">14 Nov 2027</div>
             <div class="sub-box-sub">Status: <strong id="subStatusText" style="color:#16a34a">Active</strong></div>
           </div>
@@ -2031,10 +2044,10 @@ button, input, select { font: inherit; }
     <p class="modal-sub">Record payment details, renewal dates, and subscription status.</p>
     <form id="subForm" novalidate>
       <div class="field"><label>Plan Name *</label><input id="inpPlanName" value="Enterprise Cinema ERP &amp; POS Cloud Service" required></div>
-      <div class="field"><label>Kitne Ko Bhara (Amount Paid) *</label><input id="inpAmountPaid" placeholder="e.g. ₹25,000" required></div>
+      <div class="field"><label>Amount Paid (INR) *</label><input id="inpAmountPaid" placeholder="e.g. ₹25,000" required></div>
       <div class="field"><label>Paid Date *</label><input id="inpPaidDate" type="date" required></div>
-      <div class="field"><label>Kab Tak Bharna Hai (Valid Till / Expiry Date) *</label><input id="inpValidTill" type="date" required></div>
-      <div class="field"><label>Kab Bharne Ka Hai (Next Due Date) *</label><input id="inpNextDue" type="date" required></div>
+      <div class="field"><label>Valid Till (Expiry Date) *</label><input id="inpValidTill" type="date" required></div>
+      <div class="field"><label>Next Due Date *</label><input id="inpNextDue" type="date" required></div>
       <div class="field">
         <label>Billing Cycle *</label>
         <select id="inpCycle">
@@ -2044,18 +2057,19 @@ button, input, select { font: inherit; }
           <option value="Monthly">Monthly</option>
         </select>
       </div>
-      <div class="field"><label>Payment Method / Ref</label><input id="inpMethod" placeholder="e.g. UPI / Bank Transfer (Ref: RC-99421)"></div>
+      <div class="field"><label>Payment Method / Reference</label><input id="inpMethod" placeholder="e.g. UPI / Bank Transfer (Ref: RC-99421)"></div>
       <div class="field">
         <label>Status *</label>
         <select id="inpStatus">
-          <option value="Active">Active (All Cleared ✅)</option>
-          <option value="Due Soon">Due Soon ⚠️</option>
-          <option value="Overdue">Overdue ❌</option>
+          <option value="Active">Active (All Cleared)</option>
+          <option value="Due Soon">Due Soon</option>
+          <option value="Overdue">Overdue</option>
         </select>
       </div>
+      <div class="error" id="subError" role="alert"></div>
       <div class="modal-actions">
         <button type="button" class="modal-cancel" id="subCancel">Cancel</button>
-        <button type="submit" class="add-btn">Save Subscription &rarr;</button>
+        <button type="submit" class="add-btn" id="subSaveBtn">Save Subscription &rarr;</button>
       </div>
     </form>
   </div>
@@ -2073,8 +2087,8 @@ button, input, select { font: inherit; }
       <div class="field">
         <label>Counter Station *</label>
         <select id="stfStation">
-          <option value="ticket">🎟️ Box Office Ticketing Staff</option>
-          <option value="food">🍿 Food Counter Concessions Staff</option>
+          <option value="ticket">Box Office Ticketing Staff</option>
+          <option value="food">Food Counter Concessions Staff</option>
         </select>
       </div>
       <div class="field"><label>Username *</label><input id="stfUsername" placeholder="e.g. ramesh_ticket" required></div>
@@ -2287,59 +2301,89 @@ button, input, select { font: inherit; }
   };
 
   // --- Super Admin Load Clients ---
+  let allSuperAdminClients = [];
   async function loadSuperAdminClients() {
     try {
       const res = await fetch('/api/company/list').then(r => r.json());
-      const tbody = document.getElementById('saClientsTableBody');
-      if (!tbody) return;
-
-      const totalClients = res.length;
-      let totalRev = 0;
-
-      tbody.innerHTML = res.map(c => {
-        const sub = c.subscription || {};
-        const amtStr = sub.amountPaid || '₹0';
-        const num = parseInt(amtStr.replace(/[^0-9]/g, '')) || 0;
-        totalRev += num;
-
-        const isActive = c.status !== 'suspended';
-        const statusBadge = isActive
-          ? '<span style="padding:3px 8px;border-radius:6px;background:#f0fdf4;color:#16a34a;font-weight:700;font-size:11px;display:inline-flex;align-items:center;gap:3px;"><i data-lucide=\"check-circle-2\" style=\"width:12px;height:12px;\"></i> Active</span>'
-          : '<span style="padding:3px 8px;border-radius:6px;background:#fef2f2;color:#dc2626;font-weight:700;font-size:11px;display:inline-flex;align-items:center;gap:3px;"><i data-lucide=\"alert-circle\" style=\"width:12px;height:12px;\"></i> Suspended</span>';
-
-        const toggleBtnLabel = isActive ? '<i data-lucide=\"lock\" style=\"width:12px;height:12px;margin-right:3px;\"></i> Suspend Access' : '<i data-lucide=\"unlock\" style=\"width:12px;height:12px;margin-right:3px;\"></i> Activate Access';
-        const toggleBtnClass = isActive ? 'style="color:#dc2626;background:#fef2f2;border:1px solid #fecaca;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:750;cursor:pointer;display:inline-flex;align-items:center;"' : 'style="color:#16a34a;background:#f0fdf4;border:1px solid #bbf7d0;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:750;cursor:pointer;display:inline-flex;align-items:center;"';
-
-        return `
-          <tr>
-            <td>
-              <strong style="color:#161212">${c.name}</strong>
-              <div style="font-size:11px;color:#64748b">${c.address || 'Palanpur'} &bull; ${c.type || 'cinema'}</div>
-            </td>
-            <td><code>${c.adminUsername}</code></td>
-            <td>${c.adminEmail}</td>
-            <td><strong style="color:#b45309">${sub.planName || 'Multiplex Plan'}</strong></td>
-            <td><strong style="color:#16a34a">${sub.amountPaid || '₹24,999'}</strong></td>
-            <td>${sub.validTill || '14 Nov 2027'}</td>
-            <td>${statusBadge}</td>
-            <td>
-              <div style="display:flex;gap:6px">
-                <button onclick="toggleCompanyStatus('${c.id}')" ${toggleBtnClass}>${toggleBtnLabel}</button>
-                <button onclick="quickRenewCompany('${c.id}', '${c.name}')" style="background:#fff3e0;color:#b45309;border:1px solid #fed7aa;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:750;cursor:pointer;display:inline-flex;align-items:center;gap:3px;"><i data-lucide=\"refresh-cw\" style=\"width:12px;height:12px;\"></i> Extend 1 Yr</button>
-              </div>
-            </td>
-          </tr>
-        `;
-      }).join('');
-      if (window.lucide) setTimeout(() => lucide.createIcons(), 10);
-
-      document.getElementById('saTotalClients').textContent = totalClients + ' Theatres';
-      document.getElementById('saTotalRevenue').textContent = '₹' + totalRev.toLocaleString('en-IN');
-
+      allSuperAdminClients = Array.isArray(res) ? res : [];
+      renderFilteredSuperAdminClients();
     } catch (e) {
       console.error('Failed to load Super Admin clients:', e);
     }
   }
+
+  window.renderFilteredSuperAdminClients = function() {
+    const tbody = document.getElementById('saClientsTableBody');
+    if (!tbody) return;
+    const q = (document.getElementById('saClientSearch')?.value || '').trim().toLowerCase();
+    const statusFilter = document.getElementById('saClientStatusFilter')?.value || 'all';
+
+    let totalRev = 0;
+    allSuperAdminClients.forEach(c => {
+      const amtStr = (c.subscription && c.subscription.amountPaid) || '₹0';
+      totalRev += parseInt(amtStr.replace(/[^0-9]/g, ''), 10) || 0;
+    });
+
+    const filtered = allSuperAdminClients.filter(c => {
+      const isActive = c.status !== 'suspended';
+      if (statusFilter === 'active' && !isActive) return false;
+      if (statusFilter === 'suspended' && isActive) return false;
+      if (q) {
+        const hay = `${c.name || ''} ${c.address || ''} ${c.adminUsername || ''} ${c.adminEmail || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    document.getElementById('saTotalClients').textContent = allSuperAdminClients.length + (allSuperAdminClients.length === 1 ? ' Theatre' : ' Theatres');
+    document.getElementById('saTotalRevenue').textContent = '₹' + totalRev.toLocaleString('en-IN');
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="8" style="text-align:center;padding:28px 16px;color:#64748b;">
+            ${allSuperAdminClients.length === 0
+              ? 'No cinema clients onboarded yet. Click <strong>"Onboard New Client Cinema"</strong> above to add your first tenant.'
+              : 'No cinema clients match your search or status filter.'}
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(c => {
+      const sub = c.subscription || {};
+      const isActive = c.status !== 'suspended';
+      const statusBadge = isActive
+        ? '<span style="padding:3px 8px;border-radius:6px;background:#f0fdf4;color:#16a34a;font-weight:700;font-size:11px;display:inline-flex;align-items:center;gap:3px;"><i data-lucide="check-circle-2" style="width:12px;height:12px;"></i> Active</span>'
+        : '<span style="padding:3px 8px;border-radius:6px;background:#fef2f2;color:#dc2626;font-weight:700;font-size:11px;display:inline-flex;align-items:center;gap:3px;"><i data-lucide="alert-circle" style="width:12px;height:12px;"></i> Suspended</span>';
+
+      const toggleBtnLabel = isActive ? '<i data-lucide="lock" style="width:12px;height:12px;margin-right:3px;"></i> Suspend Access' : '<i data-lucide="unlock" style="width:12px;height:12px;margin-right:3px;"></i> Activate Access';
+      const toggleBtnClass = isActive ? 'style="color:#dc2626;background:#fef2f2;border:1px solid #fecaca;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:750;cursor:pointer;display:inline-flex;align-items:center;"' : 'style="color:#16a34a;background:#f0fdf4;border:1px solid #bbf7d0;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:750;cursor:pointer;display:inline-flex;align-items:center;"';
+
+      return `
+        <tr>
+          <td>
+            <strong style="color:#161212">${esc(c.name)}</strong>
+            <div style="font-size:11px;color:#64748b">${esc(c.address || 'Palanpur')} &bull; ${esc(c.type || 'cinema')}</div>
+          </td>
+          <td><code>${esc(c.adminUsername)}</code></td>
+          <td>${esc(c.adminEmail)}</td>
+          <td><strong style="color:#b45309">${esc(sub.planName || 'Multiplex Plan')}</strong></td>
+          <td><strong style="color:#16a34a">${esc(sub.amountPaid || '₹24,999')}</strong></td>
+          <td>${esc(sub.validTill || '14 Nov 2027')}</td>
+          <td>${statusBadge}</td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button onclick="toggleCompanyStatus('${esc(c.id)}')" ${toggleBtnClass}>${toggleBtnLabel}</button>
+              <button onclick="quickRenewCompany('${esc(c.id)}', '${esc(c.name)}')" style="background:#fff3e0;color:#b45309;border:1px solid #fed7aa;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:750;cursor:pointer;display:inline-flex;align-items:center;gap:3px;"><i data-lucide="refresh-cw" style="width:12px;height:12px;"></i> Extend 1 Yr</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+    if (window.lucide) setTimeout(() => lucide.createIcons(), 10);
+  };
 
   window.toggleCompanyStatus = async function(companyId) {
     if (!confirm('Are you sure you want to toggle access for this cinema client?')) return;
@@ -2959,7 +3003,12 @@ button, input, select { font: inherit; }
 
   $('subForm').addEventListener('submit', async e => {
     e.preventDefault();
+    const errEl = $('subError');
+    const saveBtn = $('subSaveBtn');
+    if (errEl) errEl.textContent = '';
+
     const data = {
+      companyId: currentUser ? currentUser.companyId : undefined,
       planName: $('inpPlanName').value.trim(),
       amountPaid: $('inpAmountPaid').value.trim(),
       paidDate: $('inpPaidDate').value,
@@ -2970,12 +3019,26 @@ button, input, select { font: inherit; }
       status: $('inpStatus').value
     };
 
-    const res = await window.royalERP.updateSubscription(data);
-    if (res.ok) {
-      $('subModal').classList.add('hidden');
-      loadSubscription();
-    } else {
-      alert(res.message || 'Failed to update subscription.');
+    if (!data.planName || !data.amountPaid || !data.paidDate || !data.validTill) {
+      if (errEl) errEl.textContent = 'Please fill Plan Name, Amount Paid, Paid Date, and Valid Till.';
+      return;
+    }
+
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving...'; }
+    try {
+      const res = await window.royalERP.updateSubscription(data);
+      if (res && res.ok) {
+        $('subModal').classList.add('hidden');
+        loadSubscription();
+        if (currentUser && currentUser.isServiceProvider) loadSuperAdminClients();
+        if (window.showToast) showToast('Subscription & payment details updated successfully.');
+      } else {
+        if (errEl) errEl.textContent = (res && res.message) || 'Failed to update subscription.';
+      }
+    } catch (err) {
+      if (errEl) errEl.textContent = 'Network error updating subscription: ' + err.message;
+    } finally {
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = 'Save Subscription &rarr;'; }
     }
   });
 
@@ -3078,14 +3141,23 @@ button, input, select { font: inherit; }
       return;
     }
 
-    const res = await window.royalERP.addUser({ name, username, email, password, station });
-    if (!res.ok) {
-      $('stfError').textContent = res.message || 'Failed to add staff.';
-      return;
+    const submitBtn = $('addStaffForm').querySelector('button[type="submit"]');
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Creating...'; }
+    try {
+      const res = await window.royalERP.addUser({
+        companyId: currentUser ? currentUser.companyId : undefined,
+        name, username, email, password, station
+      });
+      if (!res || !res.ok) {
+        $('stfError').textContent = (res && res.message) || 'Failed to add staff.';
+        return;
+      }
+      $('addStaffModal').classList.add('hidden');
+      loadStaffUsers();
+      if (window.showToast) showToast(`Staff user "${name}" created successfully.`);
+    } finally {
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Create Staff Account →'; }
     }
-
-    $('addStaffModal').classList.add('hidden');
-    loadStaffUsers();
   });
 
   function esc(str) {

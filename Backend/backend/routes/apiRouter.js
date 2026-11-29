@@ -339,7 +339,7 @@ async function handleApiRequest(req, res) {
   // 7. Update Subscription
   if (pathname === '/api/subscription/update' && method === 'POST') {
     const body = await readBody(req);
-    const result = subscriptionService.updateSubscription(null, body);
+    const result = subscriptionService.updateSubscription(body.companyId || null, body);
     sendJson(res, 200, result);
     return true;
   }
