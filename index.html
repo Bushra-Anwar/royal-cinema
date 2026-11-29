@@ -2429,6 +2429,23 @@ button, input, select { font: inherit; }
     window.open('subscription-plans.html', '_blank');
   };
 
+  // --- Attach signed session token to same-origin API requests ---
+  const _origFetch = window.fetch.bind(window);
+  window.fetch = function(input, init = {}) {
+    try {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (url.startsWith('/api/') || url === '/api') {
+        const token = localStorage.getItem('royal_erp_token');
+        const headers = new Headers(init.headers || {});
+        if (token && !headers.has('Authorization')) {
+          headers.set('Authorization', 'Bearer ' + token);
+        }
+        return _origFetch(input, { ...init, credentials: 'same-origin', headers });
+      }
+    } catch (e) {}
+    return _origFetch(input, init);
+  };
+
   // --- API Polyfill for Browser & Electron ---
   if (!window.royalERP) {
     window.royalERP = {
@@ -2651,6 +2668,10 @@ button, input, select { font: inherit; }
       }
 
       currentUser = res.user;
+      try {
+        if (res.token) localStorage.setItem('royal_erp_token', res.token);
+        localStorage.setItem('royal_erp_session', JSON.stringify({ ...res.user, token: res.token || null }));
+      } catch (err) {}
 
       // Play welcome animation
       showWelcomeSplash(currentUser, () => {
@@ -2713,6 +2734,10 @@ button, input, select { font: inherit; }
       }
 
       currentUser = res.user;
+      try {
+        if (res.token) localStorage.setItem('royal_erp_token', res.token);
+        localStorage.setItem('royal_erp_session', JSON.stringify({ ...res.user, token: res.token || null }));
+      } catch (err) {}
 
       // Trigger Welcome Animation before opening workspace
       showWelcomeSplash(currentUser, () => {
@@ -2926,6 +2951,9 @@ button, input, select { font: inherit; }
   function doAppLogout() {
     currentUser = null;
     try {
+      fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      localStorage.removeItem('royal_erp_token');
+      localStorage.removeItem('royal_erp_session');
       localStorage.removeItem('cl_session');
       localStorage.removeItem('royal_current_user');
       sessionStorage.clear();
@@ -3093,6 +3121,10 @@ button, input, select { font: inherit; }
     const res = await window.royalERP.login({ identifier: username, password });
     if (res.ok) {
       currentUser = res.user;
+      try {
+        if (res.token) localStorage.setItem('royal_erp_token', res.token);
+        localStorage.setItem('royal_erp_session', JSON.stringify({ ...res.user, token: res.token || null }));
+      } catch (err) {}
       showWelcomeSplash(currentUser, () => {
         openAppShell();
       });

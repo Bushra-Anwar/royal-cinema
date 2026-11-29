@@ -996,25 +996,27 @@ body {
     let globalBranches = [];
     let currentCompanyId = null;
     let currentUserRole = null;
+    let currentAuthToken = null;
 
     function resolvePortalContext() {
       try {
         const params = new URLSearchParams(window.location.search);
         const qCid = params.get('companyId');
         if (qCid) currentCompanyId = qCid.trim();
+        currentAuthToken = localStorage.getItem('royal_erp_token') || null;
         const raw = localStorage.getItem('royal_erp_session');
         if (raw) {
           const sess = JSON.parse(raw);
           if (!currentCompanyId && sess && sess.companyId) currentCompanyId = String(sess.companyId).trim();
           if (sess && sess.role) currentUserRole = String(sess.role).trim();
+          if (!currentAuthToken && sess && sess.token) currentAuthToken = String(sess.token).trim();
         }
       } catch (e) {}
     }
 
     function getPortalHeaders(extra = {}) {
       const h = { ...extra };
-      if (currentUserRole) h['x-user-role'] = currentUserRole;
-      if (currentCompanyId) h['x-company-id'] = currentCompanyId;
+      if (currentAuthToken) h['Authorization'] = 'Bearer ' + currentAuthToken;
       return h;
     }
 
@@ -1505,7 +1507,9 @@ body {
         } else {
           const tbody = document.getElementById('ebillHistoryTbody');
           if (tbody) {
-            const msg = (data && (data.error || data.message)) || 'Unable to load E-Bills.';
+            const msg = res.status === 401
+              ? 'Sign in via ERP Login (/index.html) to view & manage E-Bills.'
+              : ((data && (data.error || data.message)) || 'Unable to load E-Bills.');
             tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#b91c1c;padding:24px;">${escapeHtml(msg)}</td></tr>`;
           }
         }

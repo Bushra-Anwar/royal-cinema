@@ -16,7 +16,73 @@ const roleRbacService = require('../services/roleRbacService');
 const saasWebsiteService = require('../services/saasWebsiteService');
 const saasBusinessService = require('../services/saasBusinessService');
 const oauthService = require('../services/oauthService');
+const tokenService = require('../services/tokenService');
 const env = require('../config/env');
+
+function resolveAuthenticatedSession(req) {
+  const token = tokenService.extractToken(req);
+  if (!token) return null;
+  const jwtClaims = tokenService.verifySessionToken(token);
+  if (jwtClaims) {
+    return {
+      token,
+      userId: jwtClaims.userId || jwtClaims.sub,
+      username: jwtClaims.username,
+      email: jwtClaims.email,
+      name: jwtClaims.name,
+      role: roleRbacService.normalizeRole(jwtClaims.role),
+      companyId: jwtClaims.companyId || null,
+      user: jwtClaims
+    };
+  }
+  const oauthSess = oauthService.getSession(token);
+  if (oauthSess) {
+    return {
+      token,
+      userId: oauthSess.user?.id || oauthSess.user?.username,
+      username: oauthSess.user?.username,
+      email: oauthSess.user?.email,
+      name: oauthSess.user?.name,
+      role: roleRbacService.normalizeRole(oauthSess.role || oauthSess.user?.role),
+      companyId: oauthSess.user?.companyId || null,
+      user: oauthSess.user
+    };
+  }
+  return null;
+}
+
+function isPublicEndpoint(pathname, method) {
+  if (
+    pathname === '/api/auth/login' ||
+    pathname === '/api/auth/logout' ||
+    pathname === '/api/auth/session' ||
+    pathname.startsWith('/api/auth/oauth/') ||
+    pathname === '/api/company/onboard' ||
+    pathname === '/api/company/check-subscription' ||
+    pathname === '/api/company/renew-direct' ||
+    pathname.startsWith('/api/sales/') ||
+    pathname.startsWith('/api/checkout/') ||
+    pathname === '/api/demo-accounts' ||
+    pathname === '/api/bookings/confirm' ||
+    pathname === '/api/food-orders' ||
+    pathname === '/api/food-orders/complete' ||
+    pathname.startsWith('/api/workflows/razorpay/')
+  ) {
+    return true;
+  }
+  if (method === 'GET' && (pathname === '/api/saas/website/content' || pathname === '/api/saas/advertisements')) {
+    return true;
+  }
+  return false;
+}
+
+function resolveTenantCompanyId(session, requestedCompanyId) {
+  if (!session) return null;
+  if (session.role === roleRbacService.ROLES.SERVICE_PROVIDER) {
+    return requestedCompanyId ? String(requestedCompanyId).trim() : null;
+  }
+  return session.companyId || null;
+}
 
 
 function readBody(req) {
@@ -87,15 +153,57 @@ async function handleApiRequest(req, res) {
     return true;
   }
 
-  // RBAC Security Guard: Verify Role Boundaries
-  const rawRole = req.headers['x-user-role'] || parsedUrl.query.userRole;
-  if (rawRole) {
-    const userRole = roleRbacService.normalizeRole(rawRole);
-    // Food Provider: strictly concession counter operations only
-    if (userRole === roleRbacService.ROLES.FOOD_PROVIDER) {
-      const forbiddenPrefixes = ['/api/company', '/api/saas', '/api/client/branch', '/api/client/invoices', '/api/ebills', '/api/user/add', '/api/user/delete', '/api/user/all', '/api/subscription'];
-      if (forbiddenPrefixes.some(p => pathname.startsWith(p))) {
-        sendJson(res, 403, { ok: false, error: 'Forbidden: Food Provider has concession counter access only.' });
+  // Centralized Authentication, RBAC & Tenant Isolation Middleware
+  const authSession = resolveAuthenticatedSession(req);
+  req.authSession = authSession;
+
+  if (!isPublicEndpoint(pathname, method)) {
+    if (!authSession) {
+      sendJson(res, 401, { ok: false, error: 'Unauthorized: Valid authentication token required.' });
+      return true;
+    }
+
+    const role = authSession.role;
+    const isServiceProvider = role === roleRbacService.ROLES.SERVICE_PROVIDER;
+    const isManagerOrAbove = role === roleRbacService.ROLES.MANAGER || isServiceProvider;
+
+    // Super Admin / Service Provider exclusive endpoints
+    const serviceProviderOnly =
+      pathname === '/api/company/list' ||
+      pathname === '/api/company/toggleStatus' ||
+      pathname === '/api/company/renew' ||
+      pathname === '/api/saas/analytics' ||
+      pathname === '/api/audit-logs/list' ||
+      pathname === '/api/saas-staff/list' ||
+      pathname === '/api/saas/clients/features' ||
+      pathname === '/api/saas/website/publish' ||
+      pathname === '/api/workflows/subscription/expiry-sweep' ||
+      (method !== 'GET' && (pathname === '/api/saas/website/content' || pathname === '/api/saas/advertisements'));
+
+    if (serviceProviderOnly && !isServiceProvider) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Service Provider privileges required.' });
+      return true;
+    }
+
+    // Manager / Admin / Service Provider operational endpoints (blocks FOOD_PROVIDER & CUSTOMER)
+    const managerOperational =
+      pathname.startsWith('/api/subscription') ||
+      pathname.startsWith('/api/user/') ||
+      pathname.startsWith('/api/ebills') ||
+      pathname.startsWith('/api/client/') ||
+      pathname.startsWith('/api/support/') ||
+      pathname.startsWith('/api/notifications/') ||
+      pathname.startsWith('/api/v1/');
+
+    if (managerOperational && !isManagerOrAbove) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Insufficient role permissions.' });
+      return true;
+    }
+
+    // Enforce tenant isolation on query.companyId for non-Service-Provider accounts
+    if (!isServiceProvider && parsedUrl.query.companyId && authSession.companyId) {
+      if (String(parsedUrl.query.companyId).trim() !== String(authSession.companyId).trim()) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant access denied.' });
         return true;
       }
     }
@@ -235,8 +343,7 @@ async function handleApiRequest(req, res) {
 
   // Active Session Hydration Endpoint
   if (pathname === '/api/auth/session' && method === 'GET') {
-    const token = parsedUrl.query.token || (req.headers.cookie && req.headers.cookie.match(/rc_session=([a-f0-9]+)/)?.[1]) || (req.headers.authorization && req.headers.authorization.replace('Bearer ', ''));
-    const session = oauthService.getSession(token);
+    const session = req.authSession || resolveAuthenticatedSession(req);
 
     if (!session) {
       sendJson(res, 401, { ok: false, message: 'Invalid or expired session.' });
@@ -247,19 +354,24 @@ async function handleApiRequest(req, res) {
       ok: true,
       user: session.user,
       role: session.role,
-      provider: session.provider
+      companyId: session.companyId
     });
     return true;
   }
 
   // Logout / Terminate Session Endpoint
   if (pathname === '/api/auth/logout' && method === 'POST') {
-    const token = parsedUrl.query.token || (req.headers.cookie && req.headers.cookie.match(/rc_session=([a-f0-9]+)/)?.[1]);
-    if (token) oauthService.destroySession(token);
+    const token = tokenService.extractToken(req);
+    if (token) {
+      tokenService.revokeSessionToken(token);
+      oauthService.destroySession(token);
+    }
 
+    const isHttps = req.headers['x-forwarded-proto'] === 'https' || (req.headers.host && !req.headers.host.startsWith('localhost') && !req.headers.host.startsWith('127.0.0.1'));
+    const secureFlag = isHttps ? '; Secure' : '';
     res.writeHead(200, {
       'Content-Type': 'application/json',
-      'Set-Cookie': 'rc_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
+      'Set-Cookie': `rc_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureFlag}`
     });
     res.end(JSON.stringify({ ok: true, message: 'Logged out successfully.' }));
     return true;
@@ -277,7 +389,30 @@ async function handleApiRequest(req, res) {
   if (pathname === '/api/auth/login' && method === 'POST') {
     const { identifier, password } = await readBody(req);
     const result = await authService.authenticateUser(identifier, password);
-    sendJson(res, 200, result);
+    if (!result.ok) {
+      sendJson(res, 200, result);
+      return true;
+    }
+
+    const { token } = tokenService.signSessionToken({
+      userId: result.user?.id || result.user?.username,
+      username: result.user?.username,
+      email: result.user?.email,
+      name: result.user?.name,
+      role: result.user?.role || result.role,
+      companyId: result.user?.companyId || null
+    });
+
+    const isHttps = req.headers['x-forwarded-proto'] === 'https' || (req.headers.host && !req.headers.host.startsWith('localhost') && !req.headers.host.startsWith('127.0.0.1'));
+    const secureFlag = isHttps ? '; Secure' : '';
+    const allowOrigin = resolveCorsOrigin(req);
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': allowOrigin,
+      'Access-Control-Allow-Credentials': 'true',
+      'Set-Cookie': `rc_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400${secureFlag}`
+    });
+    res.end(JSON.stringify({ ...result, token }));
     return true;
   }
 
@@ -330,7 +465,7 @@ async function handleApiRequest(req, res) {
 
   // 6. Get Subscription
   if (pathname === '/api/subscription/get' && method === 'GET') {
-    const companyId = parsedUrl.query.companyId;
+    const companyId = resolveTenantCompanyId(req.authSession, parsedUrl.query.companyId);
     const sub = subscriptionService.getSubscription(companyId);
     sendJson(res, 200, sub);
     return true;
@@ -339,14 +474,19 @@ async function handleApiRequest(req, res) {
   // 7. Update Subscription
   if (pathname === '/api/subscription/update' && method === 'POST') {
     const body = await readBody(req);
-    const result = subscriptionService.updateSubscription(body.companyId || null, body);
+    if (req.authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER && body.companyId && body.companyId !== req.authSession.companyId) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant subscription update denied.' });
+      return true;
+    }
+    const targetCompanyId = resolveTenantCompanyId(req.authSession, body.companyId);
+    const result = subscriptionService.updateSubscription(targetCompanyId, body);
     sendJson(res, 200, result);
     return true;
   }
 
   // 8. User List
   if (pathname === '/api/user/list' && method === 'GET') {
-    const companyId = parsedUrl.query.companyId;
+    const companyId = resolveTenantCompanyId(req.authSession, parsedUrl.query.companyId);
     const list = userService.listUsers(companyId);
     sendJson(res, 200, list);
     return true;
@@ -355,6 +495,11 @@ async function handleApiRequest(req, res) {
   // 9. Add User
   if (pathname === '/api/user/add' && method === 'POST') {
     const body = await readBody(req);
+    if (req.authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER && body.companyId && body.companyId !== req.authSession.companyId) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant staff creation denied.' });
+      return true;
+    }
+    body.companyId = resolveTenantCompanyId(req.authSession, body.companyId) || body.companyId;
     const result = await userService.addUser(body);
     sendJson(res, 200, result);
     return true;
@@ -474,7 +619,7 @@ async function handleApiRequest(req, res) {
   // ═══════════════════════════════════════════════════════════
   if (pathname === '/api/ebills' && method === 'GET') {
     let list = db.getEBills();
-    const companyId = String(parsedUrl.query.companyId || req.headers['x-company-id'] || '').trim();
+    const companyId = resolveTenantCompanyId(req.authSession, parsedUrl.query.companyId);
     const q = (parsedUrl.query.search || '').trim().toLowerCase();
     const status = (parsedUrl.query.status || '').trim();
     const dateFrom = (parsedUrl.query.dateFrom || '').trim();
@@ -507,6 +652,10 @@ async function handleApiRequest(req, res) {
 
   if (pathname === '/api/ebills' && method === 'POST') {
     const body = await readBody(req);
+    if (req.authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER && body.companyId && body.companyId !== req.authSession.companyId) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant E-Bill creation denied.' });
+      return true;
+    }
     const customerName = String(body.customerName || '').trim();
     const mobileNumber = String(body.mobileNumber || '').trim();
     const billingDate = String(body.billingDate || new Date().toISOString().slice(0, 10)).trim();
@@ -567,7 +716,7 @@ async function handleApiRequest(req, res) {
 
     const newBill = {
       id: 'eb-' + Date.now(),
-      companyId: String(body.companyId || req.headers['x-company-id'] || '').trim() || null,
+      companyId: resolveTenantCompanyId(req.authSession, body.companyId),
       billNumber,
       invoiceNumber,
       customerName,
@@ -609,6 +758,10 @@ async function handleApiRequest(req, res) {
     const target = list.find(b => b.id === body.id || b.billNumber === body.id);
     if (!target) {
       sendJson(res, 404, { ok: false, error: 'E-Bill not found.' });
+      return true;
+    }
+    if (req.authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER && target.companyId && target.companyId !== req.authSession.companyId) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant E-Bill modification denied.' });
       return true;
     }
     target.paymentStatus = newStatus;
@@ -983,7 +1136,7 @@ async function handleApiRequest(req, res) {
 
   // 42g. SaaS Business Analytics (Exclusive to SERVICE_PROVIDER)
   if (pathname === '/api/saas/analytics' && method === 'GET') {
-    const role = roleRbacService.normalizeRole(req.headers['x-user-role'] || parsedUrl.query.userRole);
+    const role = req.authSession ? req.authSession.role : null;
     if (role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
       sendJson(res, 403, { ok: false, error: 'Forbidden: SaaS Service Provider / SaaS Owner role required to access SaaS business analytics.' });
       return true;
@@ -995,7 +1148,7 @@ async function handleApiRequest(req, res) {
 
   // 42h. Allocate / Toggle Client Feature Packages (Exclusive to SERVICE_PROVIDER)
   if (pathname === '/api/saas/clients/features' && method === 'POST') {
-    const role = roleRbacService.normalizeRole(req.headers['x-user-role'] || parsedUrl.query.userRole);
+    const role = req.authSession ? req.authSession.role : null;
     if (role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
       sendJson(res, 403, { ok: false, error: 'Forbidden: SaaS Service Provider / SaaS Owner role required to manage client feature packages.' });
       return true;

@@ -5040,7 +5040,11 @@
         cgst += price * (rate / 2);
         sgst += price * (rate / 2);
       });
-      const conv = selectedSeats.length ? 15.00 : 0;
+      const seatsArr = Array.isArray(selectedSeats) ? selectedSeats : Array.from(selectedSeats || []);
+      const conv = seatsArr.length > 0 ? seatsArr.length * 15 : 0;
+      const feeGst = conv * 0.18;
+      cgst += feeGst / 2;
+      sgst += feeGst / 2;
       const foodTotal = getFoodSubtotal();
       let total = subtotal + conv + cgst + sgst + foodTotal;
 
@@ -5064,7 +5068,6 @@
         if (discRow) discRow.style.display = 'none';
       }
 
-      const seatsArr = Array.isArray(selectedSeats) ? selectedSeats : Array.from(selectedSeats || []);
       document.getElementById('paySeatCount').textContent = seatsArr.length;
       document.getElementById('paySeatsStr').textContent = seatsArr.join(', ') || '—';
       document.getElementById('payBaseSubtotal').textContent = '₹' + subtotal.toFixed(2);
@@ -5076,6 +5079,7 @@
       const foodDisp = document.getElementById('payFoodTotal');
       if (foodDisp) foodDisp.textContent = '₹' + foodTotal.toFixed(2);
       document.getElementById('payTotalAmount').textContent = '₹' + total.toFixed(2);
+      return { count: seatsArr.length, subtotal, convenience: conv, cgst, sgst, foodSubtotal: foodTotal, total };
 
       const cashDue = document.getElementById('cashDueText');
       if (cashDue) cashDue.textContent = '₹' + total.toFixed(2);
