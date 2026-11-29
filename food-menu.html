@@ -857,15 +857,7 @@
 
         @media (max-width: 1200px) {
             body { overflow-y: auto; height: auto; min-height: 100vh; }
-            .hero { height: auto; min-height: 100vh; padding-top: 5.5rem; padding-bottom: 2rem; }
-            .hero-content { flex-direction: column; align-items: center; text-align: center; gap: 1.5rem; }
-            .hero-center { position: relative; height: 320px; order: -1; }
-            .main-product-3d { position: relative; top: auto; left: auto; transform: rotate(15deg); width: 280px; height: 280px; }
-            .hero-left { align-items: center; padding: 0; max-width: 100%; }
-            .award-badge { margin-top: 0.5rem; }
-            .hero-right { width: 100%; align-items: center; padding: 0; text-align: center; }
-            .side-title { align-self: center; text-align: center; margin-top: 1rem; }
-            .header { flex-wrap: wrap; gap: 0.65rem; padding: 1rem 4%; }
+            .header { position: relative; flex-wrap: wrap; gap: 0.65rem; padding: 0.9rem 4%; }
             .nav {
                 order: 3;
                 width: 100%;
@@ -876,6 +868,77 @@
             }
             .nav::-webkit-scrollbar { display: none; }
             .nav-item { white-space: nowrap; flex-shrink: 0; }
+            .hero { height: auto; min-height: auto; padding: 0.75rem 4% 2.5rem; }
+            .hero-content { flex-direction: column; align-items: center; text-align: center; gap: 1.25rem; }
+            .hero-center {
+                position: relative;
+                height: auto;
+                min-height: 250px;
+                order: -1;
+                flex-direction: column;
+                padding: 0.5rem 0 0.75rem;
+                z-index: 15;
+            }
+            .main-product-3d { position: relative; top: auto; left: auto; transform: rotate(12deg); width: min(64vw, 260px); height: min(64vw, 260px); }
+            .food-stage-3d { width: min(60vw, 240px); height: min(60vw, 240px); }
+            .photo-layer-wrap { flex-direction: column; }
+            .photo-main-card { width: 84%; height: 84%; aspect-ratio: 1 / 1; }
+            .photo-combo-item.slot-right { width: 38%; height: 38%; right: -2%; bottom: 4%; }
+            .photo-combo-item.slot-left { width: 36%; height: 36%; left: -2%; bottom: 4%; }
+            .photo-combo-item.slot-top { width: 30%; height: 30%; right: 2%; top: 2%; }
+            .combo-contents-pill {
+                position: relative;
+                bottom: auto;
+                left: auto;
+                transform: none;
+                margin-top: 0.75rem;
+                white-space: normal;
+                max-width: 90vw;
+                text-align: center;
+            }
+            .drag-360-hint {
+                position: relative;
+                bottom: auto;
+                left: auto;
+                transform: none;
+                margin: 0 auto;
+                order: -1;
+                width: fit-content;
+                font-size: 0.7rem;
+                padding: 0.35rem 0.85rem;
+            }
+            .hero-left { align-items: center; padding: 0.5rem 0; gap: 0.9rem; max-width: 100%; width: 100%; z-index: 100; }
+            .main-title { font-size: clamp(2.7rem, 11vw, 3.8rem); line-height: 0.95; white-space: normal; }
+            .description { font-size: 0.94rem; line-height: 1.5; max-width: 92vw; }
+            .price-meta { justify-content: center; }
+            .price-tag { font-size: 1.9rem; }
+            .award-badge { margin-top: 0.5rem; justify-content: center; }
+            .hero-right { width: 100%; align-items: center; padding: 0.5rem 0 0; text-align: center; z-index: 100; }
+            .product-carousel { align-items: center; }
+            .side-title { align-self: center; text-align: center; margin-top: 0.75rem; font-size: clamp(2.2rem, 9vw, 3.2rem); white-space: normal; }
+            /* Keep decorative floating food sprites strictly BEHIND text & within mobile screen */
+            .berries-container, .berries-container-bg, .leaves-container {
+                z-index: 2;
+                overflow: hidden;
+                opacity: 0.55;
+            }
+            .b1 { top: 3%; left: 3%; width: 64px; height: 64px; }
+            .b2 { top: 20%; left: 78%; width: 52px; height: 52px; }
+            .b3 { top: 8%; left: 76%; width: 68px; height: 68px; }
+            .b4 { top: 2%; left: 18%; width: 48px; height: 48px; }
+            .b5 { top: 30%; left: 3%; width: 52px; height: 52px; }
+            .b6 { top: 34%; left: 80%; width: 56px; height: 56px; }
+            .b7, .b8, .b9 { width: 40px; height: 40px; opacity: 0.45; }
+            .l1, .l2, .l3, .l4 { width: 38px; height: 38px; opacity: 0.35; }
+        }
+
+        @media (max-width: 430px) {
+            .food-stage-3d { width: min(54vw, 200px); height: min(54vw, 200px); }
+            .main-product-3d { width: min(56vw, 210px); height: min(56vw, 210px); }
+            .hero-center { min-height: 215px; }
+            .main-title { font-size: clamp(2.35rem, 10.5vw, 3.1rem); }
+            .b1, .b3 { width: 50px; height: 50px; }
+            .b2, .b4, .b5, .b6 { width: 42px; height: 42px; }
         }
     </style>
   <link rel="stylesheet" href="/assets/css/royal-responsive.css">
