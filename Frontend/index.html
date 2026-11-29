@@ -2429,18 +2429,13 @@ button, input, select { font: inherit; }
     window.open('subscription-plans.html', '_blank');
   };
 
-  // --- Attach signed session token to same-origin API requests ---
+  // --- Ensure HttpOnly session cookies are sent on same-origin API requests ---
   const _origFetch = window.fetch.bind(window);
   window.fetch = function(input, init = {}) {
     try {
       const url = typeof input === 'string' ? input : (input && input.url) || '';
       if (url.startsWith('/api/') || url === '/api') {
-        const token = localStorage.getItem('royal_erp_token');
-        const headers = new Headers(init.headers || {});
-        if (token && !headers.has('Authorization')) {
-          headers.set('Authorization', 'Bearer ' + token);
-        }
-        return _origFetch(input, { ...init, credentials: 'same-origin', headers });
+        return _origFetch(input, { ...init, credentials: 'same-origin' });
       }
     } catch (e) {}
     return _origFetch(input, init);
@@ -2669,8 +2664,13 @@ button, input, select { font: inherit; }
 
       currentUser = res.user;
       try {
-        if (res.token) localStorage.setItem('royal_erp_token', res.token);
-        localStorage.setItem('royal_erp_session', JSON.stringify({ ...res.user, token: res.token || null }));
+        localStorage.removeItem('royal_erp_token');
+        localStorage.setItem('royal_erp_session', JSON.stringify({
+          name: res.user?.name,
+          role: res.user?.role,
+          companyId: res.user?.companyId,
+          companyName: res.user?.companyName
+        }));
       } catch (err) {}
 
       // Play welcome animation
@@ -2735,8 +2735,13 @@ button, input, select { font: inherit; }
 
       currentUser = res.user;
       try {
-        if (res.token) localStorage.setItem('royal_erp_token', res.token);
-        localStorage.setItem('royal_erp_session', JSON.stringify({ ...res.user, token: res.token || null }));
+        localStorage.removeItem('royal_erp_token');
+        localStorage.setItem('royal_erp_session', JSON.stringify({
+          name: res.user?.name,
+          role: res.user?.role,
+          companyId: res.user?.companyId,
+          companyName: res.user?.companyName
+        }));
       } catch (err) {}
 
       // Trigger Welcome Animation before opening workspace
@@ -3122,8 +3127,13 @@ button, input, select { font: inherit; }
     if (res.ok) {
       currentUser = res.user;
       try {
-        if (res.token) localStorage.setItem('royal_erp_token', res.token);
-        localStorage.setItem('royal_erp_session', JSON.stringify({ ...res.user, token: res.token || null }));
+        localStorage.removeItem('royal_erp_token');
+        localStorage.setItem('royal_erp_session', JSON.stringify({
+          name: res.user?.name,
+          role: res.user?.role,
+          companyId: res.user?.companyId,
+          companyName: res.user?.companyName
+        }));
       } catch (err) {}
       showWelcomeSplash(currentUser, () => {
         openAppShell();

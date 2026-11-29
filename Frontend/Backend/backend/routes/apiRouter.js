@@ -64,6 +64,7 @@ function isPublicEndpoint(pathname, method) {
     pathname.startsWith('/api/checkout/') ||
     pathname === '/api/demo-accounts' ||
     pathname === '/api/bookings/confirm' ||
+    pathname === '/api/bookings/release' ||
     pathname === '/api/food-orders' ||
     pathname === '/api/food-orders/complete' ||
     pathname.startsWith('/api/workflows/razorpay/')
@@ -521,10 +522,18 @@ async function handleApiRequest(req, res) {
     return true;
   }
 
-  // 12. Booking Confirmation
+  // 12. Booking Confirmation (with atomic double-booking protection)
   if (pathname === '/api/bookings/confirm' && method === 'POST') {
     const body = await readBody(req);
     const result = await bookingService.confirmBooking(body);
+    sendJson(res, result.statusCode || (result.ok ? 200 : 409), result);
+    return true;
+  }
+
+  // 12B. Release Temporary / Failed Booking Reservation
+  if (pathname === '/api/bookings/release' && method === 'POST') {
+    const body = await readBody(req);
+    const result = await bookingService.releaseBooking(body);
     sendJson(res, 200, result);
     return true;
   }

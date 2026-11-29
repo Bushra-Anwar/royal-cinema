@@ -993,31 +993,39 @@ body {
 
   <!-- JAVASCRIPT LOGIC -->
   <script>
+    // Ensure HttpOnly rc_session cookie is included on all same-origin /api/ requests
+    const _origPortalFetch = window.fetch.bind(window);
+    window.fetch = function(input, init = {}) {
+      try {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        if (url.startsWith('/api/') || url === '/api') {
+          return _origPortalFetch(input, { ...init, credentials: 'same-origin' });
+        }
+      } catch (e) {}
+      return _origPortalFetch(input, init);
+    };
+
     let globalBranches = [];
     let currentCompanyId = null;
     let currentUserRole = null;
-    let currentAuthToken = null;
 
     function resolvePortalContext() {
       try {
         const params = new URLSearchParams(window.location.search);
         const qCid = params.get('companyId');
         if (qCid) currentCompanyId = qCid.trim();
-        currentAuthToken = localStorage.getItem('royal_erp_token') || null;
+        localStorage.removeItem('royal_erp_token');
         const raw = localStorage.getItem('royal_erp_session');
         if (raw) {
           const sess = JSON.parse(raw);
           if (!currentCompanyId && sess && sess.companyId) currentCompanyId = String(sess.companyId).trim();
           if (sess && sess.role) currentUserRole = String(sess.role).trim();
-          if (!currentAuthToken && sess && sess.token) currentAuthToken = String(sess.token).trim();
         }
       } catch (e) {}
     }
 
     function getPortalHeaders(extra = {}) {
-      const h = { ...extra };
-      if (currentAuthToken) h['Authorization'] = 'Bearer ' + currentAuthToken;
-      return h;
+      return { ...extra };
     }
 
     function switchPortalTab(tabKey, navEl) {
