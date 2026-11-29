@@ -2372,7 +2372,6 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
 </head>
 <body onload="setTimeout(function(){ window.print(); }, 200);">
   ${printContent}
-  <script src="/assets/js/royal-responsive.js" defer></script>
 </body>
 </html>`);
           printWin.document.close();
@@ -3447,7 +3446,8 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
   setTimeout(pollLiveQrOrders, 1200);
   setInterval(pollLiveQrOrders, 4000);
 })();
-</script></body>
+</script>  <script src="/assets/js/royal-responsive.js" defer></script>
+</body>
 </html>
 
 

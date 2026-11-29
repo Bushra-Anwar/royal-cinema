@@ -4806,7 +4806,6 @@
   </div>
 </div>
 
-  <script src="/assets/js/royal-responsive.js" defer></script>
 </body></html>`;
     }
 
@@ -5065,8 +5064,9 @@
         if (discRow) discRow.style.display = 'none';
       }
 
-      document.getElementById('paySeatCount').textContent = selectedSeats.length;
-      document.getElementById('paySeatsStr').textContent = selectedSeats.join(', ') || '—';
+      const seatsArr = Array.isArray(selectedSeats) ? selectedSeats : Array.from(selectedSeats || []);
+      document.getElementById('paySeatCount').textContent = seatsArr.length;
+      document.getElementById('paySeatsStr').textContent = seatsArr.join(', ') || '—';
       document.getElementById('payBaseSubtotal').textContent = '₹' + subtotal.toFixed(2);
       document.getElementById('payConvenience').textContent = '₹' + conv.toFixed(2);
       document.getElementById('payCgst').textContent = '₹' + cgst.toFixed(2);
@@ -5269,6 +5269,7 @@
   setTimeout(initCustomerLucide, 100);
   setTimeout(initCustomerLucide, 500);
 </script>
+  <script src="/assets/js/royal-responsive.js" defer></script>
 </body>
 
 </html>
