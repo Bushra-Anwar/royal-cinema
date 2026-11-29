@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Royal Cinema — Digital Thermal E-Invoice</title>
+  <title>Royal Cinema — Verified Digital Thermal E-Invoice</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="alternate icon" href="/favicon.ico">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -24,31 +25,44 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
       margin-bottom: 14px;
       font-family: system-ui, -apple-system, sans-serif;
     }
     .brand-pill {
       font-size: 11px;
       font-weight: 800;
-      color: #ea580c;
-      background: #fff7ed;
-      border: 1px solid #fed7aa;
+      color: #047857;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
       padding: 5px 10px;
       border-radius: 999px;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.3px;
     }
-    .btn-print {
+    .action-btns { display: flex; gap: 6px; }
+    .btn-pdf {
       background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
       color: #fff;
       border: none;
       border-radius: 10px;
-      padding: 8px 14px;
+      padding: 8px 12px;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
       box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);
     }
+    .btn-print {
+      background: #fff;
+      color: #111827;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-pdf:disabled, .btn-print:disabled { opacity: 0.45; cursor: not-allowed; }
     .receipt-sheet {
       width: 100%;
       max-width: 380px;
@@ -85,16 +99,16 @@
       font-weight: 900;
       padding-top: 4px;
     }
-    .paid-badge {
+    .status-badge {
       display: inline-block;
       margin-top: 4px;
       padding: 2px 8px;
       border-radius: 4px;
-      background: #ecfdf5;
-      color: #047857;
       font-weight: 800;
       font-size: 11px;
     }
+    .status-paid { background: #ecfdf5; color: #047857; }
+    .status-unpaid { background: #fef2f2; color: #b91c1c; }
     @media print {
       body { background: #fff; padding: 0; }
       .topbar-actions { display: none !important; }
@@ -104,91 +118,187 @@
 </head>
 <body>
   <div class="topbar-actions">
-    <span class="brand-pill">DIGITAL E-INVOICE</span>
-    <button type="button" class="btn-print" onclick="window.print()">Download PDF / Print</button>
+    <span class="brand-pill" id="verifyBadge">VERIFYING...</span>
+    <div class="action-btns">
+      <button type="button" class="btn-pdf" id="btnDownloadPdf" onclick="downloadThermalPdf()" disabled>Download PDF</button>
+      <button type="button" class="btn-print" id="btnPrintBill" onclick="window.print()" disabled>Print</button>
+    </div>
   </div>
 
   <main class="receipt-sheet" id="receiptContainer">
-    <div class="center" style="padding:24px 0;font-size:13px;color:#6b7280;">Loading your bill...</div>
+    <div class="center" style="padding:24px 0;font-size:13px;color:#6b7280;">Verifying cryptographic invoice signature...</div>
   </main>
 
   <script>
+    let verifiedReceipt = null;
+
     function esc(v) {
       return String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
 
-    function decodePayload(b64u) {
-      const pad = b64u.length % 4 === 0 ? '' : '='.repeat(4 - (b64u.length % 4));
-      const b64 = b64u.replace(/-/g, '+').replace(/_/g, '/') + pad;
-      const bin = atob(b64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const jsonStr = new TextDecoder().decode(bytes);
-      return JSON.parse(jsonStr);
+    function showErrorState(title, detail) {
+      const badge = document.getElementById('verifyBadge');
+      badge.textContent = 'UNVERIFIED';
+      badge.style.background = '#fef2f2';
+      badge.style.color = '#b91c1c';
+      badge.style.borderColor = '#fecaca';
+      document.getElementById('receiptContainer').innerHTML = `
+        <div class="center" style="padding:20px 6px;">
+          <strong style="color:#b91c1c;font-size:14px;">${esc(title)}</strong>
+          <p style="margin-top:8px;font-size:12px;color:#4b5563;">${esc(detail)}</p>
+        </div>
+      `;
     }
 
-    (function renderDigitalReceipt() {
-      const container = document.getElementById('receiptContainer');
-      const params = new URLSearchParams(window.location.search);
-      const d = params.get('d');
-      if (!d) {
-        container.innerHTML = '<div class="center" style="padding:20px 0;"><strong>No invoice payload found.</strong><p style="margin-top:6px;font-size:12px;color:#6b7280;">Please scan a valid Royal Cinema thermal receipt QR code.</p></div>';
+    function renderVerifiedReceipt(o) {
+      verifiedReceipt = o;
+      const badge = document.getElementById('verifyBadge');
+      badge.textContent = 'VERIFIED E-INVOICE';
+      document.getElementById('btnDownloadPdf').disabled = false;
+      document.getElementById('btnPrintBill').disabled = false;
+
+      const items = Array.isArray(o.items) ? o.items : [];
+      const subtotal = Number(o.sub ?? 0);
+      const cgst = Number(o.cgst ?? 0);
+      const sgst = Number(o.sgst ?? 0);
+      const total = Number(o.tot ?? (subtotal + cgst + sgst));
+      const status = String(o.status || 'PAID').toUpperCase();
+      const statusCls = status === 'PAID' ? 'status-paid' : 'status-unpaid';
+
+      document.getElementById('receiptContainer').innerHTML = `
+        <div class="center">
+          <div style="font-size:15px;font-weight:900;letter-spacing:-0.3px;">CITY LITE CINEMA &amp; F&amp;B</div>
+          <div style="font-size:11.5px;margin-top:2px;">Concessions Foyer · Station #02</div>
+          <div style="font-size:11px;color:#4b5563;">Highway Crossroad, Palanpur, GJ 385001</div>
+          <div style="font-size:11px;font-weight:800;margin-top:4px;">GSTIN: 24AAAPC1234H1ZV</div>
+          <div style="font-size:10.5px;color:#4b5563;">FSSAI Lic: 10724000012345 · SAC: 996331</div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="row"><span class="label">TAX INVOICE:</span><span class="val">#${esc(o.id || 'CLP-0000')}</span></div>
+        <div class="row"><span class="label">KOT TOKEN:</span><span class="val">${esc(o.kot || 'KOT #1051')}</span></div>
+        <div class="row"><span class="label">DATE/TIME:</span><span class="val" style="font-weight:400;">${esc((o.dt || '') + (o.tm ? ' ' + o.tm : ''))}</span></div>
+        <div class="row"><span class="label">CUSTOMER:</span><span class="val" style="font-weight:400;">${esc(o.cust || 'Walk-in Guest')}</span></div>
+        <div class="row"><span class="label">DELIVERY:</span><span class="val" style="font-weight:400;">${esc(o.loc || 'Counter Pickup')}</span></div>
+        <div class="row"><span class="label">ORDER SOURCE:</span><span class="val">${esc(o.src || 'Counter POS')}</span></div>
+        <div class="row"><span class="label">CASHIER:</span><span class="val" style="font-weight:400;">${esc(o.cashier || 'Sunita Mehta (Op #02)')}</span></div>
+
+        <div class="divider"></div>
+
+        <div class="items-head"><span>ITEM</span><span>QTY x RATE = AMT</span></div>
+        ${items.map(it => {
+          const name = it.n ?? 'Item';
+          const qty = Number(it.q ?? 1);
+          const price = Number(it.p ?? 0);
+          return `<div class="row"><span>${esc(name)}</span><span class="val" style="font-weight:400;">${qty} x ${price} = ₹${(qty * price).toFixed(2)}</span></div>`;
+        }).join('')}
+
+        <div class="divider"></div>
+
+        <div class="row"><span class="label">Items Taxable Subtotal:</span><span>₹${subtotal.toFixed(2)}</span></div>
+        <div class="row"><span class="label">CGST @ 2.5% (F&amp;B):</span><span>₹${cgst.toFixed(2)}</span></div>
+        <div class="row"><span class="label">SGST @ 2.5% (F&amp;B):</span><span>₹${sgst.toFixed(2)}</span></div>
+        <div class="divider-dot"></div>
+        <div class="grand-row"><span>GRAND TOTAL (Incl. GST):</span><span>₹${total.toFixed(2)}</span></div>
+        <div class="row" style="margin-top:4px;"><span class="label">PAYMENT (${esc(o.mode || 'Cash')}):</span><span class="status-badge ${statusCls}">${esc(status)}</span></div>
+
+        <div class="divider"></div>
+        <div class="center" style="font-size:11px;color:#4b5563;padding-top:4px;">
+          Thank You for Visiting City Lite Cinema!
+        </div>
+      `;
+    }
+
+    function downloadThermalPdf() {
+      const o = verifiedReceipt;
+      if (!o) return;
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        window.print();
         return;
       }
+      const { jsPDF } = window.jspdf;
+      const items = Array.isArray(o.items) ? o.items : [];
+      const pageH = Math.max(360, 260 + items.length * 16);
+      const doc = new jsPDF({ unit: 'pt', format: [226.77, pageH] });
+      let y = 22;
 
+      doc.setFont('courier', 'bold');
+      doc.setFontSize(10);
+      doc.text('CITY LITE CINEMA & F&B', 113, y, { align: 'center' }); y += 12;
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(7.5);
+      doc.text('Concessions Foyer - Station #02', 113, y, { align: 'center' }); y += 10;
+      doc.text('GSTIN: 24AAAPC1234H1ZV | SAC: 996331', 113, y, { align: 'center' }); y += 12;
+      doc.line(10, y, 216, y); y += 12;
+
+      const meta = [
+        ['TAX INVOICE:', '#' + (o.id || 'CLP-0000')],
+        ['KOT TOKEN:', o.kot || 'KOT #1051'],
+        ['DATE/TIME:', (o.dt || '') + (o.tm ? ' ' + o.tm : '')],
+        ['CUSTOMER:', o.cust || 'Walk-in Guest'],
+        ['DELIVERY:', o.loc || 'Counter Pickup'],
+        ['CASHIER:', o.cashier || 'Sunita Mehta']
+      ];
+      meta.forEach(([k, v]) => {
+        doc.text(k, 10, y);
+        doc.text(String(v).slice(0, 26), 216, y, { align: 'right' });
+        y += 11;
+      });
+      y += 2;
+      doc.line(10, y, 216, y); y += 11;
+
+      doc.setFont('courier', 'bold');
+      doc.text('ITEM', 10, y);
+      doc.text('QTY x RATE = AMT', 216, y, { align: 'right' }); y += 11;
+      doc.setFont('courier', 'normal');
+
+      items.forEach(it => {
+        const name = String(it.n ?? 'Item').slice(0, 22);
+        const qty = Number(it.q ?? 1);
+        const price = Number(it.p ?? 0);
+        doc.text(name, 10, y);
+        doc.text(`${qty}x${price}=INR ${(qty * price).toFixed(2)}`, 216, y, { align: 'right' });
+        y += 11;
+      });
+
+      y += 2;
+      doc.line(10, y, 216, y); y += 11;
+      doc.text('Subtotal:', 10, y); doc.text(`INR ${Number(o.sub || 0).toFixed(2)}`, 216, y, { align: 'right' }); y += 11;
+      doc.text('CGST @ 2.5%:', 10, y); doc.text(`INR ${Number(o.cgst || 0).toFixed(2)}`, 216, y, { align: 'right' }); y += 11;
+      doc.text('SGST @ 2.5%:', 10, y); doc.text(`INR ${Number(o.sgst || 0).toFixed(2)}`, 216, y, { align: 'right' }); y += 12;
+
+      doc.setFont('courier', 'bold');
+      doc.setFontSize(9.5);
+      doc.text('GRAND TOTAL:', 10, y);
+      doc.text(`INR ${Number(o.tot || 0).toFixed(2)}`, 216, y, { align: 'right' }); y += 13;
+      doc.setFontSize(8);
+      doc.text(`PAYMENT (${o.mode || 'Cash'}):`, 10, y);
+      doc.text(String(o.status || 'PAID').toUpperCase(), 216, y, { align: 'right' }); y += 16;
+
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(7.5);
+      doc.text('Thank You for Visiting City Lite Cinema!', 113, y, { align: 'center' });
+      doc.save(`${String(o.id || 'invoice').replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`);
+    }
+
+    (async function initInvoiceVerification() {
+      const params = new URLSearchParams(window.location.search);
+      const t = params.get('t');
+      if (!t) {
+        showErrorState('Missing Signed Invoice Token', 'Unsigned or edited invoice payloads are rejected for security. Please scan a valid receipt QR code.');
+        return;
+      }
       try {
-        const o = decodePayload(d);
-        const items = Array.isArray(o.items) ? o.items : [];
-        const subtotal = Number(o.sub ?? o.subtotal ?? 0);
-        const cgst = Number(o.cgst ?? 0);
-        const sgst = Number(o.sgst ?? 0);
-        const total = Number(o.tot ?? o.totalWithGst ?? (subtotal + cgst + sgst));
-
-        container.innerHTML = `
-          <div class="center">
-            <div style="font-size:15px;font-weight:900;letter-spacing:-0.3px;">${esc(o.merchant || 'CITY LITE CINEMA & F&B')}</div>
-            <div style="font-size:11.5px;margin-top:2px;">${esc(o.station || 'Concessions Foyer · Station #02')}</div>
-            <div style="font-size:11px;color:#4b5563;">${esc(o.address || 'Highway Crossroad, Palanpur, GJ 385001')}</div>
-            <div style="font-size:11px;font-weight:800;margin-top:4px;">GSTIN: ${esc(o.gstin || '24AAAPC1234H1ZV')}</div>
-            <div style="font-size:10.5px;color:#4b5563;">FSSAI Lic: ${esc(o.fssai || '10724000012345')} · SAC: 996331</div>
-          </div>
-
-          <div class="divider"></div>
-
-          <div class="row"><span class="label">TAX INVOICE:</span><span class="val">#${esc(o.id || o.orderId || 'CLP-0000')}</span></div>
-          <div class="row"><span class="label">KOT TOKEN:</span><span class="val">${esc(o.kot || o.kotId || 'KOT #1051')}</span></div>
-          <div class="row"><span class="label">DATE/TIME:</span><span class="val" style="font-weight:400;">${esc((o.dt || '') + (o.tm ? ' ' + o.tm : ''))}</span></div>
-          <div class="row"><span class="label">CUSTOMER:</span><span class="val" style="font-weight:400;">${esc(o.cust || o.customerName || 'Walk-in Guest')}</span></div>
-          <div class="row"><span class="label">DELIVERY:</span><span class="val" style="font-weight:400;">${esc(o.loc || o.seatOrLocation || 'Counter Pickup')}</span></div>
-          <div class="row"><span class="label">ORDER SOURCE:</span><span class="val">${esc(o.src || o.source || 'Counter POS')}</span></div>
-          <div class="row"><span class="label">CASHIER:</span><span class="val" style="font-weight:400;">${esc(o.cashier || 'Sunita Mehta (Op #02)')}</span></div>
-
-          <div class="divider"></div>
-
-          <div class="items-head"><span>ITEM</span><span>QTY x RATE = AMT</span></div>
-          ${items.map(it => {
-            const name = it.n ?? it.name ?? 'Item';
-            const qty = Number(it.q ?? it.qty ?? 1);
-            const price = Number(it.p ?? it.price ?? 0);
-            return `<div class="row"><span>${esc(name)}</span><span class="val" style="font-weight:400;">${qty} x ${price} = ₹${(qty * price).toFixed(2)}</span></div>`;
-          }).join('')}
-
-          <div class="divider"></div>
-
-          <div class="row"><span class="label">Items Taxable Subtotal:</span><span>₹${subtotal.toFixed(2)}</span></div>
-          <div class="row"><span class="label">CGST @ 2.5% (F&amp;B):</span><span>₹${cgst.toFixed(2)}</span></div>
-          <div class="row"><span class="label">SGST @ 2.5% (F&amp;B):</span><span>₹${sgst.toFixed(2)}</span></div>
-          <div class="divider-dot"></div>
-          <div class="grand-row"><span>GRAND TOTAL (Incl. GST):</span><span>₹${total.toFixed(2)}</span></div>
-          <div class="row" style="margin-top:4px;"><span class="label">PAYMENT RECEIVED (${esc(o.mode || o.paymentMode || 'Cash')}):</span><span class="paid-badge">PAID</span></div>
-
-          <div class="divider"></div>
-          <div class="center" style="font-size:11px;color:#4b5563;padding-top:4px;">
-            Thank You for Visiting City Lite Cinema!
-          </div>
-        `;
+        const res = await fetch('/api/pos/receipt-verify?t=' + encodeURIComponent(t));
+        const data = await res.json();
+        if (!res.ok || !data || !data.ok || !data.receipt) {
+          showErrorState('Invalid or Tampered Invoice', (data && data.error) || 'Cryptographic signature verification failed.');
+          return;
+        }
+        renderVerifiedReceipt(data.receipt);
       } catch (err) {
-        container.innerHTML = '<div class="center" style="padding:20px 0;color:#b91c1c;"><strong>Invalid or corrupted E-Invoice QR data.</strong></div>';
+        showErrorState('Verification Unavailable', 'Could not verify invoice signature with server.');
       }
     })();
   </script>

@@ -81,9 +81,67 @@ function extractToken(req) {
   return null;
 }
 
+function signReceiptToken(orderData = {}) {
+  const items = Array.isArray(orderData.items) ? orderData.items.map(i => ({
+    n: String(i.n ?? i.name ?? 'Item').slice(0, 80),
+    q: Math.max(1, Number(i.q ?? i.qty ?? 1)),
+    p: Math.max(0, Number(i.p ?? i.price ?? 0))
+  })) : [];
+  const computedSub = Number(items.reduce((s, it) => s + (it.q * it.p), 0).toFixed(2));
+  const sub = items.length > 0 ? computedSub : Number(Number(orderData.sub ?? orderData.subtotal ?? 0).toFixed(2));
+  const cgst = Number(Number(orderData.cgst ?? (sub * 0.025)).toFixed(2));
+  const sgst = Number(Number(orderData.sgst ?? (sub * 0.025)).toFixed(2));
+  const tot = Number((sub + cgst + sgst).toFixed(2));
+  const rawStatus = String(orderData.status ?? orderData.paymentStatus ?? 'PAID').trim().toUpperCase();
+  const status = ['PAID', 'UNPAID', 'PARTIALLY PAID'].includes(rawStatus) ? rawStatus : 'PAID';
+
+  const payload = {
+    v: 1,
+    id: String(orderData.id || orderData.orderId || 'CLP-0000').slice(0, 40),
+    kot: String(orderData.kot || orderData.kotId || 'KOT #1051').slice(0, 30),
+    dt: String(orderData.dt || orderData.date || '').slice(0, 20),
+    tm: String(orderData.tm || orderData.time || '').slice(0, 20),
+    cust: String(orderData.cust || orderData.customerName || 'Walk-in Guest').slice(0, 60),
+    loc: String(orderData.loc || orderData.seatOrLocation || 'Counter Pickup').slice(0, 60),
+    src: String(orderData.src || orderData.source || 'Counter POS').slice(0, 30),
+    cashier: String(orderData.cashier || 'Sunita Mehta (Op #02)').slice(0, 50),
+    mode: String(orderData.mode || orderData.paymentMode || 'Cash').slice(0, 30),
+    status,
+    sub,
+    cgst,
+    sgst,
+    tot,
+    items,
+    iat: Math.floor(Date.now() / 1000)
+  };
+  const payloadB64 = base64UrlEncode(JSON.stringify(payload));
+  const sig = base64UrlEncode(crypto.createHmac('sha256', getSigningSecret()).update('rcpt:' + payloadB64).digest());
+  return `${payloadB64}.${sig}`;
+}
+
+function verifyReceiptToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payloadB64, sigB64] = parts;
+  const expectedSig = base64UrlEncode(crypto.createHmac('sha256', getSigningSecret()).update('rcpt:' + payloadB64).digest());
+  const sigBuf = Buffer.from(sigB64, 'utf8');
+  const expBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    return JSON.parse(base64UrlDecode(payloadB64));
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
   signSessionToken,
   verifySessionToken,
   revokeSessionToken,
-  extractToken
+  extractToken,
+  signReceiptToken,
+  verifyReceiptToken
 };

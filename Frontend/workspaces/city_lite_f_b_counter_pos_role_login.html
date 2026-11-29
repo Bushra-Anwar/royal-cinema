@@ -2232,7 +2232,8 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
       document.getElementById('receiptModalTitle').textContent = `80mm Thermal Receipt & QR • #${order.orderId}`;
       document.getElementById('receiptRightTimestamp').textContent = `${order.date} · ${order.time}`;
 
-      // Build scannable web URL so scanning the QR opens the exact digital thermal bill on the customer phone
+      // Request cryptographically signed receipt token from backend (zero secrets in frontend)
+      const origin = (window.location.protocol.startsWith("http") && !/localhost|127\.0\.0\.1/i.test(window.location.hostname)) ? window.location.origin : "https://royalcinema.in";
       const compactOrder = {
         id: order.orderId,
         kot: order.kotId,
@@ -2242,19 +2243,28 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
         loc: order.seatOrLocation,
         src: order.source,
         mode: order.paymentMode,
+        status: order.paymentStatus || "PAID",
         sub: Number(order.subtotal.toFixed(2)),
         cgst: Number(order.cgst.toFixed(2)),
         sgst: Number(order.sgst.toFixed(2)),
         tot: Number(order.totalWithGst.toFixed(2)),
         items: (order.items || []).map(i => ({ n: i.name, q: i.qty, p: i.price }))
       };
-      const utf8Bytes = new TextEncoder().encode(JSON.stringify(compactOrder));
-      let binStr = "";
-      utf8Bytes.forEach(b => { binStr += String.fromCharCode(b); });
-      const b64u = btoa(binStr).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-      const origin = (window.location.protocol.startsWith("http") && !/localhost|127\.0\.0\.1/i.test(window.location.hostname)) ? window.location.origin : "https://royalcinema.in";
-      const invoiceMobileUrl = `${origin}/e-invoice.html?d=${encodeURIComponent(b64u)}`;
-      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(invoiceMobileUrl)}`;
+      let invoiceMobileUrl = `${origin}/e-invoice.html`;
+      let qrUrl = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+      fetch("/api/pos/receipt-token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(compactOrder)
+      }).then(r => r.json()).then(res => {
+        if (res && res.ok && res.token) {
+          const signedUrl = `${origin}/e-invoice.html?t=${encodeURIComponent(res.token)}`;
+          const qrImg = document.getElementById("thermalQrImg");
+          const qrLink = document.getElementById("mobileInvoicePreviewLink");
+          if (qrImg) qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(signedUrl)}`;
+          if (qrLink) qrLink.href = signedUrl;
+        }
+      }).catch(() => {});
 
       // Populate 80mm Thermal Print Slip
       document.getElementById('thermalPrintArea').innerHTML = `
@@ -2304,7 +2314,7 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
 
         <div class="pt-3 text-center space-y-1.5">
           <div class="text-[9.5px] font-bold uppercase">SCAN QR TO VIEW &amp; DOWNLOAD E-INVOICE</div>
-          <img src="${qrUrl}" alt="Invoice QR Code" class="w-28 h-28 mx-auto border border-black p-1 rounded" />
+          <img id="thermalQrImg" src="${qrUrl}" alt="Invoice QR Code" class="w-28 h-28 mx-auto border border-black p-1 rounded" />
           <div class="text-[8.5px]">Thank You for Visiting City Lite Cinema!</div>
         </div>
       `;
@@ -2321,7 +2331,7 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
             <span>Verified Paid (${order.paymentMode}):</span>
             <span>₹${order.totalWithGst.toFixed(2)}</span>
           </div>
-          <div class="pt-2"><a href="${invoiceMobileUrl}" target="_blank" class="inline-flex items-center gap-1.5 text-[11px] font-sans font-bold text-[#ea580c] underline">Open Customer Mobile E-Invoice &rarr;</a></div>
+          <div class="pt-2"><a id="mobileInvoicePreviewLink" href="${invoiceMobileUrl}" target="_blank" class="inline-flex items-center gap-1.5 text-[11px] font-sans font-bold text-[#ea580c] underline">Open Customer Mobile E-Invoice &rarr;</a></div>
         </div>
       `;
 

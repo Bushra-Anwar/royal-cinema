@@ -67,6 +67,8 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/bookings/release' ||
     pathname === '/api/food-orders' ||
     pathname === '/api/food-orders/complete' ||
+    pathname === '/api/pos/receipt-token' ||
+    pathname === '/api/pos/receipt-verify' ||
     pathname.startsWith('/api/workflows/razorpay/')
   ) {
     return true;
@@ -1249,6 +1251,26 @@ async function handleApiRequest(req, res) {
       }
     } catch {}
     sendJson(res, 200, { ok: true });
+    return true;
+  }
+
+  // Signed 80mm Thermal Receipt Token Generation & Verification
+  if (pathname === '/api/pos/receipt-token' && method === 'POST') {
+    const body = await readBody(req);
+    const token = tokenService.signReceiptToken(body);
+    const receipt = tokenService.verifyReceiptToken(token);
+    sendJson(res, 200, { ok: true, token, receipt });
+    return true;
+  }
+
+  if (pathname === '/api/pos/receipt-verify' && method === 'GET') {
+    const t = String(parsedUrl.query.t || '').trim();
+    const receipt = tokenService.verifyReceiptToken(t);
+    if (!receipt) {
+      sendJson(res, 403, { ok: false, error: 'Invalid or tampered E-Invoice signature.' });
+      return true;
+    }
+    sendJson(res, 200, { ok: true, receipt });
     return true;
   }
 
