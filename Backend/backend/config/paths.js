@@ -36,6 +36,7 @@ module.exports = {
   getCallRequestsFile: () => path.join(getDataDir(), 'call_requests.json'),
   getChatMessagesFile: () => path.join(getDataDir(), 'chat_messages.json'),
   getInvoicesFile: () => path.join(getDataDir(), 'invoices.json'),
+  getEBillsFile: () => path.join(getDataDir(), 'ebills.json'),
   getDevicesFile: () => path.join(getDataDir(), 'devices.json'),
   getReleasesFile: () => path.join(getDataDir(), 'releases.json')
 };

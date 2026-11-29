@@ -9,6 +9,7 @@ const {
   getCallRequestsFile,
   getChatMessagesFile,
   getInvoicesFile,
+  getEBillsFile,
   getDevicesFile,
   getReleasesFile
 } = require('../config/paths');
@@ -314,6 +315,73 @@ function saveInvoices(invoices) {
   return writeJson(getInvoicesFile(), invoices);
 }
 
+function getEBills() {
+  let list = readJson(getEBillsFile());
+  if (!list || !list.length) {
+    list = [
+      {
+        id: 'eb-1001',
+        billNumber: 'EB-20261129-001',
+        invoiceNumber: 'RC-INV-2026-1001',
+        customerName: 'Aarav Patel',
+        mobileNumber: '9876543210',
+        billingDate: '2026-11-29',
+        items: [
+          { name: 'VIP Auditorium Private Screening (Audi 1)', qty: 1, price: 12000 },
+          { name: 'Blockbuster Combo Pack (20 Pax)', qty: 2, price: 3800 }
+        ],
+        gstRate: 18,
+        discountType: 'flat',
+        discountValue: 600,
+        discountAmount: 600,
+        subtotal: 19600,
+        taxableAmount: 19000,
+        cgst: 1710,
+        sgst: 1710,
+        totalTax: 3420,
+        grandTotal: 22420,
+        paymentStatus: 'Paid',
+        paidAmount: 22420,
+        balanceDue: 0,
+        notes: 'Corporate Diwali Screening & F&B Package',
+        createdAt: '2026-11-29T10:15:00.000Z'
+      },
+      {
+        id: 'eb-1002',
+        billNumber: 'EB-20261128-002',
+        invoiceNumber: 'RC-INV-2026-1002',
+        customerName: 'Priya Sharma',
+        mobileNumber: '9825011223',
+        billingDate: '2026-11-28',
+        items: [
+          { name: 'On-Screen Brand Advertisement (30s · 14 Days)', qty: 1, price: 8500 }
+        ],
+        gstRate: 18,
+        discountType: 'percent',
+        discountValue: 10,
+        discountAmount: 850,
+        subtotal: 8500,
+        taxableAmount: 7650,
+        cgst: 688.5,
+        sgst: 688.5,
+        totalTax: 1377,
+        grandTotal: 9027,
+        paymentStatus: 'Partially Paid',
+        paidAmount: 5000,
+        balanceDue: 4027,
+        notes: 'Advance ₹5,000 received via UPI; balance on campaign completion',
+        createdAt: '2026-11-28T15:40:00.000Z'
+      }
+    ];
+    writeJson(getEBillsFile(), list);
+  }
+  return list;
+}
+
+function saveEBills(ebills) {
+  return writeJson(getEBillsFile(), ebills);
+}
+
 function getReleases() {
   let list = readJson(getReleasesFile());
   if (!list || !list.length) {
@@ -364,6 +432,8 @@ module.exports = {
   saveCallRequests,
   getInvoices,
   saveInvoices,
+  getEBills,
+  saveEBills,
   getReleases,
   saveReleases
 };

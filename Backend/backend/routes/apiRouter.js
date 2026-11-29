@@ -469,6 +469,159 @@ async function handleApiRequest(req, res) {
     return true;
   }
 
+  // ═══════════════════════════════════════════════════════════
+  // 22B. E-BILL (ELECTRONIC BILLING) MANAGEMENT APIs
+  // ═══════════════════════════════════════════════════════════
+  if (pathname === '/api/ebills' && method === 'GET') {
+    let list = db.getEBills();
+    const q = (parsedUrl.query.search || '').trim().toLowerCase();
+    const status = (parsedUrl.query.status || '').trim();
+    const dateFrom = (parsedUrl.query.dateFrom || '').trim();
+    const dateTo = (parsedUrl.query.dateTo || '').trim();
+
+    if (q) {
+      list = list.filter(b =>
+        String(b.billNumber || '').toLowerCase().includes(q) ||
+        String(b.invoiceNumber || '').toLowerCase().includes(q) ||
+        String(b.customerName || '').toLowerCase().includes(q) ||
+        String(b.mobileNumber || '').toLowerCase().includes(q)
+      );
+    }
+    if (status && status !== 'All') {
+      list = list.filter(b => String(b.paymentStatus || '') === status);
+    }
+    if (dateFrom) {
+      list = list.filter(b => String(b.billingDate || '') >= dateFrom);
+    }
+    if (dateTo) {
+      list = list.filter(b => String(b.billingDate || '') <= dateTo);
+    }
+    sendJson(res, 200, { ok: true, ebills: list });
+    return true;
+  }
+
+  if (pathname === '/api/ebills' && method === 'POST') {
+    const body = await readBody(req);
+    const customerName = String(body.customerName || '').trim();
+    const mobileNumber = String(body.mobileNumber || '').trim();
+    const billingDate = String(body.billingDate || new Date().toISOString().slice(0, 10)).trim();
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+
+    if (!customerName) {
+      sendJson(res, 400, { ok: false, error: 'Customer name is required.' });
+      return true;
+    }
+    if (!mobileNumber) {
+      sendJson(res, 400, { ok: false, error: 'Mobile number is required.' });
+      return true;
+    }
+    const items = rawItems
+      .map(it => ({
+        name: String(it.name || '').trim(),
+        qty: Math.max(1, Number(it.qty || 1)),
+        price: Math.max(0, Number(it.price || 0))
+      }))
+      .filter(it => it.name && it.price >= 0);
+
+    if (items.length === 0) {
+      sendJson(res, 400, { ok: false, error: 'Please add at least one product or service item.' });
+      return true;
+    }
+
+    const subtotal = Number(items.reduce((s, it) => s + it.qty * it.price, 0).toFixed(2));
+    const discountType = body.discountType === 'percent' ? 'percent' : 'flat';
+    const discountValue = Math.max(0, Number(body.discountValue || 0));
+    let discountAmount = discountType === 'percent'
+      ? (subtotal * Math.min(100, discountValue)) / 100
+      : discountValue;
+    discountAmount = Number(Math.min(subtotal, discountAmount).toFixed(2));
+
+    const taxableAmount = Number(Math.max(0, subtotal - discountAmount).toFixed(2));
+    const gstRate = Math.max(0, Math.min(28, Number(body.gstRate ?? 18)));
+    const totalTax = Number(((taxableAmount * gstRate) / 100).toFixed(2));
+    const cgst = Number((totalTax / 2).toFixed(2));
+    const sgst = Number((totalTax - cgst).toFixed(2));
+    const grandTotal = Number((taxableAmount + totalTax).toFixed(2));
+
+    const allowedStatuses = ['Paid', 'Unpaid', 'Partially Paid'];
+    const paymentStatus = allowedStatuses.includes(body.paymentStatus) ? body.paymentStatus : 'Paid';
+    let paidAmount = grandTotal;
+    if (paymentStatus === 'Unpaid') {
+      paidAmount = 0;
+    } else if (paymentStatus === 'Partially Paid') {
+      paidAmount = Number(Math.max(0, Math.min(grandTotal, Number(body.paidAmount || 0))).toFixed(2));
+    }
+    const balanceDue = Number(Math.max(0, grandTotal - paidAmount).toFixed(2));
+
+    const list = db.getEBills();
+    const dateCompact = billingDate.replaceAll('-', '') || new Date().toISOString().slice(0, 10).replaceAll('-', '');
+    const seq = String(list.length + 1).padStart(3, '0');
+    const randSuffix = String(Date.now()).slice(-4);
+    const billNumber = `EB-${dateCompact}-${seq}`;
+    const invoiceNumber = `RC-INV-${dateCompact.slice(0, 4)}-${1001 + list.length}-${randSuffix.slice(-2)}`;
+
+    const newBill = {
+      id: 'eb-' + Date.now(),
+      billNumber,
+      invoiceNumber,
+      customerName,
+      mobileNumber,
+      billingDate,
+      items,
+      gstRate,
+      discountType,
+      discountValue,
+      discountAmount,
+      subtotal,
+      taxableAmount,
+      cgst,
+      sgst,
+      totalTax,
+      grandTotal,
+      paymentStatus,
+      paidAmount,
+      balanceDue,
+      notes: String(body.notes || '').trim(),
+      createdAt: new Date().toISOString()
+    };
+
+    list.unshift(newBill);
+    db.saveEBills(list);
+    sendJson(res, 200, { ok: true, ebill: newBill });
+    return true;
+  }
+
+  if (pathname === '/api/ebills/status' && method === 'POST') {
+    const body = await readBody(req);
+    const allowedStatuses = ['Paid', 'Unpaid', 'Partially Paid'];
+    const newStatus = allowedStatuses.includes(body.paymentStatus) ? body.paymentStatus : null;
+    if (!body.id || !newStatus) {
+      sendJson(res, 400, { ok: false, error: 'Valid E-Bill id and paymentStatus are required.' });
+      return true;
+    }
+    const list = db.getEBills();
+    const target = list.find(b => b.id === body.id || b.billNumber === body.id);
+    if (!target) {
+      sendJson(res, 404, { ok: false, error: 'E-Bill not found.' });
+      return true;
+    }
+    target.paymentStatus = newStatus;
+    if (newStatus === 'Paid') {
+      target.paidAmount = target.grandTotal;
+      target.balanceDue = 0;
+    } else if (newStatus === 'Unpaid') {
+      target.paidAmount = 0;
+      target.balanceDue = target.grandTotal;
+    } else {
+      const paid = Number(Math.max(0, Math.min(target.grandTotal, Number(body.paidAmount ?? target.paidAmount ?? 0))).toFixed(2));
+      target.paidAmount = paid;
+      target.balanceDue = Number(Math.max(0, target.grandTotal - paid).toFixed(2));
+    }
+    db.saveEBills(list);
+    sendJson(res, 200, { ok: true, ebill: target });
+    return true;
+  }
+
   // 23. Releases List
   if (pathname === '/api/client/releases' && method === 'GET') {
     const list = db.getReleases();

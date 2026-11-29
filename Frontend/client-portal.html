@@ -209,6 +209,7 @@ body {
 }
 </style>
   <script src="lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     .lucide { stroke-width: 1.85px; display: inline-block; vertical-align: middle; }
     .nav-icon { width: 18px; height: 18px; margin-right: 8px; stroke: currentColor; }
@@ -218,6 +219,72 @@ body {
     .pin-icon { width: 13px; height: 13px; margin-right: 3px; stroke: currentColor; display: inline-block; vertical-align: -1px; }
     .badge-icon { width: 13px; height: 13px; margin-right: 3px; stroke: currentColor; display: inline-block; vertical-align: -1px; }
     .warning-icon { width: 18px; height: 18px; margin-right: 6px; stroke: #f59e0b; display: inline-block; vertical-align: -3px; }
+
+    /* E-BILL MANAGEMENT SYSTEM STYLES */
+    .ebill-subtabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+    .ebill-subtab-btn {
+      padding: 9px 18px; border-radius: 10px; border: 1.5px solid var(--border);
+      background: #fff; color: var(--ink-700); font-size: 13px; font-weight: 750;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all 0.15s;
+    }
+    .ebill-subtab-btn.active {
+      background: var(--brand-soft); border-color: var(--brand-orange); color: var(--brand-orange);
+    }
+    .ebill-builder-grid {
+      display: grid; grid-template-columns: 1.55fr 1fr; gap: 20px; align-items: start;
+    }
+    .ebill-field-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 16px;
+    }
+    .ebill-label { display: block; font-size: 11.5px; font-weight: 800; color: var(--ink-700); margin-bottom: 5px; }
+    .ebill-input, .ebill-select {
+      width: 100%; height: 40px; border: 1.5px solid var(--border); border-radius: 9px;
+      padding: 0 12px; font-family: inherit; font-size: 13px; color: var(--ink-900); background: #fff;
+    }
+    .ebill-input:focus, .ebill-select:focus { outline: none; border-color: var(--brand-orange); }
+    .ebill-items-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    .ebill-items-table th {
+      text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px;
+      color: var(--ink-500); padding: 8px; border-bottom: 1.5px solid var(--border);
+    }
+    .ebill-items-table td { padding: 8px 6px; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
+    .ebill-summary-row {
+      display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-700); padding: 6px 0;
+    }
+    .ebill-summary-total {
+      display: flex; justify-content: space-between; font-size: 18px; font-weight: 900;
+      color: var(--ink-900); padding-top: 12px; margin-top: 8px; border-top: 2px dashed var(--border);
+    }
+    .ebill-status-pill {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800;
+      padding: 3px 10px; border-radius: 99px; white-space: nowrap;
+    }
+    .ebill-status-pill.paid { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .ebill-status-pill.unpaid { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+    .ebill-status-pill.partial { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    .ebill-filter-bar {
+      display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 10px; align-items: end; margin-bottom: 18px;
+    }
+    .ebill-sheet {
+      border: 1.5px solid var(--border); border-radius: 14px; padding: 24px; background: #fff;
+    }
+    .table-scroll-wrap { width: 100%; overflow-x: auto; }
+    @media (max-width: 960px) {
+      body { flex-direction: column; height: auto; overflow: auto; }
+      .portal-sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      .sidebar-nav { flex-direction: row; flex-wrap: wrap; padding: 10px; }
+      .ebill-builder-grid { grid-template-columns: 1fr; }
+      .ebill-filter-bar { grid-template-columns: 1fr; }
+    }
+    @media print {
+      body * { visibility: hidden !important; }
+      #ebillPrintArea, #ebillPrintArea * { visibility: visible !important; }
+      #ebillPrintArea {
+        position: fixed !important; left: 0 !important; top: 0 !important; width: 100% !important;
+        padding: 20px !important; background: #fff !important; border: none !important; box-shadow: none !important;
+      }
+      .no-print { display: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -245,6 +312,10 @@ body {
       </a>
       <a class="nav-item" onclick="switchPortalTab('billing', this)">
         <i data-lucide="receipt" class="nav-icon"></i> <span>Billing &amp; Invoices</span>
+      </a>
+      <a class="nav-item" onclick="switchPortalTab('ebill', this)" style="padding-left:28px;">
+        <i data-lucide="file-text" class="nav-icon"></i> <span>E-Bill</span>
+        <span class="nav-badge" style="background:#ecfdf5;color:#047857;">DIGITAL</span>
       </a>
       <a class="nav-item" onclick="switchPortalTab('downloads', this)">
         <i data-lucide="download" class="nav-icon"></i> <span>Downloads</span>
@@ -400,25 +471,245 @@ body {
             <h1 class="view-title">Billing &amp; GST Invoices</h1>
             <p class="view-sub">Tax invoice ledger compliant with SAC 999632. Download official PDF invoices for your chartered accountant.</p>
           </div>
+          <button onclick="switchPortalTab('ebill')" class="btn-sm-primary">
+            <i data-lucide="file-text" class="btn-icon"></i> Open E-Bill Management &rarr;
+          </button>
         </div>
 
         <div class="portal-card" style="padding:0; overflow:hidden">
-          <table class="custom-table">
-            <thead>
-              <tr>
-                <th>Invoice #</th>
-                <th>Branch</th>
-                <th>Date</th>
-                <th>Plan &amp; Cycle</th>
-                <th>Amount (Incl. 18% GST)</th>
-                <th>Status</th>
-                <th>Invoice</th>
-              </tr>
-            </thead>
-            <tbody id="invoicesTableBody">
-              <!-- Dynamically populated -->
-            </tbody>
-          </table>
+          <div class="table-scroll-wrap">
+            <table class="custom-table">
+              <thead>
+                <tr>
+                  <th>Invoice #</th>
+                  <th>Branch</th>
+                  <th>Date</th>
+                  <th>Plan &amp; Cycle</th>
+                  <th>Amount (Incl. 18% GST)</th>
+                  <th>Status</th>
+                  <th>Invoice</th>
+                </tr>
+              </thead>
+              <tbody id="invoicesTableBody">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 4B: E-BILL (ELECTRONIC BILLING) ================= -->
+      <section id="tab-ebill" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">E-Bill Management System</h1>
+            <p class="view-sub">Create digital GST bills &amp; invoices, download PDFs, print receipts, share via WhatsApp, and track payment statuses.</p>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button onclick="setEBillView('create')" class="btn-sm-primary" id="btnEBillQuickCreate">
+              <i data-lucide="plus-circle" class="btn-icon"></i> + New E-Bill
+            </button>
+            <button onclick="setEBillView('history')" class="btn-sm-secondary" id="btnEBillQuickHistory">
+              <i data-lucide="history" class="btn-icon"></i> E-Bill History
+            </button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">Total E-Bills</div>
+            <div class="kpi-value" id="ebKpiCount">0</div>
+            <div class="kpi-sub">Saved in database</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Total Billed</div>
+            <div class="kpi-value" id="ebKpiBilled">₹0</div>
+            <div class="kpi-sub">Incl. GST &amp; discounts</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Collected Amount</div>
+            <div class="kpi-value" style="color:#047857" id="ebKpiCollected">₹0</div>
+            <div class="kpi-sub">Paid &amp; partial receipts</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Pending Balance</div>
+            <div class="kpi-value" style="color:#b91c1c" id="ebKpiDue">₹0</div>
+            <div class="kpi-sub">Unpaid &amp; partial due</div>
+          </div>
+        </div>
+
+        <div class="ebill-subtabs">
+          <button class="ebill-subtab-btn active" id="ebSubtabCreate" onclick="setEBillView('create')">
+            <i data-lucide="file-plus-2" class="btn-icon"></i> Create Digital E-Bill
+          </button>
+          <button class="ebill-subtab-btn" id="ebSubtabHistory" onclick="setEBillView('history')">
+            <i data-lucide="search" class="btn-icon"></i> E-Bill History &amp; Ledger
+          </button>
+        </div>
+
+        <!-- CREATE E-BILL VIEW -->
+        <div id="ebillViewCreate">
+          <div class="ebill-builder-grid">
+            <div class="portal-card" style="margin-bottom:0">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--border-subtle);">
+                <div>
+                  <strong style="font-size:15px;">Customer &amp; Line Items</strong>
+                  <div style="font-size:12px; color:var(--ink-500);">Unique Bill # &amp; Invoice # are generated automatically on save.</div>
+                </div>
+                <span style="font-family:monospace; font-size:11.5px; font-weight:800; background:var(--brand-soft); color:var(--brand-orange); padding:4px 10px; border-radius:8px;" id="ebNextRefPreview">AUTO: EB-2026...</span>
+              </div>
+
+              <div class="ebill-field-grid">
+                <div>
+                  <label class="ebill-label" for="ebCustomerName">Customer Name *</label>
+                  <input type="text" id="ebCustomerName" class="ebill-input" placeholder="e.g. Rajesh Verma" required>
+                </div>
+                <div>
+                  <label class="ebill-label" for="ebMobile">Mobile Number *</label>
+                  <input type="tel" id="ebMobile" class="ebill-input" placeholder="e.g. 9876543210" required>
+                </div>
+                <div>
+                  <label class="ebill-label" for="ebDate">Billing Date *</label>
+                  <input type="date" id="ebDate" class="ebill-input" required>
+                </div>
+              </div>
+
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+                <label class="ebill-label" style="margin:0;">Products / Services *</label>
+                <button type="button" onclick="addEBillItemRow()" class="btn-sm-secondary" style="padding:5px 10px; font-size:11.5px;">+ Add Item</button>
+              </div>
+
+              <div class="table-scroll-wrap">
+                <table class="ebill-items-table">
+                  <thead>
+                    <tr>
+                      <th style="min-width:190px;">Product / Service Details</th>
+                      <th style="width:85px;">Qty</th>
+                      <th style="width:115px;">Price (₹)</th>
+                      <th style="width:105px;">Total</th>
+                      <th style="width:42px;"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="ebItemsTbody"></tbody>
+                </table>
+              </div>
+
+              <div style="margin-top:16px;">
+                <label class="ebill-label" for="ebNotes">Remarks / Notes (Optional)</label>
+                <input type="text" id="ebNotes" class="ebill-input" placeholder="e.g. Private show booking, F&B catering, or payment reference">
+              </div>
+            </div>
+
+            <!-- TAX, DISCOUNT & PAYMENT SUMMARY CARD -->
+            <div class="portal-card" style="margin-bottom:0">
+              <strong style="font-size:15px; display:block; margin-bottom:14px;">Taxes, Discount &amp; Payment</strong>
+
+              <div class="ebill-field-grid" style="grid-template-columns:1fr 1fr; margin-bottom:12px;">
+                <div>
+                  <label class="ebill-label" for="ebGstRate">GST Rate (%)</label>
+                  <select id="ebGstRate" class="ebill-select" onchange="recalcEBillTotals()">
+                    <option value="0">0% (Exempt)</option>
+                    <option value="5">5% GST (F&amp;B)</option>
+                    <option value="12">12% GST</option>
+                    <option value="18" selected>18% GST (Standard)</option>
+                    <option value="28">28% GST (Luxury)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="ebill-label" for="ebDiscountType">Discount Type</label>
+                  <select id="ebDiscountType" class="ebill-select" onchange="recalcEBillTotals()">
+                    <option value="flat">Flat (₹)</option>
+                    <option value="percent">Percent (%)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="ebill-field-grid" style="grid-template-columns:1fr 1fr; margin-bottom:12px;">
+                <div>
+                  <label class="ebill-label" for="ebDiscountValue">Discount Value</label>
+                  <input type="number" id="ebDiscountValue" class="ebill-input" min="0" step="0.01" value="0" oninput="recalcEBillTotals()">
+                </div>
+                <div>
+                  <label class="ebill-label" for="ebPaymentStatus">Payment Status</label>
+                  <select id="ebPaymentStatus" class="ebill-select" onchange="onEBillStatusInputChange()">
+                    <option value="Paid" selected>Paid</option>
+                    <option value="Unpaid">Unpaid</option>
+                    <option value="Partially Paid">Partially Paid</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="ebPartialPaidWrap" style="display:none; margin-bottom:12px;">
+                <label class="ebill-label" for="ebPaidAmount">Paid Amount (₹)</label>
+                <input type="number" id="ebPaidAmount" class="ebill-input" min="0" step="0.01" value="0" oninput="recalcEBillTotals()">
+              </div>
+
+              <div style="background:#faf6f2; border:1px solid var(--border); border-radius:12px; padding:14px; margin-top:8px;">
+                <div class="ebill-summary-row"><span>Subtotal</span><strong id="ebSumSubtotal">₹0.00</strong></div>
+                <div class="ebill-summary-row"><span>Discount</span><strong style="color:#047857" id="ebSumDiscount">-₹0.00</strong></div>
+                <div class="ebill-summary-row"><span>Taxable Value</span><strong id="ebSumTaxable">₹0.00</strong></div>
+                <div class="ebill-summary-row"><span>CGST + SGST (<span id="ebSumGstLabel">18</span>%)</span><strong id="ebSumTax">₹0.00</strong></div>
+                <div class="ebill-summary-total"><span>Grand Total</span><span style="color:var(--brand-orange)" id="ebSumGrand">₹0.00</span></div>
+                <div class="ebill-summary-row" style="margin-top:6px; font-size:12px;"><span>Paid / Balance Due</span><strong id="ebSumPaidDue">₹0.00 / ₹0.00</strong></div>
+              </div>
+
+              <div style="display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;">
+                <button type="button" onclick="saveNewEBill()" id="btnSaveEBill" class="btn-sm-primary" style="flex:1; justify-content:center; padding:11px 16px;">
+                  <i data-lucide="check-circle" class="btn-icon"></i> Save &amp; Generate E-Bill
+                </button>
+                <button type="button" onclick="resetEBillForm()" class="btn-sm-secondary" style="padding:11px 14px;">Reset</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- E-BILL HISTORY VIEW -->
+        <div id="ebillViewHistory" style="display:none">
+          <div class="portal-card">
+            <div class="ebill-filter-bar">
+              <div>
+                <label class="ebill-label" for="ebFilterSearch">Search (Bill #, Invoice #, Customer, Mobile)</label>
+                <input type="text" id="ebFilterSearch" class="ebill-input" placeholder="Search bill number, customer name, mobile..." oninput="renderEBillHistory()">
+              </div>
+              <div>
+                <label class="ebill-label" for="ebFilterDateFrom">From Date</label>
+                <input type="date" id="ebFilterDateFrom" class="ebill-input" onchange="renderEBillHistory()">
+              </div>
+              <div>
+                <label class="ebill-label" for="ebFilterDateTo">To Date</label>
+                <input type="date" id="ebFilterDateTo" class="ebill-input" onchange="renderEBillHistory()">
+              </div>
+              <div>
+                <label class="ebill-label" for="ebFilterStatus">Payment Status</label>
+                <select id="ebFilterStatus" class="ebill-select" onchange="renderEBillHistory()">
+                  <option value="All">All Statuses</option>
+                  <option value="Paid">Paid</option>
+                  <option value="Unpaid">Unpaid</option>
+                  <option value="Partially Paid">Partially Paid</option>
+                </select>
+              </div>
+              <div>
+                <button type="button" onclick="clearEBillFilters()" class="btn-sm-secondary" style="height:40px;">Clear</button>
+              </div>
+            </div>
+
+            <div class="table-scroll-wrap">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>Bill # / Invoice #</th>
+                    <th>Customer &amp; Mobile</th>
+                    <th>Date</th>
+                    <th>Items</th>
+                    <th>Grand Total</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="ebillHistoryTbody"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -647,6 +938,58 @@ body {
     </div>
   </div>
 
+  <!-- MODAL 3: VIEW / PRINT / PDF / WHATSAPP E-BILL -->
+  <div class="modal-overlay" id="modalEBillView">
+    <div class="modal-box" style="max-width:760px;">
+      <button class="modal-close no-print" onclick="closeModals()" aria-label="Close"><i data-lucide="x" class="modal-close-icon"></i></button>
+      <div id="ebillPrintArea" class="ebill-sheet">
+        <!-- Dynamically populated E-Bill digital invoice -->
+      </div>
+      <div class="no-print" style="display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:18px;">
+        <button onclick="openEBillStatusModal(activeViewEBillId)" class="btn-sm-secondary">
+          <i data-lucide="credit-card" class="btn-icon"></i> Update Payment Status
+        </button>
+        <button onclick="shareEBillWhatsApp(activeViewEBillId)" class="btn-sm-secondary" style="border-color:#10b981; color:#047857;">
+          <i data-lucide="message-circle" class="btn-icon"></i> Share on WhatsApp
+        </button>
+        <button onclick="printEBill(activeViewEBillId)" class="btn-sm-secondary">
+          <i data-lucide="printer" class="btn-icon"></i> Print Bill
+        </button>
+        <button onclick="downloadEBillPdf(activeViewEBillId)" class="btn-sm-primary">
+          <i data-lucide="download" class="btn-icon"></i> Download PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: UPDATE E-BILL PAYMENT STATUS -->
+  <div class="modal-overlay" id="modalEBillStatus">
+    <div class="modal-box" style="max-width:440px;">
+      <button class="modal-close" onclick="closeModals()" aria-label="Close"><i data-lucide="x" class="modal-close-icon"></i></button>
+      <h3 style="font-size:19px; font-weight:800; margin-bottom:6px;">Update Payment Status</h3>
+      <p style="font-size:12.5px; color:var(--ink-500); margin-bottom:16px;" id="ebStatusModalMeta">Bill #</p>
+      <input type="hidden" id="ebStatusEditId">
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label class="ebill-label" for="ebStatusEditSelect">Payment Status</label>
+          <select id="ebStatusEditSelect" class="ebill-select" onchange="toggleEditPartialPaid()">
+            <option value="Paid">Paid</option>
+            <option value="Unpaid">Unpaid</option>
+            <option value="Partially Paid">Partially Paid</option>
+          </select>
+        </div>
+        <div id="ebStatusEditPaidWrap" style="display:none;">
+          <label class="ebill-label" for="ebStatusEditPaidAmt">Paid Amount (₹)</label>
+          <input type="number" id="ebStatusEditPaidAmt" class="ebill-input" min="0" step="0.01">
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:8px;">
+          <button onclick="closeModals()" class="btn-sm-secondary">Cancel</button>
+          <button onclick="submitEBillStatusUpdate()" class="btn-sm-primary">Save Status</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- JAVASCRIPT LOGIC -->
   <script>
     let globalBranches = [];
@@ -665,6 +1008,7 @@ body {
         branches: 'My Cinema Branches',
         subscriptions: 'Branch Subscriptions',
         billing: 'Billing & Invoices',
+        ebill: 'E-Bill Management',
         downloads: 'Desktop App Downloads',
         devices: 'License & Devices',
         support: 'Help & Support Hub',
@@ -694,6 +1038,9 @@ body {
         const invRes = await fetch('/api/client/invoices');
         const invoices = await invRes.json();
         renderInvoices(invoices);
+
+        // Load E-Bills
+        await loadEBills();
 
         // Load Tickets
         const tktRes = await fetch('/api/support/tickets');
@@ -982,8 +1329,508 @@ body {
       loadPortalData();
     }
 
+    // =========================================================================
+    // E-BILL (ELECTRONIC BILLING) MANAGEMENT LOGIC
+    // =========================================================================
+    let globalEBills = [];
+    let activeViewEBillId = null;
+
+    function setEBillView(view) {
+      const createEl = document.getElementById('ebillViewCreate');
+      const histEl = document.getElementById('ebillViewHistory');
+      const tabC = document.getElementById('ebSubtabCreate');
+      const tabH = document.getElementById('ebSubtabHistory');
+      if (view === 'history') {
+        createEl.style.display = 'none';
+        histEl.style.display = 'block';
+        tabC.classList.remove('active');
+        tabH.classList.add('active');
+        renderEBillHistory();
+      } else {
+        histEl.style.display = 'none';
+        createEl.style.display = 'block';
+        tabH.classList.remove('active');
+        tabC.classList.add('active');
+      }
+    }
+
+    function addEBillItemRow(name = '', qty = 1, price = 0) {
+      const tbody = document.getElementById('ebItemsTbody');
+      if (!tbody) return;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><input type="text" class="ebill-input eb-item-name" placeholder="e.g. Private Screening / Combo Pack" value="${escapeHtml(name)}"></td>
+        <td><input type="number" class="ebill-input eb-item-qty" min="1" value="${qty}" oninput="recalcEBillTotals()"></td>
+        <td><input type="number" class="ebill-input eb-item-price" min="0" step="0.01" value="${price}" oninput="recalcEBillTotals()"></td>
+        <td class="eb-item-line-total" style="font-weight:800;font-size:13px;">₹${(qty * price).toFixed(2)}</td>
+        <td><button type="button" onclick="removeEBillItemRow(this)" class="btn-sm-secondary" style="padding:6px 9px;color:#b91c1c;" title="Remove">&times;</button></td>
+      `;
+      tbody.appendChild(tr);
+      recalcEBillTotals();
+    }
+
+    function removeEBillItemRow(btn) {
+      const tbody = document.getElementById('ebItemsTbody');
+      if (tbody.children.length <= 1) {
+        alert('At least one product or service item is required.');
+        return;
+      }
+      btn.closest('tr').remove();
+      recalcEBillTotals();
+    }
+
+    function onEBillStatusInputChange() {
+      const st = document.getElementById('ebPaymentStatus').value;
+      document.getElementById('ebPartialPaidWrap').style.display = st === 'Partially Paid' ? 'block' : 'none';
+      recalcEBillTotals();
+    }
+
+    function getEBillCalculation() {
+      const rows = Array.from(document.querySelectorAll('#ebItemsTbody tr'));
+      let subtotal = 0;
+      const items = [];
+      rows.forEach(r => {
+        const name = (r.querySelector('.eb-item-name')?.value || '').trim();
+        const qty = Math.max(1, Number(r.querySelector('.eb-item-qty')?.value || 1));
+        const price = Math.max(0, Number(r.querySelector('.eb-item-price')?.value || 0));
+        const lineTotal = qty * price;
+        const lineEl = r.querySelector('.eb-item-line-total');
+        if (lineEl) lineEl.textContent = '₹' + lineTotal.toFixed(2);
+        subtotal += lineTotal;
+        if (name) items.push({ name, qty, price });
+      });
+
+      const discountType = document.getElementById('ebDiscountType')?.value || 'flat';
+      const discountValue = Math.max(0, Number(document.getElementById('ebDiscountValue')?.value || 0));
+      let discountAmount = discountType === 'percent' ? (subtotal * Math.min(100, discountValue)) / 100 : discountValue;
+      discountAmount = Math.min(subtotal, discountAmount);
+
+      const taxableAmount = Math.max(0, subtotal - discountAmount);
+      const gstRate = Math.max(0, Number(document.getElementById('ebGstRate')?.value || 0));
+      const totalTax = (taxableAmount * gstRate) / 100;
+      const grandTotal = taxableAmount + totalTax;
+
+      const paymentStatus = document.getElementById('ebPaymentStatus')?.value || 'Paid';
+      let paidAmount = grandTotal;
+      if (paymentStatus === 'Unpaid') paidAmount = 0;
+      else if (paymentStatus === 'Partially Paid') {
+        paidAmount = Math.max(0, Math.min(grandTotal, Number(document.getElementById('ebPaidAmount')?.value || 0)));
+      }
+      const balanceDue = Math.max(0, grandTotal - paidAmount);
+
+      return { items, subtotal, discountType, discountValue, discountAmount, taxableAmount, gstRate, totalTax, grandTotal, paymentStatus, paidAmount, balanceDue };
+    }
+
+    function recalcEBillTotals() {
+      const c = getEBillCalculation();
+      document.getElementById('ebSumSubtotal').textContent = '₹' + c.subtotal.toFixed(2);
+      document.getElementById('ebSumDiscount').textContent = '-₹' + c.discountAmount.toFixed(2);
+      document.getElementById('ebSumTaxable').textContent = '₹' + c.taxableAmount.toFixed(2);
+      document.getElementById('ebSumGstLabel').textContent = c.gstRate;
+      document.getElementById('ebSumTax').textContent = '₹' + c.totalTax.toFixed(2);
+      document.getElementById('ebSumGrand').textContent = '₹' + c.grandTotal.toFixed(2);
+      document.getElementById('ebSumPaidDue').textContent = `₹${c.paidAmount.toFixed(2)} / ₹${c.balanceDue.toFixed(2)}`;
+    }
+
+    function resetEBillForm() {
+      document.getElementById('ebCustomerName').value = '';
+      document.getElementById('ebMobile').value = '';
+      document.getElementById('ebDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('ebNotes').value = '';
+      document.getElementById('ebGstRate').value = '18';
+      document.getElementById('ebDiscountType').value = 'flat';
+      document.getElementById('ebDiscountValue').value = '0';
+      document.getElementById('ebPaymentStatus').value = 'Paid';
+      document.getElementById('ebPaidAmount').value = '0';
+      document.getElementById('ebPartialPaidWrap').style.display = 'none';
+      const tbody = document.getElementById('ebItemsTbody');
+      tbody.innerHTML = '';
+      addEBillItemRow('', 1, 0);
+      updateNextRefPreview();
+    }
+
+    function updateNextRefPreview() {
+      const d = (document.getElementById('ebDate')?.value || new Date().toISOString().slice(0, 10)).replaceAll('-', '');
+      const seq = String((globalEBills?.length || 0) + 1).padStart(3, '0');
+      const el = document.getElementById('ebNextRefPreview');
+      if (el) el.textContent = `NEXT: EB-${d}-${seq}`;
+    }
+
+    async function loadEBills() {
+      try {
+        const res = await fetch('/api/ebills');
+        const data = await res.json();
+        if (data && data.ok) {
+          globalEBills = data.ebills || [];
+          updateEBillKPIs();
+          renderEBillHistory();
+          updateNextRefPreview();
+        }
+      } catch (e) {
+        console.error('Failed to load E-Bills:', e);
+      }
+    }
+
+    function updateEBillKPIs() {
+      const total = globalEBills.length;
+      const billed = globalEBills.reduce((s, b) => s + Number(b.grandTotal || 0), 0);
+      const collected = globalEBills.reduce((s, b) => s + Number(b.paidAmount || 0), 0);
+      const due = globalEBills.reduce((s, b) => s + Number(b.balanceDue || 0), 0);
+      document.getElementById('ebKpiCount').textContent = total;
+      document.getElementById('ebKpiBilled').textContent = '₹' + billed.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+      document.getElementById('ebKpiCollected').textContent = '₹' + collected.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+      document.getElementById('ebKpiDue').textContent = '₹' + due.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    }
+
+    async function saveNewEBill() {
+      const customerName = document.getElementById('ebCustomerName').value.trim();
+      const mobileNumber = document.getElementById('ebMobile').value.trim();
+      const billingDate = document.getElementById('ebDate').value;
+      const notes = document.getElementById('ebNotes').value.trim();
+      const calc = getEBillCalculation();
+
+      if (!customerName || !mobileNumber) {
+        alert('Please enter Customer Name and Mobile Number.');
+        return;
+      }
+      if (calc.items.length === 0) {
+        alert('Please enter at least one valid Product / Service name.');
+        return;
+      }
+
+      const btn = document.getElementById('btnSaveEBill');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/ebills', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customerName,
+            mobileNumber,
+            billingDate,
+            items: calc.items,
+            gstRate: calc.gstRate,
+            discountType: calc.discountType,
+            discountValue: calc.discountValue,
+            paymentStatus: calc.paymentStatus,
+            paidAmount: calc.paidAmount,
+            notes
+          })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          alert((data && data.error) || 'Failed to save E-Bill.');
+          return;
+        }
+        globalEBills.unshift(data.ebill);
+        updateEBillKPIs();
+        renderEBillHistory();
+        resetEBillForm();
+        viewEBill(data.ebill.id);
+      } catch (err) {
+        alert('Error saving E-Bill: ' + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function clearEBillFilters() {
+      document.getElementById('ebFilterSearch').value = '';
+      document.getElementById('ebFilterDateFrom').value = '';
+      document.getElementById('ebFilterDateTo').value = '';
+      document.getElementById('ebFilterStatus').value = 'All';
+      renderEBillHistory();
+    }
+
+    function statusPillHtml(st) {
+      if (st === 'Paid') return '<span class="ebill-status-pill paid">● Paid</span>';
+      if (st === 'Unpaid') return '<span class="ebill-status-pill unpaid">● Unpaid</span>';
+      return '<span class="ebill-status-pill partial">● Partially Paid</span>';
+    }
+
+    function renderEBillHistory() {
+      const tbody = document.getElementById('ebillHistoryTbody');
+      if (!tbody) return;
+      const q = (document.getElementById('ebFilterSearch')?.value || '').trim().toLowerCase();
+      const dFrom = document.getElementById('ebFilterDateFrom')?.value || '';
+      const dTo = document.getElementById('ebFilterDateTo')?.value || '';
+      const stFilter = document.getElementById('ebFilterStatus')?.value || 'All';
+
+      const filtered = globalEBills.filter(b => {
+        if (q) {
+          const hay = `${b.billNumber} ${b.invoiceNumber} ${b.customerName} ${b.mobileNumber}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (stFilter !== 'All' && b.paymentStatus !== stFilter) return false;
+        if (dFrom && (b.billingDate || '') < dFrom) return false;
+        if (dTo && (b.billingDate || '') > dTo) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--ink-400);padding:28px;">No matching E-Bills found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(b => {
+        const itemsSummary = (b.items || []).map(it => `${it.qty}x ${escapeHtml(it.name)}`).join(', ');
+        return `
+          <tr>
+            <td>
+              <strong style="font-family:monospace; color:var(--ink-900);">${escapeHtml(b.billNumber)}</strong>
+              <small style="display:block; font-family:monospace; color:var(--ink-500);">${escapeHtml(b.invoiceNumber)}</small>
+            </td>
+            <td>
+              <strong>${escapeHtml(b.customerName)}</strong>
+              <small style="display:block; color:var(--ink-500);">+91 ${escapeHtml(b.mobileNumber)}</small>
+            </td>
+            <td>${escapeHtml(b.billingDate)}</td>
+            <td style="max-width:220px;"><small>${itemsSummary}</small></td>
+            <td>
+              <strong>₹${Number(b.grandTotal || 0).toFixed(2)}</strong>
+              <small style="display:block; color:var(--ink-500);">Paid: ₹${Number(b.paidAmount || 0).toFixed(2)} · Due: ₹${Number(b.balanceDue || 0).toFixed(2)}</small>
+            </td>
+            <td>${statusPillHtml(b.paymentStatus)}</td>
+            <td>
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                <button onclick="viewEBill('${escapeHtml(b.id)}')" class="btn-sm-secondary" style="padding:4px 8px; font-size:11px;">View</button>
+                <button onclick="downloadEBillPdf('${escapeHtml(b.id)}')" class="btn-sm-secondary" style="padding:4px 8px; font-size:11px;">PDF</button>
+                <button onclick="printEBill('${escapeHtml(b.id)}')" class="btn-sm-secondary" style="padding:4px 8px; font-size:11px;">Print</button>
+                <button onclick="shareEBillWhatsApp('${escapeHtml(b.id)}')" class="btn-sm-secondary" style="padding:4px 8px; font-size:11px; color:#047857;">WhatsApp</button>
+                <button onclick="openEBillStatusModal('${escapeHtml(b.id)}')" class="btn-sm-secondary" style="padding:4px 8px; font-size:11px;">Status</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function viewEBill(id) {
+      const b = globalEBills.find(x => x.id === id);
+      if (!b) return;
+      activeViewEBillId = b.id;
+      const area = document.getElementById('ebillPrintArea');
+      const companyName = document.getElementById('clientCompanyName')?.textContent || 'Royal Cinema Palanpur';
+
+      area.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px; border-bottom:2px solid var(--border); padding-bottom:16px; margin-bottom:16px;">
+          <div>
+            <div style="font-size:10px; font-weight:800; letter-spacing:1.2px; color:var(--brand-orange); text-transform:uppercase;">ELECTRONIC TAX BILL &amp; INVOICE</div>
+            <h2 style="font-family:'Space Grotesk',sans-serif; font-size:22px; margin:2px 0;">${escapeHtml(companyName)}</h2>
+            <div style="font-size:12px; color:var(--ink-500);">GSTIN: 24AAAPC1234H1ZV · SAC: 999632 · https://royalcinema.in</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-family:monospace; font-size:13px; font-weight:800;">Bill #: ${escapeHtml(b.billNumber)}</div>
+            <div style="font-family:monospace; font-size:12px; color:var(--ink-500);">Invoice #: ${escapeHtml(b.invoiceNumber)}</div>
+            <div style="font-size:12px; color:var(--ink-500); margin-top:4px;">Date: <strong>${escapeHtml(b.billingDate)}</strong></div>
+            <div style="margin-top:6px;">${statusPillHtml(b.paymentStatus)}</div>
+          </div>
+        </div>
+
+        <div style="background:#faf6f2; border-radius:10px; padding:12px 14px; margin-bottom:16px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:13px;">
+          <div><span style="color:var(--ink-500);">Billed To:</span> <strong>${escapeHtml(b.customerName)}</strong></div>
+          <div><span style="color:var(--ink-500);">Mobile:</span> <strong>+91 ${escapeHtml(b.mobileNumber)}</strong></div>
+        </div>
+
+        <table class="ebill-items-table" style="margin-bottom:16px;">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Product / Service</th>
+              <th style="text-align:right;">Qty</th>
+              <th style="text-align:right;">Rate (₹)</th>
+              <th style="text-align:right;">Amount (₹)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(b.items || []).map((it, idx) => `
+              <tr>
+                <td>${idx + 1}</td>
+                <td><strong>${escapeHtml(it.name)}</strong></td>
+                <td style="text-align:right;">${it.qty}</td>
+                <td style="text-align:right;">₹${Number(it.price).toFixed(2)}</td>
+                <td style="text-align:right;"><strong>₹${(it.qty * it.price).toFixed(2)}</strong></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:16px;">
+          <div style="max-width:300px; font-size:12px; color:var(--ink-500);">
+            ${b.notes ? `<strong>Notes:</strong> ${escapeHtml(b.notes)}<br>` : ''}
+            <span>Thank you for choosing Royal Cinema. This is a computer-generated E-Bill.</span>
+          </div>
+          <div style="min-width:250px; background:#faf6f2; border-radius:12px; padding:14px;">
+            <div class="ebill-summary-row"><span>Subtotal</span><strong>₹${Number(b.subtotal).toFixed(2)}</strong></div>
+            <div class="ebill-summary-row"><span>Discount</span><strong style="color:#047857">-₹${Number(b.discountAmount).toFixed(2)}</strong></div>
+            <div class="ebill-summary-row"><span>CGST (${(b.gstRate / 2).toFixed(1)}%)</span><strong>₹${Number(b.cgst).toFixed(2)}</strong></div>
+            <div class="ebill-summary-row"><span>SGST (${(b.gstRate / 2).toFixed(1)}%)</span><strong>₹${Number(b.sgst).toFixed(2)}</strong></div>
+            <div class="ebill-summary-total"><span>Grand Total</span><span style="color:var(--brand-orange)">₹${Number(b.grandTotal).toFixed(2)}</span></div>
+            <div class="ebill-summary-row" style="font-size:12px; margin-top:6px;"><span>Paid</span><strong>₹${Number(b.paidAmount).toFixed(2)}</strong></div>
+            <div class="ebill-summary-row" style="font-size:12px;"><span>Balance Due</span><strong style="color:#b91c1c">₹${Number(b.balanceDue).toFixed(2)}</strong></div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('modalEBillView').classList.add('active');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function printEBill(id) {
+      if (activeViewEBillId !== id || !document.getElementById('modalEBillView').classList.contains('active')) {
+        viewEBill(id);
+      }
+      setTimeout(() => window.print(), 180);
+    }
+
+    function downloadEBillPdf(id) {
+      const b = globalEBills.find(x => x.id === id);
+      if (!b) return;
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        printEBill(id);
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+      const companyName = document.getElementById('clientCompanyName')?.textContent || 'Royal Cinema Palanpur';
+
+      let y = 50;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(18);
+      doc.text(companyName, 45, y);
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.text('GSTIN: 24AAAPC1234H1ZV | SAC: 999632 | https://royalcinema.in', 45, y + 18);
+
+      doc.setFont('helvetica', 'bold');
+      doc.text(`Bill #: ${b.billNumber}`, 400, y);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Invoice #: ${b.invoiceNumber}`, 400, y + 15);
+      doc.text(`Date: ${b.billingDate}`, 400, y + 30);
+      doc.text(`Status: ${b.paymentStatus}`, 400, y + 45);
+
+      y += 65;
+      doc.line(45, y, 550, y);
+      y += 22;
+      doc.setFont('helvetica', 'bold');
+      doc.text(`Customer: ${b.customerName}`, 45, y);
+      doc.text(`Mobile: +91 ${b.mobileNumber}`, 340, y);
+
+      y += 24;
+      doc.setFillColor(248, 244, 240);
+      doc.rect(45, y - 14, 505, 22, 'F');
+      doc.text('#', 52, y);
+      doc.text('Product / Service', 80, y);
+      doc.text('Qty', 345, y);
+      doc.text('Rate (INR)', 405, y);
+      doc.text('Amount (INR)', 480, y);
+      y += 18;
+
+      doc.setFont('helvetica', 'normal');
+      (b.items || []).forEach((it, idx) => {
+        doc.text(String(idx + 1), 52, y);
+        doc.text(String(it.name).slice(0, 44), 80, y);
+        doc.text(String(it.qty), 350, y);
+        doc.text(Number(it.price).toFixed(2), 410, y);
+        doc.text((it.qty * it.price).toFixed(2), 485, y);
+        y += 18;
+      });
+
+      y += 12;
+      doc.line(330, y, 550, y);
+      y += 18;
+      doc.text(`Subtotal:`, 340, y); doc.text(`INR ${Number(b.subtotal).toFixed(2)}`, 470, y); y += 16;
+      doc.text(`Discount:`, 340, y); doc.text(`-INR ${Number(b.discountAmount).toFixed(2)}`, 470, y); y += 16;
+      doc.text(`CGST (${(b.gstRate / 2).toFixed(1)}%):`, 340, y); doc.text(`INR ${Number(b.cgst).toFixed(2)}`, 470, y); y += 16;
+      doc.text(`SGST (${(b.gstRate / 2).toFixed(1)}%):`, 340, y); doc.text(`INR ${Number(b.sgst).toFixed(2)}`, 470, y); y += 20;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.text(`Grand Total:`, 340, y); doc.text(`INR ${Number(b.grandTotal).toFixed(2)}`, 465, y); y += 18;
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Paid: INR ${Number(b.paidAmount).toFixed(2)}  |  Balance Due: INR ${Number(b.balanceDue).toFixed(2)}`, 340, y);
+
+      if (b.notes) {
+        y += 30;
+        doc.text(`Notes: ${b.notes}`, 45, y);
+      }
+      doc.save(`${b.billNumber}.pdf`);
+    }
+
+    function shareEBillWhatsApp(id) {
+      const b = globalEBills.find(x => x.id === id);
+      if (!b) return;
+      const digits = String(b.mobileNumber || '').replace(/\D/g, '');
+      const phone = digits.length === 10 ? '91' + digits : digits;
+      const itemLines = (b.items || []).map((it, idx) => `${idx + 1}. ${it.name} (${it.qty} x ₹${Number(it.price).toFixed(2)}) = ₹${(it.qty * it.price).toFixed(2)}`).join('\n');
+      const msg = [
+        `*ROYAL CINEMA — DIGITAL E-BILL*`,
+        `Bill No: *${b.billNumber}*`,
+        `Invoice No: ${b.invoiceNumber}`,
+        `Date: ${b.billingDate}`,
+        `Customer: ${b.customerName}`,
+        ``,
+        `*Items:*`,
+        itemLines,
+        ``,
+        `Subtotal: ₹${Number(b.subtotal).toFixed(2)}`,
+        `Discount: -₹${Number(b.discountAmount).toFixed(2)}`,
+        `GST (${b.gstRate}%): ₹${Number(b.totalTax).toFixed(2)}`,
+        `*Grand Total: ₹${Number(b.grandTotal).toFixed(2)}*`,
+        `Status: *${b.paymentStatus}* (Paid: ₹${Number(b.paidAmount).toFixed(2)} | Due: ₹${Number(b.balanceDue).toFixed(2)})`,
+        ``,
+        `Thank you for choosing Royal Cinema!`
+      ].join('\n');
+      const waUrl = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(waUrl, '_blank', 'noopener');
+    }
+
+    function openEBillStatusModal(id) {
+      const b = globalEBills.find(x => x.id === id);
+      if (!b) return;
+      document.getElementById('ebStatusEditId').value = b.id;
+      document.getElementById('ebStatusModalMeta').textContent = `${b.billNumber} · ${b.customerName} · Grand Total: ₹${Number(b.grandTotal).toFixed(2)}`;
+      document.getElementById('ebStatusEditSelect').value = b.paymentStatus;
+      document.getElementById('ebStatusEditPaidAmt').value = Number(b.paidAmount || 0);
+      toggleEditPartialPaid();
+      document.getElementById('modalEBillStatus').classList.add('active');
+    }
+
+    function toggleEditPartialPaid() {
+      const st = document.getElementById('ebStatusEditSelect').value;
+      document.getElementById('ebStatusEditPaidWrap').style.display = st === 'Partially Paid' ? 'block' : 'none';
+    }
+
+    async function submitEBillStatusUpdate() {
+      const id = document.getElementById('ebStatusEditId').value;
+      const paymentStatus = document.getElementById('ebStatusEditSelect').value;
+      const paidAmount = Number(document.getElementById('ebStatusEditPaidAmt').value || 0);
+      try {
+        const res = await fetch('/api/ebills/status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, paymentStatus, paidAmount })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          alert((data && data.error) || 'Failed to update status.');
+          return;
+        }
+        const idx = globalEBills.findIndex(x => x.id === id);
+        if (idx >= 0) globalEBills[idx] = data.ebill;
+        closeModals();
+        updateEBillKPIs();
+        renderEBillHistory();
+        if (activeViewEBillId === id) viewEBill(id);
+      } catch (err) {
+        alert('Error updating status: ' + err.message);
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       if (window.lucide) lucide.createIcons();
+      resetEBillForm();
       loadPortalData();
     });
   </script>
