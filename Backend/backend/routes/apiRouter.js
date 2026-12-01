@@ -18,6 +18,8 @@ const saasBusinessService = require('../services/saasBusinessService');
 const oauthService = require('../services/oauthService');
 const tokenService = require('../services/tokenService');
 const passwordService = require('../services/passwordService');
+const qrFoodOrderService = require('../services/qrFoodOrderService');
+const cinemaScreenService = require('../services/cinemaScreenService');
 const env = require('../config/env');
 
 function resolveAuthenticatedSession(req) {
@@ -67,6 +69,16 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/bookings/confirm' ||
     pathname === '/api/bookings/release' ||
     pathname === '/api/food-orders' ||
+    pathname === '/api/food-products/public' ||
+    pathname === '/api/public/cinema-screens' ||
+    pathname === '/api/cinema-seating/layouts' ||
+    pathname === '/api/qr-seats/resolve' ||
+    pathname === '/api/qr-seats/verify-manual' ||
+    pathname === '/api/qr-food-orders/checkout' ||
+    pathname === '/api/qr-food-orders/verify-payment' ||
+    pathname === '/api/qr-food-orders/payment-failed' ||
+    pathname === '/api/qr-food-orders/status' ||
+    pathname === '/api/payments/razorpay/webhook' ||
     pathname === '/api/pos/receipt-token' ||
     pathname === '/api/pos/receipt-verify' ||
     pathname === '/api/health/storage' ||
@@ -88,6 +100,14 @@ function resolveTenantCompanyId(session, requestedCompanyId) {
   return session.companyId || null;
 }
 
+
+function readRawBody(req) {
+  return new Promise((resolve) => {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => resolve(body || ''));
+  });
+}
 
 function readBody(req) {
   return new Promise((resolve) => {
@@ -1222,56 +1242,315 @@ async function handleApiRequest(req, res) {
   }
 
   // ═══════════════════════════════════════════════════════════
-  // QR FOOD MENU -> LIVE KITCHEN KDS ORDERS (DB-Backed)
   // ═══════════════════════════════════════════════════════════
+  // CLIENT PORTAL: SCREENS, VISUAL SEAT LAYOUT BUILDER & SCHEDULES
+  // ═══════════════════════════════════════════════════════════
+  if (pathname === '/api/public/cinema-screens' && method === 'GET') {
+    const screens = cinemaScreenService.listScreens({
+      companyId: parsedUrl.query.companyId || null,
+      branchId: parsedUrl.query.branchId || null,
+      publishedOnly: true
+    });
+    const schedules = cinemaScreenService.listMovieSchedules({
+      companyId: parsedUrl.query.companyId || null,
+      branchId: parsedUrl.query.branchId || null
+    });
+    sendJson(res, 200, { ok: true, screens, schedules });
+    return true;
+  }
+
+  if (pathname === '/api/client/screens' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const screens = cinemaScreenService.listScreens({ companyId, branchId });
+    const entitlement = cinemaScreenService.getScreenEntitlement({ companyId, branchId });
+    sendJson(res, 200, { ok: true, screens, entitlement });
+    return true;
+  }
+
+  if (pathname === '/api/client/screens' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId;
+    const out = cinemaScreenService.createScreen({
+      companyId,
+      branchId,
+      name: body.name,
+      screenNumber: body.screenNumber,
+      auditoriumType: body.auditoriumType,
+      technology: body.technology,
+      totalCapacity: body.totalCapacity,
+      description: body.description,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/client/screens/layout' && (method === 'PUT' || method === 'POST')) {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const out = cinemaScreenService.saveScreenLayout({
+      screenId: body.screenId,
+      companyId,
+      layout: body.layout,
+      status: body.status,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/client/schedules' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const schedules = cinemaScreenService.listMovieSchedules({ companyId, branchId });
+    sendJson(res, 200, { ok: true, schedules });
+    return true;
+  }
+
+  if (pathname === '/api/client/schedules' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const out = cinemaScreenService.createMovieSchedule({
+      companyId,
+      branchId: body.branchId,
+      screenId: body.screenId,
+      movieTitle: body.movieTitle,
+      language: body.language,
+      format: body.format,
+      showDate: body.showDate,
+      showTime: body.showTime,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // QR SEAT FOOD ORDERING, ONLINE PAYMENT, KDS & PICKUP VERIFICATION
+  // ═══════════════════════════════════════════════════════════
+  if (pathname === '/api/food-products/public' && method === 'GET') {
+    const products = (db.getFoodProducts() || []).map(p => ({
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      price: Number(p.price || 0),
+      stock: Number(p.stock ?? 0),
+      available: Number(p.stock ?? 0) > 0,
+      image: p.image || p.image_url || ''
+    }));
+    sendJson(res, 200, { ok: true, products });
+    return true;
+  }
+
+  if (pathname === '/api/cinema-seating/layouts' && method === 'GET') {
+    const companies = (db.getCompanies() || []).filter(c => c && c.status !== 'suspended');
+    const branches = [];
+    for (const c of companies) {
+      for (const b of (c.branches || [])) {
+        branches.push({
+          id: b.id,
+          companyId: c.id,
+          companyName: c.name,
+          name: b.name,
+          city: b.city || c.city || ''
+        });
+      }
+    }
+    sendJson(res, 200, { ok: true, layouts: qrFoodOrderService.SCREEN_LAYOUTS, branches });
+    return true;
+  }
+
+  if (pathname === '/api/qr-seats/resolve' && method === 'GET') {
+    const token = parsedUrl.query.seat_token || parsedUrl.query.token || parsedUrl.query.qr || '';
+    const out = qrFoodOrderService.resolveQrSeat(token);
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-seats/verify-manual' && method === 'POST') {
+    const body = await readBody(req);
+    const out = qrFoodOrderService.verifyManualSeat({
+      branchId: body.branchId,
+      screenId: body.screenId,
+      section: body.section,
+      row: body.row,
+      seatNumber: body.seatNumber,
+      bookingRef: body.bookingRef,
+      customerPhone: body.customerPhone,
+      staffSession: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-seats' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const screenId = parsedUrl.query.screenId || null;
+    const seats = qrFoodOrderService.listQrSeats({ companyId, branchId, screenId });
+    sendJson(res, 200, { ok: true, seats });
+    return true;
+  }
+
+  if (pathname === '/api/qr-seats/generate' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId;
+    const out = qrFoodOrderService.createQrSeats({
+      companyId,
+      branchId,
+      screenId: body.screenId || 'SCREEN_1',
+      screenName: body.screenName,
+      seats: body.seats || [],
+      generateAll: Boolean(body.generateAll),
+      qrType: body.qrType || 'SEAT',
+      expiresAt: body.expiresAt || null,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-seats/regenerate' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = qrFoodOrderService.regenerateQrSeat({
+      id: body.id,
+      companyId,
+      branchId,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-seats/toggle' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = qrFoodOrderService.toggleQrSeat({
+      id: body.id,
+      active: body.active,
+      companyId,
+      branchId
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-food-orders/checkout' && method === 'POST') {
+    const body = await readBody(req);
+    const out = await qrFoodOrderService.createCheckoutOrder({
+      qrToken: body.qrToken || body.seatToken,
+      manualVerificationToken: body.manualVerificationToken,
+      items: body.items,
+      customerName: body.customerName,
+      specialInstructions: body.specialInstructions,
+      idempotencyKey: body.idempotencyKey
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-food-orders/verify-payment' && method === 'POST') {
+    const body = await readBody(req);
+    const out = await qrFoodOrderService.verifyPaymentSignature({
+      orderId: body.orderId,
+      gatewayOrderId: body.gatewayOrderId || body.razorpay_order_id,
+      gatewayPaymentId: body.gatewayPaymentId || body.razorpay_payment_id,
+      signature: body.signature || body.razorpay_signature
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-food-orders/payment-failed' && method === 'POST') {
+    const body = await readBody(req);
+    const out = await qrFoodOrderService.failOrCancelOrder({
+      orderId: body.orderId,
+      gatewayOrderId: body.gatewayOrderId,
+      reason: body.reason === 'CANCELLED' ? 'CANCELLED' : 'PAYMENT_FAILED'
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-food-orders/status' && method === 'GET') {
+    const out = qrFoodOrderService.getCustomerOrderStatus({
+      orderId: parsedUrl.query.orderId,
+      accessToken: parsedUrl.query.accessToken
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/payments/razorpay/webhook' && method === 'POST') {
+    const rawBody = await readRawBody(req);
+    let payload = {};
+    try { payload = JSON.parse(rawBody || '{}'); } catch { payload = {}; }
+    const signature = req.headers['x-razorpay-signature'] || '';
+    const out = await qrFoodOrderService.handleRazorpayWebhook({ rawBody, signature, payload });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
   if (pathname === '/api/food-orders' && method === 'GET') {
-    const orders = db.getFoodOrders();
+    const companyId = authSession ? resolveTenantCompanyId(authSession, parsedUrl.query.companyId) : (parsedUrl.query.companyId || null);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const includeDelivered = parsedUrl.query.includeDelivered === 'true';
+    const orders = qrFoodOrderService.getKdsOrders({ companyId, branchId, includeDelivered });
     sendJson(res, 200, { ok: true, orders });
     return true;
   }
 
   if (pathname === '/api/food-orders' && method === 'POST') {
+    sendJson(res, 402, {
+      ok: false,
+      code: 'ONLINE_PAYMENT_REQUIRED',
+      error: 'Direct unpaid order creation is disabled. Use /api/qr-food-orders/checkout and complete online payment verification.'
+    });
+    return true;
+  }
+
+  if (pathname === '/api/kds/status' && method === 'POST') {
     const body = await readBody(req);
-    const items = Array.isArray(body.items) ? body.items : [];
-    const tableOrSeat = String(body.tableOrSeat || body.seat || 'Table 01').trim();
-    if (items.length === 0) {
-      sendJson(res, 400, { ok: false, error: 'Order must include at least one item.' });
-      return true;
-    }
-    let orders = db.getFoodOrders();
-    const kotNum = 1051 + orders.length;
-    const totalAmt = items.reduce((s, it) => s + (Number(it.price || 0) * Number(it.qty || 1)), 0);
-    const newOrder = {
-      id: 'qr-' + Date.now(),
-      kotId: `KOT #${kotNum}`,
-      tableOrSeat,
-      customerName: String(body.customerName || 'QR Guest').trim(),
-      items: items.map(it => ({
-        id: it.id,
-        name: it.name,
-        qty: Number(it.qty || 1),
-        price: Number(it.price || 0),
-        label: `${Number(it.qty || 1)}x ${it.name}`
-      })),
-      totalAmt,
-      status: 'NEW',
-      createdAt: new Date().toISOString()
-    };
-    orders.unshift(newOrder);
-    if (orders.length > 50) orders = orders.slice(0, 50);
-    db.saveFoodOrders(orders);
-    await db.flushWrites();
-    sendJson(res, 200, { ok: true, order: newOrder });
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await qrFoodOrderService.updateKdsStatus({
+      orderId: body.orderId || body.id,
+      nextStatus: body.status,
+      companyId,
+      branchId,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/kds/verify-pickup' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await qrFoodOrderService.verifyPickupCode({
+      orderId: body.orderId || body.id || body.kotId,
+      code: body.code || body.pickupCode,
+      companyId,
+      branchId,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
     return true;
   }
 
   if (pathname === '/api/food-orders/complete' && method === 'POST') {
-    const body = await readBody(req);
-    let orders = db.getFoodOrders();
-    orders = orders.filter(o => o.id !== body.id && o.kotId !== body.kotId);
-    db.saveFoodOrders(orders);
-    await db.flushWrites();
-    sendJson(res, 200, { ok: true });
+    sendJson(res, 403, {
+      ok: false,
+      code: 'PICKUP_VERIFICATION_REQUIRED',
+      error: 'Direct completion without customer pickup code verification is disabled. Use /api/kds/verify-pickup.'
+    });
     return true;
   }
 

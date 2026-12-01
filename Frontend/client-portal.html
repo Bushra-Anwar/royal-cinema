@@ -517,6 +517,14 @@ body {
         <i data-lucide="credit-card" class="nav-icon"></i> <span class="cp-hide">Subscriptions</span>
       </a>
 
+      <div class="cp-nav-group-label cp-hide">Cinema Configuration</div>
+      <a class="nav-item" onclick="switchPortalTab('screens', this)">
+        <i data-lucide="armchair" class="nav-icon"></i> <span class="cp-hide">Screens &amp; Seat Layout</span>
+      </a>
+      <a class="nav-item" onclick="switchPortalTab('schedules', this)">
+        <i data-lucide="film" class="nav-icon"></i> <span class="cp-hide">Movies &amp; Schedules</span>
+      </a>
+
       <div class="cp-nav-group-label cp-hide">Financials</div>
       <a class="nav-item" onclick="switchPortalTab('billing', this)">
         <i data-lucide="receipt" class="nav-icon"></i> <span class="cp-hide">Billing &amp; Invoices</span>
@@ -1042,6 +1050,114 @@ body {
         </div>
       </section>
 
+      <!-- ================= VIEW 9: SCREENS & SEAT LAYOUT BUILDER ================= -->
+      <section id="tab-screens" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">Screens &amp; Seat Layout Builder</h1>
+            <p class="view-sub" id="screenEntitlementText">Loading screen entitlement...</p>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <select id="screenBranchFilter" onchange="loadCinemaScreens()" style="height:38px; border:1.5px solid var(--border); border-radius:8px; padding:0 10px; font-size:12.5px; background:#fff;"></select>
+            <button id="createScreenOpenBtn" onclick="openCreateScreenModal()" class="btn-sm-primary">+ Create New Screen</button>
+          </div>
+        </div>
+
+        <div id="screensListGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:14px; margin-bottom:18px;"></div>
+
+        <!-- Visual Seat Layout Builder Card -->
+        <div class="portal-card" id="seatLayoutBuilderCard" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+            <div>
+              <h4 id="builderScreenTitle" style="font-size:16px; font-weight:800;">Seat Layout Builder</h4>
+              <small id="builderScreenMeta" style="color:var(--ink-500);"></small>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" onclick="toggleBuilderPreview()" id="builderPreviewBtn" class="btn-sm-outline">Preview Auditorium</button>
+              <button type="button" onclick="saveCurrentScreenLayout('DRAFT')" class="btn-sm-outline">Save as Draft</button>
+              <button type="button" onclick="saveCurrentScreenLayout('PUBLISHED')" class="btn-sm-primary">Publish Layout</button>
+            </div>
+          </div>
+
+          <!-- Category Pricing & Row Adder -->
+          <div id="builderControlsWrap" style="margin-bottom:16px;">
+            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; padding:10px; background:var(--surface-warm); border-radius:10px; border:1px solid var(--border);">
+              <span style="font-size:11px; font-weight:800; color:var(--ink-500); text-transform:uppercase;">Category Prices (₹):</span>
+              <label style="font-size:11.5px;">Recliner <input type="number" id="priceRecliner" value="450" min="0" style="width:68px; padding:3px 6px; border:1px solid var(--border); border-radius:6px;"></label>
+              <label style="font-size:11.5px;">Gold <input type="number" id="priceGold" value="300" min="0" style="width:68px; padding:3px 6px; border:1px solid var(--border); border-radius:6px;"></label>
+              <label style="font-size:11.5px;">Silver <input type="number" id="priceSilver" value="200" min="0" style="width:68px; padding:3px 6px; border:1px solid var(--border); border-radius:6px;"></label>
+              <label style="font-size:11.5px;">Premium <input type="number" id="pricePremium" value="350" min="0" style="width:68px; padding:3px 6px; border:1px solid var(--border); border-radius:6px;"></label>
+              <label style="font-size:11.5px;">Standard <input type="number" id="priceStandard" value="180" min="0" style="width:68px; padding:3px 6px; border:1px solid var(--border); border-radius:6px;"></label>
+              <label style="font-size:11.5px;">Aisle Gap(px) <input type="number" id="builderAisleGap" value="18" min="4" max="60" onchange="renderSeatBuilderCanvas()" style="width:58px; padding:3px 6px; border:1px solid var(--border); border-radius:6px;"></label>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:end; padding:10px; border:1px dashed var(--border); border-radius:10px;">
+              <div><label style="font-size:10.5px;font-weight:700;display:block;">Row Label</label><input id="addRowLabel" type="text" value="A" maxlength="3" style="width:62px;height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;"></div>
+              <div><label style="font-size:10.5px;font-weight:700;display:block;">Category</label>
+                <select id="addRowCategory" style="height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;">
+                  <option>Recliner</option><option>Gold</option><option>Silver</option><option>Premium</option><option>Standard</option>
+                </select>
+              </div>
+              <div><label style="font-size:10.5px;font-weight:700;display:block;">Left Block</label><input id="addRowLeft" type="number" value="4" min="0" max="20" style="width:68px;height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;"></div>
+              <div><label style="font-size:10.5px;font-weight:700;display:block;">Middle Block</label><input id="addRowMid" type="number" value="8" min="0" max="30" style="width:68px;height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;"></div>
+              <div><label style="font-size:10.5px;font-weight:700;display:block;">Right Block</label><input id="addRowRight" type="number" value="4" min="0" max="20" style="width:68px;height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;"></div>
+              <button type="button" onclick="addBuilderRow()" class="btn-sm-primary" style="height:34px;">+ Add Row</button>
+              <span style="font-size:11px; color:var(--ink-500); margin-left:auto;">Click any seat to cycle: Available → Blocked → Disabled (Right-click to rename/remove)</span>
+            </div>
+          </div>
+
+          <div id="builderErrorBanner" style="display:none; margin-bottom:12px; padding:10px 12px; border-radius:8px; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; font-size:12.5px; font-weight:700;"></div>
+          <div id="seatBuilderCanvas" style="overflow-x:auto; padding:16px; background:#faf8f6; border:1px solid var(--border); border-radius:12px;"></div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 10: MOVIES & SCHEDULES ================= -->
+      <section id="tab-schedules" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">Movies &amp; Show Schedules</h1>
+            <p class="view-sub">Schedule shows on your published cinema screen layouts.</p>
+          </div>
+        </div>
+        <div class="portal-card" style="margin-bottom:16px;">
+          <h4 style="font-size:14px; font-weight:800; margin-bottom:10px;">Add Show Schedule (Published Screens Only)</h4>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+            <select id="schedScreenSelect" style="height:38px; border:1px solid var(--border); border-radius:8px; padding:0 10px;"></select>
+            <input id="schedMovieTitle" type="text" placeholder="Movie Title" style="height:38px; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
+            <input id="schedDate" type="date" style="height:38px; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
+            <input id="schedTime" type="text" placeholder="Showtime (e.g. 07:30 PM)" style="height:38px; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
+            <button type="button" onclick="createNewSchedule()" class="btn-sm-primary" style="height:38px;">Publish Show</button>
+          </div>
+        </div>
+        <div class="portal-card">
+          <div id="schedulesListWrap" style="font-size:13px; color:var(--ink-600);">No shows scheduled yet.</div>
+        </div>
+      </section>
+
+      <!-- Create Screen Modal -->
+      <div id="createScreenModal" style="display:none; position:fixed; inset:0; z-index:200; background:rgba(0,0,0,0.55); align-items:center; justify-content:center; padding:16px;">
+        <div class="portal-card" style="max-width:520px; width:100%; margin:0;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h4 style="font-size:16px; font-weight:800;">Create New Cinema Screen</h4>
+            <button type="button" onclick="closeCreateScreenModal()" style="background:none;border:none;font-size:18px;cursor:pointer;">&times;</button>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+            <div><label style="font-size:11px;font-weight:700;">Branch</label><select id="newScrBranch" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 8px;"></select></div>
+            <div><label style="font-size:11px;font-weight:700;">Screen Number</label><input id="newScrNumber" type="number" min="1" value="1" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+            <div><label style="font-size:11px;font-weight:700;">Screen Name</label><input id="newScrName" type="text" placeholder="Audi 1 - Main" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+            <div><label style="font-size:11px;font-weight:700;">Auditorium Type</label><select id="newScrType" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 8px;"><option>Standard</option><option>Luxury Recliner</option><option>IMAX</option><option>4DX</option></select></div>
+            <div><label style="font-size:11px;font-weight:700;">Screen Technology</label><select id="newScrTech" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 8px;"><option>4K Laser</option><option>Dolby Atmos 7.1</option><option>Dolby Vision + Atmos</option><option>2K Digital</option></select></div>
+            <div><label style="font-size:11px;font-weight:700;">Target Seat Capacity</label><input id="newScrCap" type="number" min="0" value="120" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+          </div>
+          <div style="margin-bottom:12px;"><label style="font-size:11px;font-weight:700;">Description</label><input id="newScrDesc" type="text" placeholder="Optional auditorium notes" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+          <div id="createScreenError" style="display:none;color:#b91c1c;font-size:12px;font-weight:700;margin-bottom:10px;"></div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button type="button" onclick="closeCreateScreenModal()" class="btn-sm-outline">Cancel</button>
+            <button type="button" onclick="submitCreateScreen()" class="btn-sm-primary">Create Screen</button>
+          </div>
+        </div>
+      </div>
+
     </div>
   </div>
 
@@ -1265,6 +1381,8 @@ body {
         overview: 'Overview Dashboard',
         branches: 'My Cinema Branches',
         subscriptions: 'Branch Subscriptions',
+        screens: 'Screens & Seat Layout',
+        schedules: 'Movies & Schedules',
         billing: 'Billing & Invoices',
         ebill: 'E-Bill Management',
         downloads: 'Desktop App Downloads',
@@ -1274,6 +1392,8 @@ body {
       };
       document.getElementById('breadcrumbCurrent').textContent = breadcrumbMap[tabKey] || tabKey;
       if (tabKey === 'ebill') loadEBills();
+      if (tabKey === 'screens') loadCinemaScreens();
+      if (tabKey === 'schedules') loadMovieSchedules();
       toggleCpMobileMenu(false);
     }
 
@@ -2160,5 +2280,321 @@ body {
     });
   </script>
   <script src="/assets/js/royal-responsive.js" defer></script>
+  <script id="rc-seat-layout-builder-js">
+    let portalScreensList = [];
+    let portalScreenEnt = { maxScreens: 1, usedScreens: 0, remainingScreens: 1 };
+    let activeBuilderScreen = null;
+    let builderPreviewMode = false;
+
+    function getBuilderHeaders() {
+      const h = typeof getPortalHeaders === 'function' ? getPortalHeaders({ 'Content-Type': 'application/json' }) : { 'Content-Type': 'application/json' };
+      return h;
+    }
+
+    async function loadCinemaScreens() {
+      const branchSel = document.getElementById('screenBranchFilter');
+      const branches = Array.isArray(globalBranches) ? globalBranches : [];
+      if (branchSel && branchSel.options.length === 0 && branches.length > 0) {
+        branchSel.innerHTML = '<option value="">All Branches</option>' +
+          branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+      }
+      const bId = branchSel ? branchSel.value : '';
+      try {
+        const res = await fetch('/api/client/screens' + (bId ? '?branchId=' + encodeURIComponent(bId) : ''), {
+          headers: getBuilderHeaders(),
+          credentials: 'include'
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) return;
+        portalScreensList = data.screens || [];
+        portalScreenEnt = data.entitlement || { maxScreens: 1, usedScreens: portalScreensList.length, remainingScreens: 0 };
+        const entEl = document.getElementById('screenEntitlementText');
+        if (entEl) {
+          entEl.textContent = `Purchased Screen Entitlement: ${portalScreenEnt.usedScreens} / ${portalScreenEnt.maxScreens} Screens Used (${portalScreenEnt.remainingScreens} Remaining · ${portalScreenEnt.planName || 'Active Plan'})`;
+        }
+        const createBtn = document.getElementById('createScreenOpenBtn');
+        if (createBtn) {
+          createBtn.disabled = portalScreenEnt.remainingScreens <= 0;
+          createBtn.title = portalScreenEnt.remainingScreens <= 0 ? 'Screen limit reached for your subscription' : '';
+        }
+        renderScreensGrid();
+      } catch (_) {}
+    }
+
+    function renderScreensGrid() {
+      const grid = document.getElementById('screensListGrid');
+      if (!grid) return;
+      if (portalScreensList.length === 0) {
+        grid.innerHTML = '<div class="portal-card" style="grid-column:1/-1;text-align:center;color:var(--ink-500);">No screens created yet. Click "+ Create New Screen" to build your first auditorium seat layout from scratch.</div>';
+        return;
+      }
+      grid.innerHTML = portalScreensList.map(s => `
+        <div class="portal-card" style="margin:0; cursor:pointer; border:${activeBuilderScreen && activeBuilderScreen.id === s.id ? '2px solid var(--brand-orange)' : '1px solid var(--border)'};" onclick="openSeatBuilder('${s.id}')">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:11px;font-weight:800;color:var(--brand-orange);">SCREEN ${s.screenNumber} · ${s.branchName || ''}</span>
+            <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:${s.status === 'PUBLISHED' ? '#ecfdf5' : '#fef3c7'};color:${s.status === 'PUBLISHED' ? '#047857' : '#b45309'};">${s.status}</span>
+          </div>
+          <div style="font-size:15px;font-weight:800;color:var(--ink-900);margin-bottom:4px;">${s.name}</div>
+          <div style="font-size:12px;color:var(--ink-500);margin-bottom:10px;">${s.auditoriumType} · ${s.technology} · ${s.totalCapacity || 0} Seats</div>
+          <button type="button" class="btn-sm-outline" style="width:100%;">Edit Seat Layout</button>
+        </div>
+      `).join('');
+    }
+
+    function openCreateScreenModal() {
+      const m = document.getElementById('createScreenModal');
+      const bSel = document.getElementById('newScrBranch');
+      const branches = Array.isArray(globalBranches) ? globalBranches : [];
+      if (bSel) {
+        bSel.innerHTML = branches.map(b => `<option value="${b.id}">${b.name} (${b.city || ''})</option>`).join('');
+      }
+      document.getElementById('createScreenError').style.display = 'none';
+      if (m) m.style.display = 'flex';
+    }
+
+    function closeCreateScreenModal() {
+      const m = document.getElementById('createScreenModal');
+      if (m) m.style.display = 'none';
+    }
+
+    async function submitCreateScreen() {
+      const errEl = document.getElementById('createScreenError');
+      errEl.style.display = 'none';
+      const payload = {
+        branchId: document.getElementById('newScrBranch').value,
+        screenNumber: Number(document.getElementById('newScrNumber').value || 1),
+        name: document.getElementById('newScrName').value.trim(),
+        auditoriumType: document.getElementById('newScrType').value,
+        technology: document.getElementById('newScrTech').value,
+        totalCapacity: Number(document.getElementById('newScrCap').value || 0),
+        description: document.getElementById('newScrDesc').value.trim()
+      };
+      const res = await fetch('/api/client/screens', {
+        method: 'POST',
+        headers: getPortalHeaders(),
+        credentials: 'include',
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        errEl.textContent = (data && data.error) || 'Could not create screen.';
+        errEl.style.display = 'block';
+        return;
+      }
+      closeCreateScreenModal();
+      await loadCinemaScreens();
+      openSeatBuilder(data.screen.id);
+    }
+
+    function openSeatBuilder(screenId) {
+      const scr = portalScreensList.find(s => s.id === screenId);
+      if (!scr) return;
+      activeBuilderScreen = JSON.parse(JSON.stringify(scr));
+      if (!activeBuilderScreen.layout) activeBuilderScreen.layout = { aisleGap: 18, categoryPrices: {}, rows: [] };
+      const card = document.getElementById('seatLayoutBuilderCard');
+      if (card) card.style.display = 'block';
+      document.getElementById('builderScreenTitle').textContent = `${scr.name} (${scr.branchName || ''})`;
+      document.getElementById('builderScreenMeta').textContent = `${scr.auditoriumType} · ${scr.technology} · Status: ${scr.status}`;
+      const cp = activeBuilderScreen.layout.categoryPrices || {};
+      document.getElementById('priceRecliner').value = cp.Recliner ?? 450;
+      document.getElementById('priceGold').value = cp.Gold ?? 300;
+      document.getElementById('priceSilver').value = cp.Silver ?? 200;
+      document.getElementById('pricePremium').value = cp.Premium ?? 350;
+      document.getElementById('priceStandard').value = cp.Standard ?? 180;
+      document.getElementById('builderAisleGap').value = activeBuilderScreen.layout.aisleGap ?? 18;
+      builderPreviewMode = false;
+      document.getElementById('builderControlsWrap').style.display = 'block';
+      document.getElementById('builderPreviewBtn').textContent = 'Preview Auditorium';
+      renderScreensGrid();
+      renderSeatBuilderCanvas();
+    }
+
+    function toggleBuilderPreview() {
+      builderPreviewMode = !builderPreviewMode;
+      document.getElementById('builderControlsWrap').style.display = builderPreviewMode ? 'none' : 'block';
+      document.getElementById('builderPreviewBtn').textContent = builderPreviewMode ? 'Back to Editor' : 'Preview Auditorium';
+      renderSeatBuilderCanvas();
+    }
+
+    function addBuilderRow() {
+      if (!activeBuilderScreen) return;
+      const rowLabel = document.getElementById('addRowLabel').value.trim().toUpperCase();
+      if (!rowLabel) return;
+      const cat = document.getElementById('addRowCategory').value;
+      const leftN = Math.max(0, Number(document.getElementById('addRowLeft').value || 0));
+      const midN = Math.max(0, Number(document.getElementById('addRowMid').value || 0));
+      const rightN = Math.max(0, Number(document.getElementById('addRowRight').value || 0));
+      const price = Number(document.getElementById('price' + cat)?.value || 200);
+      let num = 1;
+      const mk = (count) => {
+        const arr = [];
+        for (let i = 0; i < count; i++) {
+          arr.push({ seatNumber: String(num), seatLabel: rowLabel + num, category: cat, price, status: 'AVAILABLE' });
+          num++;
+        }
+        return arr;
+      };
+      activeBuilderScreen.layout.rows.push({
+        row: rowLabel,
+        category: cat,
+        blocks: { left: mk(leftN), middle: mk(midN), right: mk(rightN) }
+      });
+      const nextChar = String.fromCharCode(rowLabel.charCodeAt(0) + 1);
+      if (/^[A-Z]$/.test(nextChar)) document.getElementById('addRowLabel').value = nextChar;
+      renderSeatBuilderCanvas();
+    }
+
+    function cycleSeatStatus(rIdx, blk, sIdx) {
+      if (builderPreviewMode || !activeBuilderScreen) return;
+      const seat = activeBuilderScreen.layout.rows[rIdx].blocks[blk][sIdx];
+      const order = ['AVAILABLE', 'BLOCKED', 'DISABLED'];
+      seat.status = order[(order.indexOf(seat.status) + 1) % order.length];
+      renderSeatBuilderCanvas();
+    }
+
+    function editOrRemoveSeat(e, rIdx, blk, sIdx) {
+      e.preventDefault();
+      if (builderPreviewMode || !activeBuilderScreen) return;
+      const seat = activeBuilderScreen.layout.rows[rIdx].blocks[blk][sIdx];
+      const val = prompt(`Edit seat number for ${seat.seatLabel} (or type DELETE to remove):`, seat.seatNumber);
+      if (val === null) return;
+      if (val.trim().toUpperCase() === 'DELETE') {
+        activeBuilderScreen.layout.rows[rIdx].blocks[blk].splice(sIdx, 1);
+      } else if (val.trim()) {
+        const rLbl = activeBuilderScreen.layout.rows[rIdx].row;
+        seat.seatNumber = val.trim().toUpperCase();
+        seat.seatLabel = seat.seatNumber.startsWith(rLbl) ? seat.seatNumber : (rLbl + seat.seatNumber);
+      }
+      renderSeatBuilderCanvas();
+    }
+
+    function moveBuilderRow(rIdx, delta) {
+      const rows = activeBuilderScreen.layout.rows;
+      const target = rIdx + delta;
+      if (target < 0 || target >= rows.length) return;
+      const tmp = rows[rIdx];
+      rows[rIdx] = rows[target];
+      rows[target] = tmp;
+      renderSeatBuilderCanvas();
+    }
+
+    function removeBuilderRow(rIdx) {
+      activeBuilderScreen.layout.rows.splice(rIdx, 1);
+      renderSeatBuilderCanvas();
+    }
+
+    function renderSeatBuilderCanvas() {
+      const canvas = document.getElementById('seatBuilderCanvas');
+      if (!canvas || !activeBuilderScreen) return;
+      const rows = activeBuilderScreen.layout.rows || [];
+      const gap = Number(document.getElementById('builderAisleGap')?.value || 18);
+      if (rows.length === 0) {
+        canvas.innerHTML = '<div style="text-align:center;color:var(--ink-500);padding:24px;font-size:13px;">Empty Auditorium Canvas. Use "+ Add Row" above to build your seat layout from scratch.</div>';
+        return;
+      }
+      const catColor = { Recliner: '#fef3c7', Gold: '#ffedd5', Silver: '#f1f5f9', Premium: '#ede9fe', Standard: '#ffffff' };
+      canvas.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:max-content;">
+          ${rows.map((r, rIdx) => `
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="width:28px;font-weight:800;font-size:12px;color:var(--ink-700);">${r.row}</span>
+              <span style="width:64px;font-size:10px;font-weight:700;color:var(--ink-500);">${r.category}</span>
+              <div style="display:flex;align-items:center;gap:${gap}px;">
+                ${['left', 'middle', 'right'].map(blk => `
+                  <div style="display:flex;align-items:center;gap:4px;">
+                    ${(r.blocks[blk] || []).map((s, sIdx) => {
+                      const bg = s.status === 'AVAILABLE' ? (catColor[s.category] || '#fff') : (s.status === 'BLOCKED' ? '#fee2e2' : '#e5e7eb');
+                      const border = s.status === 'AVAILABLE' ? '#d6ccc2' : (s.status === 'BLOCKED' ? '#ef4444' : '#9ca3af');
+                      return `<button type="button" onclick="cycleSeatStatus(${rIdx},'${blk}',${sIdx})" oncontextmenu="editOrRemoveSeat(event,${rIdx},'${blk}',${sIdx})" title="${s.seatLabel} · ${s.category} ₹${s.price} · ${s.status}" style="width:30px;height:30px;border-radius:6px;border:1.5px solid ${border};background:${bg};font-size:10px;font-weight:700;cursor:pointer;${s.status === 'DISABLED' ? 'text-decoration:line-through;opacity:0.6;' : ''}">${s.seatNumber}</button>`;
+                    }).join('')}
+                  </div>
+                `).join('')}
+              </div>
+              ${builderPreviewMode ? '' : `
+                <div style="margin-left:auto;display:flex;gap:4px;">
+                  <button type="button" onclick="moveBuilderRow(${rIdx},-1)" style="padding:2px 6px;font-size:10px;border:1px solid var(--border);border-radius:4px;background:#fff;">↑</button>
+                  <button type="button" onclick="moveBuilderRow(${rIdx},1)" style="padding:2px 6px;font-size:10px;border:1px solid var(--border);border-radius:4px;background:#fff;">↓</button>
+                  <button type="button" onclick="removeBuilderRow(${rIdx})" style="padding:2px 6px;font-size:10px;border:1px solid #fecaca;color:#b91c1c;border-radius:4px;background:#fff;">✕</button>
+                </div>
+              `}
+            </div>
+          `).join('')}
+          <div style="margin-top:14px;text-align:center;padding:8px;border-top:3px solid var(--brand-orange);font-size:11px;font-weight:800;letter-spacing:2px;color:var(--ink-500);">ALL EYES THIS WAY · SCREEN</div>
+        </div>
+      `;
+    }
+
+    async function saveCurrentScreenLayout(status) {
+      if (!activeBuilderScreen) return;
+      const errEl = document.getElementById('builderErrorBanner');
+      errEl.style.display = 'none';
+      activeBuilderScreen.layout.aisleGap = Number(document.getElementById('builderAisleGap').value || 18);
+      activeBuilderScreen.layout.categoryPrices = {
+        Recliner: Number(document.getElementById('priceRecliner').value || 450),
+        Gold: Number(document.getElementById('priceGold').value || 300),
+        Silver: Number(document.getElementById('priceSilver').value || 200),
+        Premium: Number(document.getElementById('pricePremium').value || 350),
+        Standard: Number(document.getElementById('priceStandard').value || 180)
+      };
+      const res = await fetch('/api/client/screens/layout', {
+        method: 'PUT',
+        headers: getPortalHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({
+          screenId: activeBuilderScreen.id,
+          layout: activeBuilderScreen.layout,
+          status
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        errEl.textContent = (data && data.error) || 'Failed to save layout.';
+        errEl.style.display = 'block';
+        return;
+      }
+      activeBuilderScreen = data.screen;
+      await loadCinemaScreens();
+      openSeatBuilder(data.screen.id);
+    }
+
+    async function loadMovieSchedules() {
+      await loadCinemaScreens();
+      const sel = document.getElementById('schedScreenSelect');
+      if (sel) {
+        const pub = portalScreensList.filter(s => s.status === 'PUBLISHED');
+        sel.innerHTML = pub.length
+          ? pub.map(s => `<option value="${s.id}">${s.name} (${s.branchName || ''})</option>`).join('')
+          : '<option value="">Publish a screen layout first</option>';
+      }
+      const res = await fetch('/api/client/schedules', { headers: getPortalHeaders(), credentials: 'include' });
+      const data = await res.json().catch(() => ({}));
+      const wrap = document.getElementById('schedulesListWrap');
+      if (wrap && data && data.ok) {
+        wrap.innerHTML = data.schedules.length
+          ? data.schedules.map(m => `<div style="padding:10px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;"><strong>${m.movieTitle}</strong><span>${m.screenName} · ${m.showDate} · ${m.showTime}</span></div>`).join('')
+          : 'No shows scheduled yet.';
+      }
+    }
+
+    async function createNewSchedule() {
+      const screenId = document.getElementById('schedScreenSelect').value;
+      const movieTitle = document.getElementById('schedMovieTitle').value.trim();
+      const showDate = document.getElementById('schedDate').value;
+      const showTime = document.getElementById('schedTime').value.trim();
+      const res = await fetch('/api/client/schedules', {
+        method: 'POST',
+        headers: getPortalHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({ screenId, movieTitle, showDate, showTime })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        alert((data && data.error) || 'Could not schedule show.');
+        return;
+      }
+      document.getElementById('schedMovieTitle').value = '';
+      await loadMovieSchedules();
+    }
+  </script>
 </body>
 </html>

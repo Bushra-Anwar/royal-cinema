@@ -3457,6 +3457,31 @@
     ];
     let activeBranch = BRANCHES[0];
     let activeScreen = activeBranch.screens[0];
+    window.__publishedCinemaScreens = [];
+
+    (async function syncPublishedClientScreens() {
+      try {
+        const res = await fetch('/api/public/cinema-screens');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.screens) && data.screens.length > 0) {
+          window.__publishedCinemaScreens = data.screens;
+          const mapped = data.screens.map(s => ({
+            id: s.id,
+            name: s.name,
+            type: s.technology || s.auditoriumType || '4K Laser',
+            seats: s.totalCapacity || 0,
+            branchId: s.branchId,
+            branchName: s.branchName,
+            layout: s.layout
+          }));
+          const byBranch = mapped.filter(s => !activeBranch.id || s.branchId === activeBranch.id);
+          activeBranch.screens = byBranch.length > 0 ? byBranch : mapped;
+          activeScreen = activeBranch.screens[0];
+          if (typeof renderScreenPicker === 'function') renderScreenPicker();
+        }
+      } catch (_) {}
+    })();
 
     const MOVIES = [
       { id: 'mov_1', title: 'Jawan', lang: 'Hindi', genre: 'Action · Thriller', duration: '2h 49m', rating: '8.2', poster: 'https://image.tmdb.org/t/p/w500/jFt1gS4BGHlK8xt76Y81Alp4dbt.jpg', cert: 'UA', trailer: 'COv52Qyctws', director: 'Atlee', cast: [['Shah Rukh Khan','Azad / Vikram'],['Nayanthara','Narmada'],['Vijay Sethupathi','Kalee'],['Deepika Padukone','Aishwarya']], desc: 'An emotionally driven journey of a prison warden committed to rectifying evils in society.' },

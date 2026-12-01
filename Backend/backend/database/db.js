@@ -453,7 +453,46 @@ function saveFoodOrders(orders) {
 }
 
 function getFoodProducts() {
-  return PRESERVED_FOOD_PRODUCTS;
+  const file = path.join(getDataDir(), 'food_products.json');
+  const stored = readJson(file);
+  if (Array.isArray(stored) && stored.length > 0) return stored;
+  return PRESERVED_FOOD_PRODUCTS.map(p => ({ ...p }));
+}
+
+function saveFoodProducts(products) {
+  return writeJson(path.join(getDataDir(), 'food_products.json'), products);
+}
+
+function getQrSeats() {
+  return readJson(path.join(getDataDir(), 'qr_seats.json')) || [];
+}
+
+function saveQrSeats(seats) {
+  return writeJson(path.join(getDataDir(), 'qr_seats.json'), seats);
+}
+
+function getFoodPayments() {
+  return readJson(path.join(getDataDir(), 'food_payments.json')) || [];
+}
+
+function saveFoodPayments(payments) {
+  return writeJson(path.join(getDataDir(), 'food_payments.json'), payments);
+}
+
+function getCinemaScreens() {
+  return readJson(path.join(getDataDir(), 'cinema_screens.json')) || [];
+}
+
+function saveCinemaScreens(screens) {
+  return writeJson(path.join(getDataDir(), 'cinema_screens.json'), screens);
+}
+
+function getMovieSchedules() {
+  return readJson(path.join(getDataDir(), 'cinema_movie_schedules.json')) || [];
+}
+
+function saveMovieSchedules(schedules) {
+  return writeJson(path.join(getDataDir(), 'cinema_movie_schedules.json'), schedules);
 }
 
 module.exports = {
@@ -483,5 +522,14 @@ module.exports = {
   saveReleases,
   getFoodOrders,
   saveFoodOrders,
-  getFoodProducts
+  getFoodProducts,
+  saveFoodProducts,
+  getQrSeats,
+  saveQrSeats,
+  getFoodPayments,
+  saveFoodPayments,
+  getCinemaScreens,
+  saveCinemaScreens,
+  getMovieSchedules,
+  saveMovieSchedules
 };

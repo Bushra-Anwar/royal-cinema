@@ -1,4 +1,5 @@
 const { getBookings, saveBookings } = require('../database/db');
+const cinemaScreenService = require('./cinemaScreenService');
 
 // Per-show async mutex so concurrent requests for the same show serialize atomically
 const showLocks = new Map();
@@ -38,6 +39,20 @@ async function confirmBooking(bookingData = {}) {
     const bookings = getBookings();
 
     if (requestedSeats.length > 0) {
+      if (bookingData.screenId) {
+        const blocked = cinemaScreenService.getBlockedSeatsForScreen(bookingData.screenId);
+        const blockedHits = requestedSeats.filter(s => blocked.has(s));
+        if (blockedHits.length > 0) {
+          return {
+            ok: false,
+            success: false,
+            conflict: true,
+            statusCode: 409,
+            error: `Seat(s) unavailable/disabled in screen layout: ${blockedHits.join(', ')}`,
+            conflictingSeats: blockedHits
+          };
+        }
+      }
       const occupied = new Set();
       for (const b of bookings) {
         if (!b || typeof b !== 'object') continue;

@@ -686,6 +686,10 @@ table tbody td {
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-crimson-600"></i>
             <span>Movie + Offers</span>
           </button>
+          <button onclick="openSeatQrManager()" id="openSeatQrManagerBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold text-ink-700 hover:bg-white border border-transparent hover:border-[#e2d8d8] transition flex items-center gap-1 shrink-0 whitespace-nowrap">
+            <i data-lucide="qr-code" class="w-3.5 h-3.5 text-crimson-600"></i>
+            <span>Seat QR Codes</span>
+          </button>
         </nav>
       </div>
 
@@ -3180,13 +3184,49 @@ table tbody td {
       lucide.createIcons();
     }
 
-    function completeKdsCard(idx) {
-      const finished = state.kdsOrders.splice(idx, 1)[0];
-      if (!finished) return;
-      if (finished.qrOrderId) { fetch("/api/food-orders/complete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: finished.qrOrderId, kotId: finished.kotId }) }).catch(() => {}); }
+    async function completeKdsCard(idx) {
+      const kot = state.kdsOrders[idx];
+      if (!kot) return;
+      if (kot.qrOrderId) {
+        const curStatus = kot.kdsStatus || 'NEW';
+        if (curStatus === 'NEW' || curStatus === 'PREPARING') {
+          const nextStatus = curStatus === 'NEW' ? 'PREPARING' : 'READY';
+          try {
+            const res = await fetch('/api/kds/status', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ orderId: kot.qrOrderId, status: nextStatus })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+              pushToast('KDS Update Blocked', (data && data.error) || 'Authorization required.', 'crimson');
+              return;
+            }
+            kot.kdsStatus = nextStatus;
+            kot.elapsed = nextStatus;
+            kot.btnText = nextStatus === 'PREPARING' ? 'MARK READY' : 'VERIFY PICKUP CODE';
+            kot.btnStyle = nextStatus === 'PREPARING'
+              ? 'bg-amber-600 hover:bg-amber-700 text-white'
+              : 'bg-emerald-600 hover:bg-emerald-700 text-white';
+            renderKdsStream();
+            pushToast(`${kot.kotId} -> ${nextStatus}`, `${kot.subHeader} updated.`, 'emerald');
+          } catch (_) {
+            pushToast('Network Error', 'Could not update KDS status.', 'crimson');
+          }
+          return;
+        }
+        if (curStatus === 'READY') {
+          if (typeof window.openKdsPickupModal === 'function') {
+            window.openKdsPickupModal(kot, idx);
+          }
+          return;
+        }
+      }
+      state.kdsOrders.splice(idx, 1);
       renderKdsStream();
       updateStationKpiBar();
-      pushToast(`${finished.kotId} Dispatched`, `${finished.subHeader} completed and handed over.`, 'emerald');
+      pushToast(`${kot.kotId} Dispatched`, `${kot.subHeader} completed and handed over.`, 'emerald');
     }
 
     // =========================================================================
@@ -3688,40 +3728,143 @@ table tbody td {
       osc.stop(ctx.currentTime + 0.45);
     } catch (_) {}
   }
+  function buildKdsMeta(kdsStatus) {
+    if (kdsStatus === 'PREPARING') {
+      return {
+        elapsed: 'PREPARING',
+        btnText: 'MARK READY',
+        btnStyle: 'bg-amber-600 hover:bg-amber-700 text-white'
+      };
+    }
+    if (kdsStatus === 'READY') {
+      return {
+        elapsed: 'READY FOR PICKUP',
+        btnText: 'VERIFY PICKUP CODE',
+        btnStyle: 'bg-emerald-600 hover:bg-emerald-700 text-white'
+      };
+    }
+    return {
+      elapsed: 'NEW PAID',
+      btnText: 'ACCEPT & PREPARE',
+      btnStyle: 'bg-crimson-600 hover:bg-crimson-700 text-white'
+    };
+  }
+
+  window.openKdsPickupModal = function(kot, idx) {
+    let modal = document.getElementById('kdsPickupVerifyModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'kdsPickupVerifyModal';
+      modal.className = 'fixed inset-0 z-[120] bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4';
+      modal.innerHTML = `
+        <div class="bg-white rounded-2xl border border-[#e6dddd] shadow-2xl max-w-md w-full p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-base text-ink-900">Verify Customer Pickup Code</h3>
+            <button type="button" id="closeKdsPickupModal" class="text-ink-500 hover:text-ink-900 font-bold text-lg">&times;</button>
+          </div>
+          <p id="kdsPickupOrderMeta" class="text-xs text-ink-600 mb-3"></p>
+          <input id="kdsPickupCodeInput" type="text" maxlength="12" placeholder="Enter 6-char pickup code" class="w-full px-3.5 py-2.5 rounded-xl border border-[#dcd2d2] font-mono text-base uppercase tracking-widest mb-3" />
+          <div id="kdsPickupError" class="text-xs text-crimson-600 font-semibold mb-3 hidden"></div>
+          <div class="flex justify-end gap-2">
+            <button type="button" id="cancelKdsPickupBtn" class="px-4 py-2 rounded-xl border border-[#e2d9d9] text-xs font-bold text-ink-700">Cancel</button>
+            <button type="button" id="submitKdsPickupBtn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Verify &amp; Handover</button>
+          </div>
+        </div>`;
+      document.body.appendChild(modal);
+      const closeFn = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+      document.getElementById('closeKdsPickupModal').onclick = closeFn;
+      document.getElementById('cancelKdsPickupBtn').onclick = closeFn;
+    }
+    const errEl = document.getElementById('kdsPickupError');
+    const inpEl = document.getElementById('kdsPickupCodeInput');
+    errEl.classList.add('hidden');
+    inpEl.value = '';
+    document.getElementById('kdsPickupOrderMeta').textContent = `${kot.kotId} · ${kot.subHeader} — Ask the customer for their secret pickup code.`;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    inpEl.focus();
+
+    document.getElementById('submitKdsPickupBtn').onclick = async () => {
+      const code = (inpEl.value || '').trim();
+      if (!code) {
+        errEl.textContent = 'Please enter the pickup code.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      try {
+        const res = await fetch('/api/kds/verify-pickup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ orderId: kot.qrOrderId, code })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          errEl.textContent = (data && data.error) || 'Invalid pickup code.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        const removeIdx = state.kdsOrders.findIndex(k => k.qrOrderId === kot.qrOrderId);
+        if (removeIdx !== -1) state.kdsOrders.splice(removeIdx, 1);
+        renderKdsStream();
+        updateStationKpiBar();
+        const badge = document.getElementById('navActiveOrdersBadge');
+        if (badge) badge.textContent = state.kdsOrders.length;
+        pushToast(`${kot.kotId} Collected`, `Pickup verified & handed over for ${kot.subHeader}.`, 'emerald');
+      } catch (_) {
+        errEl.textContent = 'Network error verifying pickup code.';
+        errEl.classList.remove('hidden');
+      }
+    };
+  };
+
   async function pollLiveQrOrders() {
     try {
-      const res = await fetch("/api/food-orders");
+      const res = await fetch("/api/food-orders", { credentials: "include" });
       if (!res.ok) return;
       const data = await res.json();
       if (!data.ok || !Array.isArray(data.orders)) return;
       let addedNew = false;
       data.orders.slice().reverse().forEach(o => {
+        if (o.paymentStatus !== 'PAID') return;
+        const meta = buildKdsMeta(o.kdsStatus || 'NEW');
+        const existing = typeof state !== "undefined" && Array.isArray(state.kdsOrders)
+          ? state.kdsOrders.find(k => k.qrOrderId === o.id)
+          : null;
+        if (existing) {
+          existing.kdsStatus = o.kdsStatus || 'NEW';
+          existing.elapsed = meta.elapsed;
+          existing.btnText = meta.btnText;
+          existing.btnStyle = meta.btnStyle;
+          return;
+        }
         if (seenQrIds.has(o.id)) return;
         seenQrIds.add(o.id);
         if (typeof state !== "undefined" && Array.isArray(state.kdsOrders)) {
-          if (!state.kdsOrders.some(k => k.qrOrderId === o.id)) {
-            state.kdsOrders.unshift({
-              qrOrderId: o.id,
-              kotId: o.kotId,
-              subHeader: "QR MENU · " + o.tableOrSeat,
-              elapsed: "JUST NOW",
-              elapsedStyle: "bg-crimson-50 text-crimson-700 border-crimson-100",
-              cardBorder: "border-t-4 border-t-crimson-600 border-[#e6dddd]",
-              isSeatRunner: true,
-              items: (o.items || []).map(it => ({
-                label: it.label || (it.qty + "x " + it.name),
-                state: "NEW QR ORDER",
-                stateColor: "text-crimson-600 font-bold"
-              })),
-              footerLeft: "Total ₹" + o.totalAmt + " · " + (o.customerName || "QR Guest"),
-              btnText: "DISPATCH RUNNER",
-              btnStyle: "bg-crimson-600 hover:bg-crimson-700 text-white"
-            });
-            addedNew = true;
-            const summary = (o.items || []).map(it => it.label || (it.qty + "x " + it.name)).join(", ");
-            if (typeof pushToast === "function") {
-              pushToast("New QR Order: " + o.tableOrSeat, o.kotId + " · " + summary + " (₹" + o.totalAmt + ")", "crimson");
-            }
+          state.kdsOrders.unshift({
+            qrOrderId: o.id,
+            kotId: o.kotId,
+            kdsStatus: o.kdsStatus || 'NEW',
+            subHeader: "QR MENU · " + o.tableOrSeat,
+            elapsed: meta.elapsed,
+            elapsedStyle: "bg-crimson-50 text-crimson-700 border-crimson-100",
+            cardBorder: "border-t-4 border-t-crimson-600 border-[#e6dddd]",
+            isSeatRunner: true,
+            items: (o.items || []).map(it => ({
+              label: it.label || (it.qty + "x " + it.name),
+              state: o.paymentStatus === 'PAID' ? 'PAID ONLINE' : 'PENDING',
+              stateColor: "text-emerald-700 font-bold"
+            })),
+            footerLeft: "Total ₹" + o.totalAmt + " · " + (o.customerName || "QR Guest"),
+            btnText: meta.btnText,
+            btnStyle: meta.btnStyle
+          });
+          addedNew = true;
+          const summary = (o.items || []).map(it => it.label || (it.qty + "x " + it.name)).join(", ");
+          if (typeof pushToast === "function") {
+            pushToast("New Paid QR Order: " + o.tableOrSeat, o.kotId + " · " + summary + " (₹" + o.totalAmt + ")", "crimson");
           }
         }
       });
@@ -3735,6 +3878,266 @@ table tbody td {
   }
   setTimeout(pollLiveQrOrders, 1200);
   setInterval(pollLiveQrOrders, 4000);
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script id="rc-seat-qr-manager-js">
+(function() {
+  let qrLayouts = null;
+  let qrBranches = [];
+  let existingSeats = [];
+  let selectedSeatLabels = new Set();
+
+  function ensureModal() {
+    let modal = document.getElementById('seatQrManagerModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'seatQrManagerModal';
+    modal.className = 'fixed inset-0 z-[130] bg-black/65 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5';
+    modal.innerHTML = `
+      <div class="bg-white rounded-2xl border border-[#e6dddd] shadow-2xl max-w-6xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-4 border-b border-[#eee4e4] bg-[#faf7f7] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-base text-ink-900">Seat QR Code Management</h3>
+            <p class="text-xs text-ink-500">Generate, print (PDF), download, regenerate, or revoke unique per-seat QR codes.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="qrMgrBranch" class="px-3 py-1.5 rounded-lg border border-[#dcd2d2] text-xs font-semibold bg-white"></select>
+            <select id="qrMgrScreen" class="px-3 py-1.5 rounded-lg border border-[#dcd2d2] text-xs font-semibold bg-white">
+              <option value="SCREEN_1">Screen 1 — Dolby Atmos 7.1</option>
+              <option value="SCREEN_2">Screen 2 — 4K Laser</option>
+            </select>
+            <button type="button" id="qrMgrSelectAllBtn" class="px-3 py-1.5 rounded-lg border border-[#dcd2d2] bg-white hover:bg-[#f7f2f2] text-xs font-bold">Select All Seats</button>
+            <button type="button" id="qrMgrGenerateBtn" class="px-3.5 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold">Generate Selected QR</button>
+            <button type="button" id="qrMgrPrintPdfBtn" class="px-3.5 py-1.5 rounded-lg bg-ink-900 hover:bg-black text-white text-xs font-bold">Print / PDF All QRs</button>
+            <button type="button" id="qrMgrCloseBtn" class="px-2.5 py-1.5 rounded-lg text-ink-500 hover:text-ink-900 font-bold text-base">&times;</button>
+          </div>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-5 flex-1">
+          <div id="qrMgrStats" class="flex flex-wrap items-center gap-3 text-xs font-mono text-ink-600"></div>
+          <div id="qrMgrSeatingGrid" class="space-y-4"></div>
+          <div class="border-t border-[#eee4e4] pt-4">
+            <h4 class="font-bold text-xs uppercase tracking-wider text-ink-500 mb-2">Generated Seat QR Codes &amp; Scan History</h4>
+            <div id="qrMgrTableWrap" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+
+    document.getElementById('qrMgrCloseBtn').onclick = () => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+    document.getElementById('qrMgrScreen').onchange = () => {
+      selectedSeatLabels.clear();
+      loadExistingQrSeats();
+    };
+    document.getElementById('qrMgrBranch').onchange = () => {
+      selectedSeatLabels.clear();
+      loadExistingQrSeats();
+    };
+    document.getElementById('qrMgrSelectAllBtn').onclick = () => {
+      const screenId = document.getElementById('qrMgrScreen').value;
+      const scr = qrLayouts && qrLayouts[screenId];
+      if (!scr) return;
+      const all = [];
+      scr.sections.forEach(s => s.rows.forEach(r => r.blocks.flat().forEach(n => all.push(r.row + n))));
+      if (selectedSeatLabels.size === all.length) selectedSeatLabels.clear();
+      else all.forEach(lbl => selectedSeatLabels.add(lbl));
+      renderLayout();
+    };
+    document.getElementById('qrMgrGenerateBtn').onclick = generateSelectedQrCodes;
+    document.getElementById('qrMgrPrintPdfBtn').onclick = printAllQrPdf;
+    return modal;
+  }
+
+  async function loadLayoutsAndSeats() {
+    const res = await fetch('/api/cinema-seating/layouts');
+    const data = await res.json();
+    if (data && data.ok) {
+      qrLayouts = data.layouts;
+      qrBranches = data.branches || [];
+      const bSel = document.getElementById('qrMgrBranch');
+      bSel.innerHTML = qrBranches.length
+        ? qrBranches.map(b => `<option value="${b.id}">${b.companyName} — ${b.name}</option>`).join('')
+        : '<option value="">No branch configured</option>';
+    }
+    await loadExistingQrSeats();
+  }
+
+  async function loadExistingQrSeats() {
+    const branchId = document.getElementById('qrMgrBranch').value;
+    const screenId = document.getElementById('qrMgrScreen').value;
+    const res = await fetch(`/api/qr-seats?branchId=${encodeURIComponent(branchId)}&screenId=${encodeURIComponent(screenId)}`, { credentials: 'include' });
+    const data = await res.json().catch(() => ({}));
+    existingSeats = (data && data.ok && Array.isArray(data.seats)) ? data.seats : [];
+    renderLayout();
+    renderQrCards();
+  }
+
+  function renderLayout() {
+    const wrap = document.getElementById('qrMgrSeatingGrid');
+    const stats = document.getElementById('qrMgrStats');
+    const screenId = document.getElementById('qrMgrScreen').value;
+    const scr = qrLayouts && qrLayouts[screenId];
+    if (!scr || !wrap) return;
+
+    const totalSeats = scr.sections.reduce((acc, s) => acc + s.rows.reduce((ra, r) => ra + r.blocks.flat().length, 0), 0);
+    const activeCount = existingSeats.filter(s => s.active).length;
+    const totalScans = existingSeats.reduce((acc, s) => acc + Number(s.scanCount || 0), 0);
+    stats.innerHTML = `<span>Total Layout Seats: <strong>${totalSeats}</strong></span> · <span>Generated Active QRs: <strong class="text-emerald-700">${activeCount}</strong></span> · <span>Selected: <strong>${selectedSeatLabels.size}</strong></span> · <span>Total Scans: <strong>${totalScans}</strong></span>`;
+
+    wrap.innerHTML = scr.sections.map(sec => `
+      <div class="p-3 rounded-xl border border-[#ece2e2] bg-[#fcfafa]">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-crimson-700 mb-2">${sec.name} Section</div>
+        <div class="space-y-1.5 overflow-x-auto">
+          ${sec.rows.map(r => `
+            <div class="flex items-center gap-2 min-w-max">
+              <span class="w-5 text-[11px] font-mono font-bold text-ink-500">${r.row}</span>
+              <div class="flex items-center gap-3">
+                ${r.blocks.map(block => `
+                  <div class="flex items-center gap-1">
+                    ${block.map(num => {
+                      const label = r.row + num;
+                      const qr = existingSeats.find(s => s.seatLabel === label);
+                      const isSel = selectedSeatLabels.has(label);
+                      const cls = isSel
+                        ? 'bg-crimson-600 text-white border-crimson-700'
+                        : (qr ? (qr.active ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-gray-200 text-gray-500 border-gray-300 line-through') : 'bg-white text-ink-700 border-[#d9cece] hover:border-crimson-400');
+                      return `<button type="button" data-seat-label="${label}" onclick="window.__toggleQrSeatPick('${label}')" class="w-7 h-7 rounded text-[10px] font-mono font-bold border transition ${cls}" title="${sec.name} · Row ${r.row} · Seat ${num}${qr ? ' (QR Ready, Scans: ' + (qr.scanCount || 0) + ')' : ''}">${num}</button>`;
+                    }).join('')}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.__toggleQrSeatPick = function(label) {
+    if (selectedSeatLabels.has(label)) selectedSeatLabels.delete(label);
+    else selectedSeatLabels.add(label);
+    renderLayout();
+  };
+
+  async function generateSelectedQrCodes() {
+    const branchId = document.getElementById('qrMgrBranch').value;
+    const screenId = document.getElementById('qrMgrScreen').value;
+    if (!branchId) return;
+    const seats = Array.from(selectedSeatLabels);
+    const res = await fetch('/api/qr-seats/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        branchId,
+        screenId,
+        seats,
+        generateAll: seats.length === 0
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) {
+      selectedSeatLabels.clear();
+      await loadExistingQrSeats();
+      if (typeof pushToast === 'function') pushToast('QR Codes Generated', `${data.seats.length} seat QR codes ready.`, 'emerald');
+    } else if (typeof pushToast === 'function') {
+      pushToast('QR Generation Failed', (data && data.error) || 'Error generating QR codes.', 'crimson');
+    }
+  }
+
+  function seatQrUrl(seat) {
+    return `${window.location.origin}/food-menu?seat_token=${encodeURIComponent(seat.qrToken)}`;
+  }
+
+  function renderQrCards() {
+    const wrap = document.getElementById('qrMgrTableWrap');
+    if (!wrap) return;
+    if (existingSeats.length === 0) {
+      wrap.innerHTML = '<div class="col-span-full text-xs text-ink-500 py-4">No QR codes generated for this screen yet. Click seats or "Generate Selected QR" (or leave unselected to generate all seats).</div>';
+      return;
+    }
+    wrap.innerHTML = existingSeats.slice(0, 60).map(s => `
+      <div class="p-3 rounded-xl border border-[#e8dede] bg-white flex flex-col items-center text-center gap-1.5">
+        <canvas id="qrcanvas_${s.id}" width="110" height="110" class="rounded"></canvas>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-crimson-700">ROYAL CINEMA · ${s.branchName}</div>
+        <div class="text-[10px] font-semibold text-ink-800">${s.screenName}</div>
+        <div class="text-[10px] font-mono text-ink-600">${(s.section || '').toUpperCase()} · ROW ${s.row || ''} · SEAT ${s.seatLabel}</div>
+        <div class="text-[9.5px] font-mono text-ink-400">Scans: ${s.scanCount || 0} · ${s.active ? 'ACTIVE' : 'REVOKED'}</div>
+        <div class="flex flex-wrap justify-center gap-1 mt-1">
+          <a href="${seatQrUrl(s)}" target="_blank" class="px-2 py-0.5 rounded bg-crimson-50 text-crimson-700 text-[10px] font-bold">Open</a>
+          <button type="button" onclick="window.__downloadSingleQr('${s.id}','${s.seatLabel}')" class="px-2 py-0.5 rounded bg-ink-900 text-white text-[10px] font-bold">PNG</button>
+          <button type="button" onclick="window.__regenQr('${s.id}')" class="px-2 py-0.5 rounded border border-[#dcd2d2] text-[10px] font-bold">Regen</button>
+          <button type="button" onclick="window.__toggleQrActive('${s.id}', ${!s.active})" class="px-2 py-0.5 rounded border border-[#dcd2d2] text-[10px] font-bold">${s.active ? 'Revoke' : 'Enable'}</button>
+        </div>
+      </div>
+    `).join('');
+
+    if (window.QRCode) {
+      existingSeats.slice(0, 60).forEach(s => {
+        const c = document.getElementById('qrcanvas_' + s.id);
+        if (c) window.QRCode.toCanvas(c, seatQrUrl(s), { width: 110, margin: 1 }).catch(() => {});
+      });
+    }
+  }
+
+  window.__downloadSingleQr = function(id, label) {
+    const c = document.getElementById('qrcanvas_' + id);
+    if (!c) return;
+    const a = document.createElement('a');
+    a.href = c.toDataURL('image/png');
+    a.download = `royal-cinema-seat-${label}.png`;
+    a.click();
+  };
+
+  window.__regenQr = async function(id) {
+    await fetch('/api/qr-seats/regenerate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ id })
+    });
+    await loadExistingQrSeats();
+  };
+
+  window.__toggleQrActive = async function(id, active) {
+    await fetch('/api/qr-seats/toggle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ id, active })
+    });
+    await loadExistingQrSeats();
+  };
+
+  function printAllQrPdf() {
+    if (existingSeats.length === 0) return;
+    const win = window.open('', '_blank');
+    if (!win) return;
+    const cards = existingSeats.filter(s => s.active).map(s => {
+      const c = document.getElementById('qrcanvas_' + s.id);
+      const dataUrl = c ? c.toDataURL('image/png') : '';
+      return `<div style="border:1px solid #ddd;border-radius:10px;padding:12px;text-align:center;page-break-inside:avoid;">
+        ${dataUrl ? `<img src="${dataUrl}" style="width:130px;height:130px;"/>` : ''}
+        <div style="font-weight:800;font-size:12px;margin-top:6px;">ROYAL CINEMA</div>
+        <div style="font-size:11px;font-weight:700;">${s.branchName}</div>
+        <div style="font-size:10px;">${s.screenName}</div>
+        <div style="font-size:10px;">${(s.section || '').toUpperCase()}</div>
+        <div style="font-size:11px;font-weight:800;">ROW ${s.row || ''} · SEAT ${s.seatLabel}</div>
+      </div>`;
+    }).join('');
+    win.document.write(`<html><body style="font-family:sans-serif;padding:16px;"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;">${cards}</div><script>window.onload=()=>window.print();<\/script></body></html>`);
+    win.document.close();
+  }
+
+  window.openSeatQrManager = function() {
+    const modal = ensureModal();
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    loadLayoutsAndSeats();
+  };
 })();
 </script>  <script src="/assets/js/royal-responsive.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" id="rc-three-cdn"></script>
