@@ -3,6 +3,13 @@ const fs = require('node:fs');
 const { ROOT_DIR, FRONTEND_DIR } = require('./env');
 
 function getDataDir() {
+  if (process.env.RC_DATA_DIR && String(process.env.RC_DATA_DIR).trim()) {
+    const customDir = path.resolve(String(process.env.RC_DATA_DIR).trim());
+    if (!fs.existsSync(customDir)) {
+      fs.mkdirSync(customDir, { recursive: true });
+    }
+    return customDir;
+  }
   const base = (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NOW_REGION)
     ? '/tmp'
     : (process.env.APPDATA ? path.join(process.env.APPDATA, 'royal-cinema-erp-desktop') : ROOT_DIR);

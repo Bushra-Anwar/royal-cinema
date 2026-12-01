@@ -112,7 +112,28 @@ CREATE TABLE IF NOT EXISTS payments (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS food_products (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT,
+  price NUMERIC(12,2) NOT NULL,
+  stock INTEGER DEFAULT 0,
+  gst_rate NUMERIC(5,2) DEFAULT 5,
+  image_url TEXT,
+  is_combo BOOLEAN DEFAULT FALSE,
+  combo_items_json JSONB,
+  available BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS erp_collections (
+  collection_key TEXT PRIMARY KEY,
+  payload_json JSONB NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_users_company ON users(company_id);
 CREATE INDEX IF NOT EXISTS idx_ebills_company_date ON ebills(company_id, billing_date);
 CREATE INDEX IF NOT EXISTS idx_bookings_show ON bookings(show_id);
 CREATE INDEX IF NOT EXISTS idx_food_orders_status ON food_orders(status);
+CREATE INDEX IF NOT EXISTS idx_food_products_category ON food_products(category);

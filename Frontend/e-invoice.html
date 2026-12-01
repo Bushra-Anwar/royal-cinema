@@ -3,116 +3,277 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Royal Cinema — Verified Digital Thermal E-Invoice</title>
+  <title>Royal Cinema — Digital Invoice</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="alternate icon" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="/lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
   <style>
+    :root {
+      --brand-orange: #EA580C;
+      --brand-amber: #F59E0B;
+      --brand-gradient: linear-gradient(135deg, #F59E0B 0%, #EA580C 100%);
+      --surface-warm: #F8F6F3;
+      --bg-app: #FAF6F2;
+      --ink-900: #181412;
+      --ink-700: #3D3530;
+      --ink-500: #786F6A;
+      --ink-400: #A39A94;
+      --border: #EDE4DC;
+      --border-subtle: #F3ECE5;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Courier New', Courier, monospace;
-      background: #f5f0eb;
-      color: #111827;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-app);
+      color: var(--ink-900);
       min-height: 100vh;
-      padding: 20px 12px 40px;
+      padding: 20px 14px 48px;
       display: flex;
       flex-direction: column;
       align-items: center;
+      -webkit-font-smoothing: antialiased;
     }
+
+    /* Sticky Action Bar */
     .topbar-actions {
       width: 100%;
-      max-width: 380px;
+      max-width: 540px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 2px 10px rgba(24, 20, 18, 0.04);
+    }
+    .brand-pill {
+      font-size: 11px;
+      font-weight: 700;
+      color: #047857;
+      background: #ECFDF5;
+      border: 1px solid #A7F3D0;
+      padding: 5px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.3px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .action-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-pdf {
+      background: var(--brand-gradient);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 9px;
+      height: 38px;
+      padding: 0 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.22);
+    }
+    .btn-print {
+      background: var(--surface-warm);
+      color: var(--ink-900);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      height: 38px;
+      padding: 0 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-print:hover { border-color: #FED7AA; color: var(--brand-orange); background: #FFF7ED; }
+    .btn-pdf:disabled, .btn-print:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+    /* Digital Invoice Document */
+    .receipt-sheet {
+      width: 100%;
+      max-width: 540px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--brand-orange);
+      border-radius: 16px;
+      padding: 26px 24px;
+      box-shadow: 0 10px 30px rgba(24, 20, 18, 0.06);
+    }
+
+    .inv-doc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .inv-brand-row { display: flex; align-items: center; gap: 10px; }
+    .inv-brand-logo { width: 34px; height: 34px; flex-shrink: 0; }
+    .inv-doc-title { font-size: 19px; font-weight: 800; color: var(--ink-900); letter-spacing: -0.3px; }
+    .inv-branch-meta { font-size: 12px; color: var(--ink-500); margin-top: 3px; line-height: 1.5; }
+    .inv-tax-ids { font-size: 11px; color: var(--ink-700); font-weight: 600; margin-top: 4px; }
+
+    .inv-right-head { text-align: right; }
+    .inv-num-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--ink-400); }
+    .inv-num-val { font-size: 16px; font-weight: 800; color: var(--ink-900); margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.3px;
+    }
+    .status-paid { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+    .status-unpaid { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
+    .status-partial { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+
+    /* Metadata Grid */
+    .inv-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px 16px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .meta-cell-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--ink-400); }
+    .meta-cell-val { font-size: 13px; font-weight: 600; color: var(--ink-900); margin-top: 2px; word-break: break-word; }
+
+    /* Items Table */
+    .inv-items-section { padding: 18px 0; border-bottom: 1px solid var(--border); }
+    .inv-section-heading { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--ink-500); margin-bottom: 10px; }
+    .inv-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .inv-table th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-500);
+      background: var(--surface-warm);
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .inv-table th:first-child { border-radius: 8px 0 0 8px; width: 46%; }
+    .inv-table th:nth-child(2) { text-align: center; width: 12%; }
+    .inv-table th:nth-child(3) { text-align: right; width: 20%; }
+    .inv-table th:last-child { text-align: right; border-radius: 0 8px 8px 0; width: 22%; }
+    .inv-table td {
+      padding: 11px 10px;
+      font-size: 13px;
+      color: var(--ink-700);
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: top;
+      word-break: break-word;
+    }
+    .inv-table tr:last-child td { border-bottom: none; }
+    .inv-table td:first-child { font-weight: 600; color: var(--ink-900); }
+    .inv-table td:nth-child(2) { text-align: center; font-variant-numeric: tabular-nums; }
+    .inv-table td:nth-child(3), .inv-table td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+    .inv-table td:last-child { font-weight: 700; color: var(--ink-900); }
+
+    /* Summary & Payment Grid */
+    .inv-bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 16px;
+      padding-top: 18px;
+      align-items: start;
+    }
+    .pay-info-box, .bill-summary-box {
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .sum-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 12.5px;
+      color: var(--ink-700);
+      padding: 4px 0;
+      font-variant-numeric: tabular-nums;
     }
-    .brand-pill {
-      font-size: 11px;
-      font-weight: 800;
-      color: #047857;
-      background: #ecfdf5;
-      border: 1px solid #a7f3d0;
-      padding: 5px 10px;
-      border-radius: 999px;
-      letter-spacing: 0.3px;
-    }
-    .action-btns { display: flex; gap: 6px; }
-    .btn-pdf {
-      background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
-      color: #fff;
-      border: none;
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);
-    }
-    .btn-print {
-      background: #fff;
-      color: #111827;
-      border: 1px solid #d1d5db;
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn-pdf:disabled, .btn-print:disabled { opacity: 0.45; cursor: not-allowed; }
-    .receipt-sheet {
-      width: 100%;
-      max-width: 380px;
-      background: #ffffff;
-      border: 1px solid #e5e7eb;
-      border-radius: 12px;
-      padding: 20px 18px;
-      box-shadow: 0 12px 32px rgba(17, 24, 39, 0.08);
-    }
-    .center { text-align: center; }
-    .divider { border-bottom: 1px dashed #1f2937; margin: 10px 0; }
-    .divider-dot { border-bottom: 1px dotted #1f2937; margin: 6px 0; }
-    .row {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-      font-size: 12px;
-      line-height: 1.55;
-    }
-    .row .label { color: #374151; }
-    .row .val { font-weight: 700; text-align: right; word-break: break-word; }
-    .items-head {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11.5px;
-      font-weight: 800;
-      margin-bottom: 4px;
-    }
+    .sum-row strong { color: var(--ink-900); }
     .grand-row {
       display: flex;
       justify-content: space-between;
-      font-size: 15px;
-      font-weight: 900;
-      padding-top: 4px;
-    }
-    .status-badge {
-      display: inline-block;
-      margin-top: 4px;
-      padding: 2px 8px;
-      border-radius: 4px;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      padding-top: 10px;
+      border-top: 1.5px dashed #DFD3C8;
+      font-size: 16px;
       font-weight: 800;
-      font-size: 11px;
+      color: var(--ink-900);
+      font-variant-numeric: tabular-nums;
     }
-    .status-paid { background: #ecfdf5; color: #047857; }
-    .status-unpaid { background: #fef2f2; color: #b91c1c; }
+    .grand-row .grand-val { color: var(--brand-orange); font-size: 18px; }
+
+    .inv-footer {
+      text-align: center;
+      padding-top: 18px;
+      margin-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--ink-500);
+      line-height: 1.6;
+    }
+
+    /* State Boxes */
+    .state-box { text-align: center; padding: 32px 16px; }
+    .state-icon {
+      width: 48px; height: 48px; border-radius: 14px;
+      margin: 0 auto 14px; display: grid; place-items: center;
+      background: var(--surface-warm); color: var(--brand-orange);
+    }
+    .state-icon.err { background: #FEF2F2; color: #B91C1C; }
+    .state-title { font-size: 16px; font-weight: 700; color: var(--ink-900); }
+    .state-desc { font-size: 13px; color: var(--ink-500); margin-top: 6px; line-height: 1.5; }
+    .btn-retry {
+      margin-top: 16px; height: 38px; padding: 0 16px; border-radius: 9px;
+      border: 1px solid #FED7AA; background: #FFF7ED; color: var(--brand-orange);
+      font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+
+    @media (max-width: 560px) {
+      body { padding: 12px 10px 32px; }
+      .topbar-actions { padding: 10px 12px; }
+      .receipt-sheet { padding: 18px 14px; border-radius: 14px; }
+      .inv-right-head { text-align: left; }
+      .inv-meta-grid { grid-template-columns: 1fr; gap: 10px; }
+      .inv-bottom-grid { grid-template-columns: 1fr; }
+      .inv-table th, .inv-table td { padding: 8px 6px; font-size: 12px; }
+    }
+
     @media print {
-      body { background: #fff; padding: 0; }
+      body { background: #FFFFFF; padding: 0; }
       .topbar-actions { display: none !important; }
-      .receipt-sheet { border: none; box-shadow: none; max-width: 80mm; padding: 8px; }
+      .receipt-sheet {
+        border: none;
+        border-top: 2px solid #EA580C;
+        box-shadow: none;
+        max-width: 100%;
+        padding: 12px;
+      }
+      .inv-table tr, .pay-info-box, .bill-summary-box { break-inside: avoid; }
     }
   </style>
 </head>
@@ -120,13 +281,21 @@
   <div class="topbar-actions">
     <span class="brand-pill" id="verifyBadge">VERIFYING...</span>
     <div class="action-btns">
-      <button type="button" class="btn-pdf" id="btnDownloadPdf" onclick="downloadThermalPdf()" disabled>Download PDF</button>
-      <button type="button" class="btn-print" id="btnPrintBill" onclick="window.print()" disabled>Print</button>
+      <button type="button" class="btn-pdf" id="btnDownloadPdf" onclick="downloadThermalPdf()" disabled>
+        <i data-lucide="download" style="width:14px;height:14px;"></i> Download PDF
+      </button>
+      <button type="button" class="btn-print" id="btnPrintBill" onclick="window.print()" disabled>
+        <i data-lucide="printer" style="width:14px;height:14px;"></i> Print Invoice
+      </button>
     </div>
   </div>
 
   <main class="receipt-sheet" id="receiptContainer">
-    <div class="center" style="padding:24px 0;font-size:13px;color:#6b7280;">Verifying cryptographic invoice signature...</div>
+    <div class="state-box">
+      <div class="state-icon"><i data-lucide="shield-check" style="width:24px;height:24px;"></i></div>
+      <div class="state-title">Verifying Digital Invoice</div>
+      <div class="state-desc">Checking cryptographic signature with Royal Cinema ERP...</div>
+    </div>
   </main>
 
   <script>
@@ -136,24 +305,39 @@
       return String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
 
-    function showErrorState(title, detail) {
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        try { window.lucide.createIcons(); } catch (e) {}
+      }
+    }
+
+    function showErrorState(title, detail, canRetry) {
+      verifiedReceipt = null;
+      document.getElementById('btnDownloadPdf').disabled = true;
+      document.getElementById('btnPrintBill').disabled = true;
       const badge = document.getElementById('verifyBadge');
       badge.textContent = 'UNVERIFIED';
-      badge.style.background = '#fef2f2';
-      badge.style.color = '#b91c1c';
-      badge.style.borderColor = '#fecaca';
+      badge.style.background = '#FEF2F2';
+      badge.style.color = '#B91C1C';
+      badge.style.borderColor = '#FECACA';
       document.getElementById('receiptContainer').innerHTML = `
-        <div class="center" style="padding:20px 6px;">
-          <strong style="color:#b91c1c;font-size:14px;">${esc(title)}</strong>
-          <p style="margin-top:8px;font-size:12px;color:#4b5563;">${esc(detail)}</p>
+        <div class="state-box">
+          <div class="state-icon err"><i data-lucide="shield-alert" style="width:24px;height:24px;"></i></div>
+          <div class="state-title" style="color:#B91C1C;">${esc(title)}</div>
+          <div class="state-desc">${esc(detail)}</div>
+          ${canRetry ? '<button type="button" class="btn-retry" onclick="initInvoiceVerification()">Retry Verification</button>' : ''}
         </div>
       `;
+      refreshIcons();
     }
 
     function renderVerifiedReceipt(o) {
       verifiedReceipt = o;
       const badge = document.getElementById('verifyBadge');
       badge.textContent = 'VERIFIED E-INVOICE';
+      badge.style.background = '#ECFDF5';
+      badge.style.color = '#047857';
+      badge.style.borderColor = '#A7F3D0';
       document.getElementById('btnDownloadPdf').disabled = false;
       document.getElementById('btnPrintBill').disabled = false;
 
@@ -162,52 +346,126 @@
       const cgst = Number(o.cgst ?? 0);
       const sgst = Number(o.sgst ?? 0);
       const total = Number(o.tot ?? (subtotal + cgst + sgst));
-      const status = String(o.status || 'PAID').toUpperCase();
-      const statusCls = status === 'PAID' ? 'status-paid' : 'status-unpaid';
+
+      const rawStatus = String(o.status || 'PAID').toUpperCase();
+      let statusLabel = 'Paid';
+      let statusCls = 'status-paid';
+      let paidAmt = total;
+      let pendingAmt = 0;
+
+      if (rawStatus === 'UNPAID') {
+        statusLabel = 'Unpaid';
+        statusCls = 'status-unpaid';
+        paidAmt = 0;
+        pendingAmt = total;
+      } else if (rawStatus === 'PARTIALLY PAID' || rawStatus === 'PARTIAL') {
+        statusLabel = 'Partial';
+        statusCls = 'status-partial';
+        paidAmt = Number(o.paid ?? 0);
+        pendingAmt = Math.max(0, total - paidAmt);
+      }
 
       document.getElementById('receiptContainer').innerHTML = `
-        <div class="center">
-          <div style="font-size:15px;font-weight:900;letter-spacing:-0.3px;">CITY LITE CINEMA &amp; F&amp;B</div>
-          <div style="font-size:11.5px;margin-top:2px;">Concessions Foyer · Station #02</div>
-          <div style="font-size:11px;color:#4b5563;">Highway Crossroad, Palanpur, GJ 385001</div>
-          <div style="font-size:11px;font-weight:800;margin-top:4px;">GSTIN: 24AAAPC1234H1ZV</div>
-          <div style="font-size:10.5px;color:#4b5563;">FSSAI Lic: 10724000012345 · SAC: 996331</div>
+        <div class="inv-doc-header">
+          <div>
+            <div class="inv-brand-row">
+              <img src="/royal-cinema-logo.svg" alt="Royal Cinema" class="inv-brand-logo">
+              <div>
+                <div class="inv-doc-title">Digital Invoice</div>
+                <div class="inv-branch-meta">City Lite Cinema &amp; F&amp;B · Concessions Foyer</div>
+              </div>
+            </div>
+            <div class="inv-branch-meta">Highway Crossroad, Palanpur, GJ 385001</div>
+            <div class="inv-tax-ids">GSTIN: 24AAAPC1234H1ZV · FSSAI: 10724000012345 · SAC: 996331</div>
+          </div>
+
+          <div class="inv-right-head">
+            <div class="inv-num-label">Invoice Number</div>
+            <div class="inv-num-val">#${esc(o.id || 'CLP-0000')}</div>
+            <span class="status-badge ${statusCls}">${esc(statusLabel)}</span>
+          </div>
         </div>
 
-        <div class="divider"></div>
+        <div class="inv-meta-grid">
+          <div>
+            <div class="meta-cell-label">Date &amp; Time</div>
+            <div class="meta-cell-val">${esc(((o.dt || '') + (o.tm ? ' · ' + o.tm : '')).trim() || '—')}</div>
+          </div>
+          <div>
+            <div class="meta-cell-label">KOT / Token Reference</div>
+            <div class="meta-cell-val">${esc(o.kot || '—')}</div>
+          </div>
+          <div>
+            <div class="meta-cell-label">Customer</div>
+            <div class="meta-cell-val">${esc(o.cust || 'Walk-in Guest')}</div>
+          </div>
+          <div>
+            <div class="meta-cell-label">Delivery / Seat</div>
+            <div class="meta-cell-val">${esc(o.loc || 'Counter Pickup')}</div>
+          </div>
+          <div>
+            <div class="meta-cell-label">Order Source</div>
+            <div class="meta-cell-val">${esc(o.src || 'Counter POS')}</div>
+          </div>
+          <div>
+            <div class="meta-cell-label">Cashier</div>
+            <div class="meta-cell-val">${esc(o.cashier || 'Counter Staff')}</div>
+          </div>
+        </div>
 
-        <div class="row"><span class="label">TAX INVOICE:</span><span class="val">#${esc(o.id || 'CLP-0000')}</span></div>
-        <div class="row"><span class="label">KOT TOKEN:</span><span class="val">${esc(o.kot || 'KOT #1051')}</span></div>
-        <div class="row"><span class="label">DATE/TIME:</span><span class="val" style="font-weight:400;">${esc((o.dt || '') + (o.tm ? ' ' + o.tm : ''))}</span></div>
-        <div class="row"><span class="label">CUSTOMER:</span><span class="val" style="font-weight:400;">${esc(o.cust || 'Walk-in Guest')}</span></div>
-        <div class="row"><span class="label">DELIVERY:</span><span class="val" style="font-weight:400;">${esc(o.loc || 'Counter Pickup')}</span></div>
-        <div class="row"><span class="label">ORDER SOURCE:</span><span class="val">${esc(o.src || 'Counter POS')}</span></div>
-        <div class="row"><span class="label">CASHIER:</span><span class="val" style="font-weight:400;">${esc(o.cashier || 'Sunita Mehta (Op #02)')}</span></div>
+        <div class="inv-items-section">
+          <div class="inv-section-heading">Itemized Charges</div>
+          <table class="inv-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Qty</th>
+                <th>Rate</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${items.map(it => {
+                const name = it.n ?? 'Item';
+                const qty = Number(it.q ?? 1);
+                const price = Number(it.p ?? 0);
+                return `
+                  <tr>
+                    <td>${esc(name)}</td>
+                    <td>${qty}</td>
+                    <td>₹${price.toFixed(2)}</td>
+                    <td>₹${(qty * price).toFixed(2)}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
 
-        <div class="divider"></div>
+        <div class="inv-bottom-grid">
+          <div class="pay-info-box">
+            <div class="inv-section-heading" style="margin-bottom:8px;">Payment Information</div>
+            <div class="sum-row"><span>Method</span><strong>${esc(o.mode || 'Cash')}</strong></div>
+            <div class="sum-row"><span>Status</span><strong>${esc(statusLabel)}</strong></div>
+            <div class="sum-row"><span>Amount Paid</span><strong>₹${paidAmt.toFixed(2)}</strong></div>
+            ${pendingAmt > 0 ? `<div class="sum-row"><span>Pending Amount</span><strong style="color:#B91C1C;">₹${pendingAmt.toFixed(2)}</strong></div>` : ''}
+          </div>
 
-        <div class="items-head"><span>ITEM</span><span>QTY x RATE = AMT</span></div>
-        ${items.map(it => {
-          const name = it.n ?? 'Item';
-          const qty = Number(it.q ?? 1);
-          const price = Number(it.p ?? 0);
-          return `<div class="row"><span>${esc(name)}</span><span class="val" style="font-weight:400;">${qty} x ${price} = ₹${(qty * price).toFixed(2)}</span></div>`;
-        }).join('')}
+          <div class="bill-summary-box">
+            <div class="inv-section-heading" style="margin-bottom:8px;">Billing Summary</div>
+            <div class="sum-row"><span>Subtotal</span><strong>₹${subtotal.toFixed(2)}</strong></div>
+            <div class="sum-row"><span>CGST @ 2.5%</span><strong>₹${cgst.toFixed(2)}</strong></div>
+            <div class="sum-row"><span>SGST @ 2.5%</span><strong>₹${sgst.toFixed(2)}</strong></div>
+            <div class="grand-row"><span>Grand Total</span><span class="grand-val">₹${total.toFixed(2)}</span></div>
+          </div>
+        </div>
 
-        <div class="divider"></div>
-
-        <div class="row"><span class="label">Items Taxable Subtotal:</span><span>₹${subtotal.toFixed(2)}</span></div>
-        <div class="row"><span class="label">CGST @ 2.5% (F&amp;B):</span><span>₹${cgst.toFixed(2)}</span></div>
-        <div class="row"><span class="label">SGST @ 2.5% (F&amp;B):</span><span>₹${sgst.toFixed(2)}</span></div>
-        <div class="divider-dot"></div>
-        <div class="grand-row"><span>GRAND TOTAL (Incl. GST):</span><span>₹${total.toFixed(2)}</span></div>
-        <div class="row" style="margin-top:4px;"><span class="label">PAYMENT (${esc(o.mode || 'Cash')}):</span><span class="status-badge ${statusCls}">${esc(status)}</span></div>
-
-        <div class="divider"></div>
-        <div class="center" style="font-size:11px;color:#4b5563;padding-top:4px;">
-          Thank You for Visiting City Lite Cinema!
+        <div class="inv-footer">
+          <div>Thank you for visiting <strong>City Lite Cinema</strong>.</div>
+          <div>Cryptographically verified digital tax invoice issued via Royal Cinema ERP.</div>
         </div>
       `;
+      refreshIcons();
     }
 
     function downloadThermalPdf() {
@@ -238,7 +496,7 @@
         ['DATE/TIME:', (o.dt || '') + (o.tm ? ' ' + o.tm : '')],
         ['CUSTOMER:', o.cust || 'Walk-in Guest'],
         ['DELIVERY:', o.loc || 'Counter Pickup'],
-        ['CASHIER:', o.cashier || 'Sunita Mehta']
+        ['CASHIER:', o.cashier || 'Counter Staff']
       ];
       meta.forEach(([k, v]) => {
         doc.text(k, 10, y);
@@ -282,25 +540,28 @@
       doc.save(`${String(o.id || 'invoice').replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`);
     }
 
-    (async function initInvoiceVerification() {
+    async function initInvoiceVerification() {
+      refreshIcons();
       const params = new URLSearchParams(window.location.search);
       const t = params.get('t');
       if (!t) {
-        showErrorState('Missing Signed Invoice Token', 'Unsigned or edited invoice payloads are rejected for security. Please scan a valid receipt QR code.');
+        showErrorState('Missing Signed Invoice Link', 'Please scan the QR code printed on your Royal Cinema receipt to view your verified digital invoice.', false);
         return;
       }
       try {
         const res = await fetch('/api/pos/receipt-verify?t=' + encodeURIComponent(t));
         const data = await res.json();
         if (!res.ok || !data || !data.ok || !data.receipt) {
-          showErrorState('Invalid or Tampered Invoice', (data && data.error) || 'Cryptographic signature verification failed.');
+          showErrorState('Invalid or Tampered Invoice', 'This invoice link could not be verified. Please scan the original receipt QR code again.', false);
           return;
         }
         renderVerifiedReceipt(data.receipt);
       } catch (err) {
-        showErrorState('Verification Unavailable', 'Could not verify invoice signature with server.');
+        showErrorState('Verification Unavailable', 'We could not reach the verification server. Please check your connection and try again.', true);
       }
-    })();
+    }
+
+    initInvoiceVerification();
   </script>
 </body>
 </html>

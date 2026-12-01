@@ -396,68 +396,251 @@ tr:hover td { background: #fafafa; }
     .status-pin-icon { width: 13px; height: 13px; margin-right: 3px; stroke: currentColor; display: inline-block; vertical-align: -1px; }
   </style>
   <link rel="stylesheet" href="/assets/css/royal-responsive.css">
+
+<style id="rc-sa-redesign">
+:root {
+  --primary: #EA580C;
+  --primary-hover: #C2410C;
+  --amber: #F59E0B;
+  --brand-gradient: linear-gradient(135deg, #F59E0B 0%, #EA580C 100%);
+  --warm-neutral: #F8F6F3;
+  --bg-app: #FAF6F2;
+  --border: #EDE4DC;
+  --border-subtle: #F3ECE5;
+  --text-main: #181412;
+  --text-muted: #786F6A;
+}
+
+body {
+  background: var(--bg-app) !important;
+  color: var(--text-main) !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== LIGHT ENTERPRISE SIDEBAR (ROYAL CINEMA BRAND) ===== */
+.sidebar {
+  width: 264px !important;
+  background: #FFFFFF !important;
+  color: var(--text-main) !important;
+  border-right: 1px solid var(--border) !important;
+  transition: width 0.2s ease, transform 0.24s ease;
+  z-index: 45;
+}
+.sidebar.collapsed { width: 74px !important; }
+.sidebar.collapsed .sa-hide { display: none !important; }
+.sidebar.collapsed .nav-item { justify-content: center; padding: 10px 0 !important; }
+.sidebar.collapsed .nav-item .badge { display: none !important; }
+
+.sidebar-header {
+  height: 68px;
+  padding: 0 16px !important;
+  border-bottom: 1px solid var(--border) !important;
+  justify-content: space-between;
+}
+.brand-icon {
+  background: var(--brand-gradient) !important;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.24) !important;
+  flex-shrink: 0;
+}
+.brand-text h1 { color: var(--text-main) !important; font-size: 14px !important; }
+.brand-text span { color: var(--primary) !important; }
+
+.sa-collapse-btn {
+  width: 28px; height: 28px; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--warm-neutral);
+  color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; flex-shrink: 0;
+}
+.sa-collapse-btn:hover { color: var(--primary); border-color: #FED7AA; }
+
+.sa-group-label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.8px; color: #A39A94;
+  padding: 12px 12px 4px;
+}
+.nav-menu { padding: 10px 12px !important; gap: 3px !important; }
+.nav-item {
+  height: 39px;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+  color: #3D3530 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  border: 1px solid transparent;
+}
+.nav-item:hover { background: var(--warm-neutral) !important; color: var(--primary) !important; }
+.nav-item.active {
+  background: #FFF7ED !important;
+  color: var(--primary) !important;
+  border-color: #FED7AA !important;
+  box-shadow: inset 3px 0 0 var(--primary) !important;
+  font-weight: 700 !important;
+}
+
+.sidebar-footer {
+  padding: 14px 16px !important;
+  border-top: 1px solid var(--border) !important;
+  background: var(--warm-neutral) !important;
+}
+.admin-avatar { background: var(--brand-gradient) !important; }
+.admin-name { color: var(--text-main) !important; }
+.admin-role { color: var(--text-muted) !important; }
+
+/* ===== TOPBAR & CONTENT ===== */
+.topbar {
+  height: 68px !important;
+  background: #FFFFFF !important;
+  border-bottom: 1px solid var(--border) !important;
+  padding: 0 28px !important;
+}
+.topbar-title { font-size: 17px !important; font-weight: 800 !important; color: var(--text-main) !important; }
+.top-btn {
+  height: 36px; padding: 0 14px !important; border-radius: 9px !important;
+  border: 1px solid var(--border) !important; background: var(--warm-neutral) !important;
+  color: var(--text-main) !important; font-weight: 600 !important;
+  display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+}
+.top-btn.primary {
+  background: var(--brand-gradient) !important;
+  border: none !important; color: #FFFFFF !important;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.22);
+}
+
+.content-view { padding: 26px 30px 44px !important; }
+.kpi-card, .card, .panel-box {
+  background: #FFFFFF !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 1px 4px rgba(24, 20, 18, 0.04) !important;
+}
+.kpi-card { border-top: 3px solid var(--primary) !important; }
+.kpi-card:nth-child(2) { border-top-color: #10B981 !important; }
+.kpi-card:nth-child(3) { border-top-color: var(--amber) !important; }
+.kpi-card:nth-child(4) { border-top-color: #3D3530 !important; }
+
+table th {
+  background: var(--warm-neutral) !important;
+  color: var(--text-muted) !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+table td { border-bottom: 1px solid var(--border-subtle) !important; }
+input[type="text"], input[type="email"], input[type="url"], input[type="number"], input[type="date"], select, textarea {
+  border: 1.5px solid #DFD3C8 !important;
+  border-radius: 9px !important;
+  background: var(--warm-neutral) !important;
+}
+input:focus, select:focus, textarea:focus {
+  background: #FFFFFF !important;
+  border-color: var(--primary) !important;
+  outline: none;
+}
+
+.sa-mobile-menu-btn {
+  display: none;
+  width: 38px; height: 38px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--warm-neutral);
+  color: var(--text-main); align-items: center; justify-content: center; cursor: pointer;
+}
+.sa-backdrop {
+  display: none; position: fixed; inset: 0;
+  background: rgba(24, 20, 18, 0.45); z-index: 40;
+}
+.sa-backdrop.open { display: block; }
+.rc-hamburger-btn { display: none !important; }
+
+@media (max-width: 1024px) {
+  body { display: block !important; height: auto !important; overflow: auto !important; }
+  .sidebar {
+    position: fixed !important; top: 0; left: 0; bottom: 0;
+    transform: translateX(-100%);
+    box-shadow: 0 20px 50px rgba(24, 20, 18, 0.22);
+  }
+  .sidebar.open { transform: translateX(0); }
+  .sa-collapse-btn { display: none !important; }
+  .sa-mobile-menu-btn { display: inline-flex !important; }
+  .main-wrapper { height: auto !important; overflow: visible !important; }
+  .topbar { padding: 10px 14px !important; height: auto !important; min-height: 60px !important; position: sticky; top: 0; z-index: 30; flex-wrap: wrap; gap: 8px; }
+  .content-view { padding: 18px 16px 36px !important; }
+}
+@media (max-width: 640px) {
+  .topbar-actions span { display: none !important; }
+  .topbar-title { font-size: 14.5px !important; }
+  .kpi-grid, .stats-grid { grid-template-columns: 1fr !important; }
+}
+</style>
 </head>
 <body>
 
 <!-- SIDEBAR -->
-<aside class="sidebar">
+<div id="saBackdrop" class="sa-backdrop" onclick="toggleSaMobileMenu(false)"></div>
+<aside id="saSidebar" class="sidebar">
   <div class="sidebar-header">
-    <div class="brand-icon">R</div>
-    <div class="brand-text">
-      <h1>Royal Cinema ERP</h1>
-      <span>SERVICE PROVIDER CONSOLE</span>
+    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+      <div class="brand-icon">R</div>
+      <div class="brand-text sa-hide">
+        <h1>Royal Cinema ERP</h1>
+        <span>SERVICE PROVIDER CONSOLE</span>
+      </div>
     </div>
+    <button type="button" id="saCollapseBtn" class="sa-collapse-btn" onclick="toggleSaCollapse()" title="Collapse Sidebar">
+      <i data-lucide="panel-left-close" style="width:15px;height:15px;"></i>
+    </button>
   </div>
 
   <nav class="nav-menu">
+    <div class="sa-group-label sa-hide">Overview</div>
     <a class="nav-item active" onclick="showView('dashboardView', this)">
-      <i data-lucide="layout-dashboard" class="nav-icon"></i> <span>Dashboard Overview</span>
-    </a>
-    <a class="nav-item" onclick="showView('organizationsView', this)">
-      <i data-lucide="building-2" class="nav-icon"></i> <span>Organizations &amp; Branches</span>
-    </a>
-    <a class="nav-item" onclick="showView('demoRequestsView', this)">
-      <i data-lucide="target" class="nav-icon"></i> <span>Demo Requests</span>
-      <span class="badge" id="demoBadge">New</span>
-    </a>
-    <a class="nav-item" onclick="showView('supportInboxView', this)">
-      <i data-lucide="headset" class="nav-icon"></i> <span>Support Inbox (3-Col)</span>
-      <span class="badge" id="ticketBadge">0</span>
-    </a>
-    
-    <a class="nav-item" onclick="showView('notificationsView', this)">
-      <i data-lucide="bell" class="nav-icon"></i> <span>Omnichannel &amp; Alerts</span>
-    </a>
-    <a class="nav-item" onclick="showView('supportTeamView', this)">
-      <i data-lucide="users" class="nav-icon"></i> <span>Support Team &amp; RBAC</span>
-    </a>
-    <a class="nav-item" onclick="showView('auditLogsView', this)">
-      <i data-lucide="shield-alert" class="nav-icon"></i> <span>Audit Logs</span>
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="layout-dashboard" class="nav-icon"></i> <span class="sa-hide">Dashboard Overview</span></span>
     </a>
 
+    <div class="sa-group-label sa-hide">Tenants &amp; Growth</div>
+    <a class="nav-item" onclick="showView('organizationsView', this)">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="building-2" class="nav-icon"></i> <span class="sa-hide">Organizations &amp; Branches</span></span>
+    </a>
+    <a class="nav-item" onclick="showView('demoRequestsView', this)">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="target" class="nav-icon"></i> <span class="sa-hide">Demo Requests</span></span>
+      <span class="badge" id="demoBadge">New</span>
+    </a>
     <a class="nav-item" onclick="showView('saasWebsiteView', this)">
-      <i data-lucide="globe" class="nav-icon"></i> <span>Website CMS &amp; Publish</span>
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="globe" class="nav-icon"></i> <span class="sa-hide">Website CMS &amp; Publish</span></span>
     </a>
     <a class="nav-item" onclick="showView('advertisementsView', this)">
-      <i data-lucide="sparkles" class="nav-icon"></i> <span>Ad Manager &amp; Banners</span>
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="sparkles" class="nav-icon"></i> <span class="sa-hide">Ad Manager &amp; Banners</span></span>
+    </a>
+
+    <div class="sa-group-label sa-hide">Operations &amp; Security</div>
+    <a class="nav-item" onclick="showView('supportInboxView', this)">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="headset" class="nav-icon"></i> <span class="sa-hide">Support Inbox (3-Col)</span></span>
+      <span class="badge" id="ticketBadge">0</span>
+    </a>
+    <a class="nav-item" onclick="showView('notificationsView', this)">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="bell" class="nav-icon"></i> <span class="sa-hide">Omnichannel &amp; Alerts</span></span>
+    </a>
+    <a class="nav-item" onclick="showView('supportTeamView', this)">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="users" class="nav-icon"></i> <span class="sa-hide">Support Team &amp; RBAC</span></span>
+    </a>
+    <a class="nav-item" onclick="showView('auditLogsView', this)">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="shield-alert" class="nav-icon"></i> <span class="sa-hide">Audit Logs</span></span>
     </a>
     <a class="nav-item" onclick="showView('releasesView', this)">
-      <i data-lucide="package" class="nav-icon"></i> <span>Releases &amp; Downloads</span>
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="package" class="nav-icon"></i> <span class="sa-hide">Releases &amp; Downloads</span></span>
     </a>
+
+    <div class="sa-group-label sa-hide">External Portals</div>
     <a class="nav-item" href="client-portal.html" target="_blank">
-      <i data-lucide="external-link" class="nav-icon"></i> <span>Open Client Portal</span>
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="external-link" class="nav-icon"></i> <span class="sa-hide">Open Client Portal</span></span>
     </a>
     <a class="nav-item" href="saas-website.html" target="_blank">
-      <i data-lucide="globe" class="nav-icon"></i> <span>Public SaaS Website</span>
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="globe" class="nav-icon"></i> <span class="sa-hide">Public SaaS Website</span></span>
     </a>
     <a class="nav-item" href="index.html">
-      <i data-lucide="monitor" class="nav-icon"></i> <span>Desktop ERP Login</span>
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="monitor" class="nav-icon"></i> <span class="sa-hide">Desktop ERP Login</span></span>
     </a>
   </nav>
 
-  <div class="sidebar-footer">
+  <div class="sidebar-footer sa-hide">
     <div class="admin-profile">
-      <div class="admin-avatar"><i data-lucide="shield" style="width:18px;height:18px;stroke:#fff;"></i></div>
+      <div class="admin-avatar"><i data-lucide="shield" style="width:16px;height:16px;stroke:#fff;"></i></div>
       <div>
         <div class="admin-name">Service Provider</div>
         <div class="admin-role">SaaS Business Owner</div>
@@ -468,12 +651,16 @@ tr:hover td { background: #fafafa; }
 
 <!-- MAIN WRAPPER -->
 <div class="main-wrapper">
-  <!-- TOPBAR -->
   <header class="topbar">
-    <div class="topbar-title" id="pageTitle">Platform Overview &amp; Health</div>
+    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+      <button type="button" id="saMobileMenuBtn" class="sa-mobile-menu-btn" onclick="toggleSaMobileMenu()" aria-label="Toggle menu">
+        <i data-lucide="menu" style="width:18px;height:18px;"></i>
+      </button>
+      <div class="topbar-title" id="pageTitle">Platform Overview &amp; Health</div>
+    </div>
     <div class="topbar-actions">
-      <span style="font-size:12px;color:#16a34a;font-weight:700;display:flex;align-items:center;gap:6px">
-        <span style="width:8px;height:8px;border-radius:50%;background:#16a34a;display:inline-block"></span> All Microservices Operational
+      <span style="font-size:12px;color:#047857;font-weight:700;display:flex;align-items:center;gap:6px">
+        <span style="width:8px;height:8px;border-radius:50%;background:#10B981;display:inline-block"></span> All Microservices Operational
       </span>
       <a href="client-portal.html" class="top-btn">Client Portal</a>
       <a href="index.html" class="top-btn primary">Open ERP</a>
@@ -1086,6 +1273,31 @@ let currentTickets = [];
 let selectedTicketId = null;
 let currentCompany = null;
 
+
+const _origSaFetch = window.fetch.bind(window);
+window.fetch = function(input, init = {}) {
+  try {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (url.startsWith('/api/') || url === '/api') {
+      return _origSaFetch(input, { ...init, credentials: 'same-origin' });
+    }
+  } catch (e) {}
+  return _origSaFetch(input, init);
+};
+
+function toggleSaCollapse() {
+  const sb = document.getElementById('saSidebar');
+  if (sb) sb.classList.toggle('collapsed');
+}
+function toggleSaMobileMenu(force) {
+  const sb = document.getElementById('saSidebar');
+  const bd = document.getElementById('saBackdrop');
+  if (!sb || !bd) return;
+  const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
+  sb.classList.toggle('open', open);
+  bd.classList.toggle('open', open);
+}
+
 // View switcher
 function showView(viewId, navEl) {
   document.querySelectorAll('.content-view').forEach(v => v.classList.remove('active'));
@@ -1114,6 +1326,7 @@ function showView(viewId, navEl) {
     releasesView: 'Desktop App Releases & Downloads'
   };
   document.getElementById('pageTitle').textContent = titles[viewId] || 'Super Admin Control Center';
+  toggleSaMobileMenu(false);
 }
 
 // Load backend data

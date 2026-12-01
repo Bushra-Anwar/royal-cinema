@@ -1,5 +1,10 @@
 const fs = require('node:fs');
+const path = require('node:path');
+const env = require('../config/env');
+const pgStore = require('./pgStore');
+const { PRESERVED_FOOD_PRODUCTS } = require('./foodCatalogSeed');
 const {
+  getDataDir,
   getCompaniesFile,
   getUsersFile,
   getBookingsFile,
@@ -15,6 +20,9 @@ const {
 } = require('../config/paths');
 
 function readJson(filePath) {
+  if (pgStore.isPostgresActive()) {
+    return pgStore.getCollection(filePath);
+  }
   try {
     if (!fs.existsSync(filePath)) return null;
     return JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -25,6 +33,9 @@ function readJson(filePath) {
 }
 
 function writeJson(filePath, data) {
+  if (pgStore.isPostgresActive()) {
+    return pgStore.saveCollection(filePath, data);
+  }
   try {
     fs.writeFileSync(filePath, JSON.stringify(data, null, 2), { mode: 0o600 });
     return true;
@@ -152,8 +163,15 @@ function saveContactEnquiries(enquiries) {
   return writeJson(getContactEnquiriesFile(), enquiries);
 }
 
+function isDemoSeedDisabled() {
+  return Boolean(env.RC_DISABLE_DEMO_SEED || String(process.env.RC_DISABLE_DEMO_SEED || '').toLowerCase() === 'true');
+}
+
 function getTickets() {
   let list = readJson(getTicketsFile());
+  if ((!list || !list.length) && isDemoSeedDisabled()) {
+    return Array.isArray(list) ? list : [];
+  }
   if (!list || !list.length) {
     list = [
       {
@@ -224,6 +242,9 @@ function saveTickets(tickets) {
 
 function getCallRequests() {
   let list = readJson(getCallRequestsFile());
+  if ((!list || !list.length) && isDemoSeedDisabled()) {
+    return Array.isArray(list) ? list : [];
+  }
   if (!list || !list.length) {
     list = [
       {
@@ -249,6 +270,9 @@ function saveCallRequests(calls) {
 
 function getInvoices() {
   let list = readJson(getInvoicesFile());
+  if ((!list || !list.length) && isDemoSeedDisabled()) {
+    return Array.isArray(list) ? list : [];
+  }
   if (!list || !list.length) {
     list = [
       {
@@ -317,6 +341,9 @@ function saveInvoices(invoices) {
 
 function getEBills() {
   let list = readJson(getEBillsFile());
+  if ((!list || !list.length) && isDemoSeedDisabled()) {
+    return Array.isArray(list) ? list : [];
+  }
   if (!list || !list.length) {
     list = [
       {
@@ -413,7 +440,25 @@ function saveReleases(releases) {
   return writeJson(getReleasesFile(), releases);
 }
 
+function getFoodOrdersFile() {
+  return path.join(getDataDir(), 'qr_food_orders.json');
+}
+
+function getFoodOrders() {
+  return readJson(getFoodOrdersFile()) || [];
+}
+
+function saveFoodOrders(orders) {
+  return writeJson(getFoodOrdersFile(), orders);
+}
+
+function getFoodProducts() {
+  return PRESERVED_FOOD_PRODUCTS;
+}
+
 module.exports = {
+  initStorage: () => pgStore.initPostgresStore(),
+  flushWrites: () => pgStore.flushPendingWrites(),
   readJson,
   writeJson,
   getCompanies,
@@ -435,5 +480,8 @@ module.exports = {
   getEBills,
   saveEBills,
   getReleases,
-  saveReleases
+  saveReleases,
+  getFoodOrders,
+  saveFoodOrders,
+  getFoodProducts
 };

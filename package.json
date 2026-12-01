@@ -5,5 +5,8 @@
   "description": "Royal Cinema ERP & Multi-Tenant Booking Client Portals",
   "scripts": {
     "serve": "node ../Backend/server.cjs"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

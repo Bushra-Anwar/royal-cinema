@@ -3,6 +3,9 @@ const { hashPassword } = require('../services/passwordService');
 const env = require('../config/env');
 
 async function seedDefaultDataIfEmpty() {
+  if (String(process.env.RC_DISABLE_DEMO_SEED || '').toLowerCase() === 'true') {
+    return;
+  }
   const companies = getCompanies();
   if (companies.length > 0) return;
 

@@ -210,6 +210,346 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
 #clAuthGate .role-access{margin-top:14px;padding-top:12px;border-top:1px solid #ece9f0}#clAuthGate .role-label{display:block;margin:0 0 8px;color:#8c8293;font-size:8px;font-weight:800;letter-spacing:1px}#clAuthGate .roles{display:flex;flex-wrap:wrap;gap:6px}#clAuthGate .role-chip{border:1px solid var(--royal-border);border-radius:999px;background:#fff;color:#6f6478;padding:7px 9px;font-size:9px;font-weight:700;cursor:pointer}#clAuthGate .role-chip:hover,#clAuthGate .role-chip.active{border-color:var(--royal-orange);color:#a35c00;background:var(--royal-orange-soft)}#clAuthGate .guest{display:block;margin:12px auto 0;border:0;background:transparent;color:#8c8293;font-size:10px;text-decoration:underline;cursor:pointer}
 @media(max-width:680px){#clAuthGate .auth-shell{grid-template-columns:1fr;min-height:0;max-height:calc(100dvh - 24px);overflow:auto;border-radius:20px}#clAuthGate .auth-brand{min-height:112px;flex-direction:row;justify-content:flex-start;gap:15px;padding:16px 20px;text-align:left}#clAuthGate .brand-mark{width:54px;height:54px;border-radius:16px;font-size:28px}#clAuthGate .brand-copy{gap:5px}#clAuthGate .brand-copy strong{font-size:18px}#clAuthGate .brand-copy span{font-size:8px}#clAuthGate .brand-copy small{font-size:9px}#clAuthGate .brand-orbit{width:220px;height:120px;left:50%;top:0}#clAuthGate .auth-content{max-height:none;overflow:visible;padding:25px 21px 20px}#clAuthGate .auth-close{right:12px;top:12px;width:33px;height:33px}}
 </style>  <link rel="stylesheet" href="/assets/css/royal-responsive.css">
+<style id="rc-fnb-redesign">
+:root {
+  --royal-bg: #FAF6F2 !important;
+  --royal-panel: #FFFFFF !important;
+  --royal-ink: #181412 !important;
+  --royal-muted: #786F6A !important;
+  --royal-border: #EDE4DC !important;
+  --royal-orange: #EA580C !important;
+  --royal-orange-dark: #C2410C !important;
+  --royal-orange-soft: #FFF7ED !important;
+  --royal-amber: #F59E0B !important;
+  --royal-warm: #F8F6F3 !important;
+}
+html, body {
+  background: #FAF6F2 !important;
+  background-image: none !important;
+  color: #181412 !important;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif !important;
+}
+h1, h2, h3, h4, .font-serif {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif !important;
+  letter-spacing: -0.015em;
+}
+header {
+  background: rgba(255, 255, 255, 0.95) !important;
+  border-bottom: 1px solid #EDE4DC !important;
+  box-shadow: 0 1px 4px rgba(24, 20, 18, 0.03) !important;
+}
+#posSidebar {
+  background: #FFFFFF !important;
+  border-right: 1px solid #EDE4DC !important;
+}
+.bg-white {
+  background-color: #FFFFFF !important;
+  border-color: #EDE4DC !important;
+}
+.bg-\[\#faf6f6\], .bg-\[\#faf7f7\], .bg-\[\#fcf9f9\], .bg-\[\#fcf6f6\], .bg-\[\#f5f0f0\], .bg-\[\#f4f1f1\], .bg-\[\#f7f4f4\] {
+  background-color: #F8F6F3 !important;
+  border-color: #EDE4DC !important;
+}
+.bg-crimson-500, .bg-crimson-600, .bg-crimson-700 {
+  background-color: #EA580C !important;
+  border-color: #EA580C !important;
+  color: #FFFFFF !important;
+}
+[class~="hover:bg-crimson-700"]:hover, [class~="hover:bg-crimson-600"]:hover {
+  background-color: #C2410C !important;
+}
+.text-crimson-500, .text-crimson-600, .text-crimson-700, .text-crimson-800 {
+  color: #EA580C !important;
+}
+.bg-crimson-50, .bg-crimson-100 {
+  background-color: #FFF7ED !important;
+}
+.border-crimson-100, .border-crimson-200, .border-crimson-400, .border-crimson-500, .border-crimson-600 {
+  border-color: #FDBA74 !important;
+}
+.shadow-crimson {
+  box-shadow: 0 6px 16px -2px rgba(234, 88, 12, 0.30) !important;
+}
+table thead th {
+  background: #F8F6F3 !important;
+  color: #786F6A !important;
+  border-bottom: 1px solid #EDE4DC !important;
+}
+table tbody td {
+  border-bottom: 1px solid #F3ECE5 !important;
+}
+#clAuthGate { background: rgba(24, 20, 18, 0.86) !important; }
+#clAuthGate .auth-shell { background: #1C1613 !important; border-color: rgba(245, 158, 11, 0.25) !important; }
+#clAuthGate .auth-brand { background: radial-gradient(circle at 50% 45%, #3B2314, #18120E 75%) !important; }
+#clAuthGate .brand-mark { background: linear-gradient(135deg, #F59E0B, #EA580C) !important; color: #FFFFFF !important; }
+#clAuthGate .submit { background: linear-gradient(135deg, #F59E0B, #EA580C) !important; color: #FFFFFF !important; }
+#clAuthGate .auth-tabs button.active { background: #EA580C !important; color: #FFFFFF !important; }
+.rc-hamburger-btn { display: none !important; }
+@media (max-width: 1024px) {
+  main { padding-left: 12px !important; padding-right: 12px !important; }
+  table { display: block; overflow-x: auto; max-width: 100%; }
+}
+</style>
+<style id="rc-3d-table-showcase-css">
+.rc-table-stage {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  background: radial-gradient(circle at 68% 45%, #EA580C 0%, #B93114 48%, #4F120A 100%);
+  border: 1px solid rgba(255, 214, 170, 0.25);
+  box-shadow: 0 20px 50px rgba(24, 16, 12, 0.22);
+  padding: 20px 24px;
+  color: #FFFFFF;
+}
+.rc-table-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+  background-size: 46px 46px;
+  pointer-events: none;
+}
+.rc-table-watermark {
+  position: absolute;
+  right: 4%;
+  top: 5%;
+  font-size: clamp(44px, 7.5vw, 108px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: rgba(255, 241, 224, 0.13);
+  text-transform: uppercase;
+  pointer-events: none;
+  user-select: none;
+  line-height: 0.9;
+}
+.rc-table-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) 1fr;
+  gap: 20px;
+  align-items: center;
+}
+.rc-detail-card {
+  background: rgba(78, 15, 10, 0.82);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 224, 190, 0.24);
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.30);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+}
+.rc-detail-card.is-switching {
+  transform: translateX(-12px);
+  opacity: 0.68;
+}
+.rc-detail-eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #FCD34D;
+  margin-bottom: 6px;
+}
+.rc-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.rc-detail-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 2px solid rgba(255, 237, 213, 0.45);
+  flex-shrink: 0;
+}
+.rc-detail-title {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #FFFFFF;
+}
+.rc-detail-desc {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgba(255, 245, 235, 0.86);
+  margin-bottom: 12px;
+}
+.rc-custom-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.rc-custom-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid rgba(255, 237, 213, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: #FFF7ED;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.rc-custom-chip.active {
+  background: #F59E0B;
+  border-color: #FCD34D;
+  color: #181412;
+  font-weight: 700;
+}
+.rc-detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rc-detail-price {
+  font-size: 26px;
+  font-weight: 800;
+  color: #FFFFFF;
+  font-variant-numeric: tabular-nums;
+}
+.rc-qty-pill {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  padding: 2px 6px;
+  gap: 8px;
+}
+.rc-qty-pill button {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rc-add-order-btn {
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 0;
+  background: #FFF7ED;
+  color: #9A2B15;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.rc-add-order-btn:hover {
+  transform: translateY(-2px);
+  background: #FFFFFF;
+}
+.rc-platter-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 360px;
+}
+.rc-platter-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin-bottom: 6px;
+  z-index: 4;
+}
+.rc-platter-cat-btn {
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(24, 16, 12, 0.28);
+  color: #FFF7ED;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.rc-platter-cat-btn.active {
+  background: #FFFFFF;
+  color: #9A2B15;
+  border-color: #FFFFFF;
+}
+.rc-three-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 540px;
+  height: 305px;
+  touch-action: pan-y;
+}
+#posThreePlatterCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+#posThreePlatterCanvas:active {
+  cursor: grabbing;
+}
+.rc-platter-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  z-index: 4;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.rc-platter-arrow, .rc-platter-pause {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(24, 16, 12, 0.38);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rc-platter-dots {
+  display: flex;
+  gap: 6px;
+}
+.rc-platter-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.35);
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+.rc-platter-dot.active {
+  width: 20px;
+  background: #FCD34D;
+}
+@media (max-width: 900px) {
+  .rc-table-grid { grid-template-columns: 1fr; }
+  .rc-detail-card { order: 2; }
+  .rc-platter-wrap { order: 1; min-height: 290px; }
+  .rc-three-wrap { height: 255px; }
+}
+@media (max-width: 480px) {
+  .rc-table-stage { padding: 14px 12px; }
+  .rc-three-wrap { height: 225px; }
+}
+</style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-crimson-600 selection:text-white">
 
@@ -392,37 +732,45 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
     <!-- ======================================================================= -->
     <div id="view-pos" class="space-y-5">
 
-      <!-- 1. DARK 3D CONCESSION SHOWCASE VIEWPORT (EXACT MATCH TO PHOTO TOP STAGE) -->
-      <section class="relative w-full h-[215px] sm:h-[235px] rounded-2xl bg-[#070606] border border-[#2a2222] shadow-lg overflow-hidden select-none">
-        <!-- Top Overlay Pills inside 3D Viewport -->
-        <div class="absolute top-3.5 left-4 z-10 flex flex-wrap items-center gap-2">
-          <button onclick="set3DShowcaseMode('all')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1c1616]/90 hover:bg-[#2a2020] border border-crimson-800/60 text-[10px] font-mono font-bold uppercase tracking-wider text-white shadow-sm transition">
-            <span class="w-2 h-2 rounded-full bg-crimson-500 live-dot"></span>
-            <span>3D CONCESSION SHOWCASE</span>
-          </button>
-          <button onclick="set3DShowcaseMode('spin')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1c1616]/85 hover:bg-[#2a2020] border border-white/10 text-[10px] font-mono text-white/80 transition">
-            <i data-lucide="box" class="w-3 h-3 text-crimson-500"></i>
-            <span>Live 360° Inspection</span>
-          </button>
-          <button onclick="set3DShowcaseMode('inspect')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1c1616]/85 hover:bg-[#2a2020] border border-white/10 text-[10px] font-mono text-white/80 transition">
-            <i data-lucide="cup-soda" class="w-3 h-3 text-amber-400"></i>
-            <span>Inspect Popcorn / Beverage</span>
-          </button>
-        </div>
+      <!-- INTERACTIVE 3D ROTATING CULINARY TABLE SHOWCASE -->
+      <section class="rc-table-stage" id="posTableShowcase">
+        <div class="rc-table-watermark" id="posTableWatermark">CINEMA F&amp;B</div>
+        <div class="rc-table-grid">
+          <div class="rc-detail-card" id="posDetailCard">
+            <div class="rc-detail-eyebrow" id="posDetailEyebrow">01 / 06 · SIGNATURE COMBO</div>
+            <div class="rc-detail-head">
+              <img class="rc-detail-thumb" id="posDetailThumb" src="" alt="" />
+              <div>
+                <h2 class="rc-detail-title" id="posDetailTitle">Blockbuster Combo 1</h2>
+              </div>
+            </div>
+            <p class="rc-detail-desc" id="posDetailDesc">Freshly prepared cinema concession served hot to your seat or counter pickup.</p>
+            <div class="rc-custom-chips" id="posCustomChips"></div>
+            <div class="rc-detail-footer">
+              <div>
+                <div class="rc-detail-price" id="posDetailPrice">₹380</div>
+              </div>
+              <div class="rc-qty-pill">
+                <button type="button" id="posQtyMinus" aria-label="Decrease quantity">-</button>
+                <span id="posQtyVal" style="font-weight:700;min-width:16px;text-align:center;">1</span>
+                <button type="button" id="posQtyPlus" aria-label="Increase quantity">+</button>
+              </div>
+              <button type="button" class="rc-add-order-btn" id="posAddOrderBtn">Add to Order &rarr;</button>
+            </div>
+          </div>
 
-        <!-- Top-Right Quick Add from 3D Stage -->
-        <div id="showcaseInspectBadge" class="absolute top-3.5 right-4 z-10 hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/10 backdrop-blur-md border border-white/15 text-[10.5px] font-mono text-white/90">
-          <span id="showcaseSelectedLabel">Focused: Blockbuster Tub + Coke</span>
-          <button onclick="quickAddShowcaseItem()" class="px-2 py-0.5 rounded bg-crimson-600 hover:bg-crimson-500 text-white font-bold text-[9.5px]">+ ADD</button>
-        </div>
-
-        <!-- Interactive HTML5 3D-Style Turntable Canvas -->
-        <canvas id="concession3DCanvas" class="w-full h-full cursor-grab active:cursor-grabbing block"></canvas>
-
-        <!-- Bottom-Right Drag / Zoom Pill (Exact Match to Photo) -->
-        <div class="absolute bottom-3.5 right-4 z-10 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1c1616]/90 border border-white/10 text-[10px] font-mono text-white/75 pointer-events-none">
-          <i data-lucide="compass" class="w-3 h-3 text-amber-400"></i>
-          <span>Drag / Move to Rotate · Scroll to Zoom</span>
+          <div class="rc-platter-wrap">
+            <div class="rc-platter-cats" id="posPlatterCats"></div>
+            <div class="rc-three-wrap" id="posThreeWrap">
+              <canvas id="posThreePlatterCanvas"></canvas>
+            </div>
+            <div class="rc-platter-nav">
+              <button type="button" class="rc-platter-arrow" id="posPrevBtn" aria-label="Previous dish">&lsaquo;</button>
+              <div class="rc-platter-dots" id="posPlatterDots"></div>
+              <button type="button" class="rc-platter-arrow" id="posNextBtn" aria-label="Next dish">&rsaquo;</button>
+              <button type="button" class="rc-platter-pause" id="posPlayPauseBtn" aria-label="Toggle 360 rotation">Pause 360&deg;</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1861,7 +2209,7 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
             : 'bg-ink-900/85 text-white';
 
         return `
-          <div class="bg-white rounded-2xl border ${isLow ? 'border-crimson-400 ring-1 ring-crimson-200' : 'border-[#eae2e2]'} shadow-card hover:shadow-card-hover transition overflow-hidden flex flex-col justify-between group">
+          <div data-product-id="${p.id}" onclick="selectPosProduct('${p.id}')" class="cursor-pointer bg-white rounded-2xl border ${window.__rcSelectedProductId === p.id ? 'border-[#EA580C] ring-2 ring-[#EA580C] shadow-lg' : (isLow ? 'border-crimson-400 ring-1 ring-crimson-200' : 'border-[#eae2e2]')} shadow-card hover:shadow-card-hover transition overflow-hidden flex flex-col justify-between group">
             <div>
               <!-- Food Photo Header -->
               <div class="relative h-36 w-full bg-[#241e1e] overflow-hidden">
@@ -1877,7 +2225,7 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
                   </span>
                 ` : ''}
                 ${isLow ? `
-                  <button onclick="openSingleProductRestockModal('${p.id}')" class="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-crimson-600 text-white font-mono text-[9px] font-bold uppercase shadow animate-pulse">
+                  <button onclick="event.stopPropagation(); openSingleProductRestockModal('${p.id}')" class="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-crimson-600 text-white font-mono text-[9px] font-bold uppercase shadow animate-pulse">
                     ⚠️ ONLY ${p.stock} LEFT • RESTOCK
                   </button>
                 ` : ''}
@@ -1903,13 +2251,13 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
 
               <div class="flex items-center gap-1">
                 ${isLow ? `
-                  <button onclick="openSingleProductRestockModal('${p.id}')" title="Quick Restock" class="p-2 rounded-lg bg-crimson-50 hover:bg-crimson-100 text-crimson-700 border border-crimson-200 transition">
+                  <button onclick="event.stopPropagation(); openSingleProductRestockModal('${p.id}')" title="Quick Restock" class="p-2 rounded-lg bg-crimson-50 hover:bg-crimson-100 text-crimson-700 border border-crimson-200 transition">
                     <i data-lucide="package-plus" class="w-3.5 h-3.5"></i>
                   </button>
                 ` : ''}
                 <button
                   ${isOut ? 'disabled' : ''}
-                  onclick="addToCart('${p.id}')"
+                  onclick="event.stopPropagation(); selectPosProduct('${p.id}'); addToCart('${p.id}')"
                   class="px-3.5 py-2 rounded-lg font-mono text-[10.5px] font-bold uppercase tracking-wider transition ${
                     isOut
                       ? 'bg-[#e5dddd] text-ink-400 cursor-not-allowed'
@@ -2106,7 +2454,11 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
     // =========================================================================
     // 7. TENDER & PRINT KOT -> DEDUCT STOCK, CHECK <=2 LOW STOCK, LOG IN DATA, PRINT 80MM THERMAL & QR
     // =========================================================================
+    let isTenderSubmitting = false;
     function tenderAndPrintKot() {
+      if (isTenderSubmitting) return;
+      isTenderSubmitting = true;
+      setTimeout(() => { isTenderSubmitting = false; }, 600);
       if (state.cart.length === 0) {
         pushToast('Cart is Empty', 'Add at least one food or beverage item before billing.', 'crimson');
         return;
@@ -2998,7 +3350,7 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
 
             <div class="px-4 pb-4 flex items-center gap-2">
               <button onclick="quickBumpStock('${p.id}', 10)" class="flex-1 py-2 rounded-xl bg-[#f4efef] hover:bg-emerald-600 hover:text-white font-mono text-[10.5px] font-bold transition">+10 Restock</button>
-              <button onclick="openSingleProductRestockModal('${p.id}')" class="flex-1 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white font-mono text-[10.5px] font-bold transition">Edit / Restock</button>
+              <button onclick="event.stopPropagation(); openSingleProductRestockModal('${p.id}')" class="flex-1 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white font-mono text-[10.5px] font-bold transition">Edit / Restock</button>
             </div>
           </div>
         `;
@@ -3174,7 +3526,7 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
             <td class="py-3">${formatINR(gst, 2)}</td>
             <td class="py-3 text-right font-bold text-ink-900">${formatINR(total, 2)}</td>
             <td class="py-3 text-right">
-              <button onclick="openSingleProductRestockModal('${p.id}')" class="px-2.5 py-1 rounded bg-crimson-50 hover:bg-crimson-600 hover:text-white text-crimson-700 font-bold text-[10px] transition">Restock</button>
+              <button onclick="event.stopPropagation(); openSingleProductRestockModal('${p.id}')" class="px-2.5 py-1 rounded bg-crimson-50 hover:bg-crimson-600 hover:text-white text-crimson-700 font-bold text-[10px] transition">Restock</button>
             </td>
           </tr>
         `;
@@ -3478,6 +3830,443 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
   setInterval(pollLiveQrOrders, 4000);
 })();
 </script>  <script src="/assets/js/royal-responsive.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" id="rc-three-cdn"></script>
+<script id="rc-3d-table-showcase-js">
+(function() {
+  const customPresets = [
+    { label: 'Classic', delta: 0 },
+    { label: 'Large (+₹50)', delta: 50 },
+    { label: 'Extra Cheese (+₹40)', delta: 40 },
+    { label: 'Peri-Peri (+₹20)', delta: 20 }
+  ];
+  let activeIdx = 0;
+  let activeCustomIdx = 0;
+  let activeQty = 1;
+  let activeCat = 'ALL';
+  let tableItems = [];
+  let autoRotate = true;
+  let platterAngle = 0;
+  let targetAngle = null;
+  let dragVelocity = 0;
+  let isDragging = false;
+  let dragStartX = 0;
+  let dragMoved = false;
+
+  // Three.js scene refs
+  let scene, camera, renderer, platterGroup, dishGroups = [], raycaster, pointerVec;
+  let threeReady = false;
+
+  function getSourceProducts() {
+    try { return (typeof state !== 'undefined' && Array.isArray(state.products)) ? state.products : []; }
+    catch { return []; }
+  }
+
+  function refreshTableItems() {
+    const all = getSourceProducts();
+    const filtered = activeCat === 'ALL' ? all : all.filter(p => String(p.category || '').toUpperCase().includes(activeCat));
+    tableItems = (filtered.length ? filtered : all).slice(0, 6);
+    if (activeIdx >= tableItems.length) activeIdx = 0;
+  }
+
+  function renderCategories() {
+    const catsEl = document.getElementById('posPlatterCats');
+    if (!catsEl) return;
+    const cats = ['ALL', 'COMBO', 'POPCORN', 'NACHOS', 'PUFF', 'DRINK'];
+    catsEl.innerHTML = cats.map(c =>
+      '<button type="button" class="rc-platter-cat-btn ' + (activeCat === c ? 'active' : '') + '" data-cat="' + c + '">' + c + '</button>'
+    ).join('');
+    catsEl.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeCat = btn.getAttribute('data-cat');
+        activeIdx = 0;
+        refreshTableItems();
+        rebuildThreeDishes();
+        focusDishIndex(0, false);
+        renderCategories();
+        renderDots();
+        renderDetails();
+      });
+    });
+  }
+
+  function renderDetails() {
+    const item = tableItems[activeIdx];
+    if (!item) return;
+    const card = document.getElementById('posDetailCard');
+    if (card) {
+      card.classList.add('is-switching');
+      setTimeout(() => card.classList.remove('is-switching'), 180);
+    }
+    const idxStr = String(activeIdx + 1).padStart(2, '0') + ' / ' + String(tableItems.length).padStart(2, '0');
+    document.getElementById('posDetailEyebrow').textContent = idxStr + ' · ' + String(item.category || 'CONCESSION').toUpperCase();
+    document.getElementById('posDetailTitle').textContent = item.name || 'Cinema Special';
+    document.getElementById('posDetailDesc').textContent = item.subtitle || item.desc || 'Freshly prepared for your cinema experience.';
+    const thumb = document.getElementById('posDetailThumb');
+    if (thumb) { thumb.src = item.image || ''; thumb.alt = item.name || ''; }
+    const wm = document.getElementById('posTableWatermark');
+    if (wm) wm.textContent = String(item.category || 'CINEMA F&B').toUpperCase();
+
+    const customWrap = document.getElementById('posCustomChips');
+    if (customWrap) {
+      customWrap.innerHTML = customPresets.map((c, i) =>
+        '<button type="button" class="rc-custom-chip ' + (i === activeCustomIdx ? 'active' : '') + '" data-cidx="' + i + '">' + c.label + '</button>'
+      ).join('');
+      customWrap.querySelectorAll('button').forEach(b => {
+        b.addEventListener('click', () => {
+          activeCustomIdx = Number(b.getAttribute('data-cidx'));
+          renderDetails();
+        });
+      });
+    }
+    const unitPrice = Number(item.price || 0) + (customPresets[activeCustomIdx]?.delta || 0);
+    document.getElementById('posDetailPrice').textContent = '₹' + (unitPrice * activeQty);
+    document.getElementById('posQtyVal').textContent = String(activeQty);
+  }
+
+  function renderDots() {
+    const dotsEl = document.getElementById('posPlatterDots');
+    if (!dotsEl) return;
+    dotsEl.innerHTML = tableItems.map((_, i) =>
+      '<button type="button" class="rc-platter-dot ' + (i === activeIdx ? 'active' : '') + '" data-didx="' + i + '"></button>'
+    ).join('');
+    dotsEl.querySelectorAll('button').forEach(b => {
+      b.addEventListener('click', () => {
+        focusDishIndex(Number(b.getAttribute('data-didx')), true);
+      });
+    });
+  }
+
+  function focusDishIndex(idx, pauseAuto) {
+    if (!tableItems.length) return;
+    activeIdx = ((idx % tableItems.length) + tableItems.length) % tableItems.length;
+    activeQty = 1;
+    window.__rcSelectedProductId = tableItems[activeIdx]?.id || null;
+    // Rotate platter so activeIdx faces +Z (front-center toward camera)
+    const step = (Math.PI * 2) / tableItems.length;
+    const desired = -activeIdx * step;
+    // Shortest angular path
+    let diff = desired - platterAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    targetAngle = platterAngle + diff;
+    if (pauseAuto) {
+      autoRotate = false;
+      const ppBtn = document.getElementById('posPlayPauseBtn');
+      if (ppBtn) ppBtn.innerHTML = 'Play 360&deg;';
+    }
+    renderDots();
+    renderDetails();
+  }
+
+  function makeFallbackTexture(label) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(128, 128, 20, 128, 128, 128);
+    g.addColorStop(0, '#F59E0B');
+    g.addColorStop(1, '#EA580C');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(label || 'F&B').slice(0, 14), 128, 134);
+    const tex = new THREE.CanvasTexture(c);
+    return tex;
+  }
+
+  function rebuildThreeDishes() {
+    if (!threeReady || !platterGroup) return;
+    dishGroups.forEach(g => platterGroup.remove(g));
+    dishGroups = [];
+    const loader = new THREE.TextureLoader();
+    loader.setCrossOrigin('anonymous');
+    const count = tableItems.length || 1;
+    const orbitR = 2.05;
+
+    tableItems.forEach((item, i) => {
+      const ang = (i / count) * Math.PI * 2;
+      const grp = new THREE.Group();
+      grp.position.set(Math.sin(ang) * orbitR, 0.24, Math.cos(ang) * orbitR);
+      grp.userData = { dishIndex: i, baseY: 0.24 };
+
+      // Mini porcelain plate
+      const plateGeo = new THREE.CylinderGeometry(0.68, 0.56, 0.1, 32);
+      const plateMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.05 });
+      const plateMesh = new THREE.Mesh(plateGeo, plateMat);
+      plateMesh.castShadow = true;
+      plateMesh.receiveShadow = true;
+      plateMesh.userData = { dishIndex: i };
+      grp.add(plateMesh);
+
+      // Gold rim accent
+      const rimGeo = new THREE.TorusGeometry(0.66, 0.025, 12, 32);
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.3, metalness: 0.65 });
+      const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+      rimMesh.rotation.x = Math.PI / 2;
+      rimMesh.position.y = 0.05;
+      rimMesh.userData = { dishIndex: i };
+      grp.add(rimMesh);
+
+      // 3D Food Medallion (elevated thick cylinder with photo top)
+      const foodGeo = new THREE.CylinderGeometry(0.56, 0.54, 0.16, 32);
+      const sideMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 });
+      const topTex = makeFallbackTexture(item.name);
+      const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.35, metalness: 0.05 });
+      if (item.image) {
+        loader.load(item.image, (loadedTex) => {
+          topMat.map = loadedTex;
+          topMat.needsUpdate = true;
+        }, undefined, () => {});
+      }
+      const foodMesh = new THREE.Mesh(foodGeo, [sideMat, topMat, sideMat]);
+      foodMesh.position.y = 0.14;
+      foodMesh.castShadow = true;
+      foodMesh.userData = { dishIndex: i };
+      grp.add(foodMesh);
+
+      platterGroup.add(grp);
+      dishGroups.push(grp);
+    });
+  }
+
+  function initThreePlatter() {
+    const canvas = document.getElementById('posThreePlatterCanvas');
+    const wrap = document.getElementById('posThreeWrap');
+    if (!canvas || !wrap || typeof THREE === 'undefined') return;
+
+    const w = wrap.clientWidth || 480;
+    const h = wrap.clientHeight || 300;
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 100);
+    camera.position.set(0, 4.1, 6.4);
+    camera.lookAt(0, 0.2, 0);
+
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    // Studio Lighting
+    scene.add(new THREE.AmbientLight(0xfff4e6, 0.85));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+    keyLight.position.set(4, 8, 5);
+    keyLight.castShadow = true;
+    scene.add(keyLight);
+    const rimLight = new THREE.PointLight(0xf59e0b, 0.9, 18);
+    rimLight.position.set(-4, 3, -3);
+    scene.add(rimLight);
+
+    // Pedestal base (stationary)
+    const baseGroup = new THREE.Group();
+    const pillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.42, 0.62, 1.2, 32),
+      new THREE.MeshStandardMaterial({ color: 0xf5efe6, roughness: 0.35, metalness: 0.1 })
+    );
+    pillar.position.y = -0.75;
+    baseGroup.add(pillar);
+    const brassRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 1.05, 0.16, 32),
+      new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.25, metalness: 0.78 })
+    );
+    brassRing.position.y = -1.3;
+    baseGroup.add(brassRing);
+    scene.add(baseGroup);
+
+    // Rotating 360° Platter Group
+    platterGroup = new THREE.Group();
+    const mainPlatter = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.05, 2.85, 0.22, 64),
+      new THREE.MeshStandardMaterial({ color: 0xfffaf3, roughness: 0.22, metalness: 0.08 })
+    );
+    mainPlatter.receiveShadow = true;
+    mainPlatter.castShadow = true;
+    platterGroup.add(mainPlatter);
+
+    const outerGoldRim = new THREE.Mesh(
+      new THREE.TorusGeometry(3.02, 0.055, 16, 64),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.7 })
+    );
+    outerGoldRim.rotation.x = Math.PI / 2;
+    outerGoldRim.position.y = 0.11;
+    platterGroup.add(outerGoldRim);
+
+    const centerLogoDisc = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.92, 0.92, 0.04, 48),
+      new THREE.MeshStandardMaterial({ color: 0xf6ede2, roughness: 0.4 })
+    );
+    centerLogoDisc.position.y = 0.12;
+    platterGroup.add(centerLogoDisc);
+
+    scene.add(platterGroup);
+    raycaster = new THREE.Raycaster();
+    pointerVec = new THREE.Vector2();
+    threeReady = true;
+
+    rebuildThreeDishes();
+    focusDishIndex(0, false);
+
+    // Pointer Drag / Swipe + Click Raycast
+    canvas.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      dragMoved = false;
+      dragStartX = e.clientX;
+      targetAngle = null;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - dragStartX;
+      if (Math.abs(dx) > 4) dragMoved = true;
+      dragStartX = e.clientX;
+      const delta = dx * 0.0085;
+      platterAngle += delta;
+      dragVelocity = delta;
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      if (!dragMoved && e.target === canvas) {
+        const rect = canvas.getBoundingClientRect();
+        pointerVec.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerVec.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerVec, camera);
+        const hits = raycaster.intersectObjects(dishGroups, true);
+        if (hits.length > 0) {
+          const hitIdx = hits[0].object.userData?.dishIndex;
+          if (typeof hitIdx === 'number') focusDishIndex(hitIdx, true);
+        }
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (!renderer || !camera || !wrap) return;
+      const nw = wrap.clientWidth || 480;
+      const nh = wrap.clientHeight || 300;
+      camera.aspect = nw / nh;
+      camera.updateProjectionMatrix();
+      renderer.setSize(nw, nh, false);
+    });
+
+    let lastT = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+
+      if (targetAngle !== null) {
+        const diff = targetAngle - platterAngle;
+        platterAngle += diff * Math.min(1, dt * 6.5);
+        if (Math.abs(diff) < 0.004) {
+          platterAngle = targetAngle;
+          targetAngle = null;
+        }
+      } else if (!isDragging) {
+        if (Math.abs(dragVelocity) > 0.0005) {
+          platterAngle += dragVelocity;
+          dragVelocity *= 0.92;
+        } else if (autoRotate) {
+          platterAngle += dt * 0.38;
+        }
+      }
+
+      platterGroup.rotation.y = platterAngle;
+
+      // Subtle floating + front hero elevation & scale
+      const t = now * 0.0022;
+      dishGroups.forEach((grp, idx) => {
+        const isSelected = idx === activeIdx;
+        const targetScale = isSelected ? 1.32 : 0.94;
+        const targetY = grp.userData.baseY + (isSelected ? 0.24 : 0) + Math.sin(t + idx * 1.1) * 0.04;
+        grp.scale.x += (targetScale - grp.scale.x) * 0.14;
+        grp.scale.y += (targetScale - grp.scale.y) * 0.14;
+        grp.scale.z += (targetScale - grp.scale.z) * 0.14;
+        grp.position.y += (targetY - grp.position.y) * 0.14;
+      });
+
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  }
+
+  // Expose safe hook for Playwright & UI debugging
+  window.__rc3DPlatter = {
+    selectDish: (idx) => focusDishIndex(idx, true),
+    selectProductById: (productId) => {
+      window.__rcSelectedProductId = productId;
+      let idx = tableItems.findIndex(p => p.id === productId);
+      if (idx === -1) {
+        const all = getSourceProducts();
+        const found = all.find(p => p.id === productId);
+        if (found) {
+          activeCat = 'ALL';
+          tableItems = [found, ...all.filter(p => p.id !== productId).slice(0, 5)];
+          rebuildThreeDishes();
+          renderCategories();
+          idx = 0;
+        }
+      }
+      if (idx >= 0) focusDishIndex(idx, true);
+      if (typeof renderPosProductGrid === 'function') renderPosProductGrid();
+    },
+    getAngle: () => platterAngle,
+    toggleAuto: () => {
+      autoRotate = !autoRotate;
+      return autoRotate;
+    }
+  };
+  window.selectPosProduct = function(productId) {
+    if (window.__rc3DPlatter && typeof window.__rc3DPlatter.selectProductById === 'function') {
+      window.__rc3DPlatter.selectProductById(productId);
+    }
+  };
+
+  function bootShowcase() {
+    refreshTableItems();
+    renderCategories();
+    renderDots();
+    renderDetails();
+    initThreePlatter();
+
+    document.getElementById('posPrevBtn')?.addEventListener('click', () => {
+      focusDishIndex(activeIdx - 1, true);
+    });
+    document.getElementById('posNextBtn')?.addEventListener('click', () => {
+      focusDishIndex(activeIdx + 1, true);
+    });
+    document.getElementById('posPlayPauseBtn')?.addEventListener('click', () => {
+      autoRotate = !autoRotate;
+      if (autoRotate) targetAngle = null;
+      document.getElementById('posPlayPauseBtn').innerHTML = autoRotate ? 'Pause 360&deg;' : 'Play 360&deg;';
+    });
+    document.getElementById('posQtyMinus')?.addEventListener('click', () => {
+      activeQty = Math.max(1, activeQty - 1);
+      renderDetails();
+    });
+    document.getElementById('posQtyPlus')?.addEventListener('click', () => {
+      activeQty = Math.min(20, activeQty + 1);
+      renderDetails();
+    });
+    document.getElementById('posAddOrderBtn')?.addEventListener('click', () => {
+      const item = tableItems[activeIdx];
+      if (!item) return;
+      const custom = customPresets[activeCustomIdx];
+      for (let q = 0; q < activeQty; q++) {
+        if (typeof addToCart === 'function') addToCart(item.id);
+      }
+      if (typeof pushToast === 'function') {
+        pushToast('Added to Order', activeQty + 'x ' + item.name + (custom && custom.delta ? ' (' + custom.label + ')' : ''), 'emerald');
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootShowcase);
+  } else {
+    bootShowcase();
+  }
+})();
+</script>
 </body>
 </html>
 

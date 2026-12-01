@@ -1544,6 +1544,443 @@ button, input, select { font: inherit; }
     .wave-cinema-icon { width: 18px; height: 18px; stroke: #0e2942; flex-shrink: 0; }
   </style>
   <link rel="stylesheet" href="/assets/css/royal-responsive.css">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style id="rc-enterprise-redesign">
+:root {
+  --brand-orange: #EA580C;
+  --brand-orange-hover: #C2410C;
+  --brand-amber: #F59E0B;
+  --brand-gradient: linear-gradient(135deg, #F59E0B 0%, #EA580C 100%);
+  --surface-warm: #F8F6F3;
+  --bg-app: #FAF6F2;
+  --bg-card: #FFFFFF;
+  --ink-900: #181412;
+  --ink-700: #3D3530;
+  --ink-500: #786F6A;
+  --ink-400: #A39A94;
+  --border-subtle: #EDE4DC;
+  --border-strong: #DFD3C8;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 3px rgba(24, 20, 18, 0.05);
+  --shadow-md: 0 10px 30px rgba(24, 20, 18, 0.07);
+  --sidebar-w: 256px;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  background: var(--bg-app) !important;
+  color: var(--ink-900) !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+.filmstrip-watermark { display: none !important; }
+
+/* ===== FRESH ENTERPRISE AUTH VIEW ===== */
+#authView.auth-page {
+  min-height: 100vh;
+  background: radial-gradient(circle at 12% 15%, rgba(245, 158, 11, 0.10) 0%, transparent 45%),
+              radial-gradient(circle at 88% 85%, rgba(234, 88, 12, 0.08) 0%, transparent 45%),
+              var(--bg-app) !important;
+  padding: 28px 20px !important;
+}
+.auth-card {
+  border-radius: 20px !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: 0 24px 60px rgba(24, 20, 18, 0.09) !important;
+  overflow: hidden;
+  max-width: 1040px !important;
+}
+.cinema-side {
+  background: linear-gradient(160deg, #1E1714 0%, #2C1E16 55%, #1A1310 100%) !important;
+  border-right: 1px solid rgba(245, 158, 11, 0.18);
+}
+.cinema-side-overlay {
+  background: radial-gradient(circle at 25% 20%, rgba(234, 88, 12, 0.22), transparent 55%) !important;
+}
+.gold-bar-accent { background: var(--brand-gradient) !important; }
+.cinema-feature-card {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(245, 158, 11, 0.22) !important;
+  border-radius: 12px !important;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease !important;
+}
+.cinema-feature-card:hover {
+  background: rgba(234, 88, 12, 0.14) !important;
+  border-color: var(--brand-amber) !important;
+  transform: translateY(-2px);
+}
+.cinema-wave-footer {
+  background: rgba(24, 20, 18, 0.55) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: #FDE68A !important;
+}
+.wave-cinema-icon { stroke: #F59E0B !important; }
+.form-side { background: #FFFFFF !important; padding: 38px 42px !important; }
+.mode-pills-row {
+  background: var(--surface-warm) !important;
+  border: 1px solid var(--border-subtle);
+  padding: 4px !important;
+  border-radius: 12px !important;
+}
+.mode-pill-btn { border-radius: 9px !important; font-weight: 600 !important; }
+.mode-pill-btn.active {
+  background: var(--brand-gradient) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.24) !important;
+}
+.styled-input {
+  height: 44px !important;
+  border: 1.5px solid var(--border-strong) !important;
+  border-radius: 10px !important;
+  background: var(--surface-warm) !important;
+  color: var(--ink-900) !important;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s !important;
+}
+.styled-input:focus {
+  background: #FFFFFF !important;
+  border-color: var(--brand-orange) !important;
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.12) !important;
+  outline: none;
+}
+.primary-submit-btn {
+  height: 46px !important;
+  border-radius: 10px !important;
+  background: var(--brand-gradient) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.2px;
+  box-shadow: 0 8px 20px rgba(234, 88, 12, 0.24) !important;
+}
+.primary-submit-btn:hover { filter: brightness(1.03); }
+
+/* ===== FRESH ENTERPRISE APP SHELL (SIDEBAR + TOPBAR) ===== */
+#appShell.dash-shell {
+  min-height: 100vh;
+  display: flex !important;
+  flex-direction: row !important;
+  background: var(--bg-app) !important;
+}
+#appShell.dash-shell.hidden,
+#authScreen.hidden {
+  display: none !important;
+}
+
+.erp-sidebar {
+  width: var(--sidebar-w);
+  flex-shrink: 0;
+  background: #FFFFFF;
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  z-index: 40;
+  transition: width 0.2s ease, transform 0.24s ease;
+}
+.erp-sidebar.collapsed { width: 74px; }
+.erp-sidebar.collapsed .sb-hide { display: none !important; }
+.erp-sidebar.collapsed .tab-btn,
+.erp-sidebar.collapsed .sb-link { justify-content: center; padding: 0; }
+.erp-sidebar.collapsed .tab-icon-lucide { margin-right: 0 !important; }
+
+.sb-header {
+  height: 64px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.sb-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.sb-logo-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--brand-gradient);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.22);
+}
+.sb-brand-title { font-size: 13.5px; font-weight: 800; color: var(--ink-900); letter-spacing: 0.3px; line-height: 1.2; }
+.sb-brand-sub { font-size: 10.5px; color: var(--ink-500); font-weight: 500; }
+.sb-collapse-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-warm);
+  color: var(--ink-500);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.sb-collapse-btn:hover { color: var(--brand-orange); border-color: #FED7AA; }
+
+.sb-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.sb-group-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--ink-400);
+  padding: 0 10px 6px;
+}
+
+.erp-sidebar .workspace-tabs {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 4px !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+.erp-sidebar .tab-btn,
+.sb-link {
+  width: 100%;
+  height: 40px !important;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--ink-700) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s ease !important;
+  box-shadow: none !important;
+}
+.erp-sidebar .tab-btn:hover,
+.sb-link:hover {
+  background: var(--surface-warm) !important;
+  color: var(--brand-orange) !important;
+}
+.erp-sidebar .tab-btn.active {
+  background: #FFF7ED !important;
+  color: var(--brand-orange) !important;
+  border-color: #FED7AA !important;
+  font-weight: 700 !important;
+  box-shadow: inset 3px 0 0 var(--brand-orange) !important;
+}
+.erp-sidebar .tab-icon-lucide { width: 17px !important; height: 17px !important; margin-right: 0 !important; flex-shrink: 0; }
+
+.sb-footer {
+  padding: 12px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-warm);
+}
+
+.erp-main-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.erp-main-col .topbar {
+  height: 64px !important;
+  padding: 0 24px !important;
+  background: #FFFFFF !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+.topbar-ws-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-900);
+  letter-spacing: -0.2px;
+}
+.mobile-menu-btn {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-warm);
+  color: var(--ink-900);
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 20, 18, 0.45);
+  z-index: 35;
+}
+.sidebar-backdrop.open { display: block; }
+
+.header-action-btn {
+  height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 9px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--surface-warm) !important;
+  color: var(--ink-700) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  cursor: pointer;
+}
+.header-action-btn:hover { border-color: #FED7AA !important; color: var(--brand-orange) !important; background: #FFF7ED !important; }
+.topbar .logout {
+  height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 9px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  border: 1px solid #FECACA !important;
+  background: #FEF2F2 !important;
+  color: #DC2626 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+.topbar .logout:hover { background: #FEE2E2 !important; }
+
+/* ===== DASHBOARD CARDS, METRICS & TABLES ===== */
+.dash-content { padding: 28px 32px !important; max-width: 1440px; width: 100%; margin: 0 auto; }
+.sub-banner {
+  background: #FFFFFF !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 16px !important;
+  padding: 24px !important;
+  margin-bottom: 24px !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+.sub-banner:before { display: none !important; }
+.sub-title { font-size: 16px !important; font-weight: 700 !important; color: var(--ink-900) !important; }
+.sub-plan-badge {
+  background: #FFF7ED !important;
+  color: var(--brand-orange) !important;
+  border: 1px solid #FED7AA !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  border-radius: 999px !important;
+  padding: 3px 10px !important;
+}
+.sub-metrics-grid { gap: 14px !important; margin-top: 18px !important; }
+.sub-box {
+  background: var(--surface-warm) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 12px !important;
+  padding: 16px 18px !important;
+  box-shadow: none !important;
+}
+.sub-box.highlight-gold { border-top: 3px solid var(--brand-amber) !important; }
+.sub-box.highlight-green { border-top: 3px solid #10B981 !important; }
+.sub-box.highlight-blue { border-top: 3px solid var(--brand-orange) !important; }
+.sub-box-label { font-size: 10.5px !important; font-weight: 700 !important; color: var(--ink-500) !important; letter-spacing: 0.6px !important; }
+.sub-box-val { font-size: 22px !important; font-weight: 800 !important; color: var(--ink-900) !important; margin: 6px 0 4px !important; }
+.sub-box-sub { font-size: 12px !important; color: var(--ink-500) !important; }
+
+.add-btn {
+  height: 38px !important;
+  padding: 0 14px !important;
+  border-radius: 10px !important;
+  background: var(--brand-gradient) !important;
+  color: #FFFFFF !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  border: none;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.2) !important;
+}
+
+.table-wrap {
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 12px !important;
+  background: #FFFFFF !important;
+  overflow-x: auto !important;
+}
+.data-table th, .staff-table th {
+  background: var(--surface-warm) !important;
+  color: var(--ink-500) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.5px !important;
+  padding: 12px 14px !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+.data-table td, .staff-table td {
+  padding: 12px 14px !important;
+  font-size: 13px !important;
+  color: var(--ink-700) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+.staff-card {
+  background: #FFFFFF !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+/* ===== MODALS ===== */
+.modal-card {
+  border-radius: 18px !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: 0 24px 64px rgba(24, 20, 18, 0.18) !important;
+}
+.modal-card .field input, .modal-card .field select {
+  height: 42px !important;
+  border-radius: 9px !important;
+  border: 1.5px solid var(--border-strong) !important;
+  background: var(--surface-warm) !important;
+}
+
+/* ===== RESPONSIVE (MOBILE & TABLET) ===== */
+@media (max-width: 1024px) {
+  .erp-sidebar {
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    transform: translateX(-100%);
+    box-shadow: 0 20px 50px rgba(24, 20, 18, 0.2);
+  }
+  .erp-sidebar.open { transform: translateX(0); }
+  .sb-collapse-btn { display: none !important; }
+  .mobile-menu-btn { display: inline-flex !important; }
+  .dash-content { padding: 18px 16px !important; }
+  .erp-main-col .topbar { padding: 0 14px !important; }
+}
+@media (max-width: 640px) {
+  .user-details { display: none !important; }
+  #headerRoleBadge { display: none !important; }
+  .sub-banner { padding: 16px !important; }
+  .sub-metrics-grid { grid-template-columns: 1fr !important; }
+  .form-side { padding: 24px 18px !important; }
+}
+</style>
 </head>
 <body>
 
@@ -1832,41 +2269,75 @@ button, input, select { font: inherit; }
 
 
 <main id="appShell" class="dash-shell hidden">
-  <header class="topbar">
-    <div class="topbar-left">
-      <div class="app-brand">
-        <b>ROYAL</b> CINEMA ERP
+  <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleMobileSidebar(false)"></div>
+  <aside id="erpSidebar" class="erp-sidebar">
+    <div class="sb-header">
+      <div class="sb-brand">
+        <div class="sb-logo-badge"><i data-lucide="film" style="width:18px;height:18px;"></i></div>
+        <div class="sb-hide">
+          <div class="sb-brand-title">ROYAL CINEMA</div>
+          <div class="sb-brand-sub">Enterprise ERP</div>
+        </div>
       </div>
-      <span class="role-badge admin" id="headerRoleBadge"><i data-lucide="shield-check" class="tab-icon-lucide"></i> CINEMA GENERAL MANAGER</span>
+      <button type="button" id="sidebarCollapseBtn" class="sb-collapse-btn" onclick="toggleSidebarCollapse()" title="Collapse Sidebar">
+        <i data-lucide="panel-left-close" style="width:15px;height:15px;"></i>
+      </button>
     </div>
 
-    <!-- Top Workspace Navigation Tabs -->
-    <nav class="workspace-tabs" id="workspaceNav" style="gap:4px;margin:0 4px;scrollbar-width:none;">
-      <!-- Injected dynamically based on role -->
-    </nav>
-
-    <div class="user-info" style="gap:6px;display:flex;align-items:center;flex-shrink:0;">
-      <a href="super-admin-portal.html" id="headerSaasConsoleBtn" class="tab-btn header-action-btn hidden" style="border:1px solid #fed7aa;background:#fff7ed;color:#ea580c;padding:0 8px;font-size:11px;font-weight:750;text-decoration:none;" title="Open SaaS Owner Console">
-        <i data-lucide="crown" class="tab-icon-lucide"></i> <span>SaaS Console</span>
-      </a>
-      <div class="user-details" style="max-width:115px;text-align:right;">
-        <div class="name" id="headerUserName" style="font-size:11px;font-weight:750;color:#1e293b;">Super Admin</div>
-        <div class="company" id="headerCompanyName" style="font-size:9.5px;color:#64748b;">Cloud HQ</div>
+    <div class="sb-scroll">
+      <div>
+        <div class="sb-group-label sb-hide">Workspaces</div>
+        <nav class="workspace-tabs" id="workspaceNav" aria-label="Workspace Navigation">
+          <!-- Injected dynamically based on role -->
+        </nav>
       </div>
-      
-      <!-- Multi-Branch Selector & Support Integration -->
-      <button class="tab-btn header-action-btn" id="branchSelectorBtn" onclick="openBranchSelectorModal()" style="border-color:#bae6fd;background:#f0f9ff;color:#0284c7;padding:0 7px;font-size:10.5px;" title="Switch Cinema Branch">
-        <i data-lucide="building-2" class="tab-icon-lucide"></i> <span id="currentBranchDisplay">Ahmedabad</span> ▾
-      </button>
-      <button class="tab-btn header-action-btn" id="supportModalBtn" onclick="openSupportModal()" style="border-color:#fed7aa;background:#fff7ed;color:#ea580c;padding:0 7px;font-size:10.5px;" title="Raise Ticket or Call Request">
-        <i data-lucide="headset" class="tab-icon-lucide"></i> <span>Support</span>
-      </button>
-      <a href="saas-website.html" target="_blank" class="tab-btn header-action-btn" style="border:1px solid #fed7aa;background:#fff7ed;color:#ea580c;padding:0 7px;" title="Open Public SaaS Website">
-        <i data-lucide="globe" class="tab-icon-lucide" style="margin-right:0;"></i>
-      </a>
-      <button class="logout" id="logoutBtn" title="Sign Out of Session" style="padding:0 8px;font-size:10.5px;"><i data-lucide="log-out" class="tab-icon-lucide"></i> Logout</button>
+
+      <div>
+        <div class="sb-group-label sb-hide">Platform &amp; Portals</div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <a href="super-admin-portal.html" id="headerSaasConsoleBtn" class="sb-link hidden" title="Open SaaS Owner Console">
+            <i data-lucide="crown" class="tab-icon-lucide"></i> <span class="sb-hide">SaaS Console</span>
+          </a>
+          <a href="client-portal.html" target="_blank" class="sb-link" title="Open Client Portal & E-Bills">
+            <i data-lucide="receipt" class="tab-icon-lucide"></i> <span class="sb-hide">E-Bill &amp; Client Portal</span>
+          </a>
+          <a href="saas-website.html" target="_blank" class="sb-link" title="Open Public SaaS Website">
+            <i data-lucide="globe" class="tab-icon-lucide"></i> <span class="sb-hide">Public Website</span>
+          </a>
+        </div>
+      </div>
     </div>
-  </header>
+
+    <div class="sb-footer sb-hide">
+      <div style="font-size:11px;color:var(--ink-500);">Cloud POS &amp; Multi-Station</div>
+      <div style="font-size:11.5px;font-weight:700;color:var(--ink-900);margin-top:2px;">Royal Cinema ERP v0.3</div>
+    </div>
+  </aside>
+
+  <div class="erp-main-col">
+    <header class="topbar">
+      <div class="topbar-left" style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <button type="button" id="mobileMenuBtn" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Open menu">
+          <i data-lucide="menu" style="width:18px;height:18px;"></i>
+        </button>
+        <span class="topbar-ws-title" id="topbarWorkspaceTitle">Subscription &amp; Billing</span>
+        <span class="role-badge admin" id="headerRoleBadge"><i data-lucide="shield-check" class="tab-icon-lucide"></i> CINEMA GENERAL MANAGER</span>
+      </div>
+
+      <div class="user-info" style="gap:8px;display:flex;align-items:center;flex-shrink:0;">
+        <button class="header-action-btn" id="branchSelectorBtn" onclick="openBranchSelectorModal()" title="Switch Cinema Branch">
+          <i data-lucide="building-2" style="width:14px;height:14px;"></i> <span id="currentBranchDisplay">Ahmedabad</span> <i data-lucide="chevron-down" style="width:13px;height:13px;"></i>
+        </button>
+        <button class="header-action-btn" id="supportModalBtn" onclick="openSupportModal()" title="Raise Ticket or Call Request">
+          <i data-lucide="headset" style="width:14px;height:14px;"></i> <span>Support</span>
+        </button>
+        <div class="user-details" style="max-width:130px;text-align:right;padding:0 4px;">
+          <div class="name" id="headerUserName" style="font-size:12px;font-weight:700;color:var(--ink-900);">Super Admin</div>
+          <div class="company" id="headerCompanyName" style="font-size:10.5px;color:var(--ink-500);">Cloud HQ</div>
+        </div>
+        <button class="logout" id="logoutBtn" title="Sign Out of Session"><i data-lucide="log-out" style="width:14px;height:14px;"></i> <span>Logout</span></button>
+      </div>
+    </header>
 
   <div class="main-view-container">
     <!-- View 1: Admin Master Dashboard (Subscription & Counter Staff) -->
@@ -2032,6 +2503,7 @@ button, input, select { font: inherit; }
     <div id="workspaceFrameContainer" class="workspace-frame-container hidden">
       <iframe id="activeWorkspaceFrame" title="Cinema Workstation"></iframe>
     </div>
+  </div>
   </div>
 </main>
 
@@ -2237,7 +2709,7 @@ button, input, select { font: inherit; }
 
       if (res && res.ok) {
         document.getElementById('dtResultMsg').style.color = '#16a34a';
-        document.getElementById('dtResultMsg').textContent = '✅ Ticket #' + (res.ticket ? res.ticket.id : 'NEW') + ' created! SLA timer started.';
+        document.getElementById('dtResultMsg').textContent = 'Ticket #' + (res.ticket ? res.ticket.id : 'NEW') + ' created! SLA timer started.';
         setTimeout(() => {
           closeSupportModal();
           document.getElementById('dtResultMsg').textContent = '';
@@ -2271,7 +2743,7 @@ button, input, select { font: inherit; }
       }).then(r => r.json());
 
       if (res && res.ok) {
-        document.getElementById('dcResultMsg').textContent = '✅ Priority callback request dispatched! Support agent will call ' + phone + ' in 15 mins.';
+        document.getElementById('dcResultMsg').textContent = 'Priority callback request dispatched! Support agent will call ' + phone + ' in 15 mins.';
         setTimeout(() => {
           closeSupportModal();
           document.getElementById('dcResultMsg').textContent = '';
@@ -2477,9 +2949,9 @@ button, input, select { font: inherit; }
 
   // --- Workspaces ---
   const WORKSPACES = {
-    food: { title: '🍿 Food Counter POS', file: 'city_lite_f_b_counter_pos_role_login.html', role: 'COUNTER_STAFF' },
-    ticket: { title: '🎟️ Box Office Ticketing', file: 'city_lite_cinema_erp_multi_counter_role_login.html', role: 'SUPER_ADMIN' },
-    manager: { title: '📊 Command Center & Ledger', file: 'city_lite_cinema_erp_command_center_role_login.html', role: 'BRANCH_MANAGER' },
+    food: { title: 'Food Counter POS', file: 'city_lite_f_b_counter_pos_role_login.html', role: 'COUNTER_STAFF' },
+    ticket: { title: 'Box Office Ticketing', file: 'city_lite_cinema_erp_multi_counter_role_login.html', role: 'SUPER_ADMIN' },
+    manager: { title: 'Command Center & Ledger', file: 'city_lite_cinema_erp_command_center_role_login.html', role: 'BRANCH_MANAGER' },
     booking: { title: '📱 Customer Booking App', file: 'customer-ticket-booking.html', role: 'CUSTOMER' }
   };
 
@@ -2516,7 +2988,7 @@ button, input, select { font: inherit; }
     $('loginError').textContent = '';
     const roleName = label || (id.includes('superadmin') ? 'Super Admin' : id.includes('admin') ? 'Cinema Admin' : id.includes('ticket') ? 'Box Office Staff' : 'Food Staff');
     if (typeof showToast === 'function') {
-      showToast('🔑 Selected ' + roleName + '. Press Sign In to enter.');
+      showToast('Selected ' + roleName + '. Press Sign In to enter.');
     }
     const btn = $('loginSubmitBtn');
     if (btn) {
@@ -2674,9 +3146,7 @@ button, input, select { font: inherit; }
       } catch (err) {}
 
       // Play welcome animation
-      showWelcomeSplash(currentUser, () => {
-        openAppShell();
-      });
+      openAppShell();
     } catch (err) {
       console.error(err);
       $('obError').textContent = 'Error: ' + err.message;
@@ -2718,7 +3188,7 @@ button, input, select { font: inherit; }
 
     try {
       btn.disabled = true;
-      btn.textContent = 'Verifying credentials... ⏳';
+      btn.textContent = 'Verifying credentials...';
 
       const res = await window.royalERP.login({ identifier, password });
       if (!res.ok) {
@@ -2769,12 +3239,12 @@ button, input, select { font: inherit; }
       title.textContent = '✨ Welcome, Executive Admin!';
       sub.textContent = 'Subscription Active! Loading All-in-One Command Center, Billing Tracker & Cinema Workstations...';
     } else if (user.role === 'ticket') {
-      icon.textContent = '🎟️';
-      title.textContent = '🎟️ Welcome, Box Office Staff!';
+      icon.textContent = '';
+      title.textContent = 'Welcome, Box Office Staff!';
       sub.textContent = 'Opening Live Multi-Counter Ticketing Workstation...';
     } else {
-      icon.textContent = '🍿';
-      title.textContent = '🍿 Welcome, Food Counter Staff!';
+      icon.textContent = '';
+      title.textContent = 'Welcome, Food Counter Staff!';
       sub.textContent = 'Opening Concessions POS & KDS Stream...';
     }
 
@@ -2903,6 +3373,20 @@ button, input, select { font: inherit; }
     }
   }
 
+  
+  window.toggleSidebarCollapse = function() {
+    const sb = document.getElementById('erpSidebar');
+    if (sb) sb.classList.toggle('collapsed');
+  };
+  window.toggleMobileSidebar = function(force) {
+    const sb = document.getElementById('erpSidebar');
+    const bd = document.getElementById('sidebarBackdrop');
+    if (!sb || !bd) return;
+    const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
+    sb.classList.toggle('open', open);
+    bd.classList.toggle('open', open);
+  };
+
   function selectTab(tabKey) {
     document.querySelectorAll('#workspaceNav .tab-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tab === tabKey);
@@ -2911,6 +3395,10 @@ button, input, select { font: inherit; }
     $('adminMasterPanel').classList.add('hidden');
     $('workspaceFrameContainer').classList.add('hidden');
 
+    const titleMap = { overview: 'Subscription & Billing', food: 'Food Counter POS', ticket: 'Box Office Ticketing', manager: 'Command Center', booking: 'Customer Kiosk' };
+    const tt = document.getElementById('topbarWorkspaceTitle');
+    if (tt) tt.textContent = titleMap[tabKey] || 'Workspace';
+    if (typeof window.toggleMobileSidebar === 'function') window.toggleMobileSidebar(false);
     if (tabKey === 'overview') {
       $('adminMasterPanel').classList.remove('hidden');
     } else if (WORKSPACES[tabKey]) {
@@ -3324,7 +3812,7 @@ button, input, select { font: inherit; }
       }
 
       if (res && res.ok) {
-        alert('✅ Subscription renewed successfully for 1 Year!\n\nValid till: ' + res.subscription.validTill + '\n\nPlease sign in with your credentials.');
+        alert('Subscription renewed successfully for 1 Year!\n\nValid till: ' + res.subscription.validTill + '\n\nPlease sign in with your credentials.');
         switchToSignIn(username);
       } else {
         alert(res?.message || 'Renewal failed. Please try again.');
@@ -3353,16 +3841,16 @@ button, input, select { font: inherit; }
   window.handleFeatureCardClick = function(type) {
     if (type === 'booking') {
       quickFillRole('ticketstaff', 'User@12345', 'Box Office Ticketing');
-      showToast('🎟️ Box Office Ticketing selected. Click Sign In to launch.');
+      showToast('Box Office Ticketing selected. Click Sign In to launch.');
     } else if (type === 'pos') {
       quickFillRole('ticketstaff', 'User@12345', 'Counter POS');
       showToast('🎫 Counter POS role selected. Click Sign In to launch POS counter.');
     } else if (type === 'food') {
       quickFillRole('foodstaff', 'User@12345', 'Food Staff');
-      showToast('🍿 Food & Beverage Concession role selected. Click Sign In.');
+      showToast('Food & Beverage Concession role selected. Click Sign In.');
     } else if (type === 'admin') {
       quickFillRole('admin@royalcinema.in', 'Admin@12345', 'Cinema Manager');
-      showToast('📊 Super Admin & Analytics role selected. Click Sign In.');
+      showToast('Super Admin & Analytics role selected. Click Sign In.');
     }
   };
 
@@ -3380,10 +3868,10 @@ button, input, select { font: inherit; }
     const id = document.getElementById('fpIdentifier').value.trim();
     const msg = document.getElementById('fpResultMsg');
     msg.style.color = '#16a34a';
-    msg.textContent = '✅ Reset PIN & recovery instructions dispatched to ' + id + '!';
+    msg.textContent = 'Reset PIN & recovery instructions dispatched to ' + id + '!';
     setTimeout(() => {
       closeForgotPassModal();
-      showToast('🔑 Password reset instructions dispatched to registered admin.');
+      showToast('Password reset instructions dispatched to registered admin.');
     }, 1600);
   };
 
@@ -3412,15 +3900,15 @@ button, input, select { font: inherit; }
       });
       const msg = document.getElementById('dmResultMsg');
       msg.style.color = '#16a34a';
-      msg.textContent = '✅ Demo booked! Our cinema consultant will contact ' + phone + ' today.';
+      msg.textContent = 'Demo booked! Our cinema consultant will contact ' + phone + ' today.';
       setTimeout(() => {
         closeDemoModal();
-        showToast('🎬 Demo booked successfully for ' + cinemaName + '!');
+        showToast('Demo booked successfully for ' + cinemaName + '!');
       }, 1800);
     } catch (err) {
       const msg = document.getElementById('dmResultMsg');
       msg.style.color = '#16a34a';
-      msg.textContent = '✅ Demo requested! We will call ' + phone + ' shortly.';
+      msg.textContent = 'Demo requested! We will call ' + phone + ' shortly.';
       setTimeout(() => { closeDemoModal(); }, 1800);
     }
   };

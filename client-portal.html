@@ -287,70 +287,284 @@ body {
     }
   </style>
   <link rel="stylesheet" href="/assets/css/royal-responsive.css">
+
+<style id="rc-cp-redesign">
+:root {
+  --bg-app: #FAF6F2;
+  --surface-warm: #F8F6F3;
+  --bg-surface: #FFFFFF;
+  --ink-900: #181412;
+  --ink-700: #3D3530;
+  --ink-500: #786F6A;
+  --ink-400: #A39A94;
+  --border: #EDE4DC;
+  --border-subtle: #F3ECE5;
+  --brand-orange: #EA580C;
+  --brand-amber: #F59E0B;
+  --brand-gradient: linear-gradient(135deg, #F59E0B 0%, #EA580C 100%);
+  --brand-soft: #FFF7ED;
+  --sidebar-w: 260px;
+}
+
+body {
+  background: var(--bg-app) !important;
+  color: var(--ink-900) !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== SIDEBAR & MOBILE DRAWER ===== */
+.portal-sidebar {
+  width: var(--sidebar-w) !important;
+  background: #FFFFFF !important;
+  border-right: 1px solid var(--border) !important;
+  transition: width 0.2s ease, transform 0.24s ease;
+  z-index: 45;
+}
+.portal-sidebar.collapsed { width: 74px !important; }
+.portal-sidebar.collapsed .cp-hide { display: none !important; }
+.portal-sidebar.collapsed .nav-item { justify-content: center; padding: 10px 0 !important; }
+.portal-sidebar.collapsed .nav-badge { display: none !important; }
+
+.sidebar-brand {
+  height: 68px;
+  padding: 0 18px !important;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border) !important;
+}
+.cp-collapse-btn {
+  width: 28px; height: 28px; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--surface-warm);
+  color: var(--ink-500); display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; flex-shrink: 0;
+}
+.cp-collapse-btn:hover { color: var(--brand-orange); border-color: #FED7AA; }
+
+.cp-nav-group-label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--ink-400);
+  padding: 10px 12px 4px;
+}
+.sidebar-nav { padding: 12px !important; gap: 3px !important; }
+.nav-item {
+  height: 40px; padding: 0 12px !important; border-radius: 10px !important;
+  font-size: 13px !important; font-weight: 600 !important; color: var(--ink-700) !important;
+  border: 1px solid transparent;
+}
+.nav-item:hover { background: var(--surface-warm) !important; color: var(--brand-orange) !important; }
+.nav-item.active {
+  background: var(--brand-soft) !important;
+  color: var(--brand-orange) !important;
+  border-color: #FED7AA !important;
+  border-left: none !important;
+  box-shadow: inset 3px 0 0 var(--brand-orange) !important;
+  font-weight: 700 !important;
+}
+
+.cp-mobile-menu-btn {
+  display: none;
+  width: 38px; height: 38px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--surface-warm);
+  color: var(--ink-900); align-items: center; justify-content: center; cursor: pointer;
+}
+.cp-backdrop {
+  display: none; position: fixed; inset: 0;
+  background: rgba(24, 20, 18, 0.45); z-index: 40;
+}
+.cp-backdrop.open { display: block; }
+
+/* ===== TOP HEADER ===== */
+.portal-header {
+  height: 68px !important;
+  padding: 0 28px !important;
+  background: #FFFFFF !important;
+  border-bottom: 1px solid var(--border) !important;
+  gap: 12px;
+}
+.btn-sm-primary {
+  height: 36px; padding: 0 14px !important; border-radius: 9px !important;
+  background: var(--brand-gradient) !important;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.22) !important;
+}
+.btn-sm-secondary {
+  height: 36px; padding: 0 12px !important; border-radius: 9px !important;
+  border: 1px solid var(--border) !important; background: var(--surface-warm) !important;
+  color: var(--ink-700) !important; font-weight: 600 !important;
+}
+.btn-sm-secondary:hover { background: var(--brand-soft) !important; border-color: #FED7AA !important; color: var(--brand-orange) !important; }
+
+/* ===== VIEWPORT, KPIs & CARDS ===== */
+.view-viewport { padding: 28px 32px 48px !important; }
+.view-title { font-size: 22px !important; letter-spacing: -0.3px; }
+.kpi-box {
+  background: #FFFFFF !important;
+  border: 1px solid var(--border) !important;
+  border-top: 3px solid var(--brand-orange) !important;
+  border-radius: 14px !important;
+  padding: 18px 20px !important;
+  box-shadow: 0 1px 3px rgba(24, 20, 18, 0.04) !important;
+}
+.kpi-box:nth-child(2) { border-top-color: #10B981 !important; }
+.kpi-box:nth-child(3) { border-top-color: var(--brand-amber) !important; }
+.kpi-box:nth-child(4) { border-top-color: var(--ink-700) !important; }
+.kpi-value { font-size: 26px !important; }
+
+.portal-card {
+  background: #FFFFFF !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 16px !important;
+  padding: 22px 24px !important;
+  box-shadow: 0 1px 4px rgba(24, 20, 18, 0.04) !important;
+}
+
+/* ===== TABLES & E-BILL ===== */
+.custom-table th, .ebill-items-table th {
+  background: var(--surface-warm) !important;
+  color: var(--ink-500) !important;
+  font-size: 11px !important;
+  letter-spacing: 0.5px !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+.custom-table td, .ebill-items-table td {
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+.ebill-input, .ebill-select {
+  height: 40px;
+  border: 1.5px solid #DFD3C8 !important;
+  border-radius: 9px !important;
+  background: var(--surface-warm) !important;
+}
+.ebill-input:focus, .ebill-select:focus {
+  background: #FFFFFF !important;
+  border-color: var(--brand-orange) !important;
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.12) !important;
+  outline: none;
+}
+.ebill-subtabs {
+  background: var(--surface-warm);
+  border: 1px solid var(--border);
+  padding: 4px; border-radius: 11px; display: inline-flex; gap: 4px; margin-bottom: 18px;
+}
+.ebill-subtab-btn {
+  border-radius: 8px !important; border: none !important;
+  background: transparent !important; color: var(--ink-700) !important;
+  padding: 8px 14px !important; font-weight: 600 !important;
+}
+.ebill-subtab-btn.active {
+  background: var(--brand-gradient) !important; color: #FFFFFF !important;
+  box-shadow: 0 3px 10px rgba(234, 88, 12, 0.22) !important;
+}
+.ebill-summary-total {
+  font-size: 19px !important; font-weight: 800 !important;
+  padding-top: 10px; border-top: 1.5px dashed var(--border);
+}
+
+/* ===== RESPONSIVE ===== */
+.rc-hamburger-btn { display: none !important; }
+@media (max-width: 1024px) {
+  body { display: block !important; height: auto !important; overflow: auto !important; }
+  .portal-sidebar {
+    position: fixed !important; top: 0; left: 0; bottom: 0;
+    transform: translateX(-100%); width: 260px !important;
+    box-shadow: 0 20px 50px rgba(24, 20, 18, 0.22);
+  }
+  .portal-sidebar.open { transform: translateX(0); }
+  .cp-collapse-btn { display: none !important; }
+  .cp-mobile-menu-btn { display: inline-flex !important; }
+  .sidebar-nav { flex-direction: column !important; flex-wrap: nowrap !important; padding: 12px !important; }
+  .portal-header { min-height: 60px !important; height: auto !important; padding: 10px 14px !important; position: sticky !important; top: 0; z-index: 30 !important; flex-wrap: wrap; }
+  .view-viewport { padding: 18px 16px 36px !important; }
+  .ebill-builder-grid { grid-template-columns: 1fr !important; }
+}
+@media (max-width: 640px) {
+  .header-right a.btn-sm-secondary { display: none !important; }
+  .header-right .btn-sm-primary { height: 34px !important; padding: 0 10px !important; font-size: 11.5px !important; }
+  .header-breadcrumbs strong { font-size: 13.5px !important; }
+  .kpi-grid { grid-template-columns: 1fr !important; }
+  .branches-grid { grid-template-columns: 1fr !important; }
+  .ebill-field-grid { grid-template-columns: 1fr !important; }
+  .portal-card { padding: 16px !important; }
+}
+</style>
 </head>
 <body>
 
+  <div id="cpBackdrop" class="cp-backdrop" onclick="toggleCpMobileMenu(false)"></div>
   <!-- ==================== SIDEBAR ==================== -->
-  <aside class="portal-sidebar">
+  <aside id="cpSidebar" class="portal-sidebar">
     <div class="sidebar-brand">
-      <img src="/royal-cinema-logo.svg" alt="Royal Cinema" style="width:32px;height:32px;display:inline-block;vertical-align:middle;">
-      <div>
-        <strong style="font-family:'Space Grotesk',sans-serif; font-size:15px">ROYAL CINEMA ERP</strong>
-        <small style="display:block; font-size:10px; color:var(--brand-orange); font-weight:800; letter-spacing:1px">CLIENT PORTAL</small>
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <img src="/royal-cinema-logo.svg" alt="Royal Cinema" style="width:32px;height:32px;flex-shrink:0;">
+        <div class="cp-hide">
+          <strong style="font-family:'Space Grotesk',sans-serif;font-size:14px;display:block;line-height:1.2;">ROYAL CINEMA</strong>
+          <small style="display:block;font-size:10px;color:var(--brand-orange);font-weight:800;letter-spacing:0.9px;">CLIENT PORTAL</small>
+        </div>
       </div>
+      <button type="button" id="cpCollapseBtn" class="cp-collapse-btn" onclick="toggleCpCollapse()" title="Collapse Sidebar">
+        <i data-lucide="panel-left-close" style="width:15px;height:15px;"></i>
+      </button>
     </div>
 
     <nav class="sidebar-nav">
+      <div class="cp-nav-group-label cp-hide">Workspace</div>
       <a class="nav-item active" onclick="switchPortalTab('overview', this)">
-        <i data-lucide="layout-dashboard" class="nav-icon"></i> <span>Overview</span>
+        <i data-lucide="layout-dashboard" class="nav-icon"></i> <span class="cp-hide">Overview</span>
       </a>
       <a class="nav-item" onclick="switchPortalTab('branches', this)">
-        <i data-lucide="building-2" class="nav-icon"></i> <span>My Branches</span>
+        <i data-lucide="building-2" class="nav-icon"></i> <span class="cp-hide">My Branches</span>
         <span class="nav-badge" id="sidebarBranchCount">3</span>
       </a>
       <a class="nav-item" onclick="switchPortalTab('subscriptions', this)">
-        <i data-lucide="credit-card" class="nav-icon"></i> <span>Subscriptions</span>
+        <i data-lucide="credit-card" class="nav-icon"></i> <span class="cp-hide">Subscriptions</span>
       </a>
+
+      <div class="cp-nav-group-label cp-hide">Financials</div>
       <a class="nav-item" onclick="switchPortalTab('billing', this)">
-        <i data-lucide="receipt" class="nav-icon"></i> <span>Billing &amp; Invoices</span>
+        <i data-lucide="receipt" class="nav-icon"></i> <span class="cp-hide">Billing &amp; Invoices</span>
       </a>
-      <a class="nav-item" onclick="switchPortalTab('ebill', this)" style="padding-left:28px;">
-        <i data-lucide="file-text" class="nav-icon"></i> <span>E-Bill</span>
+      <a class="nav-item" onclick="switchPortalTab('ebill', this)">
+        <i data-lucide="file-text" class="nav-icon"></i> <span class="cp-hide">E-Bill</span>
         <span class="nav-badge" style="background:#ecfdf5;color:#047857;">DIGITAL</span>
       </a>
+
+      <div class="cp-nav-group-label cp-hide">System &amp; Support</div>
       <a class="nav-item" onclick="switchPortalTab('downloads', this)">
-        <i data-lucide="download" class="nav-icon"></i> <span>Downloads</span>
+        <i data-lucide="download" class="nav-icon"></i> <span class="cp-hide">Downloads</span>
       </a>
       <a class="nav-item" onclick="switchPortalTab('devices', this)">
-        <i data-lucide="shield-check" class="nav-icon"></i> <span>License &amp; Devices</span>
+        <i data-lucide="shield-check" class="nav-icon"></i> <span class="cp-hide">License &amp; Devices</span>
       </a>
       <a class="nav-item" onclick="switchPortalTab('support', this)">
-        <i data-lucide="headset" class="nav-icon"></i> <span>Help &amp; Support</span>
+        <i data-lucide="headset" class="nav-icon"></i> <span class="cp-hide">Help &amp; Support</span>
       </a>
       <a class="nav-item" onclick="switchPortalTab('settings', this)">
-        <i data-lucide="settings" class="nav-icon"></i> <span>Account Settings</span>
+        <i data-lucide="settings" class="nav-icon"></i> <span class="cp-hide">Account Settings</span>
       </a>
     </nav>
 
-    <div style="padding:16px 14px; border-top:1px solid var(--border-subtle); background:#faf7f4;">
-      <small style="color:var(--ink-400); font-weight:800; font-size:10px; letter-spacing:1px">ACTIVE CLIENT</small>
-      <div style="font-size:13px; font-weight:800; color:var(--ink-900); margin-top:2px;" id="clientCompanyName">Royal Cinema Palanpur</div>
-      <small style="color:var(--ink-500); font-size:11px;">Owner: Vikramaditya Singhania</small>
+    <div class="cp-hide" style="padding:14px 16px; border-top:1px solid var(--border); background:var(--surface-warm);">
+      <small style="color:var(--ink-400); font-weight:700; font-size:10px; letter-spacing:0.8px;">ACTIVE CLIENT</small>
+      <div style="font-size:13px; font-weight:700; color:var(--ink-900); margin-top:2px;" id="clientCompanyName">Royal Cinema Palanpur</div>
+      <small style="color:var(--ink-500); font-size:11px;">Enterprise Tenant</small>
     </div>
   </aside>
 
   <!-- ==================== MAIN PORTAL CONTAINER ==================== -->
   <div class="portal-main">
     <header class="portal-header">
-      <div class="header-breadcrumbs">
-        <span>Client Portal</span>
-        <span>/</span>
-        <strong id="breadcrumbCurrent">Overview Dashboard</strong>
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <button type="button" id="cpMobileMenuBtn" class="cp-mobile-menu-btn" onclick="toggleCpMobileMenu()" aria-label="Toggle menu">
+          <i data-lucide="menu" style="width:18px;height:18px;"></i>
+        </button>
+        <div class="header-breadcrumbs">
+          <span class="cp-hide">Client Portal</span>
+          <span class="cp-hide">/</span>
+          <strong id="breadcrumbCurrent">Overview Dashboard</strong>
+        </div>
       </div>
 
       <div class="header-right">
         <a href="saas-website.html" class="btn-sm-secondary" target="_blank"><i data-lucide="globe" class="btn-icon"></i> SaaS Website</a>
-        <a href="index.html" class="btn-sm-secondary" title="Switch to Box Office POS Desktop Shell"><i data-lucide="monitor" class="btn-icon"></i> Desktop ERP POS</a>
+        <a href="index.html" class="btn-sm-secondary" title="Switch to Desktop ERP Shell"><i data-lucide="monitor" class="btn-icon"></i> Desktop ERP POS</a>
         <button onclick="openAddBranchModal()" class="btn-sm-primary">+ Add New Branch</button>
       </div>
     </header>
@@ -1028,6 +1242,20 @@ body {
       return { ...extra };
     }
 
+    
+    function toggleCpCollapse() {
+      const sb = document.getElementById('cpSidebar');
+      if (sb) sb.classList.toggle('collapsed');
+    }
+    function toggleCpMobileMenu(force) {
+      const sb = document.getElementById('cpSidebar');
+      const bd = document.getElementById('cpBackdrop');
+      if (!sb || !bd) return;
+      const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
+      sb.classList.toggle('open', open);
+      bd.classList.toggle('open', open);
+    }
+
     function switchPortalTab(tabKey, navEl) {
       document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
       if (navEl) navEl.classList.add('active');
@@ -1049,6 +1277,7 @@ body {
       };
       document.getElementById('breadcrumbCurrent').textContent = breadcrumbMap[tabKey] || tabKey;
       if (tabKey === 'ebill') loadEBills();
+      toggleCpMobileMenu(false);
     }
 
     async function loadPortalData() {

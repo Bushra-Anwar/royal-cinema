@@ -142,6 +142,118 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
 #clAuthGate .role-access{margin-top:14px;padding-top:12px;border-top:1px solid #ece9f0}#clAuthGate .role-label{display:block;margin:0 0 8px;color:#8c8293;font-size:8px;font-weight:800;letter-spacing:1px}#clAuthGate .roles{display:flex;flex-wrap:wrap;gap:6px}#clAuthGate .role-chip{border:1px solid var(--royal-border);border-radius:999px;background:#fff;color:#6f6478;padding:7px 9px;font-size:9px;font-weight:700;cursor:pointer}#clAuthGate .role-chip:hover,#clAuthGate .role-chip.active{border-color:var(--royal-orange);color:#a35c00;background:var(--royal-orange-soft)}#clAuthGate .guest{display:block;margin:12px auto 0;border:0;background:transparent;color:#8c8293;font-size:10px;text-decoration:underline;cursor:pointer}
 @media(max-width:680px){#clAuthGate .auth-shell{grid-template-columns:1fr;min-height:0;max-height:calc(100dvh - 24px);overflow:auto;border-radius:20px}#clAuthGate .auth-brand{min-height:112px;flex-direction:row;justify-content:flex-start;gap:15px;padding:16px 20px;text-align:left}#clAuthGate .brand-mark{width:54px;height:54px;border-radius:16px;font-size:28px}#clAuthGate .brand-copy{gap:5px}#clAuthGate .brand-copy strong{font-size:18px}#clAuthGate .brand-copy span{font-size:8px}#clAuthGate .brand-copy small{font-size:9px}#clAuthGate .brand-orbit{width:220px;height:120px;left:50%;top:0}#clAuthGate .auth-content{max-height:none;overflow:visible;padding:25px 21px 20px}#clAuthGate .auth-close{right:12px;top:12px;width:33px;height:33px}}
 </style>  <link rel="stylesheet" href="/assets/css/royal-responsive.css">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style id="rc-cmd-redesign">
+:root {
+  --royal-bg: #FAF6F2 !important;
+  --royal-panel: #FFFFFF !important;
+  --royal-warm: #F8F6F3 !important;
+  --royal-ink: #181412 !important;
+  --royal-muted: #786F6A !important;
+  --royal-border: #EDE4DC !important;
+  --royal-orange: #EA580C !important;
+  --royal-orange-dark: #C2410C !important;
+  --royal-amber: #F59E0B !important;
+  --royal-orange-soft: #FFF7ED !important;
+}
+
+html, body {
+  background: #FAF6F2 !important;
+  background-image: none !important;
+  color: #181412 !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+  overflow-x: hidden !important;
+}
+
+/* Override crimson/pinkish legacy surfaces with Royal Cinema Enterprise Warm Palette */
+.bg-crimson-500, .bg-crimson-600, .bg-crimson-700 {
+  background: linear-gradient(135deg, #F59E0B 0%, #EA580C 100%) !important;
+  border-color: #EA580C !important;
+  color: #FFFFFF !important;
+}
+.text-crimson-500, .text-crimson-600, .text-crimson-700, .text-crimson-800 { color: #EA580C !important; }
+.bg-crimson-50, .bg-crimson-100 { background-color: #FFF7ED !important; }
+.border-crimson-100, .border-crimson-200, .border-crimson-400, .border-crimson-500 { border-color: #FED7AA !important; }
+.text-ink-900 { color: #181412 !important; }
+.text-ink-700, .text-ink-800 { color: #3D3530 !important; }
+.text-ink-500, .text-ink-600, .text-ink-400 { color: #786F6A !important; }
+
+/* Sidebar */
+#leftSidebar {
+  background: #FFFFFF !important;
+  border-right: 1px solid #EDE4DC !important;
+  box-shadow: none !important;
+}
+#sidebarNavContainer button, #sidebarNavContainer a {
+  border-radius: 10px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  transition: all 0.15s ease !important;
+}
+#sidebarNavContainer button.active, #sidebarNavContainer .bg-crimson-600 {
+  background: #FFF7ED !important;
+  color: #EA580C !important;
+  border: 1px solid #FED7AA !important;
+  box-shadow: inset 3px 0 0 #EA580C !important;
+}
+
+/* Topbar */
+header.sticky {
+  background: #FFFFFF !important;
+  border-bottom: 1px solid #EDE4DC !important;
+  backdrop-filter: none !important;
+}
+
+/* Cards & KPIs */
+.bg-white.rounded-2xl, section.bg-white {
+  background: #FFFFFF !important;
+  border: 1px solid #EDE4DC !important;
+  border-radius: 16px !important;
+  box-shadow: 0 1px 4px rgba(24, 20, 18, 0.04) !important;
+}
+#sec-kpis > div {
+  border-top: 3px solid #EA580C !important;
+}
+#sec-kpis > div:nth-child(2) { border-top-color: #10B981 !important; }
+#sec-kpis > div:nth-child(3) { border-top-color: #F59E0B !important; }
+#sec-kpis > div:nth-child(4) { border-top-color: #3D3530 !important; }
+
+.bg-\[\#faf6f6\], .bg-\[\#f8f4f4\], .bg-\[\#f4efef\], .bg-\[\#ede6e6\] {
+  background-color: #F8F6F3 !important;
+  border-color: #EDE4DC !important;
+}
+
+/* Tables */
+table thead th {
+  background: #F8F6F3 !important;
+  color: #786F6A !important;
+  border-bottom: 1px solid #EDE4DC !important;
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+}
+table tbody td {
+  border-bottom: 1px solid #F3ECE5 !important;
+}
+
+/* Auth Gate Warm Enterprise Theme */
+#clAuthGate { background: rgba(24, 20, 18, 0.86) !important; }
+#clAuthGate .auth-shell { background: #1C1613 !important; border-color: rgba(245, 158, 11, 0.25) !important; }
+#clAuthGate .auth-brand { background: radial-gradient(circle at 50% 45%, #3B2314, #18120E 75%) !important; }
+#clAuthGate .brand-mark { background: linear-gradient(135deg, #F59E0B, #EA580C) !important; color: #FFFFFF !important; }
+#clAuthGate .submit { background: linear-gradient(135deg, #F59E0B, #EA580C) !important; color: #FFFFFF !important; }
+#clAuthGate .auth-tabs button.active { background: #EA580C !important; color: #FFFFFF !important; }
+
+/* Responsive table & drawer */
+.rc-hamburger-btn { display: none !important; }
+#uModalBody .rounded-full { flex-shrink: 0 !important; }
+@media (max-width: 1024px) {
+  main { padding-left: 14px !important; padding-right: 14px !important; }
+  table { display: block; overflow-x: auto; max-width: 100%; }
+}
+</style>
 </head>
 <body class="min-h-screen flex flex-col lg:flex-row selection:bg-crimson-600 selection:text-white">
 

@@ -17,6 +17,7 @@ const saasWebsiteService = require('../services/saasWebsiteService');
 const saasBusinessService = require('../services/saasBusinessService');
 const oauthService = require('../services/oauthService');
 const tokenService = require('../services/tokenService');
+const passwordService = require('../services/passwordService');
 const env = require('../config/env');
 
 function resolveAuthenticatedSession(req) {
@@ -66,9 +67,9 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/bookings/confirm' ||
     pathname === '/api/bookings/release' ||
     pathname === '/api/food-orders' ||
-    pathname === '/api/food-orders/complete' ||
     pathname === '/api/pos/receipt-token' ||
     pathname === '/api/pos/receipt-verify' ||
+    pathname === '/api/health/storage' ||
     pathname.startsWith('/api/workflows/razorpay/')
   ) {
     return true;
@@ -140,6 +141,7 @@ function sendJson(res, statusCode, data) {
 
 async function handleApiRequest(req, res) {
   res.req = req;
+  await db.initStorage();
   const parsedUrl = url.parse(req.url, true);
   const pathname = parsedUrl.pathname;
   const method = req.method;
@@ -524,11 +526,48 @@ async function handleApiRequest(req, res) {
     return true;
   }
 
-  // 12. Booking Confirmation (with atomic double-booking protection)
+  // 12. Booking Confirmation (with atomic double-booking protection & input validation)
   if (pathname === '/api/bookings/confirm' && method === 'POST') {
     const body = await readBody(req);
+    const hasMovie = Boolean((body && (body.movieTitle || body.movie)) && String(body.movieTitle || body.movie).trim());
+    const hasSeats = Array.isArray(body?.seats) ? body.seats.length > 0 : Boolean(body?.seat && String(body.seat).trim());
+    if (!hasMovie || !hasSeats) {
+      sendJson(res, 400, { ok: false, success: false, error: 'Movie title and at least one seat are required.' });
+      return true;
+    }
     const result = await bookingService.confirmBooking(body);
     sendJson(res, result.statusCode || (result.ok ? 200 : 409), result);
+    return true;
+  }
+
+  // 12A. Bookings List & Admin Metrics (for customer-ticket-booking & admin views)
+  if (pathname === '/api/bookings' && method === 'GET') {
+    const bookings = db.getBookings ? db.getBookings() : [];
+    sendJson(res, 200, { ok: true, success: true, bookings });
+    return true;
+  }
+
+  if (pathname === '/api/admin/metrics' && method === 'GET') {
+    const bookings = db.getBookings ? db.getBookings() : [];
+    const companies = db.getCompanies ? db.getCompanies() : [];
+    const users = db.getUsers ? db.getUsers() : [];
+    const ticketRevenue = bookings.reduce((sum, b) => sum + (Number(b?.totalAmount || b?.amount || 0)), 0);
+    const totalBranches = companies.reduce((sum, c) => sum + (Array.isArray(c.branches) ? c.branches.length : 1), 0);
+    const activeScreens = companies.reduce((sum, c) => sum + (Number(c.screens) || 4), 0);
+    sendJson(res, 200, {
+      ok: true,
+      success: true,
+      metrics: {
+        totalBranches,
+        activeScreens,
+        totalCustomers: bookings.length,
+        totalRevenue: ticketRevenue,
+        ticketRevenue,
+        foodRevenue: 0,
+        averageOccupancyRate: bookings.length ? 78 : 0,
+        activeStaffMembers: users.filter(u => u && u.active !== false).length
+      }
+    });
     return true;
   }
 
@@ -574,53 +613,61 @@ async function handleApiRequest(req, res) {
   // MULTI-BRANCH SUBSCRIPTION & CLIENT PORTAL APIs
   // =========================================================================
 
-  // 17. Get Company Branches
+  // 17. Get Company Branches (Tenant-Isolated)
   if (pathname === '/api/client/branches' && method === 'GET') {
-    const companyId = parsedUrl.query.companyId;
+    const companyId = resolveTenantCompanyId(req.authSession, parsedUrl.query.companyId);
     const result = branchService.getCompanyBranches(companyId);
     sendJson(res, 200, result);
     return true;
   }
 
-  // 18. Add Branch
+  // 18. Add Branch (Tenant-Isolated)
   if (pathname === '/api/client/branch/add' && method === 'POST') {
     const body = await readBody(req);
-    const companyId = body.companyId || parsedUrl.query.companyId;
+    const companyId = resolveTenantCompanyId(req.authSession, body.companyId || parsedUrl.query.companyId);
     const result = branchService.addBranch(companyId, body);
     sendJson(res, 200, result);
     return true;
   }
 
-  // 19. Renew Branch Subscription
+  // 19. Renew Branch Subscription (Tenant-Isolated)
   if (pathname === '/api/client/branch/renew' && method === 'POST') {
     const body = await readBody(req);
     const { companyId, branchId, renewData } = body;
-    const result = branchService.renewBranchSubscription(companyId, branchId, renewData);
+    const targetCompanyId = resolveTenantCompanyId(req.authSession, companyId);
+    const result = branchService.renewBranchSubscription(targetCompanyId, branchId, renewData);
     sendJson(res, 200, result);
     return true;
   }
 
-  // 20. Upgrade Branch Plan
+  // 20. Upgrade Branch Plan (Tenant-Isolated)
   if (pathname === '/api/client/branch/upgrade' && method === 'POST') {
     const body = await readBody(req);
     const { companyId, branchId, newPlanName } = body;
-    const result = branchService.upgradeBranchPlan(companyId, branchId, newPlanName);
+    const targetCompanyId = resolveTenantCompanyId(req.authSession, companyId);
+    const result = branchService.upgradeBranchPlan(targetCompanyId, branchId, newPlanName);
     sendJson(res, 200, result);
     return true;
   }
 
-  // 21. Check Branch Access & Subscription Status (Enforces Per-Branch Isolation)
+  // 21. Check Branch Access & Subscription Status (Enforces Per-Branch & Per-Tenant Isolation)
   if (pathname === '/api/client/branch/check-access' && method === 'GET') {
-    const companyId = parsedUrl.query.companyId;
+    const companyId = resolveTenantCompanyId(req.authSession, parsedUrl.query.companyId);
     const branchId = parsedUrl.query.branchId;
     const result = branchService.checkBranchAccess(companyId, branchId);
     sendJson(res, 200, result);
     return true;
   }
 
-  // 22. Invoices List
+  // 22. Invoices List (Tenant-Isolated)
   if (pathname === '/api/client/invoices' && method === 'GET') {
-    const list = db.getInvoices();
+    let list = db.getInvoices();
+    const companyId = resolveTenantCompanyId(req.authSession, parsedUrl.query.companyId);
+    if (companyId) {
+      const cmp = db.getCompanies().find(c => c.id === companyId);
+      const cmpName = cmp ? String(cmp.name || '').trim().toLowerCase() : '';
+      list = list.filter(inv => (inv.companyId && inv.companyId === companyId) || (cmpName && String(inv.companyName || '').trim().toLowerCase() === cmpName));
+    }
     sendJson(res, 200, list);
     return true;
   }
@@ -637,7 +684,7 @@ async function handleApiRequest(req, res) {
     const dateTo = (parsedUrl.query.dateTo || '').trim();
 
     if (companyId) {
-      list = list.filter(b => !b.companyId || b.companyId === companyId);
+      list = list.filter(b => b.companyId === companyId);
     }
 
     if (q) {
@@ -883,13 +930,17 @@ async function handleApiRequest(req, res) {
     const durationDays = cycle === 'Yearly' ? 365 : 30;
     const validTill = new Date(Date.now() + durationDays * 24 * 3600 * 1000).toISOString().slice(0, 10);
 
+    const rawPass = String(body.password || 'Password@123').trim();
+    const { salt: adminSalt, hash: adminHash } = await passwordService.hashPassword(rawPass);
+
     const newCompany = {
       id: orgId,
       name: companyName.trim(),
       type: 'cinema',
       adminUsername: email.trim(),
       adminEmail: email.trim(),
-      plainPassword: 'Password@123',
+      adminSalt,
+      adminHash,
       address: address || 'Main Road',
       phone: mobile || '',
       gstin: gstin || '24AAAPC1234H1ZV',
@@ -1171,27 +1222,15 @@ async function handleApiRequest(req, res) {
   }
 
   // ═══════════════════════════════════════════════════════════
-  // QR FOOD MENU -> LIVE KITCHEN KDS ORDERS
+  // QR FOOD MENU -> LIVE KITCHEN KDS ORDERS (DB-Backed)
   // ═══════════════════════════════════════════════════════════
   if (pathname === '/api/food-orders' && method === 'GET') {
-    const fs = require('node:fs');
-    const path = require('node:path');
-    const pathsCfg = require('../config/paths');
-    const ordersFile = path.join(pathsCfg.getDataDir(), 'qr_food_orders.json');
-    let orders = [];
-    try {
-      if (fs.existsSync(ordersFile)) {
-        orders = JSON.parse(fs.readFileSync(ordersFile, 'utf8')) || [];
-      }
-    } catch { orders = []; }
+    const orders = db.getFoodOrders();
     sendJson(res, 200, { ok: true, orders });
     return true;
   }
 
   if (pathname === '/api/food-orders' && method === 'POST') {
-    const fs = require('node:fs');
-    const path = require('node:path');
-    const pathsCfg = require('../config/paths');
     const body = await readBody(req);
     const items = Array.isArray(body.items) ? body.items : [];
     const tableOrSeat = String(body.tableOrSeat || body.seat || 'Table 01').trim();
@@ -1199,14 +1238,7 @@ async function handleApiRequest(req, res) {
       sendJson(res, 400, { ok: false, error: 'Order must include at least one item.' });
       return true;
     }
-    const ordersFile = path.join(pathsCfg.getDataDir(), 'qr_food_orders.json');
-    let orders = [];
-    try {
-      if (fs.existsSync(ordersFile)) {
-        orders = JSON.parse(fs.readFileSync(ordersFile, 'utf8')) || [];
-      }
-    } catch { orders = []; }
-
+    let orders = db.getFoodOrders();
     const kotNum = 1051 + orders.length;
     const totalAmt = items.reduce((s, it) => s + (Number(it.price || 0) * Number(it.qty || 1)), 0);
     const newOrder = {
@@ -1227,29 +1259,18 @@ async function handleApiRequest(req, res) {
     };
     orders.unshift(newOrder);
     if (orders.length > 50) orders = orders.slice(0, 50);
-    try {
-      fs.mkdirSync(path.dirname(ordersFile), { recursive: true });
-      fs.writeFileSync(ordersFile, JSON.stringify(orders, null, 2));
-    } catch (e) {
-      console.error('[FOOD-ORDERS] Save error:', e.message);
-    }
+    db.saveFoodOrders(orders);
+    await db.flushWrites();
     sendJson(res, 200, { ok: true, order: newOrder });
     return true;
   }
 
   if (pathname === '/api/food-orders/complete' && method === 'POST') {
-    const fs = require('node:fs');
-    const path = require('node:path');
-    const pathsCfg = require('../config/paths');
     const body = await readBody(req);
-    const ordersFile = path.join(pathsCfg.getDataDir(), 'qr_food_orders.json');
-    try {
-      if (fs.existsSync(ordersFile)) {
-        let orders = JSON.parse(fs.readFileSync(ordersFile, 'utf8')) || [];
-        orders = orders.filter(o => o.id !== body.id && o.kotId !== body.kotId);
-        fs.writeFileSync(ordersFile, JSON.stringify(orders, null, 2));
-      }
-    } catch {}
+    let orders = db.getFoodOrders();
+    orders = orders.filter(o => o.id !== body.id && o.kotId !== body.kotId);
+    db.saveFoodOrders(orders);
+    await db.flushWrites();
     sendJson(res, 200, { ok: true });
     return true;
   }
@@ -1271,6 +1292,29 @@ async function handleApiRequest(req, res) {
       return true;
     }
     sendJson(res, 200, { ok: true, receipt });
+    return true;
+  }
+
+  // Storage & PostgreSQL Health Endpoint (never exposes credentials)
+  if (pathname === '/api/health/storage' && method === 'GET') {
+    const pgPool = require('../database/pgPool');
+    const pgStore = require('../database/pgStore');
+    const baseStatus = pgPool.getStorageStatus();
+    const connTest = baseStatus.postgresConfigured
+      ? await pgPool.testPostgresConnection().catch(e => ({ ok: false, error: e.message }))
+      : { ok: false, configured: false };
+    const meta = pgStore.getStoreMeta();
+    sendJson(res, 200, {
+      ok: true,
+      storageMode: baseStatus.storageMode,
+      postgresConfigured: baseStatus.postgresConfigured,
+      postgresConnected: Boolean(connTest.ok),
+      queryOk: Boolean(connTest.ok),
+      migrationReady: Boolean(meta.migrationReady),
+      ephemeralStorage: baseStatus.storageMode === 'ephemeral-tmp-json',
+      ephemeralWarning: baseStatus.ephemeralWarning,
+      demoSeedDisabled: baseStatus.demoSeedDisabled
+    });
     return true;
   }
 

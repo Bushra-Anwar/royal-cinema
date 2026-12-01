@@ -162,6 +162,123 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
 #clAuthGate .role-access{margin-top:14px;padding-top:12px;border-top:1px solid #ece9f0}#clAuthGate .role-label{display:block;margin:0 0 8px;color:#8c8293;font-size:8px;font-weight:800;letter-spacing:1px}#clAuthGate .roles{display:flex;flex-wrap:wrap;gap:6px}#clAuthGate .role-chip{border:1px solid var(--royal-border);border-radius:999px;background:#fff;color:#6f6478;padding:7px 9px;font-size:9px;font-weight:700;cursor:pointer}#clAuthGate .role-chip:hover,#clAuthGate .role-chip.active{border-color:var(--royal-orange);color:#a35c00;background:var(--royal-orange-soft)}#clAuthGate .guest{display:block;margin:12px auto 0;border:0;background:transparent;color:#8c8293;font-size:10px;text-decoration:underline;cursor:pointer}
 @media(max-width:680px){#clAuthGate .auth-shell{grid-template-columns:1fr;min-height:0;max-height:calc(100dvh - 24px);overflow:auto;border-radius:20px}#clAuthGate .auth-brand{min-height:112px;flex-direction:row;justify-content:flex-start;gap:15px;padding:16px 20px;text-align:left}#clAuthGate .brand-mark{width:54px;height:54px;border-radius:16px;font-size:28px}#clAuthGate .brand-copy{gap:5px}#clAuthGate .brand-copy strong{font-size:18px}#clAuthGate .brand-copy span{font-size:8px}#clAuthGate .brand-copy small{font-size:9px}#clAuthGate .brand-orbit{width:220px;height:120px;left:50%;top:0}#clAuthGate .auth-content{max-height:none;overflow:visible;padding:25px 21px 20px}#clAuthGate .auth-close{right:12px;top:12px;width:33px;height:33px}}
 </style>  <link rel="stylesheet" href="/assets/css/royal-responsive.css">
+<style id="rc-boxoffice-redesign">
+:root {
+  --royal-bg: #FAF6F2 !important;
+  --royal-panel: #FFFFFF !important;
+  --royal-ink: #181412 !important;
+  --royal-muted: #786F6A !important;
+  --royal-border: #EDE4DC !important;
+  --royal-orange: #EA580C !important;
+  --royal-orange-dark: #C2410C !important;
+  --royal-orange-soft: #FFF7ED !important;
+  --royal-amber: #F59E0B !important;
+  --royal-warm: #F8F6F3 !important;
+}
+html, body {
+  background: #FAF6F2 !important;
+  background-image: none !important;
+  color: #181412 !important;
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+}
+#sidebar {
+  background: #FFFFFF !important;
+  border-right: 1px solid #EDE4DC !important;
+  box-shadow: 2px 0 18px rgba(24, 20, 18, 0.04) !important;
+}
+header {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-bottom: 1px solid #EDE4DC !important;
+}
+.hero-surface, .screen-card-warm, .screen-card-neutral, .bg-white {
+  background: #FFFFFF !important;
+  border-color: #EDE4DC !important;
+  box-shadow: 0 1px 4px rgba(24, 20, 18, 0.04) !important;
+}
+.bg-\[\#faf6f6\], .bg-\[\#faf7f7\], .bg-\[\#f8f4f4\], .bg-\[\#f4efef\], .bg-\[\#f3efef\], .bg-\[\#ede6e6\] {
+  background-color: #F8F6F3 !important;
+  border-color: #EDE4DC !important;
+}
+.bg-crimson-500, .bg-crimson-600, .bg-crimson-700 {
+  background-color: #EA580C !important;
+  border-color: #EA580C !important;
+  color: #FFFFFF !important;
+}
+[class~="hover:bg-crimson-700"]:hover, [class~="hover:bg-crimson-600"]:hover {
+  background-color: #C2410C !important;
+}
+.text-crimson-500, .text-crimson-600, .text-crimson-700, .text-crimson-800 {
+  color: #EA580C !important;
+}
+.bg-crimson-50, .bg-crimson-100 {
+  background-color: #FFF7ED !important;
+}
+.border-crimson-100, .border-crimson-200, .border-crimson-400, .border-crimson-500, .border-crimson-600 {
+  border-color: #FDBA74 !important;
+}
+.shadow-crimson-btn {
+  box-shadow: 0 6px 16px -2px rgba(234, 88, 12, 0.32) !important;
+}
+table thead th {
+  background: #F8F6F3 !important;
+  color: #786F6A !important;
+  border-bottom: 1px solid #EDE4DC !important;
+}
+table tbody td {
+  border-bottom: 1px solid #F3ECE5 !important;
+}
+.seat-btn {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 8px !important;
+}
+.seat-btn:disabled {
+  background-color: #E7E0D8 !important;
+  color: #9A8F88 !important;
+  border-color: #DDD4CC !important;
+  cursor: not-allowed !important;
+}
+.rc-bo-screen-curve {
+  height: 6px;
+  width: min(360px, 82%);
+  margin: 0 auto 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #FDE68A, #EA580C, #FDE68A);
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.25);
+}
+#clAuthGate { background: rgba(24, 20, 18, 0.86) !important; }
+#clAuthGate .auth-shell { background: #1C1613 !important; border-color: rgba(245, 158, 11, 0.25) !important; }
+#clAuthGate .auth-brand { background: radial-gradient(circle at 50% 45%, #3B2314, #18120E 75%) !important; }
+#clAuthGate .brand-mark { background: linear-gradient(135deg, #F59E0B, #EA580C) !important; color: #FFFFFF !important; }
+#clAuthGate .submit { background: linear-gradient(135deg, #F59E0B, #EA580C) !important; color: #FFFFFF !important; }
+#clAuthGate .auth-tabs button.active { background: #EA580C !important; color: #FFFFFF !important; }
+.rc-hamburger-btn { display: none !important; }
+#boMobileMenuBtn { display: none; }
+@media (max-width: 1024px) {
+  #boMobileMenuBtn { display: inline-flex !important; }
+  #sidebar {
+    position: fixed !important;
+    left: -270px !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    z-index: 60 !important;
+    transition: left 0.25s ease !important;
+  }
+  body.rc-bo-drawer-open #sidebar {
+    left: 0 !important;
+    box-shadow: 12px 0 40px rgba(24, 20, 18, 0.22) !important;
+  }
+  header { padding-left: 12px !important; padding-right: 12px !important; }
+  main { padding-left: 12px !important; padding-right: 12px !important; }
+  table { display: block; overflow-x: auto; max-width: 100%; }
+}
+@media (max-width: 640px) {
+  .bo-header-telemetry { display: none !important; }
+}
+@media print {
+  .no-print, #sidebar, header, #toastContainer, #subViewBreadcrumb { display: none !important; }
+}
+</style>
 </head>
 <body class="min-h-screen antialiased selection:bg-crimson-600 selection:text-white">
 
@@ -226,12 +343,13 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
       <header class="sticky top-0 z-20 bg-[#f6f3f3]/90 backdrop-blur-md border-b border-[#eae2e2] px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <!-- Left System Telemetry Pills -->
         <div class="flex items-center gap-2.5 flex-wrap">
-          <button onclick="openModule('screens')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-[#e6dede] shadow-sm text-[10px] font-mono uppercase tracking-wider text-ink-700 hover:border-crimson-500 transition">
+          <button id="boMobileMenuBtn" type="button" onclick="document.body.classList.toggle('rc-bo-drawer-open')" class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-white border border-[#EDE4DC] text-ink-900 hover:border-crimson-500 transition" aria-label="Open menu"><i data-lucide="menu" class="w-4 h-4"></i></button>
+          <button onclick="openModule('screens')" class="bo-header-telemetry inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-[#e6dede] shadow-sm text-[10px] font-mono uppercase tracking-wider text-ink-700 hover:border-crimson-500 transition">
             <span class="w-2 h-2 rounded-full bg-crimson-600 live-dot"></span>
             <span>SERVER SYNC ACTIVE (RAID-10)</span>
           </button>
 
-          <button onclick="openModule('boxoffice')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-[#e6dede] shadow-sm text-[10px] font-mono uppercase tracking-wider text-ink-700 hover:border-crimson-500 transition">
+          <button onclick="openModule('boxoffice')" class="bo-header-telemetry inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-[#e6dede] shadow-sm text-[10px] font-mono uppercase tracking-wider text-ink-700 hover:border-crimson-500 transition">
             <i data-lucide="printer" class="w-3 h-3 text-ink-500"></i>
             <span>3/3 POS THERMAL ONLINE</span>
           </button>
@@ -1561,6 +1679,7 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
     // 6. FULL INTERACTIVE SIDEBAR MODULE ROUTER (ALL 11 SIDEBAR VIEWS WORK!)
     // ---------------------------------------------------------------------------
     function openModule(moduleId, subFilter = null) {
+      document.body.classList.remove('rc-bo-drawer-open');
       state.activeModule = moduleId;
       renderSidebar();
 
@@ -1672,11 +1791,19 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
               <span class="font-mono text-xs font-bold text-crimson-600">${formatINR(scr.ticketPrice)} / Seat (Incl. ${gstRate}% GST)</span>
             </div>
 
-            <div class="w-2/3 mx-auto h-1.5 rounded-full bg-crimson-500/40 text-center"></div>
+            <div class="text-center pt-1">
+              <div class="rc-bo-screen-curve"></div>
+              <div class="text-[10px] font-mono uppercase tracking-[0.22em] text-ink-400">ALL EYES THIS WAY • CINEMA SCREEN</div>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-4 text-[11px] font-medium text-ink-600">
+              <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded border border-[#D6CBC1] bg-white inline-block"></span> Available</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded border border-[#C2410C] bg-[#EA580C] inline-block"></span> Selected</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded border border-[#DDD4CC] bg-[#E7E0D8] inline-block"></span> Booked</span>
+            </div>
 
-            <div class="py-4 px-3 rounded-xl bg-[#faf7f7] border border-[#eee4e4] space-y-2.5">
+            <div class="py-4 px-3 rounded-xl bg-[#F8F6F3] border border-[#EDE4DC] space-y-2.5 overflow-x-auto">
               ${rows.map(r => `
-                <div class="flex items-center justify-center gap-2">
+                <div class="flex items-center justify-center gap-2 min-w-max mx-auto">
                   <span class="w-5 text-right font-mono text-xs font-bold text-ink-400">${r}</span>
                   <div class="flex gap-1.5">
                     ${Array.from({ length: cols }, (_, i) => {
@@ -1709,7 +1836,9 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
               <div class="text-[10px] font-mono uppercase tracking-wider text-crimson-600 font-bold">LIVE THERMAL CART</div>
               <h4 class="font-serif font-bold text-xl text-ink-900">Booking Summary</h4>
               <div class="p-4 rounded-xl bg-[#faf7f7] border border-[#ece2e2] space-y-2 text-xs font-mono">
-                <div class="flex justify-between"><span>Selected Seats:</span><strong>${selectedPosSeats.length ? selectedPosSeats.join(', ') : 'None'}</strong></div>
+                <div class="flex justify-between"><span>Show / Screen:</span><strong>${scr.badge}</strong></div>
+                <div class="flex justify-between"><span>Ticket Quantity:</span><strong>${selectedPosSeats.length}</strong></div>
+                <div class="flex justify-between gap-2"><span>Selected Seats:</span><strong class="text-right">${selectedPosSeats.length ? selectedPosSeats.join(', ') : 'None'}</strong></div>
                 <div class="flex justify-between"><span>Rate per Ticket:</span><span>${formatINR(scr.ticketPrice)}</span></div>
                 <div class="flex justify-between"><span>Statutory GST (${gstRate}%):</span><span>Included</span></div>
                 <div class="border-t border-[#e5dddd] pt-2 flex justify-between text-base font-bold text-ink-900">
@@ -1920,7 +2049,11 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
       }, 'image/png');
     }
 
+    let isPosBookingSubmitting = false;
     function completePosBooking(mode) {
+      if (isPosBookingSubmitting) return;
+      isPosBookingSubmitting = true;
+      try {
       if (!selectedPosSeats.length) {
         showToast('Select Seats First', 'Click one or more available white seats on the auditorium map.', 'crimson');
         return;
@@ -1968,8 +2101,11 @@ input,select,textarea{border-color:var(--royal-border)!important;color:var(--roy
 
       // Automatically open ticket confirmed modal with Print & PNG download
       showTicketConfirmedModal(ticketData);
-    }
 
+    } finally {
+        isPosBookingSubmitting = false;
+      }
+    }
     // --- MODULE B: CONCESSION F&B POS ---
     function renderConcessionPosModule(container) {
       const cartTotal = state.fnbCart.reduce((acc, i) => acc + i.price * i.qty, 0);

@@ -10,21 +10,26 @@ const FRONTEND_DIR = fs.existsSync(path.resolve(ROOT_DIR, '..', 'Frontend'))
     : ROOT_DIR);
 
 function loadEnv() {
-  const envPath = path.join(ROOT_DIR, '.env');
+  const candidates = [
+    path.join(ROOT_DIR, '..', '.env'),
+    path.join(ROOT_DIR, '.env')
+  ];
   const env = {};
-  try {
-    const lines = fs.readFileSync(envPath, 'utf8').split('\n');
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) continue;
-      const eqIdx = trimmed.indexOf('=');
-      if (eqIdx === -1) continue;
-      const key = trimmed.slice(0, eqIdx).trim();
-      const val = trimmed.slice(eqIdx + 1).trim();
-      env[key] = val;
+  for (const envPath of candidates) {
+    try {
+      const lines = fs.readFileSync(envPath, 'utf8').split('\n');
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        const eqIdx = trimmed.indexOf('=');
+        if (eqIdx === -1) continue;
+        const key = trimmed.slice(0, eqIdx).trim();
+        const val = trimmed.slice(eqIdx + 1).trim();
+        env[key] = val;
+      }
+    } catch {
+      // Optional .env path
     }
-  } catch (err) {
-    console.warn('[Env] Could not read .env file, using default credentials');
   }
   return env;
 }
@@ -46,6 +51,9 @@ module.exports = {
   ADMIN_PASSWORD: ENV.ADMIN_PASSWORD || 'Admin@12345',
   APP_SECRET_KEY: ENV.APP_SECRET_KEY || 'royal-cinema-secret-key-2026',
   APP_BASE_URL: process.env.APP_BASE_URL || ENV.APP_BASE_URL || 'http://localhost:3000',
+  RC_DISABLE_DEMO_SEED: String(process.env.RC_DISABLE_DEMO_SEED || ENV.RC_DISABLE_DEMO_SEED || '').toLowerCase() === 'true',
+  DATABASE_URL: process.env.DATABASE_URL || ENV.DATABASE_URL || '',
+  POSTGRES_URL: process.env.POSTGRES_URL || ENV.POSTGRES_URL || '',
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || ENV.GOOGLE_CLIENT_ID || '',
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || ENV.GOOGLE_CLIENT_SECRET || '',
   GOOGLE_REDIRECT_URI: process.env.GOOGLE_REDIRECT_URI || ENV.GOOGLE_REDIRECT_URI || '',
