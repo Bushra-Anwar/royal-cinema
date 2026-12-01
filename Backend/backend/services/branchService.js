@@ -42,6 +42,10 @@ function addBranch(companyId, branchData) {
   if (!c) return { ok: false, message: 'Company not found' };
 
   if (!Array.isArray(c.branches)) c.branches = [];
+  const dup = c.branches.find(b => String(b.name || '').trim().toLowerCase() === name.trim().toLowerCase());
+  if (dup) {
+    return { ok: false, message: `Branch "${name.trim()}" already exists for this cinema.` };
+  }
 
   const branchId = 'br-' + Date.now().toString().slice(-6);
   const selectedPlan = planName || 'Professional';

@@ -584,42 +584,39 @@ body {
         <div class="kpi-grid">
           <div class="kpi-box">
             <div class="kpi-label">Total Branches</div>
-            <div class="kpi-value" id="kpiTotalBranches">3</div>
-            <div class="kpi-sub">Ahmedabad, Gandhinagar, Surat</div>
+            <div class="kpi-value" id="kpiTotalBranches">0</div>
+            <div class="kpi-sub" id="kpiTotalBranchesSub">Loading cinema locations...</div>
           </div>
 
           <div class="kpi-box">
             <div class="kpi-label">Active Subscriptions</div>
-            <div class="kpi-value" id="kpiActiveBranches" style="color:#10b981">2</div>
-            <div class="kpi-sub">Ahmedabad &amp; Gandhinagar running</div>
+            <div class="kpi-value" id="kpiActiveBranches" style="color:#10b981">0</div>
+            <div class="kpi-sub" id="kpiActiveBranchesSub">Operational branches</div>
           </div>
 
           <div class="kpi-box">
             <div class="kpi-label">Expiring / Expired</div>
-            <div class="kpi-value" id="kpiExpiredBranches" style="color:#ef4444">1</div>
-            <div class="kpi-sub">Surat Heritage needs renewal</div>
+            <div class="kpi-value" id="kpiExpiredBranches" style="color:#ef4444">0</div>
+            <div class="kpi-sub" id="kpiExpiredBranchesSub">No expired branches</div>
           </div>
 
           <div class="kpi-box">
             <div class="kpi-label">Activated Devices</div>
-            <div class="kpi-value" id="kpiActivatedDevices">4</div>
-            <div class="kpi-sub">POS terminals &amp; cashier PCs</div>
+            <div class="kpi-value" id="kpiActivatedDevices">0</div>
+            <div class="kpi-sub" id="kpiActivatedDevicesSub">POS terminals &amp; cashier PCs</div>
           </div>
         </div>
 
-        <!-- SPECIAL ALERT: DEMONSTRATING PER-BRANCH INDEPENDENT ENTITLEMENT -->
-        <div style="background:#fffbeb; border:1.5px solid #fcd34d; border-radius:16px; padding:18px 22px; margin-bottom:24px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px;">
+        <!-- DYNAMIC RENEWAL ALERT (ONLY SHOWN WHEN AN ACTUAL BRANCH IS EXPIRED) -->
+        <div id="branchRenewalAlertBanner" class="hidden" style="background:#fffbeb; border:1.5px solid #fcd34d; border-radius:16px; padding:18px 22px; margin-bottom:24px; display:none; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px;">
           <div>
             <div style="display:flex; align-items:center; gap:8px; font-weight:800; color:#b45309; font-size:14px;">
-              <i data-lucide="alert-triangle" class="warning-icon"></i> <span>Per-Branch Entitlement Rule Demo:</span>
+              <i data-lucide="alert-triangle" class="warning-icon"></i> <span id="branchRenewalAlertTitle">Branch Subscription Attention Needed</span>
             </div>
-            <div style="font-size:12.5px; color:#92400e; margin-top:4px;">
-              <strong>Surat Heritage Branch</strong> subscription expired on 15 Nov 2026. Access to Surat POS is restricted.<br>
-              <strong>Ahmedabad Main</strong> &amp; <strong>Gandhinagar Twin</strong> remain 100% active and operational without interruption.
-            </div>
+            <div id="branchRenewalAlertBody" style="font-size:12.5px; color:#92400e; margin-top:4px;"></div>
           </div>
-          <button onclick="renewBranch('br-sur-03', 'Surat Heritage')" class="btn-sm-primary" style="background:#ea580c">
-            <i data-lucide="refresh-cw" class="btn-icon"></i> <span>1-Click Renew Surat Branch (₹999)</span>
+          <button id="branchRenewalAlertBtn" class="btn-sm-primary" style="background:#ea580c">
+            <i data-lucide="refresh-cw" class="btn-icon"></i> <span id="branchRenewalAlertBtnLabel">Renew Branch</span>
           </button>
         </div>
 
@@ -1293,17 +1290,24 @@ body {
 
         if (data && data.ok) {
           currentCompanyId = data.companyId || currentCompanyId;
-          document.getElementById('clientCompanyName').textContent = data.companyName;
-          document.getElementById('setCompanyName').value = data.companyName;
-          globalBranches = data.branches || [];
-
-          renderBranches(globalBranches);
-          renderSubscriptions(globalBranches);
-          renderDevices(globalBranches);
-          updateKPIs(globalBranches);
+          document.getElementById('clientCompanyName').textContent = data.companyName || 'Your Cinema';
+          document.getElementById('setCompanyName').value = data.companyName || '';
+          globalBranches = Array.isArray(data.branches) ? data.branches : [];
+        } else {
+          globalBranches = [];
+          document.getElementById('clientCompanyName').textContent = 'No Cinema Registered';
         }
+        renderBranches(globalBranches);
+        renderSubscriptions(globalBranches);
+        renderDevices(globalBranches);
+        updateKPIs(globalBranches);
       } catch (err) {
         console.error('Branches load error:', err);
+        globalBranches = [];
+        renderBranches([]);
+        renderSubscriptions([]);
+        renderDevices([]);
+        updateKPIs([]);
       }
 
       try {
@@ -1330,13 +1334,40 @@ body {
       document.getElementById('kpiTotalBranches').textContent = branches.length;
       document.getElementById('sidebarBranchCount').textContent = branches.length;
 
-      const active = branches.filter(b => b.effectiveStatus === 'Active' || b.effectiveStatus === 'active').length;
-      document.getElementById('kpiActiveBranches').textContent = active;
-      document.getElementById('kpiExpiredBranches').textContent = branches.length - active;
+      const activeList = branches.filter(b => !b.isExpired && (b.effectiveStatus === 'Active' || b.effectiveStatus === 'active'));
+      const expiredList = branches.filter(b => b.isExpired || (b.effectiveStatus !== 'Active' && b.effectiveStatus !== 'active'));
+      document.getElementById('kpiActiveBranches').textContent = activeList.length;
+      document.getElementById('kpiExpiredBranches').textContent = expiredList.length;
 
       let devCount = 0;
       branches.forEach(b => { devCount += (b.devices || []).length; });
       document.getElementById('kpiActivatedDevices').textContent = devCount;
+
+      const totalSub = document.getElementById('kpiTotalBranchesSub');
+      const activeSub = document.getElementById('kpiActiveBranchesSub');
+      const expiredSub = document.getElementById('kpiExpiredBranchesSub');
+      const devSub = document.getElementById('kpiActivatedDevicesSub');
+      if (totalSub) totalSub.textContent = branches.length ? branches.map(b => b.city || b.name).slice(0, 3).join(', ') : 'No branches added yet';
+      if (activeSub) activeSub.textContent = activeList.length ? `${activeList.length} active location${activeList.length > 1 ? 's' : ''}` : 'No active subscriptions';
+      if (expiredSub) expiredSub.textContent = expiredList.length ? `${expiredList[0].name} needs renewal` : 'All branches in good standing';
+      if (devSub) devSub.textContent = devCount ? `${devCount} connected terminal${devCount > 1 ? 's' : ''}` : 'No devices activated yet';
+
+      const alertBanner = document.getElementById('branchRenewalAlertBanner');
+      if (alertBanner) {
+        if (expiredList.length > 0) {
+          const exp = expiredList[0];
+          alertBanner.classList.remove('hidden');
+          alertBanner.style.display = 'flex';
+          document.getElementById('branchRenewalAlertTitle').textContent = `Subscription Expired: ${exp.name}`;
+          document.getElementById('branchRenewalAlertBody').innerHTML =
+            `<strong>${exp.name}</strong> (${exp.city || 'Branch'}) expired on ${exp.subscription?.validTill || '—'}. Renew to restore full terminal access.`;
+          document.getElementById('branchRenewalAlertBtnLabel').textContent = `Renew ${exp.name}`;
+          document.getElementById('branchRenewalAlertBtn').onclick = () => renewBranch(exp.id, exp.name);
+        } else {
+          alertBanner.classList.add('hidden');
+          alertBanner.style.display = 'none';
+        }
+      }
     }
 
     function renderBranches(branches) {
@@ -1374,8 +1405,12 @@ body {
         </div>
       `;
 
-      document.getElementById('overviewBranchesCards').innerHTML = branches.slice(0, 3).map(renderCard).join('');
-      document.getElementById('fullBranchesCards').innerHTML = branches.map(renderCard).join('');
+      const emptyBranchesHtml = `
+        <div style="grid-column:1/-1; padding:28px; text-align:center; background:#FAF6F2; border:1px dashed #D6CBC1; border-radius:14px; color:var(--ink-500); font-size:13px;">
+          No cinema branches registered yet. Click <strong>+ Add New Branch</strong> to add your first location.
+        </div>`;
+      document.getElementById('overviewBranchesCards').innerHTML = branches.length ? branches.slice(0, 3).map(renderCard).join('') : emptyBranchesHtml;
+      document.getElementById('fullBranchesCards').innerHTML = branches.length ? branches.map(renderCard).join('') : emptyBranchesHtml;
 
       // Populate Branch Select in modal
       const bSel = document.getElementById('ticketBranchSelect');
