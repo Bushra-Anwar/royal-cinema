@@ -636,45 +636,45 @@ table tbody td {
           </div>
         </div>
 
-        <!-- 2. Sidebar Button + Navigation Tabs (Tight together with zero extra gap) -->
-        <nav class="flex items-center flex-wrap gap-1" id="topNavbarTabs">
+        <!-- 2. Sidebar Button + Navigation Tabs (Clean spacing & no mid-word wrapping) -->
+        <nav class="flex items-center flex-wrap gap-1.5" id="topNavbarTabs">
           <!-- Sidebar Toggle Button placed right next to POS Food Billing -->
-          <button onclick="toggleSidebar(true)" title="Open Full F&B ERP Sidebar" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-crimson-50 border border-[#e2d8d8] text-xs font-bold text-ink-800 hover:text-crimson-600 flex items-center gap-1 shadow-2xs transition relative shrink-0">
+          <button onclick="toggleSidebar(true)" title="Open Full F&B ERP Sidebar" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-crimson-50 border border-[#e2d8d8] text-xs font-bold text-ink-800 hover:text-crimson-600 flex items-center gap-1 shadow-2xs transition relative shrink-0 whitespace-nowrap">
             <i data-lucide="menu" class="w-3.5 h-3.5 text-crimson-600"></i>
             <span>Sidebar</span>
             <span id="sidebarBadgeDot" class="w-1.5 h-1.5 rounded-full bg-crimson-600"></span>
           </button>
 
-          <button onclick="switchTab('pos')" id="tab-pos" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-crimson-600 text-white shadow-xs shrink-0">
+          <button onclick="switchTab('pos')" id="tab-pos" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-crimson-600 text-white shadow-xs shrink-0 whitespace-nowrap">
             POS Food Billing
           </button>
-          <button onclick="switchTab('catalog')" id="tab-catalog" class="px-3 py-1.5 rounded-lg text-xs font-bold text-ink-700 hover:bg-white transition flex items-center gap-1 shrink-0">
+          <button onclick="switchTab('catalog')" id="tab-catalog" class="px-3 py-1.5 rounded-lg text-xs font-bold text-ink-700 hover:bg-white transition flex items-center gap-1 shrink-0 whitespace-nowrap">
             <span>Menu Catalog</span>
             <span id="navRestockBadge" class="px-1.5 py-0.2 rounded-full bg-crimson-100 text-crimson-700 text-[9.5px] font-bold">1 Low</span>
           </button>
-          <button onclick="switchTab('orders')" id="tab-orders" class="px-3 py-1.5 rounded-lg text-xs font-bold text-ink-700 hover:bg-white transition flex items-center gap-1 shrink-0">
+          <button onclick="switchTab('orders')" id="tab-orders" class="px-3 py-1.5 rounded-lg text-xs font-bold text-ink-700 hover:bg-white transition flex items-center gap-1 shrink-0 whitespace-nowrap">
             <span>Active Orders</span>
-            <span id="navActiveOrdersBadge" class="px-1.5 py-0.2 rounded-full bg-[#eae2e2] text-ink-700 text-[9.5px] font-bold">3</span>
+            <span id="navActiveOrdersBadge" class="px-1.5 py-0.2 rounded-full bg-[#eae2e2] text-ink-700 text-[9.5px] font-bold">0</span>
           </button>
-          <button onclick="switchTab('kds')" id="tab-kds" class="px-3 py-1.5 rounded-lg text-xs font-bold text-ink-700 hover:bg-white transition shrink-0">
+          <button onclick="switchTab('kds')" id="tab-kds" class="px-3 py-1.5 rounded-lg text-xs font-bold text-ink-700 hover:bg-white transition shrink-0 whitespace-nowrap">
             Kitchen KDS Stream
           </button>
-          <button onclick="switchTab('data')" id="tab-data" class="px-3 py-1.5 rounded-lg text-xs font-bold text-crimson-700 bg-crimson-50 hover:bg-crimson-100 border border-crimson-200 transition flex items-center gap-1 shrink-0">
+          <button onclick="switchTab('data')" id="tab-data" class="px-3 py-1.5 rounded-lg text-xs font-bold text-crimson-700 bg-crimson-50 hover:bg-crimson-100 border border-crimson-200 transition flex items-center gap-1 shrink-0 whitespace-nowrap">
             <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
             <span>Data &amp; Sales Ledger</span>
           </button>
 
           <!-- 3. Notification Button placed right after Data & Sales Ledger in Top Bar -->
-          <div class="relative shrink-0">
-            <button onclick="toggleNotificationDrawer()" title="Live Notifications (Online Orders & Stock <= 2)" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-crimson-50 border border-[#e2d8d8] text-xs font-bold text-ink-800 flex items-center gap-1 transition relative">
+          <div class="relative shrink-0" id="notifWrapper">
+            <button id="notifBellBtn" onclick="toggleNotificationDrawer(event)" title="Live Notifications (Online Orders & Stock <= 2)" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-crimson-50 border border-[#e2d8d8] text-xs font-bold text-ink-800 flex items-center gap-1 transition relative whitespace-nowrap">
               <i data-lucide="bell" class="w-3.5 h-3.5 text-crimson-600"></i>
               <span>Alerts</span>
               <span id="notifCountBadge" class="px-1.5 min-w-[16px] h-4 rounded-full bg-crimson-600 text-white text-[9.5px] font-bold flex items-center justify-center">2</span>
             </button>
 
-            <!-- Notification Dropdown Panel -->
-            <div id="notifDropdown" class="hidden absolute left-0 sm:left-auto sm:right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-[#e5dada] shadow-2xl z-50 overflow-hidden">
-              <div class="px-4 py-3 bg-[#faf6f6] border-b border-[#ece2e2] flex items-center justify-between">
+            <!-- Notification Dropdown Panel (Viewport-clamped, high z-index) -->
+            <div id="notifDropdown" class="hidden fixed w-80 sm:w-96 max-w-[calc(100vw-24px)] bg-white rounded-2xl border border-[#EDE4DC] shadow-2xl z-[90] overflow-hidden">
+              <div class="px-4 py-3 bg-[#F8F6F3] border-b border-[#EDE4DC] flex items-center justify-between">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-crimson-600">LIVE ALERTS (COUNTER &amp; STOCK &le; 2)</span>
                 <button onclick="clearNotifications()" class="text-[10px] font-bold text-ink-500 hover:text-crimson-600">Clear All</button>
               </div>
@@ -682,12 +682,10 @@ table tbody td {
             </div>
           </div>
 
-          <button onclick="switchTab('offers')" id="tab-offers" class="px-3 py-1.5 rounded-lg text-xs font-bold text-ink-700 hover:bg-white transition flex items-center gap-1 shrink-0">
+          <button onclick="switchTab('offers')" id="tab-offers" class="px-3 py-1.5 rounded-lg text-xs font-bold text-ink-700 hover:bg-white transition flex items-center gap-1 shrink-0 whitespace-nowrap">
             <i data-lucide="sparkles" class="w-3.5 h-3.5 text-crimson-600"></i>
             <span>Movie + Offers</span>
           </button>
-
-          
         </nav>
       </div>
 
@@ -712,13 +710,13 @@ table tbody td {
   </header>
 
   <!-- LOW STOCK (<= 2 LEFT) CRITICAL BANNER (Auto-appears whenever any item has <= 2 units left) -->
-  <div id="criticalLowStockBanner" class="hidden bg-crimson-600 text-white px-4 lg:px-7 py-2 text-xs no-print">
-    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2 font-medium">
-        <span class="px-2 py-0.5 rounded bg-white text-crimson-700 font-mono text-[10px] font-bold uppercase">STOCK ALERT &le; 2 LEFT</span>
-        <span id="criticalLowStockText">Items running out! Immediate restock required at Concessions Foyer Station #02.</span>
+  <div id="criticalLowStockBanner" class="hidden bg-crimson-600 text-white px-4 lg:px-7 py-2.5 text-xs no-print">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2 font-medium min-w-0 flex-1">
+        <span class="px-2 py-0.5 rounded bg-white text-crimson-700 font-mono text-[10px] font-bold uppercase shrink-0 whitespace-nowrap">STOCK ALERT &le; 2 LEFT</span>
+        <span id="criticalLowStockText" class="min-w-0 break-words">Items running out! Immediate restock required at Concessions Foyer Station #02.</span>
       </div>
-      <button onclick="openEasyRestockModal()" class="px-3 py-1 rounded-lg bg-white text-crimson-700 font-mono text-[10.5px] font-bold uppercase tracking-wider shadow-xs hover:bg-crimson-50 transition">
+      <button onclick="openEasyRestockModal()" class="px-3 py-1.5 rounded-lg bg-white text-crimson-700 font-mono text-[10.5px] font-bold uppercase tracking-wider shadow-xs hover:bg-crimson-50 transition shrink-0 whitespace-nowrap">
         <i data-lucide="zap" class="w-3.5 h-3.5 inline mr-1"></i> Quick Restock Now
       </button>
     </div>
@@ -2095,10 +2093,10 @@ table tbody td {
             : 'bg-ink-900/85 text-white';
 
         return `
-          <div data-product-id="${p.id}" onclick="selectPosProduct('${p.id}')" class="cursor-pointer bg-white rounded-2xl border ${window.__rcSelectedProductId === p.id ? 'border-[#EA580C] ring-2 ring-[#EA580C] shadow-lg' : (isLow ? 'border-crimson-400 ring-1 ring-crimson-200' : 'border-[#eae2e2]')} shadow-card hover:shadow-card-hover transition overflow-hidden flex flex-col justify-between group">
+          <div data-product-id="${p.id}" onclick="selectPosProduct('${p.id}')" class="cursor-pointer h-full bg-white rounded-2xl border ${window.__rcSelectedProductId === p.id ? 'border-[#EA580C] ring-2 ring-[#EA580C] shadow-lg' : (isLow ? 'border-crimson-400 ring-1 ring-crimson-200' : 'border-[#eae2e2]')} shadow-card hover:shadow-card-hover transition overflow-hidden flex flex-col justify-between group">
             <div>
-              <!-- Food Photo Header -->
-              <div class="relative h-36 w-full bg-[#241e1e] overflow-hidden">
+              <!-- Food Photo Header (Consistent 16:10 aspect ratio) -->
+              <div class="relative aspect-[16/10] w-full bg-[#241e1e] overflow-hidden">
                 <img
                   src="${p.image}"
                   alt="${p.name}"
@@ -3530,11 +3528,32 @@ table tbody td {
     // =========================================================================
     // 16. NOTIFICATION BELL DRAWER & SHIFT HANDOVER MODAL
     // =========================================================================
-    function toggleNotificationDrawer() {
+    function toggleNotificationDrawer(e) {
+      if (e && e.stopPropagation) e.stopPropagation();
       const dd = document.getElementById('notifDropdown');
+      const btn = document.getElementById('notifBellBtn');
+      const willOpen = dd.classList.contains('hidden');
       dd.classList.toggle('hidden');
+      if (willOpen && btn) {
+        const r = btn.getBoundingClientRect();
+        const ddWidth = Math.min(384, window.innerWidth - 24);
+        const leftPos = Math.max(12, Math.min(r.right - ddWidth, window.innerWidth - ddWidth - 12));
+        dd.style.top = (r.bottom + 8) + 'px';
+        dd.style.left = leftPos + 'px';
+        dd.style.right = 'auto';
+      }
       renderNotificationsList();
     }
+    document.addEventListener('click', (e) => {
+      const dd = document.getElementById('notifDropdown');
+      const wrap = document.getElementById('notifWrapper');
+      if (dd && !dd.classList.contains('hidden') && wrap && !wrap.contains(e.target)) {
+        dd.classList.add('hidden');
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') document.getElementById('notifDropdown')?.classList.add('hidden');
+    });
 
     function renderNotificationsList() {
       const container = document.getElementById('notifListContainer');
