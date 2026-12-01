@@ -2304,11 +2304,16 @@ body {
           headers: getBuilderHeaders(),
           credentials: 'include'
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) return;
+        const data = await res.json().catch(() => ({}));
+        const entEl = document.getElementById('screenEntitlementText');
+        const grid = document.getElementById('screensListGrid');
+        if (!res.ok || !data.ok) {
+          if (entEl) entEl.textContent = (data && data.error) ? `${data.error} (Please sign in via /login)` : 'Unable to load screen entitlement. Please sign in.';
+          if (grid) grid.innerHTML = `<div class="portal-card" style="grid-column:1/-1;text-align:center;color:#b91c1c;">${(data && data.error) || 'Please sign in to manage screens &amp; seat layouts.'} <a href="/login" style="color:var(--brand-orange);font-weight:700;margin-left:6px;">Sign In &rarr;</a></div>`;
+          return;
+        }
         portalScreensList = data.screens || [];
         portalScreenEnt = data.entitlement || { maxScreens: 1, usedScreens: portalScreensList.length, remainingScreens: 0 };
-        const entEl = document.getElementById('screenEntitlementText');
         if (entEl) {
           entEl.textContent = `Purchased Screen Entitlement: ${portalScreenEnt.usedScreens} / ${portalScreenEnt.maxScreens} Screens Used (${portalScreenEnt.remainingScreens} Remaining · ${portalScreenEnt.planName || 'Active Plan'})`;
         }
@@ -2338,14 +2343,26 @@ body {
           <div style="font-size:12px;color:var(--ink-500);margin-bottom:10px;">${s.auditoriumType} · ${s.technology} · ${s.totalCapacity || 0} Seats</div>
           <div style="display:flex;gap:8px;">
             <button type="button" class="btn-sm-outline" style="flex:1;">Edit Seat Layout</button>
-            <button type="button" onclick="event.stopPropagation(); deleteCinemaScreen('${s.id}', '${String(s.name).replace(/'/g, '')}')" class="btn-sm-outline" style="color:#b91c1c;border-color:#fecaca;">Delete</button>
+            <button type="button" id="delScrBtn_${s.id}" onclick="event.stopPropagation(); deleteCinemaScreen('${s.id}', this)" class="btn-sm-outline" style="color:#b91c1c;border-color:#fecaca;">Delete</button>
           </div>
         </div>
       `).join('');
     }
 
-    async function deleteCinemaScreen(screenId, name) {
-      if (!confirm(`Delete screen "${name}"? Screens with active bookings cannot be deleted.`)) return;
+    async function deleteCinemaScreen(screenId, btnEl) {
+      if (btnEl && btnEl.dataset.armed !== '1') {
+        btnEl.dataset.armed = '1';
+        btnEl.textContent = 'Confirm?';
+        btnEl.style.background = '#fee2e2';
+        setTimeout(() => {
+          if (btnEl && btnEl.isConnected) {
+            btnEl.dataset.armed = '';
+            btnEl.textContent = 'Delete';
+            btnEl.style.background = '';
+          }
+        }, 3500);
+        return;
+      }
       const res = await fetch('/api/client/screens/delete', {
         method: 'POST',
         headers: getBuilderHeaders(),
@@ -2354,7 +2371,8 @@ body {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
-        alert((data && data.error) || 'Could not delete screen.');
+        const entEl = document.getElementById('screenEntitlementText');
+        if (entEl) entEl.textContent = (data && data.error) || 'Could not delete screen.';
         return;
       }
       if (activeBuilderScreen && activeBuilderScreen.id === screenId) {
@@ -2383,8 +2401,14 @@ body {
     async function submitCreateScreen() {
       const errEl = document.getElementById('createScreenError');
       errEl.style.display = 'none';
+      const branchId = document.getElementById('newScrBranch').value;
+      if (!branchId) {
+        errEl.textContent = 'Please add or select a Cinema Branch first (+ Add New Branch).';
+        errEl.style.display = 'block';
+        return;
+      }
       const payload = {
-        branchId: document.getElementById('newScrBranch').value,
+        branchId,
         screenNumber: Number(document.getElementById('newScrNumber').value || 1),
         name: document.getElementById('newScrName').value.trim(),
         auditoriumType: document.getElementById('newScrType').value,
@@ -2594,13 +2618,25 @@ body {
       const wrap = document.getElementById('schedulesListWrap');
       if (wrap && data && data.ok) {
         wrap.innerHTML = data.schedules.length
-          ? data.schedules.map(m => `<div style="padding:10px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;"><div><strong>${m.movieTitle}</strong> <span style="margin-left:8px;color:var(--ink-500);">${m.screenName} · ${m.showDate} · ${m.showTime}</span></div><button type="button" onclick="deleteMovieSchedule('${m.id}')" class="btn-sm-outline" style="color:#b91c1c;border-color:#fecaca;">Delete</button></div>`).join('')
+          ? data.schedules.map(m => `<div style="padding:10px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;"><div><strong>${m.movieTitle}</strong> <span style="margin-left:8px;color:var(--ink-500);">${m.screenName} · ${m.showDate} · ${m.showTime}</span></div><button type="button" onclick="deleteMovieSchedule('${m.id}', this)" class="btn-sm-outline" style="color:#b91c1c;border-color:#fecaca;">Delete</button></div>`).join('')
           : 'No shows scheduled yet.';
       }
     }
 
-    async function deleteMovieSchedule(scheduleId) {
-      if (!confirm('Delete this movie schedule?')) return;
+    async function deleteMovieSchedule(scheduleId, btnEl) {
+      if (btnEl && btnEl.dataset.armed !== '1') {
+        btnEl.dataset.armed = '1';
+        btnEl.textContent = 'Confirm?';
+        btnEl.style.background = '#fee2e2';
+        setTimeout(() => {
+          if (btnEl && btnEl.isConnected) {
+            btnEl.dataset.armed = '';
+            btnEl.textContent = 'Delete';
+            btnEl.style.background = '';
+          }
+        }, 3500);
+        return;
+      }
       const res = await fetch('/api/client/schedules/delete', {
         method: 'POST',
         headers: getBuilderHeaders(),
@@ -2609,7 +2645,8 @@ body {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
-        alert((data && data.error) || 'Could not delete schedule.');
+        const wrap = document.getElementById('schedulesListWrap');
+        if (wrap) wrap.insertAdjacentHTML('afterbegin', `<div style="color:#b91c1c;font-weight:700;margin-bottom:8px;">${(data && data.error) || 'Could not delete schedule.'}</div>`);
         return;
       }
       await loadMovieSchedules();

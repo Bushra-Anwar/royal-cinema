@@ -4114,13 +4114,13 @@ table tbody td {
   };
 
   window.__deleteQr = async function(id, label) {
-    if (!confirm(`Delete QR code for seat ${label}?`)) return;
     await fetch('/api/qr-seats/delete', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       body: JSON.stringify({ id })
     });
+    if (typeof pushToast === 'function') pushToast('QR Deleted', `Seat ${label} QR removed.`, 'crimson');
     await loadExistingQrSeats();
   };
 
