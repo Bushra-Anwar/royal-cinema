@@ -4071,6 +4071,7 @@ table tbody td {
           <button type="button" onclick="window.__downloadSingleQr('${s.id}','${s.seatLabel}')" class="px-2 py-0.5 rounded bg-ink-900 text-white text-[10px] font-bold">PNG</button>
           <button type="button" onclick="window.__regenQr('${s.id}')" class="px-2 py-0.5 rounded border border-[#dcd2d2] text-[10px] font-bold">Regen</button>
           <button type="button" onclick="window.__toggleQrActive('${s.id}', ${!s.active})" class="px-2 py-0.5 rounded border border-[#dcd2d2] text-[10px] font-bold">${s.active ? 'Revoke' : 'Enable'}</button>
+          <button type="button" onclick="window.__deleteQr('${s.id}','${s.seatLabel}')" class="px-2 py-0.5 rounded border border-crimson-200 text-crimson-700 text-[10px] font-bold">Del</button>
         </div>
       </div>
     `).join('');
@@ -4108,6 +4109,17 @@ table tbody td {
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       body: JSON.stringify({ id, active })
+    });
+    await loadExistingQrSeats();
+  };
+
+  window.__deleteQr = async function(id, label) {
+    if (!confirm(`Delete QR code for seat ${label}?`)) return;
+    await fetch('/api/qr-seats/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ id })
     });
     await loadExistingQrSeats();
   };

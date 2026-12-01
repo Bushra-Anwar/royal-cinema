@@ -239,6 +239,27 @@ function toggleQrSeat({ id, active, companyId, branchId }) {
   return { ok: true, seat: seats[idx] };
 }
 
+function deleteQrSeat({ id, companyId, branchId, actor = null }) {
+  const seats = db.getQrSeats();
+  const idx = seats.findIndex(s => s.id === id);
+  if (idx === -1) return { ok: false, statusCode: 404, error: 'QR seat not found.' };
+  if (companyId && seats[idx].companyId !== companyId) {
+    return { ok: false, statusCode: 403, error: 'Cross-tenant QR deletion denied.' };
+  }
+  if (branchId && seats[idx].branchId !== branchId) {
+    return { ok: false, statusCode: 403, error: 'Cross-branch QR deletion denied.' };
+  }
+  const removed = seats.splice(idx, 1)[0];
+  db.saveQrSeats(seats);
+  supportRbacService.recordAuditLog({
+    actorName: actor?.name || actor?.username || 'Manager',
+    action: 'QR_SEAT_DELETED',
+    targetResource: id,
+    details: { branchId: removed.branchId, screenId: removed.screenId, seatLabel: removed.seatLabel }
+  });
+  return { ok: true };
+}
+
 function resolveQrSeat(token, { recordScan = true } = {}) {
   const clean = String(token || '').trim();
   if (!clean) {
@@ -1027,6 +1048,7 @@ module.exports = {
   regenerateQrSeat,
   listQrSeats,
   toggleQrSeat,
+  deleteQrSeat,
   resolveQrSeat,
   verifyManualSeat,
   createCheckoutOrder,

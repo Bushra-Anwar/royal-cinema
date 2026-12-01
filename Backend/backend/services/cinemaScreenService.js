@@ -308,12 +308,62 @@ function getBlockedSeatsForScreen(screenId) {
   return blocked;
 }
 
+function deleteScreen({ screenId, companyId, actor = null }) {
+  const screens = db.getCinemaScreens();
+  const idx = screens.findIndex(s => s.id === screenId);
+  if (idx === -1) return { ok: false, statusCode: 404, error: 'Cinema screen not found.' };
+  const screen = screens[idx];
+  if (companyId && screen.companyId !== companyId) {
+    return { ok: false, statusCode: 403, error: 'Cross-tenant screen deletion denied.' };
+  }
+  const activeBooked = findActiveBookedSeatsForScreen(screen);
+  if (activeBooked.size > 0) {
+    return {
+      ok: false,
+      statusCode: 409,
+      code: 'ACTIVE_BOOKING_CONFLICT',
+      error: `Cannot delete "${screen.name}" because it has ${activeBooked.size} active booked seat(s).`
+    };
+  }
+  screens.splice(idx, 1);
+  db.saveCinemaScreens(screens);
+  const schedules = db.getMovieSchedules().filter(m => m.screenId !== screenId);
+  db.saveMovieSchedules(schedules);
+  supportRbacService.recordAuditLog({
+    actorName: actor?.name || actor?.username || 'Client Admin',
+    action: 'CINEMA_SCREEN_DELETED',
+    targetResource: screenId,
+    details: { name: screen.name, branchId: screen.branchId }
+  });
+  return { ok: true, entitlement: getScreenEntitlement({ companyId: screen.companyId, branchId: screen.branchId }) };
+}
+
+function deleteMovieSchedule({ scheduleId, companyId, actor = null }) {
+  const schedules = db.getMovieSchedules();
+  const idx = schedules.findIndex(m => m.id === scheduleId);
+  if (idx === -1) return { ok: false, statusCode: 404, error: 'Schedule not found.' };
+  if (companyId && schedules[idx].companyId !== companyId) {
+    return { ok: false, statusCode: 403, error: 'Cross-tenant schedule deletion denied.' };
+  }
+  const removed = schedules.splice(idx, 1)[0];
+  db.saveMovieSchedules(schedules);
+  supportRbacService.recordAuditLog({
+    actorName: actor?.name || actor?.username || 'Client Admin',
+    action: 'MOVIE_SCHEDULE_DELETED',
+    targetResource: scheduleId,
+    details: { movieTitle: removed.movieTitle, screenId: removed.screenId }
+  });
+  return { ok: true };
+}
+
 module.exports = {
   getScreenEntitlement,
   listScreens,
   createScreen,
+  deleteScreen,
   saveScreenLayout,
   listMovieSchedules,
   createMovieSchedule,
+  deleteMovieSchedule,
   getBlockedSeatsForScreen
 };

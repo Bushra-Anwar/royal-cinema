@@ -1287,6 +1287,18 @@ async function handleApiRequest(req, res) {
     return true;
   }
 
+  if ((pathname === '/api/client/screens/delete' && method === 'POST') || (pathname === '/api/client/screens' && method === 'DELETE')) {
+    const body = method === 'POST' ? await readBody(req) : {};
+    const companyId = resolveTenantCompanyId(authSession, body.companyId || parsedUrl.query.companyId);
+    const out = cinemaScreenService.deleteScreen({
+      screenId: body.screenId || parsedUrl.query.screenId,
+      companyId,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
   if (pathname === '/api/client/screens/layout' && (method === 'PUT' || method === 'POST')) {
     const body = await readBody(req);
     const companyId = resolveTenantCompanyId(authSession, body.companyId);
@@ -1321,6 +1333,18 @@ async function handleApiRequest(req, res) {
       format: body.format,
       showDate: body.showDate,
       showTime: body.showTime,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if ((pathname === '/api/client/schedules/delete' && method === 'POST') || (pathname === '/api/client/schedules' && method === 'DELETE')) {
+    const body = method === 'POST' ? await readBody(req) : {};
+    const companyId = resolveTenantCompanyId(authSession, body.companyId || parsedUrl.query.companyId);
+    const out = cinemaScreenService.deleteMovieSchedule({
+      scheduleId: body.scheduleId || parsedUrl.query.scheduleId,
+      companyId,
       actor: authSession
     });
     sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
@@ -1436,6 +1460,20 @@ async function handleApiRequest(req, res) {
       active: body.active,
       companyId,
       branchId
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if ((pathname === '/api/qr-seats/delete' && method === 'POST') || (pathname === '/api/qr-seats' && method === 'DELETE')) {
+    const body = method === 'POST' ? await readBody(req) : {};
+    const companyId = resolveTenantCompanyId(authSession, body.companyId || parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || body.branchId || parsedUrl.query.branchId || null;
+    const out = qrFoodOrderService.deleteQrSeat({
+      id: body.id || parsedUrl.query.id,
+      companyId,
+      branchId,
+      actor: authSession
     });
     sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
     return true;
