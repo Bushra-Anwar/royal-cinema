@@ -1468,11 +1468,11 @@ table tbody td {
       nextKotNumber: 1051,
 
       // Station #02 Shift Totals (Starts at exact photo numbers: ₹18,600 & 184 txns)
-      shiftCashHandled: 18600,
-      shiftOnlineHandled: 29400,
-      ordersBilledTotal: 184,
-      counterOrdersCount: 142,
-      onlineAppOrdersCount: 42,
+      shiftCashHandled: 0,
+      shiftOnlineHandled: 0,
+      ordersBilledTotal: 0,
+      counterOrdersCount: 0,
+      onlineAppOrdersCount: 0,
 
       // Products Catalog (All 9 exact items from screen_2.jpg + Movie + Offer items)
       products: [
@@ -1636,124 +1636,10 @@ table tbody td {
       cart: [],
 
       // Active Kitchen KDS Stream (Exact 3 KOT cards from photo)
-      kdsOrders: [
-        {
-          kotId: 'KOT #1048',
-          subHeader: 'COUNTER PICKUP DESK · TOKEN #48',
-          elapsed: '2M 14S ELAPSED',
-          elapsedStyle: 'bg-crimson-50 text-crimson-700 border-crimson-100',
-          cardBorder: 'border-[#e6dddd]',
-          isSeatRunner: false,
-          items: [
-            { label: '1x Jumbo Butter Popcorn', state: 'POPPING', stateColor: 'text-crimson-600 font-bold' },
-            { label: '1x Fountain Coke (Large)', state: 'DISPENSED', stateColor: 'text-ink-400' }
-          ],
-          footerLeft: 'Prepared by: Chef Raju',
-          btnText: 'MARK READY',
-          btnStyle: 'bg-crimson-600 hover:bg-crimson-700 text-white'
-        },
-        {
-          kotId: 'KOT #1049',
-          subHeader: 'ONLINE PRE-BOOK · PICKUP LOCKBOX #3',
-          elapsed: '4M 02S ELAPSED',
-          elapsedStyle: 'bg-amber-50 text-amber-800 border-amber-200',
-          cardBorder: 'border-[#e6dddd]',
-          isSeatRunner: false,
-          items: [
-            { label: '1x Gujarati Special Combo', state: 'PACKED', stateColor: 'text-ink-500 font-semibold' },
-            { label: '1x Warm Choco Brownie', state: 'DRIZZLED', stateColor: 'text-ink-400' }
-          ],
-          footerLeft: 'Ready on Station Shelf',
-          btnText: 'HANDOVER DONE',
-          btnStyle: 'bg-[#ebe4e4] hover:bg-crimson-600 hover:text-white text-ink-800'
-        },
-        {
-          kotId: 'KOT #1050',
-          subHeader: 'AUDI 3 · RECLINER B-04',
-          elapsed: '1M 10S ELAPSED',
-          elapsedStyle: 'bg-crimson-50 text-crimson-700 border-crimson-100',
-          cardBorder: 'border-t-4 border-t-crimson-600 border-[#e6dddd]',
-          isSeatRunner: true,
-          items: [
-            { label: '1x Mexican Nachos (Hot Salsa)', state: 'HEATING QUESO', stateColor: 'text-crimson-600 font-bold' },
-            { label: '1x Paneer Tikka Puff', state: 'TOASTING', stateColor: 'text-ink-400' }
-          ],
-          footerLeft: 'In-Seat Runner Alert',
-          btnText: 'DISPATCH RUNNER',
-          btnStyle: 'bg-crimson-600 hover:bg-crimson-700 text-white'
-        }
-      ],
+      kdsOrders: [],
 
       // Customer Order Ledger (For Navbar "Data & Sales Ledger" tab & Active Orders)
-      orderHistory: [
-        {
-          orderId: 'CLP-8841',
-          kotId: 'KOT #1050',
-          date: '2026-11-07',
-          time: '19:41:05 IST',
-          customerName: 'Aarav Desai',
-          seatOrLocation: 'Counter Pickup · Token #50', source: 'Counter POS', paymentMode: 'UPI QR',
-          items: [
-            { name: 'Loaded Mexican Nachos', qty: 1, price: 180 },
-            { name: 'Paneer Tikka Puff', qty: 1, price: 120 }
-          ],
-          subtotal: 300,
-          cgst: 7.5,
-          sgst: 7.5,
-          totalWithGst: 315
-        },
-        {
-          orderId: 'CLP-8840',
-          kotId: 'KOT #1049',
-          date: '2026-11-07',
-          time: '19:38:22 IST',
-          customerName: 'Priya Patel (Walk-in Counter)',
-          seatOrLocation: 'Counter Pickup · Token #49', source: 'Counter POS', paymentMode: 'Cash Desk #02',
-          items: [
-            { name: 'Gujarati Special Combo', qty: 1, price: 260 },
-            { name: 'Warm Choco Brownie', qty: 1, price: 140 }
-          ],
-          subtotal: 400,
-          cgst: 10.0,
-          sgst: 10.0,
-          totalWithGst: 420
-        },
-        {
-          orderId: 'CLP-8839',
-          kotId: 'KOT #1048',
-          date: '2026-11-07',
-          time: '19:35:49 IST',
-          customerName: 'Ramesh Chaudhary',
-          seatOrLocation: 'Counter Pickup · Token #48',
-          source: 'Counter POS',
-          paymentMode: 'Cash',
-          items: [
-            { name: 'Blockbuster Combo 1', qty: 1, price: 380 },
-            { name: 'Fountain Coca-Cola', qty: 1, price: 100 }
-          ],
-          subtotal: 480,
-          cgst: 12.0,
-          sgst: 12.0,
-          totalWithGst: 504
-        },
-        {
-          orderId: 'CLP-8838',
-          kotId: 'KOT #1047',
-          date: '2026-11-07',
-          time: '19:24:10 IST',
-          customerName: 'Neha Thakkar',
-          seatOrLocation: 'Audi 1 · Seat E-11, E-12',
-          source: 'Online App',
-          paymentMode: 'Card POS',
-          items: [
-            { name: 'Stree 2 Couple Feast + 2 VIP Cokes', qty: 1, price: 490 }
-          ],
-          subtotal: 490,
-          cgst: 12.25,
-          sgst: 12.25,
-          totalWithGst: 514.5
-        }
-      ],
+      orderHistory: [],
 
       // Live Notifications (Low Stock <= 2 & Online App Orders)
       notifications: [
@@ -3251,7 +3137,9 @@ table tbody td {
         countBadge.textContent = `${state.kdsOrders.length} ORDERS IN PREPARATION`;
       }
 
-      const html = state.kdsOrders.slice(0, 6).map((kot, idx) => `
+      const html = state.kdsOrders.length === 0
+        ? `<div class="col-span-full py-10 px-6 text-center rounded-2xl bg-[#F8F6F3] border border-[#EDE4DC] text-ink-500 text-xs font-medium">No active kitchen orders. New orders will appear here automatically.</div>`
+        : state.kdsOrders.slice(0, 6).map((kot, idx) => `
         <div class="bg-white rounded-2xl p-4 sm:p-5 border ${kot.cardBorder} shadow-2xs flex flex-col justify-between space-y-4">
           <div>
             <!-- KOT Header -->
@@ -4117,7 +4005,7 @@ table tbody td {
     window.addEventListener('pointermove', (e) => {
       if (!isDragging) return;
       const dx = e.clientX - dragStartX;
-      if (Math.abs(dx) > 4) dragMoved = true;
+      if (Math.abs(dx) > 10) dragMoved = true;
       dragStartX = e.clientX;
       const delta = dx * 0.0085;
       platterAngle += delta;

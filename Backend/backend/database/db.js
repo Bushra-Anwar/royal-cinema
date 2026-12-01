@@ -164,7 +164,7 @@ function saveContactEnquiries(enquiries) {
 }
 
 function isDemoSeedDisabled() {
-  return Boolean(env.RC_DISABLE_DEMO_SEED || String(process.env.RC_DISABLE_DEMO_SEED || '').toLowerCase() === 'true');
+  return String(process.env.RC_ENABLE_DEMO_SEED || '').toLowerCase() !== 'true';
 }
 
 function getTickets() {

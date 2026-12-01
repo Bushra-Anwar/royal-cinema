@@ -881,13 +881,13 @@ table tbody td {
       ],
 
       // KPIs (Exact numbers from screen_5.jpg)
-      baseBoxOfficeExtra: 36450, // Combined with 3 running showtimes (48,200 + 29,800 + 38,400 = 1,16,400) -> 1,42,850 total daily GBO
-      concessionTotal: 48600,
-      sph: 154.70,
-      attachRate: 68,
-      totalTransactions: 1094,
-      vaultTotal: 84200,
-      vaultSurplus: 50.00,
+      baseBoxOfficeExtra: 0, // Combined with 3 running showtimes (48,200 + 29,800 + 38,400 = 1,16,400) -> 1,42,850 total daily GBO
+      concessionTotal: 0,
+      sph: 0,
+      attachRate: 0,
+      totalTransactions: 0,
+      vaultTotal: 0,
+      vaultSurplus: 0,
 
       // 3 Auditorium Screens (Exact match to screen_5.jpg)
       screens: [
@@ -897,10 +897,10 @@ table tbody td {
           status: 'Running',
           movieTitle: 'Stree 2',
           techTags: ['Dolby Atmos 7.1', 'Barco 4K Laser', 'Aspect 2.39:1'],
-          occupiedSeats: 264,
+          occupiedSeats: 0,
           totalSeats: 298,
           avgTicketPrice: 182.575,
-          showtimeGross: 48200,
+          showtimeGross: 0,
           laserTempC: 34.2,
           kdmStatus: 'VALID TILL 23:59 IST'
         },
@@ -910,10 +910,10 @@ table tbody td {
           status: 'Running',
           movieTitle: 'Fakt Purusho Maate',
           techTags: ['Digital 2K', 'JBL 5.1 Surround', 'Standard Flat'],
-          occupiedSeats: 187,
+          occupiedSeats: 0,
           totalSeats: 212,
           avgTicketPrice: 159.358,
-          showtimeGross: 29800,
+          showtimeGross: 0,
           laserTempC: 36.0,
           kdmStatus: 'VALID TILL 23:59 IST'
         },
@@ -923,10 +923,10 @@ table tbody td {
           status: 'Running',
           movieTitle: 'Deadpool & Wolverine',
           techTags: ['VIP Motorized Recliners', 'Dolby Atmos', 'Laser Scope'],
-          occupiedSeats: 96,
+          occupiedSeats: 0,
           totalSeats: 105,
           avgTicketPrice: 400.00,
-          showtimeGross: 38400,
+          showtimeGross: 0,
           laserTempC: 33.5,
           kdmStatus: 'VALID TILL 23:59 IST'
         }
@@ -1025,22 +1025,7 @@ table tbody td {
       ],
 
       // Master SHA-256 Audit Trail (Exact match to screen_5.jpg)
-      auditLogs: [
-        {
-          id: 'aud-1',
-          title: 'EOD Vault Drawer Lock Seal',
-          time: '22:01:09 IST',
-          hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca49599...',
-          signatory: 'Signatory: Kamlesh Trivedi (Shift Sup-A)'
-        },
-        {
-          id: 'aud-2',
-          title: 'Statutory GSTR-1 Ledger Hash Snapshot',
-          time: '21:55:00 IST',
-          hash: '8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59...',
-          signatory: 'Signatory: Automated Statutory Engine (v4.8)'
-        }
-      ]
+      auditLogs: []
     };
 
     // =========================================================================

@@ -8,26 +8,26 @@ function getSubscription(companyId) {
 
   if (!company) {
     return {
-      planName: 'Enterprise Cinema ERP & POS Cloud Service',
-      amountPaid: '₹25,000',
-      paidDate: '2026-11-14',
-      validTill: '2027-11-14',
-      nextDueDate: '2027-11-14',
-      billingCycle: 'Yearly / Annual',
-      paymentMethod: 'UPI / Bank Transfer (Ref: RC-99421)',
-      status: 'Active'
+      planName: 'No Active Subscription',
+      amountPaid: '₹0',
+      paidDate: '—',
+      validTill: '—',
+      nextDueDate: '—',
+      billingCycle: '—',
+      paymentMethod: '—',
+      status: 'Inactive'
     };
   }
 
   return company.subscription || {
-    planName: 'Enterprise Cinema ERP & POS Cloud Service',
-    amountPaid: '₹25,000',
-    paidDate: '2026-11-14',
-    validTill: '2027-11-14',
-    nextDueDate: '2027-11-14',
-    billingCycle: 'Yearly / Annual',
-    paymentMethod: 'UPI / Bank Transfer (Ref: RC-99421)',
-    status: 'Active'
+    planName: 'No Active Subscription',
+    amountPaid: '₹0',
+    paidDate: '—',
+    validTill: '—',
+    nextDueDate: '—',
+    billingCycle: '—',
+    paymentMethod: '—',
+    status: 'Inactive'
   };
 }
 

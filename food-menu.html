@@ -2415,19 +2415,19 @@ main.hero .hero-content {
             const qty = inCart ? inCart.qty : 0;
             const idx = cart.findIndex(c => c.id === item.id);
             return `
-              <article class="rc-food-card${activeItem && activeItem.id === item.id ? ' selected' : ''}" data-food-id="${item.id}">
-                <div class="rc-food-img-box" onclick="window.__selectFoodById('${item.id}')">
+              <article class="rc-food-card${activeItem && activeItem.id === item.id ? ' selected' : ''}" data-food-id="${item.id}" onclick="window.__selectFoodById('${item.id}')" style="cursor:pointer;">
+                <div class="rc-food-img-box">
                   <img src="${item.image}" alt="${item.name}" loading="lazy">
                   <span class="rc-food-tag">${item.offerTag || item.category}</span>
                 </div>
                 <div class="rc-food-body">
-                  <div class="rc-food-name" onclick="window.__selectFoodById('${item.id}')">${item.name}</div>
+                  <div class="rc-food-name">${item.name}</div>
                   <div class="rc-food-sub">${item.subtitle}</div>
                   <div class="rc-food-foot">
                     <span class="rc-food-price">₹${item.price}</span>
                     ${qty === 0
-                      ? `<button type="button" class="rc-card-add-btn" onclick="window.__addFoodById('${item.id}')">+ Add</button>`
-                      : `<div class="rc-card-stepper"><button type="button" onclick="updateCartQty(${idx}, -1)">-</button><span>${qty}</span><button type="button" onclick="updateCartQty(${idx}, 1)">+</button></div>`
+                      ? `<button type="button" class="rc-card-add-btn" onclick="event.stopPropagation(); window.__addFoodById('${item.id}')">+ Add</button>`
+                      : `<div class="rc-card-stepper" onclick="event.stopPropagation()"><button type="button" onclick="updateCartQty(${idx}, -1)">-</button><span>${qty}</span><button type="button" onclick="updateCartQty(${idx}, 1)">+</button></div>`
                     }
                   </div>
                 </div>

@@ -875,11 +875,11 @@ table tbody td {
       distributorsSettled: false,
 
       // Financials matching exact screenshot numbers initially
-      grossBoxOffice: 142850,
-      fnbRevenue: 48600,
-      tillAuditTotal: 84200,
-      drawer1Cash: 48250,
-      drawer2Cash: 35950,
+      grossBoxOffice: 0,
+      fnbRevenue: 0,
+      tillAuditTotal: 0,
+      drawer1Cash: 0,
+      drawer2Cash: 0,
 
       // Tax Base Breakdown matching exact screenshot table
       gstSlabs: {
@@ -937,9 +937,9 @@ table tbody td {
           movie: 'Deadpool & Wolverine',
           cert: 'A',
           showtime: '20:00 Show • 2h 08m',
-          occupied: 96,
+          occupied: 0,
           capacity: 105,
-          gross: 38400,
+          gross: 0,
           ticketPrice: 380,
           barColor: 'crimson',
           cardStyle: 'screen-card-warm',
@@ -995,35 +995,7 @@ table tbody td {
       fnbCart: [],
 
       // Security Audit Trail (Exact match to screenshot)
-      auditLogs: [
-        {
-          id: 'AUD-901',
-          title: 'Seat Upgrade: E12 → VIP B04',
-          time: '21:18:12',
-          detail: 'Cashier #01 • Difference ₹120 charged via UPI',
-          hash: 'Hash: 9f4b...77a1 • Verified',
-          icon: 'lock',
-          severity: 'normal'
-        },
-        {
-          id: 'AUD-902',
-          title: 'F&B Combo Dispense #419',
-          time: '21:14:02',
-          detail: 'POS Concession • 2x Cheese Nachos + Diet Coke',
-          hash: 'Hash: 3c19...90e4 • Verified',
-          icon: 'utensils',
-          severity: 'normal'
-        },
-        {
-          id: 'AUD-903',
-          title: 'Refund Approval Tix #7819',
-          time: '20:51:40',
-          detail: 'Manager Auth PIN • ₹360 reversed to UPI VPA',
-          hash: 'Hash: 2d8a...1210 • Validated',
-          icon: 'rotate-ccw',
-          severity: 'flagged'
-        }
-      ],
+      auditLogs: [],
 
       // Recent QR Scans for Gate Scanner Module
       qrScans: [
