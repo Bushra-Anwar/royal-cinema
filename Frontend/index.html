@@ -1679,11 +1679,17 @@ body {
   z-index: 40;
   transition: width 0.2s ease, transform 0.24s ease;
 }
-.erp-sidebar.collapsed { width: 74px; }
-.erp-sidebar.collapsed .sb-hide { display: none !important; }
-.erp-sidebar.collapsed .tab-btn,
-.erp-sidebar.collapsed .sb-link { justify-content: center; padding: 0; }
-.erp-sidebar.collapsed .tab-icon-lucide { margin-right: 0 !important; }
+.erp-sidebar.collapsed {
+  width: 0 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  border-right: none !important;
+  padding: 0 !important;
+  opacity: 0;
+  pointer-events: none;
+}
+#sidebarExpandBtn { display: none; }
+body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
 .sb-header {
   height: 64px;
@@ -2319,6 +2325,9 @@ body {
       <div class="topbar-left" style="display:flex;align-items:center;gap:10px;min-width:0;">
         <button type="button" id="mobileMenuBtn" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Open menu">
           <i data-lucide="menu" style="width:18px;height:18px;"></i>
+        </button>
+        <button type="button" id="sidebarExpandBtn" class="sb-collapse-btn" onclick="toggleSidebarCollapse()" title="Open Sidebar" aria-label="Open Sidebar">
+          <i data-lucide="panel-left-open" style="width:16px;height:16px;"></i>
         </button>
         <span class="topbar-ws-title" id="topbarWorkspaceTitle">Subscription &amp; Billing</span>
         <span class="role-badge admin" id="headerRoleBadge"><i data-lucide="shield-check" class="tab-icon-lucide"></i> CINEMA GENERAL MANAGER</span>
@@ -3376,7 +3385,9 @@ body {
   
   window.toggleSidebarCollapse = function() {
     const sb = document.getElementById('erpSidebar');
-    if (sb) sb.classList.toggle('collapsed');
+    if (!sb) return;
+    const isCollapsed = sb.classList.toggle('collapsed');
+    document.body.classList.toggle('rc-sidebar-collapsed', isCollapsed);
   };
   window.toggleMobileSidebar = function(force) {
     const sb = document.getElementById('erpSidebar');
