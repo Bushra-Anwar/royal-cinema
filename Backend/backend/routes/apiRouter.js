@@ -1626,7 +1626,7 @@ async function handleApiRequest(req, res) {
     const token = tokenService.signReceiptToken(body);
     const decoded = tokenService.verifyReceiptToken(token);
     const baseUrl = (env.FRONTEND_URL || 'https://royalcinema.in').replace(/\/$/, '');
-    const invoiceUrl = `${baseUrl}/e-invoice.html?t=${encodeURIComponent(token)}`;
+    const invoiceUrl = `${baseUrl}/e-invoice?t=${encodeURIComponent(token)}`;
     const billNo = `POS-${String(decoded.id || Date.now()).replace(/[^A-Za-z0-9_-]/g, '')}`;
 
     const ebills = db.getEBills ? db.getEBills() : [];

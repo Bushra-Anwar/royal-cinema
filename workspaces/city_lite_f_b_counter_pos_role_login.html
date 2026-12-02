@@ -2511,7 +2511,7 @@ table tbody td {
         tot: Number(order.totalWithGst.toFixed(2)),
         items: (order.items || []).map(i => ({ n: i.name, q: i.qty, p: i.price }))
       };
-      let invoiceMobileUrl = `${origin}/e-invoice.html`;
+      let invoiceMobileUrl = `${origin}/e-invoice`;
       let qrUrl = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
       fetch("/api/pos/receipt-token", {
         method: "POST",
@@ -2519,19 +2519,24 @@ table tbody td {
         body: JSON.stringify(compactOrder)
       }).then(r => r.json()).then(async res => {
         if (res && res.ok && res.token) {
-          const signedUrl = `${origin}/e-invoice.html?t=${encodeURIComponent(res.token)}`;
+          const signedUrl = `${origin}/e-invoice?t=${encodeURIComponent(res.token)}`;
           state.lastSignedInvoiceUrl = signedUrl;
           const qrImg = document.getElementById("thermalQrImg");
           const qrLink = document.getElementById("mobileInvoicePreviewLink");
+          const directLink = document.getElementById("thermalQrDirectLink");
           if (qrLink) qrLink.href = signedUrl;
+          if (directLink) {
+            directLink.href = signedUrl;
+            directLink.classList.remove("hidden");
+          }
           if (qrImg) {
             if (window.QRCode && typeof window.QRCode.toDataURL === 'function') {
               try {
-                qrImg.src = await window.QRCode.toDataURL(signedUrl, { width: 160, margin: 1 });
+                qrImg.src = await window.QRCode.toDataURL(signedUrl, { width: 240, margin: 2, errorCorrectionLevel: 'L' });
                 return;
               } catch (_) {}
             }
-            qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(signedUrl)}`;
+            qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&ecc=L&margin=4&data=${encodeURIComponent(signedUrl)}`;
           }
         }
       }).catch(() => {});
@@ -2584,7 +2589,8 @@ table tbody td {
 
         <div class="pt-3 text-center space-y-1.5">
           <div class="text-[9.5px] font-bold uppercase">SCAN QR TO VIEW &amp; DOWNLOAD E-INVOICE</div>
-          <img id="thermalQrImg" src="${qrUrl}" alt="Invoice QR Code" class="w-28 h-28 mx-auto border border-black p-1 rounded" />
+          <img id="thermalQrImg" src="${qrUrl}" alt="Invoice QR Code" class="w-44 h-44 mx-auto border border-black p-1.5 rounded bg-white" style="image-rendering:pixelated;" />
+          <div><a id="thermalQrDirectLink" href="${invoiceMobileUrl}" target="_blank" class="hidden no-print text-[10px] font-bold text-[#ea580c] underline">Open Digital E-Invoice &rarr;</a></div>
           <div class="text-[8.5px]">Thank You for Visiting City Lite Cinema!</div>
         </div>
       `;
