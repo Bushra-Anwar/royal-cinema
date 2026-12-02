@@ -1397,10 +1397,31 @@ table tbody td {
               <span class="font-mono text-[10.5px] text-ink-400" id="receiptRightTimestamp">19:44:12 IST</span>
             </div>
 
-            <h4 class="font-serif font-bold text-xl text-ink-900">Thermal Printer &amp; Customer QR Scan</h4>
+            <h4 class="font-serif font-bold text-xl text-ink-900">Ask Customer: Thermal Bill or E-Bill?</h4>
             <p class="text-xs text-ink-500 leading-relaxed">
-              The 80mm thermal slip on the left includes full <strong>City Lite Cinema Palanpur</strong> company details, itemized <strong>2.5% CGST + 2.5% SGST (5% GST)</strong>, and a scannable <strong>Customer Invoice QR Code</strong>.
+              Choose <strong>Thermal Receipt</strong> (prints 80mm slip with scannable E-Invoice QR) or send a <strong>Direct E-Bill</strong> to the customer&apos;s Mobile / Email.
             </p>
+
+            <!-- Bill Preference Selector -->
+            <div class="grid grid-cols-3 gap-2 pt-1" id="billPrefButtons">
+              <button type="button" onclick="selectBillPreference('THERMAL')" data-pref="THERMAL" class="py-2 px-2 rounded-xl border border-crimson-600 bg-crimson-50 text-crimson-700 font-mono text-[10px] font-bold uppercase transition">Thermal + QR</button>
+              <button type="button" onclick="selectBillPreference('EBILL')" data-pref="EBILL" class="py-2 px-2 rounded-xl border border-[#e2d8d8] bg-white text-ink-700 font-mono text-[10px] font-bold uppercase transition">Direct E-Bill</button>
+              <button type="button" onclick="selectBillPreference('BOTH')" data-pref="BOTH" class="py-2 px-2 rounded-xl border border-[#e2d8d8] bg-white text-ink-700 font-mono text-[10px] font-bold uppercase transition">Both</button>
+            </div>
+
+            <!-- Direct E-Bill Mobile & Email Form -->
+            <div id="directEBillBox" class="p-3.5 rounded-xl bg-[#faf7f7] border border-[#e8dfdf] space-y-2.5">
+              <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-crimson-700">Send Digital E-Bill to Customer</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input id="ebillMobileInput" type="tel" maxlength="15" placeholder="Customer Mobile (e.g. 9876543210)" class="px-3 py-2 rounded-lg border border-[#dcd2d2] bg-white text-xs font-mono" />
+                <input id="ebillEmailInput" type="email" placeholder="Customer Email (optional)" class="px-3 py-2 rounded-lg border border-[#dcd2d2] bg-white text-xs font-mono" />
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="dispatchFoodEBillBtn" onclick="dispatchFoodEBill()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-mono text-[10.5px] font-bold uppercase tracking-wider transition">Send E-Bill Now</button>
+                <a id="ebillWhatsAppShareLink" href="#" target="_blank" class="hidden px-3 py-2 rounded-lg bg-[#25D366] text-white font-mono text-[10.5px] font-bold uppercase">WhatsApp Link</a>
+              </div>
+              <div id="ebillDispatchStatus" class="hidden text-[11px] font-semibold"></div>
+            </div>
 
             <!-- Action Buttons -->
             <div class="space-y-2.5 pt-2">
@@ -2496,13 +2517,22 @@ table tbody td {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(compactOrder)
-      }).then(r => r.json()).then(res => {
+      }).then(r => r.json()).then(async res => {
         if (res && res.ok && res.token) {
           const signedUrl = `${origin}/e-invoice.html?t=${encodeURIComponent(res.token)}`;
+          state.lastSignedInvoiceUrl = signedUrl;
           const qrImg = document.getElementById("thermalQrImg");
           const qrLink = document.getElementById("mobileInvoicePreviewLink");
-          if (qrImg) qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(signedUrl)}`;
           if (qrLink) qrLink.href = signedUrl;
+          if (qrImg) {
+            if (window.QRCode && typeof window.QRCode.toDataURL === 'function') {
+              try {
+                qrImg.src = await window.QRCode.toDataURL(signedUrl, { width: 160, margin: 1 });
+                return;
+              } catch (_) {}
+            }
+            qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(signedUrl)}`;
+          }
         }
       }).catch(() => {});
 
@@ -2584,6 +2614,82 @@ table tbody td {
       const modal = document.getElementById('receiptModalOverlay');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+    }
+
+    let currentBillPreference = 'THERMAL';
+    function selectBillPreference(pref) {
+      currentBillPreference = pref || 'THERMAL';
+      document.querySelectorAll('#billPrefButtons button').forEach(btn => {
+        const active = btn.dataset.pref === currentBillPreference;
+        btn.className = active
+          ? 'py-2 px-2 rounded-xl border border-crimson-600 bg-crimson-50 text-crimson-700 font-mono text-[10px] font-bold uppercase transition'
+          : 'py-2 px-2 rounded-xl border border-[#e2d8d8] bg-white text-ink-700 font-mono text-[10px] font-bold uppercase transition';
+      });
+    }
+
+    async function dispatchFoodEBill() {
+      const order = state.lastPrintedOrder;
+      const statusEl = document.getElementById('ebillDispatchStatus');
+      const waLink = document.getElementById('ebillWhatsAppShareLink');
+      if (!order) return;
+      const mobileNumber = (document.getElementById('ebillMobileInput')?.value || '').trim();
+      const email = (document.getElementById('ebillEmailInput')?.value || '').trim();
+      if (!mobileNumber && !email) {
+        statusEl.textContent = 'Please enter customer Mobile Number or Email.';
+        statusEl.className = 'text-[11px] font-semibold text-crimson-600';
+        statusEl.classList.remove('hidden');
+        return;
+      }
+
+      const compactOrder = {
+        id: order.orderId,
+        kot: order.kotId,
+        dt: order.date,
+        tm: order.time,
+        cust: order.customerName,
+        loc: order.seatOrLocation,
+        src: order.source,
+        mode: order.paymentMode,
+        status: order.paymentStatus || 'PAID',
+        sub: Number(order.subtotal.toFixed(2)),
+        cgst: Number(order.cgst.toFixed(2)),
+        sgst: Number(order.sgst.toFixed(2)),
+        tot: Number(order.totalWithGst.toFixed(2)),
+        items: (order.items || []).map(i => ({ n: i.name, q: i.qty, p: i.price })),
+        mobileNumber,
+        email,
+        deliveryPreference: currentBillPreference
+      };
+
+      try {
+        const res = await fetch('/api/pos/ebill-dispatch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(compactOrder)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          statusEl.textContent = (data && data.error) || 'Failed to send E-Bill.';
+          statusEl.className = 'text-[11px] font-semibold text-crimson-600';
+          statusEl.classList.remove('hidden');
+          return;
+        }
+        statusEl.innerHTML = `&#10003; E-Bill <strong>${data.ebill.invoiceNumber}</strong> saved &amp; dispatched! <a href="${data.invoiceUrl}" target="_blank" class="underline text-crimson-700 ml-1">View E-Invoice</a>`;
+        statusEl.className = 'text-[11px] font-semibold text-emerald-700';
+        statusEl.classList.remove('hidden');
+        if (mobileNumber && waLink) {
+          const digits = mobileNumber.replace(/\D+/g, '');
+          const phone = digits.length === 10 ? '91' + digits : digits;
+          const msg = `Royal Cinema Food E-Bill ${data.ebill.invoiceNumber} (Total Rs.${order.totalWithGst.toFixed(2)}): ${data.invoiceUrl}`;
+          waLink.href = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+          waLink.classList.remove('hidden');
+        }
+        if (currentBillPreference === 'BOTH') triggerRealThermalPrint();
+      } catch (_) {
+        statusEl.textContent = 'Network error sending E-Bill.';
+        statusEl.className = 'text-[11px] font-semibold text-crimson-600';
+        statusEl.classList.remove('hidden');
+      }
     }
 
     function triggerRealThermalPrint() {

@@ -81,6 +81,7 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/payments/razorpay/webhook' ||
     pathname === '/api/pos/receipt-token' ||
     pathname === '/api/pos/receipt-verify' ||
+    pathname === '/api/pos/ebill-dispatch' ||
     pathname === '/api/health/storage' ||
     pathname.startsWith('/api/workflows/razorpay/')
   ) {
@@ -1609,6 +1610,68 @@ async function handleApiRequest(req, res) {
       return true;
     }
     sendJson(res, 200, { ok: true, receipt });
+    return true;
+  }
+
+  if (pathname === '/api/pos/ebill-dispatch' && method === 'POST') {
+    const body = await readBody(req);
+    const mobileNumber = String(body.mobileNumber || body.phone || '').trim();
+    const email = String(body.email || '').trim();
+    const deliveryPreference = String(body.deliveryPreference || 'EBILL').toUpperCase();
+    if (!mobileNumber && !email && deliveryPreference !== 'THERMAL') {
+      sendJson(res, 400, { ok: false, error: 'Please enter customer Mobile Number or Email to send the E-Bill.' });
+      return true;
+    }
+
+    const token = tokenService.signReceiptToken(body);
+    const decoded = tokenService.verifyReceiptToken(token);
+    const baseUrl = (env.FRONTEND_URL || 'https://royalcinema.in').replace(/\/$/, '');
+    const invoiceUrl = `${baseUrl}/e-invoice.html?t=${encodeURIComponent(token)}`;
+    const billNo = `POS-${String(decoded.id || Date.now()).replace(/[^A-Za-z0-9_-]/g, '')}`;
+
+    const ebills = db.getEBills ? db.getEBills() : [];
+    const existingIdx = ebills.findIndex(b => b.billNumber === billNo);
+    const ebillRecord = {
+      id: existingIdx >= 0 ? ebills[existingIdx].id : ('eb_pos_' + Date.now()),
+      companyId: authSession?.companyId || body.companyId || null,
+      branchId: authSession?.branchId || body.branchId || null,
+      billNumber: billNo,
+      invoiceNumber: 'INV-' + billNo,
+      customerName: decoded.cust || 'Walk-in Guest',
+      mobileNumber: mobileNumber || 'POS-THERMAL',
+      email: email || '',
+      billingDate: new Date().toISOString().slice(0, 10),
+      items: (decoded.items || []).map(it => ({ name: it.n, qty: it.q, price: it.p, total: Number((it.q * it.p).toFixed(2)) })),
+      gstRate: 5,
+      subtotal: decoded.sub,
+      taxableAmount: decoded.sub,
+      cgst: decoded.cgst,
+      sgst: decoded.sgst,
+      totalTax: Number((decoded.cgst + decoded.sgst).toFixed(2)),
+      grandTotal: decoded.tot,
+      paymentStatus: 'Paid',
+      paidAmount: decoded.tot,
+      balanceDue: 0,
+      invoiceUrl,
+      deliveryPreference,
+      notes: `Food POS (${decoded.loc}) · ${deliveryPreference}`,
+      createdAt: new Date().toISOString()
+    };
+    if (existingIdx >= 0) ebills[existingIdx] = ebillRecord;
+    else ebills.unshift(ebillRecord);
+    if (db.saveEBills) db.saveEBills(ebills);
+    await db.flushWrites();
+
+    const dispatch = await notificationService.dispatchNotification({
+      eventType: 'food_ebill_receipt',
+      title: `Royal Cinema Food E-Bill #${decoded.id}`,
+      message: `Thank you ${decoded.cust}! Your Food E-Bill (${decoded.kot}, Total ₹${decoded.tot}) is ready: ${invoiceUrl}`,
+      priority: 'normal',
+      recipient: { phone: mobileNumber, email },
+      meta: { invoiceUrl, billNumber: billNo, orderId: decoded.id }
+    });
+
+    sendJson(res, 200, { ok: true, token, invoiceUrl, ebill: ebillRecord, dispatch });
     return true;
   }
 
