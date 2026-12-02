@@ -3310,7 +3310,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       const saasBtn = $('headerSaasConsoleBtn');
       if (saasBtn) saasBtn.classList.remove('hidden');
       renderAdminNav();
-      selectTab('overview');
+      const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
+      selectTab(savedTab && (savedTab === 'overview' || WORKSPACES[savedTab]) ? savedTab : 'overview');
       document.getElementById('superAdminConsole').classList.remove('hidden');
       if (window.lucide) setTimeout(() => lucide.createIcons(), 20);
       loadSuperAdminClients();
@@ -3324,7 +3325,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       const saasBtn = $('headerSaasConsoleBtn');
       if (saasBtn) saasBtn.classList.add('hidden');
       renderAdminNav();
-      selectTab('overview');
+      const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
+      selectTab(savedTab && (savedTab === 'overview' || WORKSPACES[savedTab]) ? savedTab : 'overview');
       document.getElementById('superAdminConsole').classList.add('hidden');
       if (window.lucide) setTimeout(() => lucide.createIcons(), 20);
       loadSubscription();
@@ -3399,6 +3401,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   };
 
   function selectTab(tabKey) {
+    try { localStorage.setItem('royal_active_tab', tabKey); } catch (_) {}
     document.querySelectorAll('#workspaceNav .tab-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tab === tabKey);
     });
@@ -3451,6 +3454,20 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     $('activeWorkspaceFrame').src = `workspaces/${ws.file}?${params.toString()}#cl-session=${encodeURIComponent(JSON.stringify(session))}`;
   }
 
+  // Restore authenticated session across page reloads
+  (async function restoreSessionOnLoad() {
+    try {
+      if (currentUser || new URLSearchParams(window.location.search).has('oauth_token')) return;
+      const sRes = await fetch('/api/auth/session', { credentials: 'include' });
+      if (!sRes.ok) return;
+      const sData = await sRes.json().catch(() => ({}));
+      if (sData && sData.ok && sData.user) {
+        currentUser = sData.user;
+        openAppShell();
+      }
+    } catch (e) { console.error('Session restore error:', e); }
+  })();
+
   // --- Logout ---
   function doAppLogout() {
     currentUser = null;
@@ -3460,6 +3477,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       localStorage.removeItem('royal_erp_session');
       localStorage.removeItem('cl_session');
       localStorage.removeItem('royal_current_user');
+      localStorage.removeItem('royal_active_tab');
       sessionStorage.clear();
     } catch (_) {}
     if ($('activeWorkspaceFrame')) {
