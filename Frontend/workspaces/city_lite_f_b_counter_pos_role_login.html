@@ -4497,56 +4497,98 @@ table tbody td {
       rimMesh.userData = { dishIndex: i };
       grp.add(rimMesh);
 
-      const isDrink = String(item.category || '').toUpperCase() === 'DRINKS';
-      if (isDrink) {
-        const uvMap = {
-          p7: '/assets/food-cans/coca-cola-uv.jpg',
-          p12: '/assets/food-cans/thums-up-uv.jpg',
-          p13: '/assets/food-cans/sprite-uv.jpg',
-          p14: '/assets/food-cans/fanta-uv.jpg'
-        };
-        const wrapUrl = uvMap[item.id] || item.image;
-        const bodyTex = makeFallbackTexture(item.name);
-        const bodyMat = new THREE.MeshStandardMaterial({ map: bodyTex, roughness: 0.24, metalness: 0.25 });
+      const cat = String(item.category || '').toUpperCase();
+      const itemTex = makeFallbackTexture(item.name);
+      const itemMat = new THREE.MeshStandardMaterial({ map: itemTex, roughness: 0.35, metalness: 0.08 });
+      const uvMap = {
+        p7: '/assets/food-cans/coca-cola-uv.jpg',
+        p12: '/assets/food-cans/thums-up-uv.jpg',
+        p13: '/assets/food-cans/sprite-uv.jpg',
+        p14: '/assets/food-cans/fanta-uv.jpg'
+      };
+      const wrapUrl = uvMap[item.id] || item.image;
+      if (wrapUrl) {
+        loader.load(wrapUrl, (loadedTex) => {
+          loadedTex.wrapS = THREE.RepeatWrapping;
+          itemMat.map = loadedTex;
+          itemMat.needsUpdate = true;
+        }, undefined, () => {});
+      }
+
+      if (cat === 'DRINKS') {
         const metalMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.2, metalness: 0.85 });
-        if (wrapUrl) {
-          loader.load(wrapUrl, (loadedTex) => {
-            loadedTex.wrapS = THREE.RepeatWrapping;
-            bodyMat.map = loadedTex;
-            bodyMat.needsUpdate = true;
-          }, undefined, () => {});
-        }
-        // Upright 3D Can / Cup body (tall cylinder with 360-degree wrapped label)
-        const canGeo = new THREE.CylinderGeometry(0.32, 0.30, 1.05, 36);
-        const canMesh = new THREE.Mesh(canGeo, [bodyMat, metalMat, metalMat]);
+        const canMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.30, 1.05, 36), [itemMat, metalMat, metalMat]);
         canMesh.position.y = 0.58;
         canMesh.castShadow = true;
         canMesh.userData = { dishIndex: i };
         grp.add(canMesh);
-
-        // Tapered metallic rim/collar at top
-        const neckGeo = new THREE.CylinderGeometry(0.26, 0.32, 0.12, 36);
-        const neckMesh = new THREE.Mesh(neckGeo, metalMat);
+        const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 0.12, 36), metalMat);
         neckMesh.position.y = 1.15;
         neckMesh.userData = { dishIndex: i };
         grp.add(neckMesh);
+      } else if (cat === 'POPCORN') {
+        // Upright 3D Popcorn Bucket + Fluffy 3D Popcorn Kernels on top
+        const tubMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.29, 0.72, 24), [itemMat, itemMat, itemMat]);
+        tubMesh.position.y = 0.41;
+        tubMesh.castShadow = true;
+        tubMesh.userData = { dishIndex: i };
+        grp.add(tubMesh);
+        const kernelMat = new THREE.MeshStandardMaterial({ color: cat === 'POPCORN' && item.id === 'p5' ? 0xf59e0b : 0xfde68a, roughness: 0.6 });
+        [[0, 0.82, 0, 0.17], [-0.16, 0.79, 0.12, 0.13], [0.16, 0.79, 0.1, 0.14], [0.05, 0.8, -0.15, 0.13], [-0.12, 0.78, -0.12, 0.12]].forEach(([x, y, z, r]) => {
+          const k = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), kernelMat);
+          k.position.set(x, y, z);
+          k.castShadow = true;
+          k.userData = { dishIndex: i };
+          grp.add(k);
+        });
+      } else if (cat === 'COMBOS' || cat === 'OFFERS') {
+        // 3D Combo: Upright Popcorn Tub + Upright Cola Can side-by-side
+        const tubMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.22, 0.62, 24), [itemMat, itemMat, itemMat]);
+        tubMesh.position.set(-0.18, 0.36, 0.04);
+        tubMesh.castShadow = true;
+        tubMesh.userData = { dishIndex: i };
+        grp.add(tubMesh);
+        const kernelMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
+        const topMound = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), kernelMat);
+        topMound.position.set(-0.18, 0.70, 0.04);
+        topMound.userData = { dishIndex: i };
+        grp.add(topMound);
+        const colaMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.25, metalness: 0.3 });
+        const metalMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.2, metalness: 0.85 });
+        const miniCan = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.17, 0.56, 24), [colaMat, metalMat, metalMat]);
+        miniCan.position.set(0.25, 0.33, -0.05);
+        miniCan.castShadow = true;
+        miniCan.userData = { dishIndex: i };
+        grp.add(miniCan);
+      } else if (cat === 'NACHOS') {
+        // 3D Bowl + Angled 3D Tortilla Chips + Cheese Mound
+        const bowlMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.4 });
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.34, 0.28, 24), bowlMat);
+        bowl.position.y = 0.19;
+        bowl.castShadow = true;
+        bowl.userData = { dishIndex: i };
+        grp.add(bowl);
+        const chipMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 });
+        [[-0.18, 0.36, 0.1, 0.4], [0.15, 0.38, 0.05, -0.5], [0, 0.42, -0.12, 0.2], [0.05, 0.35, 0.2, -0.25]].forEach(([x, y, z, rz]) => {
+          const chip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.32, 3), chipMat);
+          chip.position.set(x, y, z);
+          chip.rotation.z = rz;
+          chip.castShadow = true;
+          chip.userData = { dishIndex: i };
+          grp.add(chip);
+        });
       } else {
-        // 3D Food Medallion (elevated thick cylinder with photo top)
-        const foodGeo = new THREE.CylinderGeometry(0.56, 0.54, 0.16, 32);
-        const sideMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 });
-        const topTex = makeFallbackTexture(item.name);
-        const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.35, metalness: 0.05 });
-        if (item.image) {
-          loader.load(item.image, (loadedTex) => {
-            topMat.map = loadedTex;
-            topMat.needsUpdate = true;
-          }, undefined, () => {});
-        }
-        const foodMesh = new THREE.Mesh(foodGeo, [sideMat, topMat, sideMat]);
-        foodMesh.position.y = 0.14;
-        foodMesh.castShadow = true;
-        foodMesh.userData = { dishIndex: i };
-        grp.add(foodMesh);
+        // PUFFS & SWEETS: Thick 3D Pastry / Brownie Block with Photo Top
+        const pastryMesh = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.58), itemMat);
+        pastryMesh.position.y = 0.24;
+        pastryMesh.castShadow = true;
+        pastryMesh.userData = { dishIndex: i };
+        grp.add(pastryMesh);
+        const glazeMat = new THREE.MeshStandardMaterial({ color: item.id === 'p9' ? 0x451a03 : 0xd97706, roughness: 0.35 });
+        const glazeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.08, 0.52), glazeMat);
+        glazeMesh.position.y = 0.44;
+        glazeMesh.userData = { dishIndex: i };
+        grp.add(glazeMesh);
       }
 
       platterGroup.add(grp);
