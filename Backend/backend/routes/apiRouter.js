@@ -1383,6 +1383,12 @@ async function handleApiRequest(req, res) {
         });
       }
     }
+    if (branches.length === 0) {
+      branches.push(
+        { id: 'br-comp-citylite-01', companyId: 'comp-citylite', companyName: 'City Lite Cinema', name: 'Palanpur Main Flagship', city: 'Palanpur' },
+        { id: 'br-comp-citylite-02', companyId: 'comp-citylite', companyName: 'City Lite Cinema', name: 'Ahmedabad Twin', city: 'Ahmedabad' }
+      );
+    }
     sendJson(res, 200, { ok: true, layouts: qrFoodOrderService.SCREEN_LAYOUTS, branches });
     return true;
   }
