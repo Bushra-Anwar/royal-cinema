@@ -152,6 +152,62 @@ const PRESERVED_FOOD_PRODUCTS = [
     "isOffer": true,
     "offerTag": "MARVEL VIP OFFER (15% OFF)",
     "image": "https://images.unsplash.com/photo-1513456852971-30c0b8199d4d?auto=format&fit=crop&w=600&q=80"
+  },
+  {
+    "id": "p12",
+    "name": "Thums Up Strong Cola",
+    "subtitle": "500ml Strong Toofani Fizz — Chilled",
+    "category": "DRINKS",
+    "price": 110,
+    "stock": 40,
+    "soldCount": 31,
+    "badge": null,
+    "statusNote": "Chilled in Cooler",
+    "isOffer": false,
+    "offerTag": "TASTE THE THUNDER",
+    "image": "/assets/food-cans/thums-up-can.png"
+  },
+  {
+    "id": "p13",
+    "name": "Sprite Lemon-Lime",
+    "subtitle": "500ml Crisp Lemon-Lime Refreshment",
+    "category": "DRINKS",
+    "price": 100,
+    "stock": 45,
+    "soldCount": 28,
+    "badge": null,
+    "statusNote": "Chilled Dispenser",
+    "isOffer": false,
+    "offerTag": "CLEAR LIME CHILL",
+    "image": "/assets/food-cans/sprite-can.png"
+  },
+  {
+    "id": "p14",
+    "name": "Fanta Orange Fizz",
+    "subtitle": "500ml Tangy Orange Sparkle",
+    "category": "DRINKS",
+    "price": 100,
+    "stock": 38,
+    "soldCount": 22,
+    "badge": null,
+    "statusNote": "Chilled Dispenser",
+    "isOffer": false,
+    "offerTag": "TANGY ORANGE POP",
+    "image": "/assets/food-cans/fanta-can.png"
+  },
+  {
+    "id": "p15",
+    "name": "Cinema Iced Cold Coffee",
+    "subtitle": "Rich Espresso + Chilled Milk & Ice",
+    "category": "DRINKS",
+    "price": 160,
+    "stock": 24,
+    "soldCount": 36,
+    "badge": "SIGNATURE",
+    "statusNote": "Fresh Barista Brew",
+    "isOffer": false,
+    "offerTag": "CINEMA CAFE SIGNATURE",
+    "image": "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80"
   }
 ];
 
