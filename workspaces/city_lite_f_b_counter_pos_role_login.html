@@ -11,6 +11,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons -->
   <script src="lucide.min.js"></script>
+  <script src="/assets/js/royal-demo-sync.js"></script>
 
   <script>
     tailwind.config = {
@@ -2575,6 +2576,41 @@ table tbody td {
       document.getElementById('kpiOrdersBilled').textContent = state.ordersBilledTotal;
       document.getElementById('kpiOrdersSplitSub').textContent = `${state.counterOrdersCount} POS · ${state.onlineAppOrdersCount} App`;
       document.getElementById('navActiveOrdersBadge').textContent = state.kdsOrders.length;
+      saveFoodPosDemoState();
+    }
+
+    function saveFoodPosDemoState() {
+      if (!window.RoyalDemoSync) return;
+      try {
+        window.RoyalDemoSync.saveFoodPosState({
+          products: state.products,
+          kdsOrders: (state.kdsOrders || []).slice(0, 60),
+          ledger: (state.ledger || []).slice(0, 80),
+          alerts: (state.alerts || []).slice(0, 40),
+          shiftCashHandled: state.shiftCashHandled,
+          shiftOnlineHandled: state.shiftOnlineHandled,
+          ordersBilledTotal: state.ordersBilledTotal,
+          counterOrdersCount: state.counterOrdersCount,
+          onlineAppOrdersCount: state.onlineAppOrdersCount
+        }, 'food_pos');
+      } catch (_) {}
+    }
+
+    function hydrateFoodPosDemoState() {
+      if (!window.RoyalDemoSync) return;
+      const saved = window.RoyalDemoSync.getFoodPosState();
+      if (!saved || typeof saved !== 'object') return;
+      if (Array.isArray(saved.products) && saved.products.length) {
+        state.products = saved.products;
+      }
+      if (Array.isArray(saved.kdsOrders)) state.kdsOrders = saved.kdsOrders;
+      if (Array.isArray(saved.ledger)) state.ledger = saved.ledger;
+      if (Array.isArray(saved.alerts)) state.alerts = saved.alerts;
+      if (typeof saved.shiftCashHandled === 'number') state.shiftCashHandled = saved.shiftCashHandled;
+      if (typeof saved.shiftOnlineHandled === 'number') state.shiftOnlineHandled = saved.shiftOnlineHandled;
+      if (typeof saved.ordersBilledTotal === 'number') state.ordersBilledTotal = saved.ordersBilledTotal;
+      if (typeof saved.counterOrdersCount === 'number') state.counterOrdersCount = saved.counterOrdersCount;
+      if (typeof saved.onlineAppOrdersCount === 'number') state.onlineAppOrdersCount = saved.onlineAppOrdersCount;
     }
 
     // =========================================================================
@@ -3099,6 +3135,7 @@ table tbody td {
         time: new Date().toTimeString().slice(0, 5) + ' IST',
         productId: target.id
       });
+      saveFoodPosDemoState();
       renderPosProductGrid();
       updateLowStockAlertsUI();
       pushToast(
@@ -3315,6 +3352,7 @@ table tbody td {
       };
 
       state.products.unshift(newProd);
+      saveFoodPosDemoState();
       closeRestockModal();
       renderPosProductGrid();
       if (state.activeTab === 'catalog') renderCatalogRestockView();
@@ -3327,6 +3365,7 @@ table tbody td {
       const idx = state.products.findIndex(p => p.id === productId);
       if (idx === -1) return;
       const removed = state.products.splice(idx, 1)[0];
+      saveFoodPosDemoState();
       renderPosProductGrid();
       renderCatalogRestockView();
       if (state.activeTab === 'data') renderDataTab();
@@ -3341,6 +3380,7 @@ table tbody td {
           p.statusNote = `${p.stock} in stock · Replenished`;
         }
       });
+      saveFoodPosDemoState();
       renderPosProductGrid();
       renderCatalogRestockView();
       updateLowStockAlertsUI();
@@ -3877,6 +3917,7 @@ table tbody td {
 
     // Initialize Application
     window.onload = function () {
+      hydrateFoodPosDemoState();
       init3DConcessionCanvas();
       renderPosProductGrid();
       renderCartPanel();
@@ -3884,6 +3925,16 @@ table tbody td {
       updateStationKpiBar();
       updateLowStockAlertsUI();
       lucide.createIcons();
+      if (window.RoyalDemoSync) {
+        window.RoyalDemoSync.onSync((topic) => {
+          if (topic === 'food_order_added') {
+            hydrateFoodPosDemoState();
+            renderKdsStream();
+            if (state.activeTab === 'orders') renderActiveOrdersView();
+            updateStationKpiBar();
+          }
+        });
+      }
       // Ensure food logout button click works under all scenarios
       const lBtn = document.getElementById('foodLogoutBtn');
       if (lBtn) {

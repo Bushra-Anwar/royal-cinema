@@ -11,6 +11,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons -->
   <script src="lucide.min.js"></script>
+  <script src="/assets/js/royal-demo-sync.js"></script>
 
   <script>
     tailwind.config = {
@@ -1288,6 +1289,61 @@ table tbody td {
       renderStatutoryGstLedger();
       renderDistributorSettlements();
       updateSidebarPulseStats();
+      saveCommandCenterState();
+    }
+
+    function saveCommandCenterState() {
+      if (!window.RoyalDemoSync) return;
+      try {
+        window.RoyalDemoSync.save(window.RoyalDemoSync.KEYS.COMMAND_CENTER, {
+          concessionTotal: state.concessionTotal,
+          sph: state.sph,
+          attachRate: state.attachRate,
+          totalTransactions: state.totalTransactions,
+          vaultTotal: state.vaultTotal,
+          vaultSurplus: state.vaultSurplus,
+          screens: state.screens,
+          gstBrackets: state.gstBrackets,
+          distributors: state.distributors,
+          inventoryAlerts: state.inventoryAlerts,
+          auditLogs: state.auditLogs.slice(0, 40)
+        }, 'command_center');
+      } catch (_) {}
+    }
+
+    function hydrateCommandCenterState() {
+      if (!window.RoyalDemoSync) return;
+      const saved = window.RoyalDemoSync.load(window.RoyalDemoSync.KEYS.COMMAND_CENTER, null);
+      if (saved && typeof saved === 'object') {
+        if (typeof saved.concessionTotal === 'number') state.concessionTotal = saved.concessionTotal;
+        if (typeof saved.sph === 'number') state.sph = saved.sph;
+        if (typeof saved.attachRate === 'number') state.attachRate = saved.attachRate;
+        if (typeof saved.totalTransactions === 'number') state.totalTransactions = saved.totalTransactions;
+        if (typeof saved.vaultTotal === 'number') state.vaultTotal = saved.vaultTotal;
+        if (typeof saved.vaultSurplus === 'number') state.vaultSurplus = saved.vaultSurplus;
+        if (Array.isArray(saved.screens) && saved.screens.length) state.screens = saved.screens;
+        if (Array.isArray(saved.gstBrackets) && saved.gstBrackets.length) state.gstBrackets = saved.gstBrackets;
+        if (Array.isArray(saved.distributors) && saved.distributors.length) state.distributors = saved.distributors;
+        if (Array.isArray(saved.inventoryAlerts) && saved.inventoryAlerts.length) state.inventoryAlerts = saved.inventoryAlerts;
+        if (Array.isArray(saved.auditLogs)) state.auditLogs = saved.auditLogs;
+      }
+      syncCrossWorkspaceRevenue();
+    }
+
+    function syncCrossWorkspaceRevenue() {
+      if (!window.RoyalDemoSync) return;
+      try {
+        const bookings = window.RoyalDemoSync.getBookings();
+        if (Array.isArray(bookings) && bookings.length) {
+          const ticketRev = bookings.reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || 0)), 0);
+          if (ticketRev > 0) state.baseBoxOfficeExtra = Math.max(state.baseBoxOfficeExtra || 0, ticketRev);
+        }
+        const foodState = window.RoyalDemoSync.getFoodPosState();
+        if (foodState && Array.isArray(foodState.ledger) && foodState.ledger.length) {
+          const fnbRev = foodState.ledger.reduce((sum, r) => sum + (Number(r.total || r.amount || 0)), 0);
+          if (fnbRev > 0) state.concessionTotal = Math.max(state.concessionTotal || 0, fnbRev);
+        }
+      } catch (_) {}
     }
 
     function renderAuditoriumCards() {
@@ -2006,6 +2062,7 @@ table tbody td {
     // 9. INITIALIZATION ON WINDOW LOAD
     // =========================================================================
     window.onload = function () {
+      hydrateCommandCenterState();
       renderSidebarNav();
       renderAuditoriumCards();
       renderStatutoryGstLedger();
@@ -2014,6 +2071,14 @@ table tbody td {
       renderAuditTrail();
       recalculateMasterMetrics();
       lucide.createIcons();
+      if (window.RoyalDemoSync) {
+        window.RoyalDemoSync.onSync((topic) => {
+          if (topic === 'bookings_updated' || topic === 'box_office' || topic === 'food_pos' || topic === 'food_order_added') {
+            syncCrossWorkspaceRevenue();
+            recalculateMasterMetrics();
+          }
+        });
+      }
     };
   </script>
 <script id="royalRoleAuth">

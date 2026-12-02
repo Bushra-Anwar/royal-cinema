@@ -12,6 +12,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
     <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <script src="/assets/js/royal-demo-sync.js"></script>
 
     <style>
         :root {
@@ -1918,6 +1919,21 @@
 
         async function syncPublicInventory() {
             try {
+                if (window.RoyalDemoSync) {
+                    const posState = window.RoyalDemoSync.getFoodPosState();
+                    if (posState && Array.isArray(posState.products)) {
+                        for (const live of posState.products) {
+                            const local = FOOD_CATALOG.find(f => f.id === live.id);
+                            if (local) {
+                                local.price = Number(live.price || local.price);
+                                local.stock = Number(live.stock ?? local.stock);
+                                local.statusNote = local.stock > 0 ? `${local.stock} in stock` : 'Out of stock';
+                            }
+                        }
+                        updateHeroText(activeItem);
+                        renderCarousel();
+                    }
+                }
                 const res = await fetch('/api/food-products/public');
                 if (!res.ok) return;
                 const data = await res.json();
@@ -2259,6 +2275,19 @@
                                     accessToken
                                 };
                                 sessionStorage.setItem('rc_active_qr_order', JSON.stringify(activeConfirmedOrder));
+                                if (window.RoyalDemoSync && vData.order) {
+                                    window.RoyalDemoSync.pushFoodOrder({
+                                        id: vData.order.id || ('QR-' + Date.now()),
+                                        kotId: 'KOT #' + Math.floor(1000 + Math.random() * 9000),
+                                        subHeader: vData.order.seatLabel || 'Seat Delivery',
+                                        itemsSummary: (vData.order.items || []).map(i => `${i.qty || 1}x ${i.name}`).join(', '),
+                                        total: Number(vData.order.totalAmount || 0),
+                                        kdsStatus: 'NEW',
+                                        elapsed: 'JUST NOW',
+                                        btnText: 'START PREP',
+                                        btnStyle: 'bg-crimson-600 hover:bg-crimson-700 text-white'
+                                    });
+                                }
                                 cart = [];
                                 currentIdempotencyKey = '';
                                 renderCart();

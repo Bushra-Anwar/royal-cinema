@@ -15,6 +15,7 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/assets/js/royal-demo-sync.js"></script>
 
   <script>
     tailwind.config = {
@@ -2068,6 +2069,21 @@ table tbody td {
       };
 
       selectedPosSeats = [];
+      if (window.RoyalDemoSync) {
+        const showKey = (scr.movie || 'Show') + '_' + (scr.time || 'Default');
+        window.RoyalDemoSync.markSeatsOccupied(showKey, bookedSeatsList, {
+          ref: ticketRef,
+          movie: scr.movie,
+          screen: scr.badge,
+          showTime: scr.time,
+          seats: bookedSeatsList,
+          totalAmount: amount,
+          paymentMode: mode,
+          source: 'Box Office POS',
+          createdAt: new Date().toISOString()
+        });
+      }
+      saveBoxOfficeState();
       showToast('Thermal Tickets Printed!', `${count}x tickets for ${scr.movie} (${formatINR(amount)}) added to Owner Ledger.`, 'emerald');
       renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
 
@@ -2389,11 +2405,82 @@ table tbody td {
       }, 1000);
     }
 
+    function saveBoxOfficeState() {
+      if (!window.RoyalDemoSync || typeof state === 'undefined') return;
+      try {
+        const serializableScreens = (state.screens || []).map(scr => ({
+          ...scr,
+          bookedSeats: scr.bookedSeats instanceof Set ? Array.from(scr.bookedSeats) : (Array.isArray(scr.bookedSeats) ? scr.bookedSeats : [])
+        }));
+        window.RoyalDemoSync.save(window.RoyalDemoSync.KEYS.BOX_OFFICE, {
+          grossBoxOffice: state.grossBoxOffice,
+          fnbRevenue: state.fnbRevenue,
+          drawer1Cash: state.drawer1Cash,
+          tillAuditTotal: state.tillAuditTotal,
+          safeLocked: state.safeLocked,
+          supervisorSignoff: state.supervisorSignoff,
+          distributorSettled: state.distributorSettled,
+          gstSlabs: state.gstSlabs,
+          screens: serializableScreens,
+          inventory: state.inventory,
+          fnbMenu: state.fnbMenu,
+          auditLogs: (state.auditLogs || []).slice(0, 40),
+          qrScans: (state.qrScans || []).slice(0, 40)
+        }, 'box_office');
+      } catch (_) {}
+    }
+
+    function hydrateBoxOfficeState() {
+      if (!window.RoyalDemoSync || typeof state === 'undefined') return;
+      const saved = window.RoyalDemoSync.load(window.RoyalDemoSync.KEYS.BOX_OFFICE, null);
+      if (saved && typeof saved === 'object') {
+        if (typeof saved.grossBoxOffice === 'number') state.grossBoxOffice = saved.grossBoxOffice;
+        if (typeof saved.fnbRevenue === 'number') state.fnbRevenue = saved.fnbRevenue;
+        if (typeof saved.drawer1Cash === 'number') state.drawer1Cash = saved.drawer1Cash;
+        if (typeof saved.tillAuditTotal === 'number') state.tillAuditTotal = saved.tillAuditTotal;
+        if (typeof saved.safeLocked === 'boolean') state.safeLocked = saved.safeLocked;
+        if (typeof saved.supervisorSignoff === 'boolean') state.supervisorSignoff = saved.supervisorSignoff;
+        if (typeof saved.distributorSettled === 'boolean') state.distributorSettled = saved.distributorSettled;
+        if (saved.gstSlabs && typeof saved.gstSlabs === 'object') state.gstSlabs = saved.gstSlabs;
+        if (Array.isArray(saved.inventory)) state.inventory = saved.inventory;
+        if (Array.isArray(saved.fnbMenu)) state.fnbMenu = saved.fnbMenu;
+        if (Array.isArray(saved.auditLogs)) state.auditLogs = saved.auditLogs;
+        if (Array.isArray(saved.qrScans)) state.qrScans = saved.qrScans;
+        if (Array.isArray(saved.screens) && saved.screens.length) {
+          state.screens = saved.screens.map(scr => ({
+            ...scr,
+            bookedSeats: new Set(Array.isArray(scr.bookedSeats) ? scr.bookedSeats : [])
+          }));
+        }
+      }
+      // Merge seat occupancy from Customer Kiosk bookings
+      try {
+        const occMap = window.RoyalDemoSync.getSeatOccupancyMap();
+        (state.screens || []).forEach(scr => {
+          if (!(scr.bookedSeats instanceof Set)) scr.bookedSeats = new Set();
+          Object.keys(occMap).forEach(k => {
+            if (k.toLowerCase().includes((scr.movie || '').toLowerCase()) || k.includes(scr.id || '')) {
+              (occMap[k] || []).forEach(s => scr.bookedSeats.add(s));
+            }
+          });
+        });
+      } catch (_) {}
+    }
+
     window.onload = function () {
+      hydrateBoxOfficeState();
       renderSidebar();
       updateOwnerDashboardKPIs();
       startLiveClock();
       lucide.createIcons();
+      if (window.RoyalDemoSync) {
+        window.RoyalDemoSync.onSync((topic) => {
+          if (topic === 'bookings_updated') {
+            hydrateBoxOfficeState();
+            updateOwnerDashboardKPIs();
+          }
+        });
+      }
     };
   </script>
 <script id="royalRoleAuth">
