@@ -1419,6 +1419,7 @@ table tbody td {
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" id="dispatchFoodEBillBtn" onclick="dispatchFoodEBill()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-mono text-[10.5px] font-bold uppercase tracking-wider transition">Send E-Bill Now</button>
                 <a id="ebillWhatsAppShareLink" href="#" target="_blank" class="hidden px-3 py-2 rounded-lg bg-[#25D366] text-white font-mono text-[10.5px] font-bold uppercase">WhatsApp Link</a>
+                <a id="ebillEmailShareLink" href="#" class="hidden px-3 py-2 rounded-lg bg-ink-900 text-white font-mono text-[10.5px] font-bold uppercase">Send via Email App</a>
               </div>
               <div id="ebillDispatchStatus" class="hidden text-[11px] font-semibold"></div>
             </div>
@@ -2683,9 +2684,20 @@ table tbody td {
           statusEl.classList.remove('hidden');
           return;
         }
-        statusEl.innerHTML = `&#10003; E-Bill <strong>${data.ebill.invoiceNumber}</strong> saved &amp; dispatched! <a href="${data.invoiceUrl}" target="_blank" class="underline text-crimson-700 ml-1">View E-Invoice</a>`;
+        const emailSent = Boolean(data.dispatch?.email?.sent);
+        const emailNote = email
+          ? (emailSent ? `Sent to ${email}.` : `Email service key not set on server — use "Send via Email App" button.`)
+          : '';
+        statusEl.innerHTML = `&#10003; E-Bill <strong>${data.ebill.invoiceNumber}</strong> saved! ${emailNote} <a href="${data.invoiceUrl}" target="_blank" class="underline text-crimson-700 ml-1">View E-Invoice</a>`;
         statusEl.className = 'text-[11px] font-semibold text-emerald-700';
         statusEl.classList.remove('hidden');
+        const mailLink = document.getElementById('ebillEmailShareLink');
+        if (email && mailLink) {
+          const subj = `Royal Cinema Food E-Bill ${data.ebill.invoiceNumber}`;
+          const bodyTxt = `Thank you for visiting Royal Cinema!\n\nView & Download your Food E-Invoice (${data.ebill.invoiceNumber}, Total Rs.${order.totalWithGst.toFixed(2)}):\n${data.invoiceUrl}`;
+          mailLink.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(bodyTxt)}`;
+          mailLink.classList.remove('hidden');
+        }
         if (mobileNumber && waLink) {
           const digits = mobileNumber.replace(/\D+/g, '');
           const phone = digits.length === 10 ? '91' + digits : digits;
