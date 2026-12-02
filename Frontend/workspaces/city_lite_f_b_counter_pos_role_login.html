@@ -2726,6 +2726,7 @@ table tbody td {
       if (!directPrintSlip) {
         directPrintSlip = document.createElement('div');
         directPrintSlip.id = 'posDirectThermalSlip';
+        directPrintSlip.className = 'hidden print:block';
         document.body.appendChild(directPrintSlip);
       }
       directPrintSlip.innerHTML = printContent;
