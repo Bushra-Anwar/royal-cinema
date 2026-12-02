@@ -1539,6 +1539,13 @@
                         if (modelViewer.getAttribute('src') !== drinkGlb) modelViewer.src = drinkGlb;
                         applyCanTexture(item);
                         document.getElementById('dragHintPill').textContent = '↻ Drag 3D Can to Rotate 360°';
+                        setTimeout(() => {
+                            if (activeItem && activeItem.id === item.id && item.use3DCan && !modelViewer.loaded) {
+                                modelViewer.classList.remove('active-3d');
+                                foodStage3d.classList.remove('hidden-3d');
+                                renderPhotoStage(item);
+                            }
+                        }, 1500);
                     } else {
                         modelViewer.classList.remove('active-3d');
                         foodStage3d.classList.remove('hidden-3d');

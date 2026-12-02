@@ -2530,9 +2530,12 @@ table tbody td {
             directLink.classList.remove("hidden");
           }
           if (qrImg) {
-            if (window.QRCode && typeof window.QRCode.toDataURL === 'function') {
+            if (typeof window.qrcode === 'function') {
               try {
-                qrImg.src = await window.QRCode.toDataURL(signedUrl, { width: 240, margin: 2, errorCorrectionLevel: 'L' });
+                const qrGen = window.qrcode(0, 'L');
+                qrGen.addData(signedUrl);
+                qrGen.make();
+                qrImg.src = qrGen.createDataURL(4, 4);
                 return;
               } catch (_) {}
             }
@@ -3992,7 +3995,7 @@ table tbody td {
   setInterval(pollLiveQrOrders, 4000);
 })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script id="rc-seat-qr-manager-js">
 (function() {
   let qrLayouts = null;
