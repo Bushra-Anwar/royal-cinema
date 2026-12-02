@@ -548,6 +548,50 @@ table tbody td {
 @media (max-width: 480px) {
   .rc-table-stage { padding: 14px 12px; }
   .rc-three-wrap { height: 225px; }
+  .rc-float-obj { opacity: 0.55; transform: scale(0.75); }
+}
+/* Floating bouncing food objects matching food-menu.html */
+.rc-floats-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+  transition: transform 0.18s ease-out;
+}
+.rc-float-obj {
+  position: absolute;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.38));
+  will-change: transform;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+}
+.rc-float-obj img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+  animation: rcFloatBob 4.2s ease-in-out infinite;
+}
+.rc-float-obj.f1 { top: 8%; left: 3%; width: 74px; height: 74px; }
+.rc-float-obj.f1 img { animation-duration: 3.8s; animation-delay: 0s; }
+.rc-float-obj.f2 { bottom: 8%; left: 26%; width: 64px; height: 64px; opacity: 0.85; }
+.rc-float-obj.f2 img { animation-duration: 4.5s; animation-delay: -1.1s; }
+.rc-float-obj.f3 { top: 10%; left: 42%; width: 78px; height: 78px; }
+.rc-float-obj.f3 img { animation-duration: 4.1s; animation-delay: -2.0s; }
+.rc-float-obj.f4 { bottom: 10%; right: 30%; width: 68px; height: 68px; opacity: 0.9; }
+.rc-float-obj.f4 img { animation-duration: 4.8s; animation-delay: -0.6s; }
+.rc-float-obj.f5 { top: 18%; right: 4%; width: 82px; height: 82px; }
+.rc-float-obj.f5 img { animation-duration: 3.9s; animation-delay: -1.7s; }
+.rc-float-obj.f6 { bottom: 14%; right: 4%; width: 72px; height: 72px; }
+.rc-float-obj.f6 img { animation-duration: 4.4s; animation-delay: -2.5s; }
+.rc-float-obj.f7 { top: 52%; left: 34%; width: 56px; height: 56px; opacity: 0.72; }
+.rc-float-obj.f7 img { animation-duration: 3.6s; animation-delay: -0.9s; }
+@keyframes rcFloatBob {
+  0%, 100% { transform: translateY(0px) rotate(-4deg) scale(1); }
+  50% { transform: translateY(-16px) rotate(7deg) scale(1.06); }
 }
 </style>
 </head>
@@ -737,6 +781,15 @@ table tbody td {
       <!-- INTERACTIVE 3D ROTATING CULINARY TABLE SHOWCASE -->
       <section class="rc-table-stage" id="posTableShowcase">
         <div class="rc-table-watermark" id="posTableWatermark">CINEMA F&amp;B</div>
+        <div class="rc-floats-layer" id="posFloatsLayer" aria-hidden="true">
+          <div class="rc-float-obj f1"><img src="/assets/food-floats/popcorn.png" alt=""></div>
+          <div class="rc-float-obj f2"><img src="/assets/food-floats/nacho.png" alt=""></div>
+          <div class="rc-float-obj f3"><img src="/assets/food-floats/samosa.png" alt=""></div>
+          <div class="rc-float-obj f4"><img src="/assets/food-floats/brownie.png" alt=""></div>
+          <div class="rc-float-obj f5"><img src="/assets/food-floats/ice-cube.png" alt=""></div>
+          <div class="rc-float-obj f6"><img src="/assets/food-floats/water-splash.png" alt=""></div>
+          <div class="rc-float-obj f7"><img src="/assets/food-floats/popcorn.png" alt=""></div>
+        </div>
         <div class="rc-table-grid">
           <div class="rc-detail-card" id="posDetailCard">
             <div class="rc-detail-eyebrow" id="posDetailEyebrow">01 / 06 · SIGNATURE COMBO</div>
@@ -4410,6 +4463,45 @@ table tbody td {
     const unitPrice = Number(item.price || 0) + (customPresets[activeCustomIdx]?.delta || 0);
     document.getElementById('posDetailPrice').textContent = '₹' + (unitPrice * activeQty);
     document.getElementById('posQtyVal').textContent = String(activeQty);
+    updatePosFloats(item);
+  }
+
+  function getPosFloatSpritesForItem(item) {
+    const id = String(item?.id || '');
+    const cat = String(item?.category || '').toUpperCase();
+    if (id === 'p1') return ['/assets/food-floats/popcorn.png', '/assets/food-floats/ice-cube.png', '/assets/food-floats/water-splash.png'];
+    if (id === 'p2' || id === 'p6' || id === 'p8') return ['/assets/food-floats/samosa.png', '/assets/food-floats/nacho.png'];
+    if (id === 'p3' || id === 'p5') return ['/assets/food-floats/popcorn.png'];
+    if (id === 'p4') return ['/assets/food-floats/nacho.png'];
+    if (id === 'p7' || id === 'p12') return ['/assets/food-floats/water-splash.png', '/assets/food-floats/ice-cube.png'];
+    if (id === 'p9') return ['/assets/food-floats/brownie.png'];
+    if (id === 'p10') return ['/assets/food-floats/popcorn.png', '/assets/food-floats/nacho.png', '/assets/food-floats/ice-cube.png'];
+    if (id === 'p11') return ['/assets/food-floats/nacho.png', '/assets/food-floats/brownie.png', '/assets/food-floats/samosa.png'];
+    if (id === 'p13') return ['/assets/food-floats/lime-slice.png', '/assets/food-floats/water-splash.png', '/assets/food-floats/ice-cube.png'];
+    if (id === 'p14') return ['/assets/food-floats/orange-slice.png', '/assets/food-floats/water-splash.png', '/assets/food-floats/ice-cube.png'];
+    if (id === 'p15') return ['/assets/food-floats/coffee-bean.png', '/assets/food-floats/water-splash.png', '/assets/food-floats/ice-cube.png'];
+    if (cat === 'DRINKS') return ['/assets/food-floats/ice-cube.png', '/assets/food-floats/water-splash.png', '/assets/food-floats/lime-slice.png'];
+    if (cat === 'NACHOS') return ['/assets/food-floats/nacho.png'];
+    if (cat === 'PUFFS' || cat === 'SWEETS') return ['/assets/food-floats/samosa.png', '/assets/food-floats/brownie.png'];
+    if (cat === 'COMBOS' || cat === 'OFFERS') return ['/assets/food-floats/popcorn.png', '/assets/food-floats/nacho.png', '/assets/food-floats/ice-cube.png'];
+    return ['/assets/food-floats/popcorn.png'];
+  }
+
+  function updatePosFloats(item) {
+    const layer = document.getElementById('posFloatsLayer');
+    if (!layer) return;
+    const pool = getPosFloatSpritesForItem(item);
+    const objs = layer.querySelectorAll('.rc-float-obj');
+    objs.forEach((el, idx) => {
+      const img = el.querySelector('img');
+      if (!img) return;
+      const nextSrc = pool[idx % pool.length];
+      if (!img.src.endsWith(nextSrc)) {
+        img.src = nextSrc;
+      }
+      el.style.transform = 'scale(0.84)';
+      setTimeout(() => { el.style.transform = 'scale(1)'; }, 90 + idx * 25);
+    });
   }
 
   function renderDots() {
@@ -4824,6 +4916,20 @@ table tbody td {
         pushToast('Added to Order', activeQty + 'x ' + item.name + (custom && custom.delta ? ' (' + custom.label + ')' : ''), 'emerald');
       }
     });
+
+    const stageEl = document.getElementById('posTableShowcase');
+    const floatsEl = document.getElementById('posFloatsLayer');
+    if (stageEl && floatsEl) {
+      stageEl.addEventListener('mousemove', (e) => {
+        const rect = stageEl.getBoundingClientRect();
+        const nx = ((e.clientX - rect.left) / rect.width) - 0.5;
+        const ny = ((e.clientY - rect.top) / rect.height) - 0.5;
+        floatsEl.style.transform = `translate3d(${(nx * 24).toFixed(1)}px, ${(ny * 18).toFixed(1)}px, 0)`;
+      });
+      stageEl.addEventListener('mouseleave', () => {
+        floatsEl.style.transform = 'translate3d(0, 0, 0)';
+      });
+    }
   }
 
   if (document.readyState === 'loading') {
