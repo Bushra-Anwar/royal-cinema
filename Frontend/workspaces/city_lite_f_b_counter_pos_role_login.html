@@ -1665,25 +1665,8 @@ table tbody td {
       // Customer Order Ledger (For Navbar "Data & Sales Ledger" tab & Active Orders)
       orderHistory: [],
 
-      // Live Notifications (Low Stock <= 2 & Online App Orders)
-      notifications: [
-        {
-          id: 'n1',
-          type: 'low_stock',
-          title: '⚠️ Low Stock Alert: Only 2 Left!',
-          message: 'Stree 2 Couple Feast + 2 VIP Cokes has only 2 units left. Restock immediately.',
-          time: '19:40 IST',
-          productId: 'p10'
-        },
-        {
-          id: 'n2',
-          type: 'app_order',
-          title: '🍿 Counter Order #CLP-8841',
-          message: 'Aarav Desai (Token #50) ordered Mexican Nachos + Puff (₹315 Paid via UPI).',
-          time: '19:41 IST',
-          orderId: 'CLP-8841'
-        }
-      ],
+      // Live Notifications (Populated dynamically from real low-stock & real orders only)
+      notifications: [],
 
       lastPrintedOrder: null
     };
