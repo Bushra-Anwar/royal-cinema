@@ -17,6 +17,10 @@ const saasWebsiteService = require('../services/saasWebsiteService');
 const saasBusinessService = require('../services/saasBusinessService');
 const oauthService = require('../services/oauthService');
 const tokenService = require('../services/tokenService');
+const passwordService = require('../services/passwordService');
+const qrFoodOrderService = require('../services/qrFoodOrderService');
+const cinemaScreenService = require('../services/cinemaScreenService');
+const otpService = require('../services/otpService');
 const env = require('../config/env');
 
 function resolveAuthenticatedSession(req) {
@@ -54,6 +58,9 @@ function resolveAuthenticatedSession(req) {
 function isPublicEndpoint(pathname, method) {
   if (
     pathname === '/api/auth/login' ||
+    pathname === '/api/auth/register' ||
+    pathname === '/api/auth/otp/send' ||
+    pathname === '/api/auth/otp/verify' ||
     pathname === '/api/auth/logout' ||
     pathname === '/api/auth/session' ||
     pathname.startsWith('/api/auth/oauth/') ||
@@ -66,9 +73,20 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/bookings/confirm' ||
     pathname === '/api/bookings/release' ||
     pathname === '/api/food-orders' ||
-    pathname === '/api/food-orders/complete' ||
+    pathname === '/api/food-products/public' ||
+    pathname === '/api/public/cinema-screens' ||
+    pathname === '/api/cinema-seating/layouts' ||
+    pathname === '/api/qr-seats/resolve' ||
+    pathname === '/api/qr-seats/verify-manual' ||
+    pathname === '/api/qr-food-orders/checkout' ||
+    pathname === '/api/qr-food-orders/verify-payment' ||
+    pathname === '/api/qr-food-orders/payment-failed' ||
+    pathname === '/api/qr-food-orders/status' ||
+    pathname === '/api/payments/razorpay/webhook' ||
     pathname === '/api/pos/receipt-token' ||
     pathname === '/api/pos/receipt-verify' ||
+    pathname === '/api/pos/ebill-dispatch' ||
+    pathname === '/api/health/storage' ||
     pathname.startsWith('/api/workflows/razorpay/')
   ) {
     return true;
@@ -87,6 +105,14 @@ function resolveTenantCompanyId(session, requestedCompanyId) {
   return session.companyId || null;
 }
 
+
+function readRawBody(req) {
+  return new Promise((resolve) => {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => resolve(body || ''));
+  });
+}
 
 function readBody(req) {
   return new Promise((resolve) => {
@@ -126,7 +152,7 @@ function resolveCorsOrigin(req) {
   return configured;
 }
 
-function sendJson(res, statusCode, data) {
+function sendJsonImmediate(res, statusCode, data) {
   const allowOrigin = resolveCorsOrigin(res.req);
   res.writeHead(statusCode, {
     'Content-Type': 'application/json',
@@ -138,8 +164,31 @@ function sendJson(res, statusCode, data) {
   res.end(JSON.stringify(data));
 }
 
+function sendJson(res, statusCode, data) {
+  if (res && res.__deferFlush) {
+    res.__deferredPayload = { statusCode, data };
+    return;
+  }
+  sendJsonImmediate(res, statusCode, data);
+}
+
 async function handleApiRequest(req, res) {
   res.req = req;
+  res.__deferFlush = true;
+  await db.initStorage();
+  try {
+    return await handleApiRequestInner(req, res);
+  } finally {
+    await db.flushWrites();
+    if (res.__deferredPayload && !res.writableEnded) {
+      const { statusCode, data } = res.__deferredPayload;
+      res.__deferredPayload = null;
+      sendJsonImmediate(res, statusCode, data);
+    }
+  }
+}
+
+async function handleApiRequestInner(req, res) {
   const parsedUrl = url.parse(req.url, true);
   const pathname = parsedUrl.pathname;
   const method = req.method;
@@ -419,6 +468,49 @@ async function handleApiRequest(req, res) {
     return true;
   }
 
+  // 1b. Send 6-Digit Email OTP (Gmail SMTP + Hashed in MongoDB Atlas)
+  if (pathname === '/api/auth/otp/send' && method === 'POST') {
+    const body = await readBody(req);
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+    const result = await otpService.sendEmailOtp({
+      email: body.email,
+      name: body.name,
+      purpose: body.purpose || 'email_verification',
+      clientIp
+    });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  // 1c. Verify 6-Digit Email OTP
+  if (pathname === '/api/auth/otp/verify' && method === 'POST') {
+    const body = await readBody(req);
+    const result = await otpService.verifyEmailOtp({
+      email: body.email,
+      otp: body.otp,
+      purpose: body.purpose || 'email_verification'
+    });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  // 1d. Customer / User Registration (Password Hashed via passwordService + Optional Email OTP)
+  if (pathname === '/api/auth/register' && method === 'POST') {
+    const body = await readBody(req);
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+    const result = await otpService.registerUser({
+      name: body.name,
+      email: body.email,
+      password: body.password,
+      role: body.role || 'CUSTOMER',
+      otp: body.otp || '',
+      sendVerificationEmail: body.sendVerificationEmail !== false,
+      clientIp
+    });
+    sendJson(res, result.ok ? 201 : (result.statusCode || 400), result);
+    return true;
+  }
+
   // 2. Onboard Company & Admin
   if (pathname === '/api/company/onboard' && method === 'POST') {
     const body = await readBody(req);
@@ -524,11 +616,48 @@ async function handleApiRequest(req, res) {
     return true;
   }
 
-  // 12. Booking Confirmation (with atomic double-booking protection)
+  // 12. Booking Confirmation (with atomic double-booking protection & input validation)
   if (pathname === '/api/bookings/confirm' && method === 'POST') {
     const body = await readBody(req);
+    const hasMovie = Boolean((body && (body.movieTitle || body.movie)) && String(body.movieTitle || body.movie).trim());
+    const hasSeats = Array.isArray(body?.seats) ? body.seats.length > 0 : Boolean(body?.seat && String(body.seat).trim());
+    if (!hasMovie || !hasSeats) {
+      sendJson(res, 400, { ok: false, success: false, error: 'Movie title and at least one seat are required.' });
+      return true;
+    }
     const result = await bookingService.confirmBooking(body);
     sendJson(res, result.statusCode || (result.ok ? 200 : 409), result);
+    return true;
+  }
+
+  // 12A. Bookings List & Admin Metrics (for customer-ticket-booking & admin views)
+  if (pathname === '/api/bookings' && method === 'GET') {
+    const bookings = db.getBookings ? db.getBookings() : [];
+    sendJson(res, 200, { ok: true, success: true, bookings });
+    return true;
+  }
+
+  if (pathname === '/api/admin/metrics' && method === 'GET') {
+    const bookings = db.getBookings ? db.getBookings() : [];
+    const companies = db.getCompanies ? db.getCompanies() : [];
+    const users = db.getUsers ? db.getUsers() : [];
+    const ticketRevenue = bookings.reduce((sum, b) => sum + (Number(b?.totalAmount || b?.amount || 0)), 0);
+    const totalBranches = companies.reduce((sum, c) => sum + (Array.isArray(c.branches) ? c.branches.length : 1), 0);
+    const activeScreens = companies.reduce((sum, c) => sum + (Number(c.screens) || 4), 0);
+    sendJson(res, 200, {
+      ok: true,
+      success: true,
+      metrics: {
+        totalBranches,
+        activeScreens,
+        totalCustomers: bookings.length,
+        totalRevenue: ticketRevenue,
+        ticketRevenue,
+        foodRevenue: 0,
+        averageOccupancyRate: bookings.length ? 78 : 0,
+        activeStaffMembers: users.filter(u => u && u.active !== false).length
+      }
+    });
     return true;
   }
 
@@ -574,53 +703,61 @@ async function handleApiRequest(req, res) {
   // MULTI-BRANCH SUBSCRIPTION & CLIENT PORTAL APIs
   // =========================================================================
 
-  // 17. Get Company Branches
+  // 17. Get Company Branches (Tenant-Isolated)
   if (pathname === '/api/client/branches' && method === 'GET') {
-    const companyId = parsedUrl.query.companyId;
+    const companyId = resolveTenantCompanyId(req.authSession, parsedUrl.query.companyId);
     const result = branchService.getCompanyBranches(companyId);
     sendJson(res, 200, result);
     return true;
   }
 
-  // 18. Add Branch
+  // 18. Add Branch (Tenant-Isolated)
   if (pathname === '/api/client/branch/add' && method === 'POST') {
     const body = await readBody(req);
-    const companyId = body.companyId || parsedUrl.query.companyId;
+    const companyId = resolveTenantCompanyId(req.authSession, body.companyId || parsedUrl.query.companyId);
     const result = branchService.addBranch(companyId, body);
     sendJson(res, 200, result);
     return true;
   }
 
-  // 19. Renew Branch Subscription
+  // 19. Renew Branch Subscription (Tenant-Isolated)
   if (pathname === '/api/client/branch/renew' && method === 'POST') {
     const body = await readBody(req);
     const { companyId, branchId, renewData } = body;
-    const result = branchService.renewBranchSubscription(companyId, branchId, renewData);
+    const targetCompanyId = resolveTenantCompanyId(req.authSession, companyId);
+    const result = branchService.renewBranchSubscription(targetCompanyId, branchId, renewData);
     sendJson(res, 200, result);
     return true;
   }
 
-  // 20. Upgrade Branch Plan
+  // 20. Upgrade Branch Plan (Tenant-Isolated)
   if (pathname === '/api/client/branch/upgrade' && method === 'POST') {
     const body = await readBody(req);
     const { companyId, branchId, newPlanName } = body;
-    const result = branchService.upgradeBranchPlan(companyId, branchId, newPlanName);
+    const targetCompanyId = resolveTenantCompanyId(req.authSession, companyId);
+    const result = branchService.upgradeBranchPlan(targetCompanyId, branchId, newPlanName);
     sendJson(res, 200, result);
     return true;
   }
 
-  // 21. Check Branch Access & Subscription Status (Enforces Per-Branch Isolation)
+  // 21. Check Branch Access & Subscription Status (Enforces Per-Branch & Per-Tenant Isolation)
   if (pathname === '/api/client/branch/check-access' && method === 'GET') {
-    const companyId = parsedUrl.query.companyId;
+    const companyId = resolveTenantCompanyId(req.authSession, parsedUrl.query.companyId);
     const branchId = parsedUrl.query.branchId;
     const result = branchService.checkBranchAccess(companyId, branchId);
     sendJson(res, 200, result);
     return true;
   }
 
-  // 22. Invoices List
+  // 22. Invoices List (Tenant-Isolated)
   if (pathname === '/api/client/invoices' && method === 'GET') {
-    const list = db.getInvoices();
+    let list = db.getInvoices();
+    const companyId = resolveTenantCompanyId(req.authSession, parsedUrl.query.companyId);
+    if (companyId) {
+      const cmp = db.getCompanies().find(c => c.id === companyId);
+      const cmpName = cmp ? String(cmp.name || '').trim().toLowerCase() : '';
+      list = list.filter(inv => (inv.companyId && inv.companyId === companyId) || (cmpName && String(inv.companyName || '').trim().toLowerCase() === cmpName));
+    }
     sendJson(res, 200, list);
     return true;
   }
@@ -637,7 +774,7 @@ async function handleApiRequest(req, res) {
     const dateTo = (parsedUrl.query.dateTo || '').trim();
 
     if (companyId) {
-      list = list.filter(b => !b.companyId || b.companyId === companyId);
+      list = list.filter(b => b.companyId === companyId);
     }
 
     if (q) {
@@ -883,13 +1020,17 @@ async function handleApiRequest(req, res) {
     const durationDays = cycle === 'Yearly' ? 365 : 30;
     const validTill = new Date(Date.now() + durationDays * 24 * 3600 * 1000).toISOString().slice(0, 10);
 
+    const rawPass = String(body.password || 'Password@123').trim();
+    const { salt: adminSalt, hash: adminHash } = await passwordService.hashPassword(rawPass);
+
     const newCompany = {
       id: orgId,
       name: companyName.trim(),
       type: 'cinema',
       adminUsername: email.trim(),
       adminEmail: email.trim(),
-      plainPassword: 'Password@123',
+      adminSalt,
+      adminHash,
       address: address || 'Main Road',
       phone: mobile || '',
       gstin: gstin || '24AAAPC1234H1ZV',
@@ -1171,86 +1312,359 @@ async function handleApiRequest(req, res) {
   }
 
   // ═══════════════════════════════════════════════════════════
-  // QR FOOD MENU -> LIVE KITCHEN KDS ORDERS
   // ═══════════════════════════════════════════════════════════
-  if (pathname === '/api/food-orders' && method === 'GET') {
-    const fs = require('node:fs');
-    const path = require('node:path');
-    const pathsCfg = require('../config/paths');
-    const ordersFile = path.join(pathsCfg.getDataDir(), 'qr_food_orders.json');
-    let orders = [];
-    try {
-      if (fs.existsSync(ordersFile)) {
-        orders = JSON.parse(fs.readFileSync(ordersFile, 'utf8')) || [];
+  // CLIENT PORTAL: SCREENS, VISUAL SEAT LAYOUT BUILDER & SCHEDULES
+  // ═══════════════════════════════════════════════════════════
+  if (pathname === '/api/public/cinema-screens' && method === 'GET') {
+    const screens = cinemaScreenService.listScreens({
+      companyId: parsedUrl.query.companyId || null,
+      branchId: parsedUrl.query.branchId || null,
+      publishedOnly: true
+    });
+    const schedules = cinemaScreenService.listMovieSchedules({
+      companyId: parsedUrl.query.companyId || null,
+      branchId: parsedUrl.query.branchId || null
+    });
+    sendJson(res, 200, { ok: true, screens, schedules });
+    return true;
+  }
+
+  if (pathname === '/api/client/screens' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const screens = cinemaScreenService.listScreens({ companyId, branchId });
+    const entitlement = cinemaScreenService.getScreenEntitlement({ companyId, branchId });
+    sendJson(res, 200, { ok: true, screens, entitlement });
+    return true;
+  }
+
+  if (pathname === '/api/client/screens' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId;
+    const out = cinemaScreenService.createScreen({
+      companyId,
+      branchId,
+      name: body.name,
+      screenNumber: body.screenNumber,
+      auditoriumType: body.auditoriumType,
+      technology: body.technology,
+      totalCapacity: body.totalCapacity,
+      description: body.description,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if ((pathname === '/api/client/screens/delete' && method === 'POST') || (pathname === '/api/client/screens' && method === 'DELETE')) {
+    const body = method === 'POST' ? await readBody(req) : {};
+    const companyId = resolveTenantCompanyId(authSession, body.companyId || parsedUrl.query.companyId);
+    const out = cinemaScreenService.deleteScreen({
+      screenId: body.screenId || parsedUrl.query.screenId,
+      companyId,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/client/screens/layout' && (method === 'PUT' || method === 'POST')) {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const out = cinemaScreenService.saveScreenLayout({
+      screenId: body.screenId,
+      companyId,
+      layout: body.layout,
+      status: body.status,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/client/schedules' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const schedules = cinemaScreenService.listMovieSchedules({ companyId, branchId });
+    sendJson(res, 200, { ok: true, schedules });
+    return true;
+  }
+
+  if (pathname === '/api/client/schedules' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const out = cinemaScreenService.createMovieSchedule({
+      companyId,
+      branchId: body.branchId,
+      screenId: body.screenId,
+      movieTitle: body.movieTitle,
+      language: body.language,
+      format: body.format,
+      showDate: body.showDate,
+      showTime: body.showTime,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if ((pathname === '/api/client/schedules/delete' && method === 'POST') || (pathname === '/api/client/schedules' && method === 'DELETE')) {
+    const body = method === 'POST' ? await readBody(req) : {};
+    const companyId = resolveTenantCompanyId(authSession, body.companyId || parsedUrl.query.companyId);
+    const out = cinemaScreenService.deleteMovieSchedule({
+      scheduleId: body.scheduleId || parsedUrl.query.scheduleId,
+      companyId,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // QR SEAT FOOD ORDERING, ONLINE PAYMENT, KDS & PICKUP VERIFICATION
+  // ═══════════════════════════════════════════════════════════
+  if (pathname === '/api/food-products/public' && method === 'GET') {
+    const products = (db.getFoodProducts() || []).map(p => ({
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      price: Number(p.price || 0),
+      stock: Number(p.stock ?? 0),
+      available: Number(p.stock ?? 0) > 0,
+      image: p.image || p.image_url || ''
+    }));
+    sendJson(res, 200, { ok: true, products });
+    return true;
+  }
+
+  if (pathname === '/api/cinema-seating/layouts' && method === 'GET') {
+    const companies = (db.getCompanies() || []).filter(c => c && c.status !== 'suspended');
+    const branches = [];
+    for (const c of companies) {
+      for (const b of (c.branches || [])) {
+        branches.push({
+          id: b.id,
+          companyId: c.id,
+          companyName: c.name,
+          name: b.name,
+          city: b.city || c.city || ''
+        });
       }
-    } catch { orders = []; }
+    }
+    if (branches.length === 0) {
+      branches.push(
+        { id: 'br-comp-citylite-01', companyId: 'comp-citylite', companyName: 'City Lite Cinema', name: 'Palanpur Main Flagship', city: 'Palanpur' },
+        { id: 'br-comp-citylite-02', companyId: 'comp-citylite', companyName: 'City Lite Cinema', name: 'Ahmedabad Twin', city: 'Ahmedabad' }
+      );
+    }
+    sendJson(res, 200, { ok: true, layouts: qrFoodOrderService.SCREEN_LAYOUTS, branches });
+    return true;
+  }
+
+  if (pathname === '/api/qr-seats/resolve' && method === 'GET') {
+    const token = parsedUrl.query.seat_token || parsedUrl.query.token || parsedUrl.query.qr || '';
+    const out = qrFoodOrderService.resolveQrSeat(token);
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-seats/verify-manual' && method === 'POST') {
+    const body = await readBody(req);
+    const out = qrFoodOrderService.verifyManualSeat({
+      branchId: body.branchId,
+      screenId: body.screenId,
+      section: body.section,
+      row: body.row,
+      seatNumber: body.seatNumber,
+      bookingRef: body.bookingRef,
+      customerPhone: body.customerPhone,
+      staffSession: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-seats' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const screenId = parsedUrl.query.screenId || null;
+    const seats = qrFoodOrderService.listQrSeats({ companyId, branchId, screenId });
+    sendJson(res, 200, { ok: true, seats });
+    return true;
+  }
+
+  if (pathname === '/api/qr-seats/generate' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId;
+    const out = qrFoodOrderService.createQrSeats({
+      companyId,
+      branchId,
+      screenId: body.screenId || 'SCREEN_1',
+      screenName: body.screenName,
+      seats: body.seats || [],
+      generateAll: Boolean(body.generateAll),
+      qrType: body.qrType || 'SEAT',
+      expiresAt: body.expiresAt || null,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-seats/regenerate' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = qrFoodOrderService.regenerateQrSeat({
+      id: body.id,
+      companyId,
+      branchId,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-seats/toggle' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = qrFoodOrderService.toggleQrSeat({
+      id: body.id,
+      active: body.active,
+      companyId,
+      branchId
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if ((pathname === '/api/qr-seats/delete' && method === 'POST') || (pathname === '/api/qr-seats' && method === 'DELETE')) {
+    const body = method === 'POST' ? await readBody(req) : {};
+    const companyId = resolveTenantCompanyId(authSession, body.companyId || parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || body.branchId || parsedUrl.query.branchId || null;
+    const out = qrFoodOrderService.deleteQrSeat({
+      id: body.id || parsedUrl.query.id,
+      companyId,
+      branchId,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-food-orders/checkout' && method === 'POST') {
+    const body = await readBody(req);
+    const out = await qrFoodOrderService.createCheckoutOrder({
+      qrToken: body.qrToken || body.seatToken,
+      manualVerificationToken: body.manualVerificationToken,
+      items: body.items,
+      customerName: body.customerName,
+      specialInstructions: body.specialInstructions,
+      idempotencyKey: body.idempotencyKey
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-food-orders/verify-payment' && method === 'POST') {
+    const body = await readBody(req);
+    const out = await qrFoodOrderService.verifyPaymentSignature({
+      orderId: body.orderId,
+      gatewayOrderId: body.gatewayOrderId || body.razorpay_order_id,
+      gatewayPaymentId: body.gatewayPaymentId || body.razorpay_payment_id,
+      signature: body.signature || body.razorpay_signature
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-food-orders/payment-failed' && method === 'POST') {
+    const body = await readBody(req);
+    const out = await qrFoodOrderService.failOrCancelOrder({
+      orderId: body.orderId,
+      gatewayOrderId: body.gatewayOrderId,
+      reason: body.reason === 'CANCELLED' ? 'CANCELLED' : 'PAYMENT_FAILED'
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-food-orders/status' && method === 'GET') {
+    const out = qrFoodOrderService.getCustomerOrderStatus({
+      orderId: parsedUrl.query.orderId,
+      accessToken: parsedUrl.query.accessToken
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/payments/razorpay/webhook' && method === 'POST') {
+    const rawBody = await readRawBody(req);
+    let payload = {};
+    try { payload = JSON.parse(rawBody || '{}'); } catch { payload = {}; }
+    const signature = req.headers['x-razorpay-signature'] || '';
+    const out = await qrFoodOrderService.handleRazorpayWebhook({ rawBody, signature, payload });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/food-orders' && method === 'GET') {
+    const companyId = authSession ? resolveTenantCompanyId(authSession, parsedUrl.query.companyId) : (parsedUrl.query.companyId || null);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const includeDelivered = parsedUrl.query.includeDelivered === 'true';
+    const orders = qrFoodOrderService.getKdsOrders({ companyId, branchId, includeDelivered });
     sendJson(res, 200, { ok: true, orders });
     return true;
   }
 
   if (pathname === '/api/food-orders' && method === 'POST') {
-    const fs = require('node:fs');
-    const path = require('node:path');
-    const pathsCfg = require('../config/paths');
-    const body = await readBody(req);
-    const items = Array.isArray(body.items) ? body.items : [];
-    const tableOrSeat = String(body.tableOrSeat || body.seat || 'Table 01').trim();
-    if (items.length === 0) {
-      sendJson(res, 400, { ok: false, error: 'Order must include at least one item.' });
-      return true;
-    }
-    const ordersFile = path.join(pathsCfg.getDataDir(), 'qr_food_orders.json');
-    let orders = [];
-    try {
-      if (fs.existsSync(ordersFile)) {
-        orders = JSON.parse(fs.readFileSync(ordersFile, 'utf8')) || [];
-      }
-    } catch { orders = []; }
+    sendJson(res, 402, {
+      ok: false,
+      code: 'ONLINE_PAYMENT_REQUIRED',
+      error: 'Direct unpaid order creation is disabled. Use /api/qr-food-orders/checkout and complete online payment verification.'
+    });
+    return true;
+  }
 
-    const kotNum = 1051 + orders.length;
-    const totalAmt = items.reduce((s, it) => s + (Number(it.price || 0) * Number(it.qty || 1)), 0);
-    const newOrder = {
-      id: 'qr-' + Date.now(),
-      kotId: `KOT #${kotNum}`,
-      tableOrSeat,
-      customerName: String(body.customerName || 'QR Guest').trim(),
-      items: items.map(it => ({
-        id: it.id,
-        name: it.name,
-        qty: Number(it.qty || 1),
-        price: Number(it.price || 0),
-        label: `${Number(it.qty || 1)}x ${it.name}`
-      })),
-      totalAmt,
-      status: 'NEW',
-      createdAt: new Date().toISOString()
-    };
-    orders.unshift(newOrder);
-    if (orders.length > 50) orders = orders.slice(0, 50);
-    try {
-      fs.mkdirSync(path.dirname(ordersFile), { recursive: true });
-      fs.writeFileSync(ordersFile, JSON.stringify(orders, null, 2));
-    } catch (e) {
-      console.error('[FOOD-ORDERS] Save error:', e.message);
-    }
-    sendJson(res, 200, { ok: true, order: newOrder });
+  if (pathname === '/api/kds/status' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await qrFoodOrderService.updateKdsStatus({
+      orderId: body.orderId || body.id,
+      nextStatus: body.status,
+      companyId,
+      branchId,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/kds/verify-pickup' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await qrFoodOrderService.verifyPickupCode({
+      orderId: body.orderId || body.id || body.kotId,
+      code: body.code || body.pickupCode,
+      companyId,
+      branchId,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
     return true;
   }
 
   if (pathname === '/api/food-orders/complete' && method === 'POST') {
-    const fs = require('node:fs');
-    const path = require('node:path');
-    const pathsCfg = require('../config/paths');
-    const body = await readBody(req);
-    const ordersFile = path.join(pathsCfg.getDataDir(), 'qr_food_orders.json');
-    try {
-      if (fs.existsSync(ordersFile)) {
-        let orders = JSON.parse(fs.readFileSync(ordersFile, 'utf8')) || [];
-        orders = orders.filter(o => o.id !== body.id && o.kotId !== body.kotId);
-        fs.writeFileSync(ordersFile, JSON.stringify(orders, null, 2));
-      }
-    } catch {}
-    sendJson(res, 200, { ok: true });
+    sendJson(res, 403, {
+      ok: false,
+      code: 'PICKUP_VERIFICATION_REQUIRED',
+      error: 'Direct completion without customer pickup code verification is disabled. Use /api/kds/verify-pickup.'
+    });
     return true;
   }
 
@@ -1271,6 +1685,92 @@ async function handleApiRequest(req, res) {
       return true;
     }
     sendJson(res, 200, { ok: true, receipt });
+    return true;
+  }
+
+  if (pathname === '/api/pos/ebill-dispatch' && method === 'POST') {
+    const body = await readBody(req);
+    const mobileNumber = String(body.mobileNumber || body.phone || '').trim();
+    const email = String(body.email || '').trim();
+    const deliveryPreference = String(body.deliveryPreference || 'EBILL').toUpperCase();
+    if (!mobileNumber && !email && deliveryPreference !== 'THERMAL') {
+      sendJson(res, 400, { ok: false, error: 'Please enter customer Mobile Number or Email to send the E-Bill.' });
+      return true;
+    }
+
+    const token = tokenService.signReceiptToken(body);
+    const decoded = tokenService.verifyReceiptToken(token);
+    const baseUrl = (env.FRONTEND_URL || 'https://royalcinema.in').replace(/\/$/, '');
+    const invoiceUrl = `${baseUrl}/e-invoice?t=${encodeURIComponent(token)}`;
+    const billNo = `POS-${String(decoded.id || Date.now()).replace(/[^A-Za-z0-9_-]/g, '')}`;
+
+    const ebills = db.getEBills ? db.getEBills() : [];
+    const existingIdx = ebills.findIndex(b => b.billNumber === billNo);
+    const ebillRecord = {
+      id: existingIdx >= 0 ? ebills[existingIdx].id : ('eb_pos_' + Date.now()),
+      companyId: authSession?.companyId || body.companyId || null,
+      branchId: authSession?.branchId || body.branchId || null,
+      billNumber: billNo,
+      invoiceNumber: 'INV-' + billNo,
+      customerName: decoded.cust || 'Walk-in Guest',
+      mobileNumber: mobileNumber || 'POS-THERMAL',
+      email: email || '',
+      billingDate: new Date().toISOString().slice(0, 10),
+      items: (decoded.items || []).map(it => ({ name: it.n, qty: it.q, price: it.p, total: Number((it.q * it.p).toFixed(2)) })),
+      gstRate: 5,
+      subtotal: decoded.sub,
+      taxableAmount: decoded.sub,
+      cgst: decoded.cgst,
+      sgst: decoded.sgst,
+      totalTax: Number((decoded.cgst + decoded.sgst).toFixed(2)),
+      grandTotal: decoded.tot,
+      paymentStatus: 'Paid',
+      paidAmount: decoded.tot,
+      balanceDue: 0,
+      invoiceUrl,
+      deliveryPreference,
+      notes: `Food POS (${decoded.loc}) · ${deliveryPreference}`,
+      createdAt: new Date().toISOString()
+    };
+    if (existingIdx >= 0) ebills[existingIdx] = ebillRecord;
+    else ebills.unshift(ebillRecord);
+    if (db.saveEBills) db.saveEBills(ebills);
+    await db.flushWrites();
+
+    const dispatch = await notificationService.dispatchNotification({
+      eventType: 'food_ebill_receipt',
+      title: `Royal Cinema Food E-Bill #${decoded.id}`,
+      message: `Thank you ${decoded.cust}! Your Food E-Bill (${decoded.kot}, Total ₹${decoded.tot}) is ready: ${invoiceUrl}`,
+      priority: 'normal',
+      recipient: { phone: mobileNumber, email },
+      meta: { invoiceUrl, billNumber: billNo, orderId: decoded.id }
+    });
+
+    sendJson(res, 200, { ok: true, token, invoiceUrl, ebill: ebillRecord, dispatch });
+    return true;
+  }
+
+  // Storage & MongoDB Atlas Health Endpoint (never exposes credentials)
+  if (pathname === '/api/health/storage' && method === 'GET') {
+    const mongoClient = require('../database/mongoClient');
+    const mongoStore = require('../database/mongoStore');
+    const baseStatus = mongoClient.getStorageStatus();
+    const connTest = baseStatus.mongoConfigured
+      ? await mongoClient.testMongoConnection().catch(e => ({ ok: false, error: e.message }))
+      : { ok: false, configured: false };
+    const meta = mongoStore.getStoreMeta();
+    sendJson(res, 200, {
+      ok: Boolean(connTest.ok),
+      storageMode: baseStatus.storageMode,
+      databaseName: baseStatus.databaseName,
+      mongoConfigured: baseStatus.mongoConfigured,
+      mongoConnected: Boolean(connTest.ok),
+      queryOk: Boolean(connTest.ok),
+      indexesEnsured: Boolean(meta.indexesEnsured),
+      cachedCollections: meta.cachedCollections,
+      ephemeralStorage: false,
+      demoSeedDisabled: baseStatus.demoSeedDisabled
+    });
     return true;
   }
 

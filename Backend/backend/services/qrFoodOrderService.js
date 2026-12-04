@@ -2,7 +2,6 @@ const crypto = require('node:crypto');
 const https = require('node:https');
 const db = require('../database/db');
 const env = require('../config/env');
-const pgPool = require('../database/pgPool');
 const supportRbacService = require('./supportRbacService');
 const { SCREEN_LAYOUTS, validateSeatInLayout, getAllSeatsForScreen } = require('../config/seatingLayouts');
 

@@ -1,5 +1,8 @@
-const fs = require('node:fs');
+const path = require('node:path');
+const mongoStore = require('./mongoStore');
+const { PRESERVED_FOOD_PRODUCTS } = require('./foodCatalogSeed');
 const {
+  getDataDir,
   getCompaniesFile,
   getUsersFile,
   getBookingsFile,
@@ -15,23 +18,17 @@ const {
 } = require('../config/paths');
 
 function readJson(filePath) {
-  try {
-    if (!fs.existsSync(filePath)) return null;
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  } catch (err) {
-    console.error(`[DB] Error reading ${filePath}:`, err.message);
-    return null;
+  if (!mongoStore.isMongoActive()) {
+    throw new Error('MongoDB Atlas store is not initialized. Call await db.initStorage() first.');
   }
+  return mongoStore.getCollection(filePath);
 }
 
 function writeJson(filePath, data) {
-  try {
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), { mode: 0o600 });
-    return true;
-  } catch (err) {
-    console.error(`[DB] Error writing ${filePath}:`, err.message);
-    return false;
+  if (!mongoStore.isMongoActive()) {
+    throw new Error('MongoDB Atlas store is not initialized. Call await db.initStorage() first.');
   }
+  return mongoStore.saveCollection(filePath, data);
 }
 
 function getCompanies() {
@@ -152,8 +149,15 @@ function saveContactEnquiries(enquiries) {
   return writeJson(getContactEnquiriesFile(), enquiries);
 }
 
+function isDemoSeedDisabled() {
+  return String(process.env.RC_ENABLE_DEMO_SEED || '').toLowerCase() !== 'true';
+}
+
 function getTickets() {
   let list = readJson(getTicketsFile());
+  if ((!list || !list.length) && isDemoSeedDisabled()) {
+    return Array.isArray(list) ? list : [];
+  }
   if (!list || !list.length) {
     list = [
       {
@@ -224,6 +228,9 @@ function saveTickets(tickets) {
 
 function getCallRequests() {
   let list = readJson(getCallRequestsFile());
+  if ((!list || !list.length) && isDemoSeedDisabled()) {
+    return Array.isArray(list) ? list : [];
+  }
   if (!list || !list.length) {
     list = [
       {
@@ -249,6 +256,9 @@ function saveCallRequests(calls) {
 
 function getInvoices() {
   let list = readJson(getInvoicesFile());
+  if ((!list || !list.length) && isDemoSeedDisabled()) {
+    return Array.isArray(list) ? list : [];
+  }
   if (!list || !list.length) {
     list = [
       {
@@ -317,6 +327,9 @@ function saveInvoices(invoices) {
 
 function getEBills() {
   let list = readJson(getEBillsFile());
+  if ((!list || !list.length) && isDemoSeedDisabled()) {
+    return Array.isArray(list) ? list : [];
+  }
   if (!list || !list.length) {
     list = [
       {
@@ -413,7 +426,76 @@ function saveReleases(releases) {
   return writeJson(getReleasesFile(), releases);
 }
 
+function getFoodOrdersFile() {
+  return path.join(getDataDir(), 'qr_food_orders.json');
+}
+
+function getFoodOrders() {
+  return readJson(getFoodOrdersFile()) || [];
+}
+
+function saveFoodOrders(orders) {
+  return writeJson(getFoodOrdersFile(), orders);
+}
+
+function getFoodProducts() {
+  const file = path.join(getDataDir(), 'food_products.json');
+  const stored = readJson(file);
+  if (Array.isArray(stored) && stored.length > 0) return stored;
+  return PRESERVED_FOOD_PRODUCTS.map(p => ({ ...p }));
+}
+
+function saveFoodProducts(products) {
+  return writeJson(path.join(getDataDir(), 'food_products.json'), products);
+}
+
+function getQrSeats() {
+  return readJson(path.join(getDataDir(), 'qr_seats.json')) || [];
+}
+
+function saveQrSeats(seats) {
+  return writeJson(path.join(getDataDir(), 'qr_seats.json'), seats);
+}
+
+function getFoodPayments() {
+  return readJson(path.join(getDataDir(), 'food_payments.json')) || [];
+}
+
+function saveFoodPayments(payments) {
+  return writeJson(path.join(getDataDir(), 'food_payments.json'), payments);
+}
+
+function getCinemaScreens() {
+  return readJson(path.join(getDataDir(), 'cinema_screens.json')) || [];
+}
+
+function saveCinemaScreens(screens) {
+  return writeJson(path.join(getDataDir(), 'cinema_screens.json'), screens);
+}
+
+function getMovieSchedules() {
+  return readJson(path.join(getDataDir(), 'cinema_movie_schedules.json')) || [];
+}
+
+function saveMovieSchedules(schedules) {
+  return writeJson(path.join(getDataDir(), 'cinema_movie_schedules.json'), schedules);
+}
+
+function getEmailOtps() {
+  return readJson(path.join(getDataDir(), 'email_otps.json')) || [];
+}
+
+function saveEmailOtps(otps) {
+  return writeJson(path.join(getDataDir(), 'email_otps.json'), otps);
+}
+
 module.exports = {
+  initStorage: (forceRefresh = false) => mongoStore.initMongoStore(forceRefresh),
+  flushWrites: () => mongoStore.flushPendingWrites(),
+  async: {
+    getCollection: mongoStore.getCollectionAsync,
+    saveCollection: mongoStore.saveCollectionAsync
+  },
   readJson,
   writeJson,
   getCompanies,
@@ -435,5 +517,19 @@ module.exports = {
   getEBills,
   saveEBills,
   getReleases,
-  saveReleases
+  saveReleases,
+  getFoodOrders,
+  saveFoodOrders,
+  getFoodProducts,
+  saveFoodProducts,
+  getQrSeats,
+  saveQrSeats,
+  getFoodPayments,
+  saveFoodPayments,
+  getCinemaScreens,
+  saveCinemaScreens,
+  getMovieSchedules,
+  saveMovieSchedules,
+  getEmailOtps,
+  saveEmailOtps
 };

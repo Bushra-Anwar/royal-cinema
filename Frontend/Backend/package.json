@@ -6,6 +6,11 @@
   "main": "server.cjs",
   "scripts": {
     "start": "node server.cjs",
-    "dev": "node server.cjs"
+    "dev": "node server.cjs",
+    "db:migrate:mongo": "node backend/database/migrate-to-mongo.js"
+  },
+  "dependencies": {
+    "mongodb": "^7.9.1",
+    "nodemailer": "^10.6.3"
   }
 }

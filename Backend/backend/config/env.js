@@ -12,19 +12,26 @@ const FRONTEND_DIR = fs.existsSync(path.resolve(ROOT_DIR, '..', 'Frontend'))
 function loadEnv() {
   const candidates = [
     path.join(ROOT_DIR, '..', '.env'),
-    path.join(ROOT_DIR, '.env')
+    path.join(ROOT_DIR, '..', '.env.local'),
+    path.join(ROOT_DIR, '.env'),
+    path.join(ROOT_DIR, '.env.local'),
+    path.join(process.cwd(), '.env'),
+    path.join(process.cwd(), '.env.local')
   ];
   const env = {};
   for (const envPath of candidates) {
     try {
-      const lines = fs.readFileSync(envPath, 'utf8').split('\n');
+      const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
       for (const line of lines) {
         const trimmed = line.trim();
         if (!trimmed || trimmed.startsWith('#')) continue;
         const eqIdx = trimmed.indexOf('=');
         if (eqIdx === -1) continue;
         const key = trimmed.slice(0, eqIdx).trim();
-        const val = trimmed.slice(eqIdx + 1).trim();
+        let val = trimmed.slice(eqIdx + 1).trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
         env[key] = val;
       }
     } catch {
@@ -52,6 +59,8 @@ module.exports = {
   APP_SECRET_KEY: process.env.APP_SECRET_KEY || ENV.APP_SECRET_KEY || 'royal-cinema-secret-key-2026',
   APP_BASE_URL: process.env.APP_BASE_URL || ENV.APP_BASE_URL || 'http://localhost:3000',
   RC_DISABLE_DEMO_SEED: String(process.env.RC_DISABLE_DEMO_SEED || ENV.RC_DISABLE_DEMO_SEED || '').toLowerCase() === 'true',
+  MONGODB_URI: process.env.MONGODB_URI || ENV.MONGODB_URI || '',
+  MONGODB_DB_NAME: process.env.MONGODB_DB_NAME || ENV.MONGODB_DB_NAME || 'royalcinema',
   DATABASE_URL: process.env.DATABASE_URL || ENV.DATABASE_URL || '',
   POSTGRES_URL: process.env.POSTGRES_URL || ENV.POSTGRES_URL || '',
   RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID || ENV.RAZORPAY_KEY_ID || '',
@@ -64,6 +73,9 @@ module.exports = {
   MICROSOFT_CLIENT_SECRET: process.env.MICROSOFT_CLIENT_SECRET || ENV.MICROSOFT_CLIENT_SECRET || '',
   MICROSOFT_TENANT_ID: process.env.MICROSOFT_TENANT_ID || ENV.MICROSOFT_TENANT_ID || 'common',
   MICROSOFT_REDIRECT_URI: process.env.MICROSOFT_REDIRECT_URI || ENV.MICROSOFT_REDIRECT_URI || '',
+  GMAIL_USER: process.env.GMAIL_USER || ENV.GMAIL_USER || '',
+  GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD || ENV.GMAIL_APP_PASSWORD || '',
+  MAIL_FROM: process.env.MAIL_FROM || ENV.MAIL_FROM || process.env.GMAIL_USER || ENV.GMAIL_USER || '',
   ROOT_DIR,
   FRONTEND_DIR,
   reloadEnv: loadEnv

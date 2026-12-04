@@ -8,9 +8,6 @@ const PORT = backend.config.PORT || 3000;
 const ROOT_DIR = backend.paths.ROOT_DIR;
 const FRONTEND_DIR = backend.paths.FRONTEND_DIR || ROOT_DIR;
 
-// Seed default company and staff users if not present
-backend.seedDefaultDataIfEmpty();
-
 // MIME Types
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -126,6 +123,31 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Royal Cinema ERP Web Server is running at http://localhost:${PORT}`);
+async function startServer() {
+  try {
+    await backend.db.initStorage();
+    await backend.seedDefaultDataIfEmpty();
+    server.listen(PORT, () => {
+      console.log(`Royal Cinema ERP Web Server is running at http://localhost:${PORT} (MongoDB Atlas: ${backend.config.MONGODB_DB_NAME || 'royalcinema'})`);
+    });
+  } catch (err) {
+    console.error('[Startup Error] Failed to connect to MongoDB Atlas:', err.message);
+    process.exit(1);
+  }
+}
+
+process.on('SIGINT', async () => {
+  const mongoClient = require('./backend/database/mongoClient');
+  await backend.db.flushWrites().catch(() => {});
+  await mongoClient.closeMongoClient().catch(() => {});
+  process.exit(0);
 });
+
+process.on('SIGTERM', async () => {
+  const mongoClient = require('./backend/database/mongoClient');
+  await backend.db.flushWrites().catch(() => {});
+  await mongoClient.closeMongoClient().catch(() => {});
+  process.exit(0);
+});
+
+startServer();

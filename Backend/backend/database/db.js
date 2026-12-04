@@ -1,7 +1,5 @@
-const fs = require('node:fs');
 const path = require('node:path');
-const env = require('../config/env');
-const pgStore = require('./pgStore');
+const mongoStore = require('./mongoStore');
 const { PRESERVED_FOOD_PRODUCTS } = require('./foodCatalogSeed');
 const {
   getDataDir,
@@ -20,29 +18,17 @@ const {
 } = require('../config/paths');
 
 function readJson(filePath) {
-  if (pgStore.isPostgresActive()) {
-    return pgStore.getCollection(filePath);
+  if (!mongoStore.isMongoActive()) {
+    throw new Error('MongoDB Atlas store is not initialized. Call await db.initStorage() first.');
   }
-  try {
-    if (!fs.existsSync(filePath)) return null;
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  } catch (err) {
-    console.error(`[DB] Error reading ${filePath}:`, err.message);
-    return null;
-  }
+  return mongoStore.getCollection(filePath);
 }
 
 function writeJson(filePath, data) {
-  if (pgStore.isPostgresActive()) {
-    return pgStore.saveCollection(filePath, data);
+  if (!mongoStore.isMongoActive()) {
+    throw new Error('MongoDB Atlas store is not initialized. Call await db.initStorage() first.');
   }
-  try {
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), { mode: 0o600 });
-    return true;
-  } catch (err) {
-    console.error(`[DB] Error writing ${filePath}:`, err.message);
-    return false;
-  }
+  return mongoStore.saveCollection(filePath, data);
 }
 
 function getCompanies() {
@@ -495,9 +481,21 @@ function saveMovieSchedules(schedules) {
   return writeJson(path.join(getDataDir(), 'cinema_movie_schedules.json'), schedules);
 }
 
+function getEmailOtps() {
+  return readJson(path.join(getDataDir(), 'email_otps.json')) || [];
+}
+
+function saveEmailOtps(otps) {
+  return writeJson(path.join(getDataDir(), 'email_otps.json'), otps);
+}
+
 module.exports = {
-  initStorage: () => pgStore.initPostgresStore(),
-  flushWrites: () => pgStore.flushPendingWrites(),
+  initStorage: (forceRefresh = false) => mongoStore.initMongoStore(forceRefresh),
+  flushWrites: () => mongoStore.flushPendingWrites(),
+  async: {
+    getCollection: mongoStore.getCollectionAsync,
+    saveCollection: mongoStore.saveCollectionAsync
+  },
   readJson,
   writeJson,
   getCompanies,
@@ -531,5 +529,7 @@ module.exports = {
   getCinemaScreens,
   saveCinemaScreens,
   getMovieSchedules,
-  saveMovieSchedules
+  saveMovieSchedules,
+  getEmailOtps,
+  saveEmailOtps
 };

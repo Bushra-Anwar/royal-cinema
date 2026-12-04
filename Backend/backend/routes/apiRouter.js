@@ -20,6 +20,7 @@ const tokenService = require('../services/tokenService');
 const passwordService = require('../services/passwordService');
 const qrFoodOrderService = require('../services/qrFoodOrderService');
 const cinemaScreenService = require('../services/cinemaScreenService');
+const otpService = require('../services/otpService');
 const env = require('../config/env');
 
 function resolveAuthenticatedSession(req) {
@@ -57,6 +58,9 @@ function resolveAuthenticatedSession(req) {
 function isPublicEndpoint(pathname, method) {
   if (
     pathname === '/api/auth/login' ||
+    pathname === '/api/auth/register' ||
+    pathname === '/api/auth/otp/send' ||
+    pathname === '/api/auth/otp/verify' ||
     pathname === '/api/auth/logout' ||
     pathname === '/api/auth/session' ||
     pathname.startsWith('/api/auth/oauth/') ||
@@ -148,7 +152,7 @@ function resolveCorsOrigin(req) {
   return configured;
 }
 
-function sendJson(res, statusCode, data) {
+function sendJsonImmediate(res, statusCode, data) {
   const allowOrigin = resolveCorsOrigin(res.req);
   res.writeHead(statusCode, {
     'Content-Type': 'application/json',
@@ -160,9 +164,31 @@ function sendJson(res, statusCode, data) {
   res.end(JSON.stringify(data));
 }
 
+function sendJson(res, statusCode, data) {
+  if (res && res.__deferFlush) {
+    res.__deferredPayload = { statusCode, data };
+    return;
+  }
+  sendJsonImmediate(res, statusCode, data);
+}
+
 async function handleApiRequest(req, res) {
   res.req = req;
+  res.__deferFlush = true;
   await db.initStorage();
+  try {
+    return await handleApiRequestInner(req, res);
+  } finally {
+    await db.flushWrites();
+    if (res.__deferredPayload && !res.writableEnded) {
+      const { statusCode, data } = res.__deferredPayload;
+      res.__deferredPayload = null;
+      sendJsonImmediate(res, statusCode, data);
+    }
+  }
+}
+
+async function handleApiRequestInner(req, res) {
   const parsedUrl = url.parse(req.url, true);
   const pathname = parsedUrl.pathname;
   const method = req.method;
@@ -439,6 +465,49 @@ async function handleApiRequest(req, res) {
       'Set-Cookie': `rc_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400${secureFlag}`
     });
     res.end(JSON.stringify({ ...result, token }));
+    return true;
+  }
+
+  // 1b. Send 6-Digit Email OTP (Gmail SMTP + Hashed in MongoDB Atlas)
+  if (pathname === '/api/auth/otp/send' && method === 'POST') {
+    const body = await readBody(req);
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+    const result = await otpService.sendEmailOtp({
+      email: body.email,
+      name: body.name,
+      purpose: body.purpose || 'email_verification',
+      clientIp
+    });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  // 1c. Verify 6-Digit Email OTP
+  if (pathname === '/api/auth/otp/verify' && method === 'POST') {
+    const body = await readBody(req);
+    const result = await otpService.verifyEmailOtp({
+      email: body.email,
+      otp: body.otp,
+      purpose: body.purpose || 'email_verification'
+    });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  // 1d. Customer / User Registration (Password Hashed via passwordService + Optional Email OTP)
+  if (pathname === '/api/auth/register' && method === 'POST') {
+    const body = await readBody(req);
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+    const result = await otpService.registerUser({
+      name: body.name,
+      email: body.email,
+      password: body.password,
+      role: body.role || 'CUSTOMER',
+      otp: body.otp || '',
+      sendVerificationEmail: body.sendVerificationEmail !== false,
+      clientIp
+    });
+    sendJson(res, result.ok ? 201 : (result.statusCode || 400), result);
     return true;
   }
 
@@ -1681,24 +1750,25 @@ async function handleApiRequest(req, res) {
     return true;
   }
 
-  // Storage & PostgreSQL Health Endpoint (never exposes credentials)
+  // Storage & MongoDB Atlas Health Endpoint (never exposes credentials)
   if (pathname === '/api/health/storage' && method === 'GET') {
-    const pgPool = require('../database/pgPool');
-    const pgStore = require('../database/pgStore');
-    const baseStatus = pgPool.getStorageStatus();
-    const connTest = baseStatus.postgresConfigured
-      ? await pgPool.testPostgresConnection().catch(e => ({ ok: false, error: e.message }))
+    const mongoClient = require('../database/mongoClient');
+    const mongoStore = require('../database/mongoStore');
+    const baseStatus = mongoClient.getStorageStatus();
+    const connTest = baseStatus.mongoConfigured
+      ? await mongoClient.testMongoConnection().catch(e => ({ ok: false, error: e.message }))
       : { ok: false, configured: false };
-    const meta = pgStore.getStoreMeta();
+    const meta = mongoStore.getStoreMeta();
     sendJson(res, 200, {
-      ok: true,
+      ok: Boolean(connTest.ok),
       storageMode: baseStatus.storageMode,
-      postgresConfigured: baseStatus.postgresConfigured,
-      postgresConnected: Boolean(connTest.ok),
+      databaseName: baseStatus.databaseName,
+      mongoConfigured: baseStatus.mongoConfigured,
+      mongoConnected: Boolean(connTest.ok),
       queryOk: Boolean(connTest.ok),
-      migrationReady: Boolean(meta.migrationReady),
-      ephemeralStorage: baseStatus.storageMode === 'ephemeral-tmp-json',
-      ephemeralWarning: baseStatus.ephemeralWarning,
+      indexesEnsured: Boolean(meta.indexesEnsured),
+      cachedCollections: meta.cachedCollections,
+      ephemeralStorage: false,
       demoSeedDisabled: baseStatus.demoSeedDisabled
     });
     return true;

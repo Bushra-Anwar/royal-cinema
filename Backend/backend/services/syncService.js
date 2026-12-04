@@ -1,5 +1,5 @@
-const fs = require('fs');
 const path = require('path');
+const db = require('../database/db');
 const { getDataDir } = require('../config/paths');
 
 const OFFLINE_JOURNAL_FILE = path.join(getDataDir(), 'offline_bookings_journal.json');
@@ -8,32 +8,28 @@ const SEAT_LEASES_FILE = path.join(getDataDir(), 'seat_leases.json');
 // Read / Write Offline Journal
 function getOfflineJournal() {
   try {
-    if (fs.existsSync(OFFLINE_JOURNAL_FILE)) {
-      return JSON.parse(fs.readFileSync(OFFLINE_JOURNAL_FILE, 'utf8'));
-    }
+    return db.readJson(OFFLINE_JOURNAL_FILE) || [];
   } catch (e) {}
   return [];
 }
 
 function saveOfflineJournal(list) {
   try {
-    fs.writeFileSync(OFFLINE_JOURNAL_FILE, JSON.stringify(list, null, 2), 'utf8');
+    db.writeJson(OFFLINE_JOURNAL_FILE, list);
   } catch (e) {}
 }
 
 // Seat Lease Management (Conflict Prevention Strategy)
 function getSeatLeases() {
   try {
-    if (fs.existsSync(SEAT_LEASES_FILE)) {
-      return JSON.parse(fs.readFileSync(SEAT_LEASES_FILE, 'utf8'));
-    }
+    return db.readJson(SEAT_LEASES_FILE) || {};
   } catch (e) {}
   return {};
 }
 
 function saveSeatLeases(leases) {
   try {
-    fs.writeFileSync(SEAT_LEASES_FILE, JSON.stringify(leases, null, 2), 'utf8');
+    db.writeJson(SEAT_LEASES_FILE, leases);
   } catch (e) {}
 }
 

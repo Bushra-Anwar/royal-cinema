@@ -1,11 +1,14 @@
-const { getCompanies, saveCompanies, getUsers, saveUsers } = require('./db');
+const db = require('./db');
+const { getCompanies, saveCompanies, getUsers, saveUsers } = db;
 const { hashPassword } = require('../services/passwordService');
 const env = require('../config/env');
 
 async function seedDefaultDataIfEmpty() {
-  if (String(process.env.RC_DISABLE_DEMO_SEED || '').toLowerCase() === 'true') {
+  const isProd = process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production';
+  if (isProd || env.RC_DISABLE_DEMO_SEED || String(process.env.RC_DISABLE_DEMO_SEED || '').toLowerCase() === 'true') {
     return;
   }
+  await db.initStorage();
   const companies = getCompanies();
   if (companies.length > 0) return;
 
@@ -75,6 +78,7 @@ async function seedDefaultDataIfEmpty() {
 
   saveCompanies([defaultCompany]);
   saveUsers(defaultUsers);
+  await db.flushWrites();
   console.log('[Seed] Initial database setup completed successfully.');
 }
 

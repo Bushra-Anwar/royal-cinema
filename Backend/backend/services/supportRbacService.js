@@ -62,23 +62,24 @@ const defaultStaff = [
   { id: 'staff_07', name: 'Rahul Nair', email: 'rahul.release@royalcinemaerp.com', roleId: 'release_manager', active: true }
 ];
 
+const db = require('../database/db');
+
 function getStaffMembers() {
   try {
-    if (fs.existsSync(SAAS_STAFF_FILE)) {
-      return JSON.parse(fs.readFileSync(SAAS_STAFF_FILE, 'utf8'));
+    const existing = db.readJson(SAAS_STAFF_FILE);
+    if (Array.isArray(existing) && existing.length > 0) {
+      return existing;
     }
+    db.writeJson(SAAS_STAFF_FILE, defaultStaff);
   } catch (e) {
     console.error('Error reading SaaS staff:', e);
   }
-  try {
-    fs.writeFileSync(SAAS_STAFF_FILE, JSON.stringify(defaultStaff, null, 2), 'utf8');
-  } catch(e) {}
   return defaultStaff;
 }
 
 function saveStaffMembers(list) {
   try {
-    fs.writeFileSync(SAAS_STAFF_FILE, JSON.stringify(list, null, 2), 'utf8');
+    db.writeJson(SAAS_STAFF_FILE, list);
   } catch(e) {}
 }
 
@@ -86,9 +87,7 @@ function saveStaffMembers(list) {
 function recordAuditLog({ actorId = 'super_admin', actorName = 'Super Admin', action, targetResource, details = {}, ip = '127.0.0.1' }) {
   let logs = [];
   try {
-    if (fs.existsSync(AUDIT_LOGS_FILE)) {
-      logs = JSON.parse(fs.readFileSync(AUDIT_LOGS_FILE, 'utf8'));
-    }
+    logs = db.readJson(AUDIT_LOGS_FILE) || [];
   } catch (e) {}
 
   const entry = {
@@ -104,7 +103,7 @@ function recordAuditLog({ actorId = 'super_admin', actorName = 'Super Admin', ac
 
   logs.unshift(entry);
   try {
-    fs.writeFileSync(AUDIT_LOGS_FILE, JSON.stringify(logs.slice(0, 300), null, 2), 'utf8');
+    db.writeJson(AUDIT_LOGS_FILE, logs.slice(0, 300));
   } catch (e) {
     console.error('Failed to write audit log:', e);
   }
@@ -113,9 +112,7 @@ function recordAuditLog({ actorId = 'super_admin', actorName = 'Super Admin', ac
 
 function getAuditLogs() {
   try {
-    if (fs.existsSync(AUDIT_LOGS_FILE)) {
-      return JSON.parse(fs.readFileSync(AUDIT_LOGS_FILE, 'utf8'));
-    }
+    return db.readJson(AUDIT_LOGS_FILE) || [];
   } catch (e) {}
   return [];
 }

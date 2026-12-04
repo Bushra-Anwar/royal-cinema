@@ -10,21 +10,33 @@ const FRONTEND_DIR = fs.existsSync(path.resolve(ROOT_DIR, '..', 'Frontend'))
     : ROOT_DIR);
 
 function loadEnv() {
-  const envPath = path.join(ROOT_DIR, '.env');
+  const candidates = [
+    path.join(ROOT_DIR, '..', '.env'),
+    path.join(ROOT_DIR, '..', '.env.local'),
+    path.join(ROOT_DIR, '.env'),
+    path.join(ROOT_DIR, '.env.local'),
+    path.join(process.cwd(), '.env'),
+    path.join(process.cwd(), '.env.local')
+  ];
   const env = {};
-  try {
-    const lines = fs.readFileSync(envPath, 'utf8').split('\n');
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) continue;
-      const eqIdx = trimmed.indexOf('=');
-      if (eqIdx === -1) continue;
-      const key = trimmed.slice(0, eqIdx).trim();
-      const val = trimmed.slice(eqIdx + 1).trim();
-      env[key] = val;
+  for (const envPath of candidates) {
+    try {
+      const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        const eqIdx = trimmed.indexOf('=');
+        if (eqIdx === -1) continue;
+        const key = trimmed.slice(0, eqIdx).trim();
+        let val = trimmed.slice(eqIdx + 1).trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        env[key] = val;
+      }
+    } catch {
+      // Optional .env path
     }
-  } catch (err) {
-    console.warn('[Env] Could not read .env file, using default credentials');
   }
   return env;
 }
@@ -44,8 +56,16 @@ module.exports = {
   ADMIN_USERNAME: ENV.ADMIN_USERNAME || 'admin',
   ADMIN_EMAIL: (ENV.ADMIN_EMAIL || 'admin@royalcinema.in').toLowerCase(),
   ADMIN_PASSWORD: ENV.ADMIN_PASSWORD || 'Admin@12345',
-  APP_SECRET_KEY: ENV.APP_SECRET_KEY || 'royal-cinema-secret-key-2026',
+  APP_SECRET_KEY: process.env.APP_SECRET_KEY || ENV.APP_SECRET_KEY || 'royal-cinema-secret-key-2026',
   APP_BASE_URL: process.env.APP_BASE_URL || ENV.APP_BASE_URL || 'http://localhost:3000',
+  RC_DISABLE_DEMO_SEED: String(process.env.RC_DISABLE_DEMO_SEED || ENV.RC_DISABLE_DEMO_SEED || '').toLowerCase() === 'true',
+  MONGODB_URI: process.env.MONGODB_URI || ENV.MONGODB_URI || '',
+  MONGODB_DB_NAME: process.env.MONGODB_DB_NAME || ENV.MONGODB_DB_NAME || 'royalcinema',
+  DATABASE_URL: process.env.DATABASE_URL || ENV.DATABASE_URL || '',
+  POSTGRES_URL: process.env.POSTGRES_URL || ENV.POSTGRES_URL || '',
+  RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID || ENV.RAZORPAY_KEY_ID || '',
+  RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET || ENV.RAZORPAY_KEY_SECRET || '',
+  RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET || ENV.RAZORPAY_WEBHOOK_SECRET || '',
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || ENV.GOOGLE_CLIENT_ID || '',
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || ENV.GOOGLE_CLIENT_SECRET || '',
   GOOGLE_REDIRECT_URI: process.env.GOOGLE_REDIRECT_URI || ENV.GOOGLE_REDIRECT_URI || '',
@@ -53,6 +73,9 @@ module.exports = {
   MICROSOFT_CLIENT_SECRET: process.env.MICROSOFT_CLIENT_SECRET || ENV.MICROSOFT_CLIENT_SECRET || '',
   MICROSOFT_TENANT_ID: process.env.MICROSOFT_TENANT_ID || ENV.MICROSOFT_TENANT_ID || 'common',
   MICROSOFT_REDIRECT_URI: process.env.MICROSOFT_REDIRECT_URI || ENV.MICROSOFT_REDIRECT_URI || '',
+  GMAIL_USER: process.env.GMAIL_USER || ENV.GMAIL_USER || '',
+  GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD || ENV.GMAIL_APP_PASSWORD || '',
+  MAIL_FROM: process.env.MAIL_FROM || ENV.MAIL_FROM || process.env.GMAIL_USER || ENV.GMAIL_USER || '',
   ROOT_DIR,
   FRONTEND_DIR,
   reloadEnv: loadEnv

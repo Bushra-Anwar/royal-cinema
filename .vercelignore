@@ -33,8 +33,11 @@ yarn-debug.log*
 Thumbs.db
 .DS_Store
 
-# Local secrets
+# Local secrets & backups
 .env
 .env.local
 .env.*.local
 Backend/.env
+Frontend/Backend/.env
+Backend/backups/
+Frontend/Backend/backups/

@@ -1,0 +1,262 @@
+const path = require('node:path');
+const mongoClient = require('./mongoClient');
+
+const ARRAY_COLLECTIONS = {
+  'companies.json': 'companies',
+  'users.json': 'users',
+  'bookings.json': 'bookings',
+  'demo_enquiries.json': 'demo_enquiries',
+  'contact_enquiries.json': 'contact_enquiries',
+  'tickets.json': 'tickets',
+  'call_requests.json': 'call_requests',
+  'invoices.json': 'invoices',
+  'ebills.json': 'ebills',
+  'releases.json': 'releases',
+  'food_orders.json': 'food_orders',
+  'food_products.json': 'food_products',
+  'qr_seats.json': 'qr_seats',
+  'food_payments.json': 'food_payments',
+  'cinema_screens.json': 'cinema_screens',
+  'cinema_movie_schedules.json': 'cinema_movie_schedules',
+  'devices.json': 'devices',
+  'chat_messages.json': 'chat_messages',
+  'notifications.json': 'notifications',
+  'saas_website_ads.json': 'saas_website_ads',
+  'saas_staff.json': 'saas_staff',
+  'audit_logs.json': 'audit_logs',
+  'offline_journal.json': 'offline_journal',
+  'seat_leases.json': 'seat_leases',
+  'email_otps.json': 'email_otps'
+};
+
+const OBJECT_COLLECTION = 'erp_collections';
+
+const memoryCache = new Map();
+const pendingWrites = new Set();
+let initPromise = null;
+let initialized = false;
+let indexesEnsured = false;
+let lastInitError = null;
+let lastLoadedAt = 0;
+
+const CACHE_TTL_MS = process.env.VERCEL ? 0 : 3000;
+
+function collectionKeyFromPath(filePath) {
+  return path.basename(String(filePath || '')).toLowerCase();
+}
+
+function getDocKey(item, idx) {
+  if (item && typeof item === 'object') {
+    if (item.id !== undefined && item.id !== null && String(item.id).trim() !== '') return String(item.id);
+    if (item.token !== undefined && item.token !== null && String(item.token).trim() !== '') return String(item.token);
+    if (item._id !== undefined && item._id !== null) return String(item._id);
+  }
+  return `doc_${idx}`;
+}
+
+async function ensureCollectionsAndIndexes(db) {
+  if (indexesEnsured) return;
+
+  const existingCols = await db.listCollections({}, { nameOnly: true }).toArray();
+  const existingSet = new Set(existingCols.map((c) => c.name));
+
+  const requiredCols = [...new Set([...Object.values(ARRAY_COLLECTIONS), OBJECT_COLLECTION])];
+  for (const colName of requiredCols) {
+    if (!existingSet.has(colName)) {
+      try {
+        await db.createCollection(colName);
+      } catch (err) {
+        if (!String(err.message || '').includes('already exists')) {
+          console.warn(`[MongoStore] createCollection(${colName}) warning:`, err.message);
+        }
+      }
+    }
+  }
+
+  // Create safe lookup & uniqueness indexes
+  await db.collection(OBJECT_COLLECTION).createIndex({ collection_key: 1 }, { unique: true });
+
+  const idIndexed = [
+    'companies', 'users', 'bookings', 'demo_enquiries', 'contact_enquiries',
+    'tickets', 'call_requests', 'invoices', 'ebills', 'releases',
+    'food_orders', 'food_products', 'qr_seats', 'food_payments',
+    'cinema_screens', 'cinema_movie_schedules', 'notifications',
+    'saas_website_ads', 'saas_staff', 'audit_logs', 'offline_journal', 'seat_leases'
+  ];
+
+  for (const colName of idIndexed) {
+    await db.collection(colName).createIndex({ id: 1 }, { sparse: true }).catch(() => {});
+  }
+
+  await db.collection('users').createIndex({ email: 1 }, { sparse: true }).catch(() => {});
+  await db.collection('saas_staff').createIndex({ email: 1 }, { sparse: true }).catch(() => {});
+  await db.collection('qr_seats').createIndex({ token: 1 }, { sparse: true }).catch(() => {});
+  await db.collection('bookings').createIndex({ companyId: 1, createdAt: -1 }).catch(() => {});
+  await db.collection('food_orders').createIndex({ companyId: 1, createdAt: -1 }).catch(() => {});
+  await db.collection('ebills').createIndex({ companyId: 1, invoiceNumber: 1 }).catch(() => {});
+  await db.collection('email_otps').createIndex({ email: 1, purpose: 1 }).catch(() => {});
+  await db.collection('email_otps').createIndex({ expiresAt: 1 }).catch(() => {});
+
+  indexesEnsured = true;
+}
+
+function stripMongoId(doc) {
+  if (!doc || typeof doc !== 'object') return doc;
+  const copy = { ...doc };
+  delete copy._id;
+  delete copy._rcKey;
+  return copy;
+}
+
+async function loadAllCollectionsFromMongo(db) {
+  // Load array collections
+  const entries = Object.entries(ARRAY_COLLECTIONS);
+  await Promise.all(
+    entries.map(async ([fileKey, colName]) => {
+      const docs = await db.collection(colName).find({}).toArray();
+      memoryCache.set(fileKey, docs.map(stripMongoId));
+    })
+  );
+
+  // Load key-value object collections (e.g., notification_preferences.json, saas_website_content.json)
+  const kvDocs = await db.collection(OBJECT_COLLECTION).find({}).toArray();
+  for (const row of kvDocs) {
+    if (row && row.collection_key) {
+      memoryCache.set(row.collection_key, row.payload);
+    }
+  }
+  lastLoadedAt = Date.now();
+}
+
+async function initMongoStore(forceRefresh = false) {
+  if (initialized && !forceRefresh && Date.now() - lastLoadedAt < CACHE_TTL_MS && pendingWrites.size === 0) {
+    return { enabled: true, initialized: true, databaseName: mongoClient.getMongoDbName() };
+  }
+  if (initPromise) return initPromise;
+
+  initPromise = (async () => {
+    try {
+      await flushPendingWrites();
+      const db = await mongoClient.getDatabase();
+      await ensureCollectionsAndIndexes(db);
+      await loadAllCollectionsFromMongo(db);
+      initialized = true;
+      lastInitError = null;
+      return { enabled: true, initialized: true, databaseName: db.databaseName };
+    } catch (err) {
+      lastInitError = err.message;
+      console.error('[MongoStore] Init error:', err.message);
+      throw err;
+    } finally {
+      initPromise = null;
+    }
+  })();
+
+  return initPromise;
+}
+
+function isMongoActive() {
+  return Boolean(mongoClient.getMongoUri() && initialized);
+}
+
+function getCollection(filePath) {
+  const key = collectionKeyFromPath(filePath);
+  if (!memoryCache.has(key)) return null;
+  return memoryCache.get(key);
+}
+
+async function persistCollectionToMongo(key, data) {
+  const db = await mongoClient.getDatabase();
+  const colName = ARRAY_COLLECTIONS[key];
+
+  if (colName && Array.isArray(data)) {
+    const col = db.collection(colName);
+    const docs = data.map((item, idx) => {
+      const clean = stripMongoId(item);
+      const docKey = getDocKey(clean, idx);
+      return {
+        key: docKey,
+        doc: { ...clean, _rcKey: docKey }
+      };
+    });
+
+    if (docs.length > 0) {
+      const ops = docs.map(({ key: docKey, doc }) => {
+        const filter = doc.id ? { $or: [{ _rcKey: docKey }, { id: doc.id }] } : { _rcKey: docKey };
+        return {
+          replaceOne: {
+            filter,
+            replacement: doc,
+            upsert: true
+          }
+        };
+      });
+      await col.bulkWrite(ops, { ordered: false });
+      const activeKeys = docs.map((d) => d.key);
+      await col.deleteMany({ _rcKey: { $exists: true, $nin: activeKeys } });
+    } else {
+      await col.deleteMany({});
+    }
+    return true;
+  }
+
+  await db.collection(OBJECT_COLLECTION).replaceOne(
+    { collection_key: key },
+    { collection_key: key, payload: data, updatedAt: new Date() },
+    { upsert: true }
+  );
+  return true;
+}
+
+function saveCollection(filePath, data) {
+  const key = collectionKeyFromPath(filePath);
+  memoryCache.set(key, data);
+
+  const p = persistCollectionToMongo(key, data).catch((err) => {
+    console.error(`[MongoStore] Failed persisting ${key}:`, err.message);
+    lastInitError = err.message;
+  });
+
+  pendingWrites.add(p);
+  p.finally(() => pendingWrites.delete(p));
+  return true;
+}
+
+async function getCollectionAsync(fileKeyOrPath) {
+  await initMongoStore();
+  return getCollection(fileKeyOrPath);
+}
+
+async function saveCollectionAsync(fileKeyOrPath, data) {
+  const key = collectionKeyFromPath(fileKeyOrPath);
+  memoryCache.set(key, data);
+  return persistCollectionToMongo(key, data);
+}
+
+async function flushPendingWrites() {
+  if (pendingWrites.size === 0) return;
+  await Promise.allSettled([...pendingWrites]);
+}
+
+function getStoreMeta() {
+  return {
+    initialized,
+    indexesEnsured,
+    lastInitError,
+    cachedCollections: memoryCache.size,
+    databaseName: mongoClient.getMongoDbName()
+  };
+}
+
+module.exports = {
+  ARRAY_COLLECTIONS,
+  OBJECT_COLLECTION,
+  initMongoStore,
+  isMongoActive,
+  getCollection,
+  saveCollection,
+  getCollectionAsync,
+  saveCollectionAsync,
+  flushPendingWrites,
+  getStoreMeta
+};

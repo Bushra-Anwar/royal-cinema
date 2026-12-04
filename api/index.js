@@ -11,13 +11,6 @@ if (!fs.existsSync(backendPath)) {
 
 const backend = require(backendPath);
 
-// Ensure seed default data is populated if running on cold start
-try {
-  backend.seedDefaultDataIfEmpty();
-} catch (e) {
-  console.warn('[Vercel Seed Init Warning]:', e.message);
-}
-
 module.exports = async (req, res) => {
   // Always ensure JSON content type by default for API responses
   const origin = req.headers.origin || '*';
@@ -33,6 +26,7 @@ module.exports = async (req, res) => {
   }
 
   try {
+    await backend.db.initStorage();
     const handled = await backend.router.handleApiRequest(req, res);
     if (!handled && !res.writableEnded) {
       res.statusCode = 404;

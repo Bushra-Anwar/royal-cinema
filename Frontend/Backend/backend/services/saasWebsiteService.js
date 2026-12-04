@@ -76,14 +76,17 @@ const DEFAULT_ADS = [
   }
 ];
 
+const db = require('../database/db');
+
 function getWebsiteContent() {
   const file = getWebsiteContentFile();
   try {
-    if (!fs.existsSync(file)) {
-      fs.writeFileSync(file, JSON.stringify(DEFAULT_CONTENT, null, 2), 'utf8');
+    const existing = db.readJson(file);
+    if (!existing) {
+      db.writeJson(file, DEFAULT_CONTENT);
       return DEFAULT_CONTENT;
     }
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return existing;
   } catch (err) {
     return DEFAULT_CONTENT;
   }
@@ -102,7 +105,7 @@ function updateWebsiteContent(updates, publishedBy = 'Service Provider') {
       publishedBy
     }
   };
-  fs.writeFileSync(file, JSON.stringify(updated, null, 2), 'utf8');
+  db.writeJson(file, updated);
   return updated;
 }
 
@@ -115,18 +118,19 @@ function setWebsitePublishedStatus(isPublished, publishedBy = 'Service Provider'
     publishedAt: new Date().toISOString(),
     publishedBy
   };
-  fs.writeFileSync(file, JSON.stringify(current, null, 2), 'utf8');
+  db.writeJson(file, current);
   return current.publication;
 }
 
 function getAdvertisements() {
   const file = getAdvertisementsFile();
   try {
-    if (!fs.existsSync(file)) {
-      fs.writeFileSync(file, JSON.stringify(DEFAULT_ADS, null, 2), 'utf8');
+    const existing = db.readJson(file);
+    if (!existing || (Array.isArray(existing) && existing.length === 0)) {
+      db.writeJson(file, DEFAULT_ADS);
       return DEFAULT_ADS;
     }
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return existing;
   } catch (err) {
     return DEFAULT_ADS;
   }
@@ -134,7 +138,7 @@ function getAdvertisements() {
 
 function saveAdvertisements(ads) {
   const file = getAdvertisementsFile();
-  fs.writeFileSync(file, JSON.stringify(ads, null, 2), 'utf8');
+  db.writeJson(file, ads);
   return ads;
 }
 

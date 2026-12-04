@@ -42,6 +42,9 @@ Thumbs.db
 .env.test.local
 .env.production.local
 Backend/.env
+Frontend/Backend/.env
+Backend/backups/
+Frontend/Backend/backups/
 legacy-desktop/**/.env
 !.env.example
 !Backend/.env.example
