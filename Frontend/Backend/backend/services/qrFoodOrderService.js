@@ -1,0 +1,1061 @@
+const crypto = require('node:crypto');
+const https = require('node:https');
+const db = require('../database/db');
+const env = require('../config/env');
+const supportRbacService = require('./supportRbacService');
+const { SCREEN_LAYOUTS, validateSeatInLayout, getAllSeatsForScreen } = require('../config/seatingLayouts');
+
+const PICKUP_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const MAX_PICKUP_ATTEMPTS = 5;
+const PICKUP_LOCK_MS = 5 * 60 * 1000;
+const GST_RATE = 0.05;
+
+function getSecret() {
+  return process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+}
+
+function getRazorpayConfig() {
+  return {
+    keyId: (process.env.RAZORPAY_KEY_ID || env.RAZORPAY_KEY_ID || '').trim(),
+    keySecret: (process.env.RAZORPAY_KEY_SECRET || env.RAZORPAY_KEY_SECRET || '').trim(),
+    webhookSecret: (process.env.RAZORPAY_WEBHOOK_SECRET || env.RAZORPAY_WEBHOOK_SECRET || '').trim()
+  };
+}
+
+function hmacHex(value, secret = getSecret()) {
+  return crypto.createHmac('sha256', String(secret)).update(String(value)).digest('hex');
+}
+
+function timingSafeHexEqual(a, b) {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(String(a), 'utf8');
+  const bufB = Buffer.from(String(b), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function generatePickupCode() {
+  let out = '';
+  for (let i = 0; i < 6; i++) {
+    out += PICKUP_ALPHABET[crypto.randomInt(0, PICKUP_ALPHABET.length)];
+  }
+  return out;
+}
+
+function generateQrToken() {
+  return 'rcqr_' + crypto.randomBytes(16).toString('hex');
+}
+
+function resolveBranchContext(companyId, branchId) {
+  const companies = db.getCompanies() || [];
+  for (const c of companies) {
+    if (companyId && c.id !== companyId) continue;
+    const branches = Array.isArray(c.branches) ? c.branches : [];
+    const foundBranch = branches.find(b => b.id === branchId);
+    if (foundBranch) {
+      return { company: c, branch: foundBranch };
+    }
+    if (c.id === companyId && !branchId && branches[0]) {
+      return { company: c, branch: branches[0] };
+    }
+  }
+  return { company: null, branch: null };
+}
+
+function findActiveBookingForSeat({ companyId, branchId, screenId, screenName, seatLabel, bookingRef, customerPhone }) {
+  const bookings = db.getBookings ? db.getBookings() : [];
+  const normSeat = String(seatLabel || '').toUpperCase().trim();
+  const normRef = String(bookingRef || '').toUpperCase().trim();
+  const normPhone = String(customerPhone || '').replace(/\D+/g, '').slice(-10);
+
+  return bookings.find(b => {
+    if (!b) return false;
+    const status = String(b.status || 'CONFIRMED').toUpperCase();
+    if (status === 'CANCELLED' || status === 'RELEASED' || status === 'REFUNDED') return false;
+    if (companyId && b.companyId && b.companyId !== companyId) return false;
+    if (branchId && b.branchId && b.branchId !== branchId) return false;
+
+    const seatList = Array.isArray(b.seats)
+      ? b.seats.map(s => String(s).toUpperCase().trim())
+      : String(b.seatCode || b.seat || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+    if (!seatList.includes(normSeat)) return false;
+
+    const bScreen = String(b.screenId || b.screenName || b.screen || '').toLowerCase();
+    if (bScreen && screenId && !bScreen.includes(screenId.toLowerCase().replace('_', ' ')) && !bScreen.includes(screenId.toLowerCase()) && !bScreen.includes(String(screenName || '').toLowerCase().split('—')[0].trim())) {
+      return false;
+    }
+
+    if (normRef) {
+      const bId = String(b.id || b.bookingId || b.ticketCode || '').toUpperCase();
+      if (bId !== normRef) return false;
+    }
+    if (normPhone) {
+      const bPhone = String(b.phone || b.mobile || b.customerPhone || '').replace(/\D+/g, '').slice(-10);
+      if (bPhone && bPhone !== normPhone) return false;
+    }
+    return true;
+  }) || null;
+}
+
+function parseSeatInput(item, screenId) {
+  if (item && typeof item === 'object') {
+    return validateSeatInLayout({
+      screenId: item.screenId || screenId,
+      section: item.section,
+      row: item.row,
+      seatNumber: item.seatNumber || item.seatLabel
+    });
+  }
+  const label = String(item || '').trim().toUpperCase();
+  const match = label.match(/^([A-Z]+)\s*-?\s*(\d+)$/);
+  if (!match) return { ok: false, error: `Invalid seat label "${item}".` };
+  const row = match[1];
+  const seatNumber = match[2];
+  const screen = SCREEN_LAYOUTS[String(screenId || '').toUpperCase()];
+  if (!screen) return { ok: false, error: 'Invalid cinema screen selected.' };
+  const sec = screen.sections.find(s => s.rows.some(r => r.row === row));
+  return validateSeatInLayout({ screenId: screen.id, section: sec ? sec.name : '', row, seatNumber });
+}
+
+function createQrSeats({ companyId, branchId, screenId = 'SCREEN_1', screenName, seats = [], generateAll = false, qrType = 'SEAT', expiresAt = null, actor = null }) {
+  const { company, branch } = resolveBranchContext(companyId, branchId);
+  if (!company || !branch) {
+    return { ok: false, statusCode: 404, error: 'Cinema branch not found for QR generation.' };
+  }
+  const resolvedScreenId = String(screenId || '').toUpperCase()
+    || (String(screenName || '').toLowerCase().includes('2') ? 'SCREEN_2' : 'SCREEN_1');
+  if (!SCREEN_LAYOUTS[resolvedScreenId]) {
+    return { ok: false, statusCode: 400, error: 'Invalid screen selected. Must be SCREEN_1 or SCREEN_2.' };
+  }
+
+  let validatedSeats = [];
+  if (generateAll) {
+    validatedSeats = getAllSeatsForScreen(resolvedScreenId);
+  } else {
+    const rawList = Array.isArray(seats) ? seats : [seats];
+    if (rawList.length === 0) {
+      return { ok: false, statusCode: 400, error: 'At least one seat is required.' };
+    }
+    for (const item of rawList) {
+      const v = parseSeatInput(item, resolvedScreenId);
+      if (!v.ok) return { ok: false, statusCode: 400, error: v.error };
+      validatedSeats.push(v);
+    }
+  }
+
+  const allSeats = db.getQrSeats();
+  const created = [];
+  for (const v of validatedSeats) {
+    const existing = allSeats.find(
+      s => s.branchId === branch.id && (s.screenId || 'SCREEN_1') === v.screenId && s.seatLabel.toUpperCase() === v.seatLabel.toUpperCase()
+    );
+    if (existing) {
+      created.push(existing);
+      continue;
+    }
+    const qrToken = generateQrToken();
+    const record = {
+      id: 'qrs_' + crypto.randomBytes(8).toString('hex'),
+      companyId: company.id,
+      companyName: company.name,
+      branchId: branch.id,
+      branchName: branch.name,
+      city: branch.city || company.city || '',
+      screenId: v.screenId,
+      screenName: v.screenName,
+      section: v.section,
+      row: v.row,
+      seatNumber: v.seatNumber,
+      seatLabel: v.seatLabel,
+      qrType: qrType === 'TABLE' ? 'TABLE' : 'SEAT',
+      qrToken,
+      tokenHash: hmacHex(qrToken),
+      active: true,
+      scanCount: 0,
+      lastScannedAt: null,
+      revokedAt: null,
+      expiresAt: expiresAt || null,
+      createdBy: actor?.id || actor?.username || 'staff',
+      createdAt: new Date().toISOString()
+    };
+    allSeats.push(record);
+    created.push(record);
+  }
+  db.saveQrSeats(allSeats);
+  return { ok: true, seats: created };
+}
+
+function regenerateQrSeat({ id, companyId, branchId, actor = null }) {
+  const seats = db.getQrSeats();
+  const idx = seats.findIndex(s => s.id === id);
+  if (idx === -1) return { ok: false, statusCode: 404, error: 'QR seat not found.' };
+  if (companyId && seats[idx].companyId !== companyId) {
+    return { ok: false, statusCode: 403, error: 'Cross-tenant QR regeneration denied.' };
+  }
+  if (branchId && seats[idx].branchId !== branchId) {
+    return { ok: false, statusCode: 403, error: 'Cross-branch QR regeneration denied.' };
+  }
+  const qrToken = generateQrToken();
+  const now = new Date().toISOString();
+  seats[idx].qrToken = qrToken;
+  seats[idx].tokenHash = hmacHex(qrToken);
+  seats[idx].active = true;
+  seats[idx].revokedAt = null;
+  seats[idx].regeneratedAt = now;
+  seats[idx].regeneratedBy = actor?.id || actor?.username || 'staff';
+  db.saveQrSeats(seats);
+  supportRbacService.recordAuditLog({
+    actorName: actor?.name || actor?.username || 'Manager',
+    action: 'QR_SEAT_REGENERATED',
+    targetResource: seats[idx].id,
+    details: { branchId: seats[idx].branchId, screenId: seats[idx].screenId, seatLabel: seats[idx].seatLabel }
+  });
+  return { ok: true, seat: seats[idx] };
+}
+
+function listQrSeats({ companyId, branchId, screenId }) {
+  let seats = db.getQrSeats();
+  if (companyId) seats = seats.filter(s => s.companyId === companyId);
+  if (branchId) seats = seats.filter(s => s.branchId === branchId);
+  if (screenId) seats = seats.filter(s => (s.screenId || 'SCREEN_1') === screenId);
+  return seats;
+}
+
+function toggleQrSeat({ id, active, companyId, branchId }) {
+  const seats = db.getQrSeats();
+  const idx = seats.findIndex(s => s.id === id);
+  if (idx === -1) return { ok: false, statusCode: 404, error: 'QR seat not found.' };
+  if (companyId && seats[idx].companyId !== companyId) {
+    return { ok: false, statusCode: 403, error: 'Cross-tenant QR modification denied.' };
+  }
+  if (branchId && seats[idx].branchId !== branchId) {
+    return { ok: false, statusCode: 403, error: 'Cross-branch QR modification denied.' };
+  }
+  seats[idx].active = Boolean(active);
+  seats[idx].revokedAt = active ? null : new Date().toISOString();
+  seats[idx].updatedAt = new Date().toISOString();
+  db.saveQrSeats(seats);
+  return { ok: true, seat: seats[idx] };
+}
+
+function deleteQrSeat({ id, companyId, branchId, actor = null }) {
+  const seats = db.getQrSeats();
+  const idx = seats.findIndex(s => s.id === id);
+  if (idx === -1) return { ok: false, statusCode: 404, error: 'QR seat not found.' };
+  if (companyId && seats[idx].companyId !== companyId) {
+    return { ok: false, statusCode: 403, error: 'Cross-tenant QR deletion denied.' };
+  }
+  if (branchId && seats[idx].branchId !== branchId) {
+    return { ok: false, statusCode: 403, error: 'Cross-branch QR deletion denied.' };
+  }
+  const removed = seats.splice(idx, 1)[0];
+  db.saveQrSeats(seats);
+  supportRbacService.recordAuditLog({
+    actorName: actor?.name || actor?.username || 'Manager',
+    action: 'QR_SEAT_DELETED',
+    targetResource: id,
+    details: { branchId: removed.branchId, screenId: removed.screenId, seatLabel: removed.seatLabel }
+  });
+  return { ok: true };
+}
+
+function resolveQrSeat(token, { recordScan = true } = {}) {
+  const clean = String(token || '').trim();
+  if (!clean) {
+    return { ok: false, statusCode: 400, code: 'QR_MISSING', error: 'QR token is required.' };
+  }
+  const hash = hmacHex(clean);
+  const seats = db.getQrSeats();
+  const idx = seats.findIndex(s => timingSafeHexEqual(s.tokenHash, hash) || s.qrToken === clean);
+  if (idx === -1) {
+    return { ok: false, statusCode: 404, code: 'QR_INVALID', error: 'Invalid or unrecognized cinema seat QR code.' };
+  }
+  const seat = seats[idx];
+  if (!seat.active) {
+    return { ok: false, statusCode: 403, code: 'QR_DISABLED', error: 'This seat QR code has been disabled or revoked by cinema staff.' };
+  }
+  if (seat.expiresAt && new Date(seat.expiresAt).getTime() < Date.now()) {
+    return { ok: false, statusCode: 410, code: 'QR_EXPIRED', error: 'This QR code has expired. Please scan a current seat QR.' };
+  }
+
+  if (recordScan) {
+    seat.scanCount = Number(seat.scanCount || 0) + 1;
+    seat.lastScannedAt = new Date().toISOString();
+    seats[idx] = seat;
+    db.saveQrSeats(seats);
+  }
+
+  const activeBooking = findActiveBookingForSeat({
+    companyId: seat.companyId,
+    branchId: seat.branchId,
+    screenId: seat.screenId,
+    screenName: seat.screenName,
+    seatLabel: seat.seatLabel
+  });
+
+  return {
+    ok: true,
+    identificationMethod: 'QR_SCAN',
+    seat: {
+      id: seat.id,
+      companyId: seat.companyId,
+      companyName: seat.companyName,
+      branchId: seat.branchId,
+      branchName: seat.branchName,
+      city: seat.city || '',
+      screenId: seat.screenId || 'SCREEN_1',
+      screenName: seat.screenName,
+      section: seat.section || 'General',
+      row: seat.row || '',
+      seatNumber: seat.seatNumber || '',
+      seatLabel: seat.seatLabel,
+      qrType: seat.qrType,
+      bookingId: activeBooking ? activeBooking.id : null,
+      activeShow: activeBooking ? (activeBooking.movieName || activeBooking.showTitle || activeBooking.showId || null) : (seat.activeShow || null),
+      showTime: activeBooking ? (activeBooking.showTime || null) : null
+    }
+  };
+}
+
+function signManualSeatToken(payload) {
+  const data = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = hmacHex(data);
+  return `rcman_${data}.${sig}`;
+}
+
+function verifyManualSeatToken(token) {
+  const clean = String(token || '').trim();
+  if (!clean.startsWith('rcman_')) {
+    return { ok: false, statusCode: 400, error: 'Invalid manual seat verification token.' };
+  }
+  const body = clean.slice(6);
+  const dot = body.indexOf('.');
+  if (dot === -1) return { ok: false, statusCode: 400, error: 'Malformed seat verification token.' };
+  const data = body.slice(0, dot);
+  const sig = body.slice(dot + 1);
+  if (!timingSafeHexEqual(hmacHex(data), sig)) {
+    return { ok: false, statusCode: 403, error: 'Tampered seat verification token rejected.' };
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+    if (!parsed.exp || Date.now() > parsed.exp) {
+      return { ok: false, statusCode: 410, error: 'Seat verification expired. Please verify your seat again.' };
+    }
+    return { ok: true, identificationMethod: parsed.identificationMethod || 'MANUAL_ENTRY', seat: parsed };
+  } catch {
+    return { ok: false, statusCode: 400, error: 'Invalid seat verification payload.' };
+  }
+}
+
+function verifyManualSeat({ branchId, screenId, section, row, seatNumber, bookingRef = '', customerPhone = '', staffSession = null }) {
+  const { company, branch } = resolveBranchContext(staffSession?.companyId || null, branchId);
+  if (!company || !branch) {
+    return { ok: false, statusCode: 404, error: 'Selected cinema branch not found.' };
+  }
+  const validated = validateSeatInLayout({ screenId, section, row, seatNumber });
+  if (!validated.ok) {
+    return { ok: false, statusCode: 400, code: 'INVALID_SEAT_LAYOUT', error: validated.error };
+  }
+
+  const booking = findActiveBookingForSeat({
+    companyId: company.id,
+    branchId: branch.id,
+    screenId: validated.screenId,
+    screenName: validated.screenName,
+    seatLabel: validated.seatLabel,
+    bookingRef,
+    customerPhone
+  });
+
+  const isStaffAssisted = Boolean(
+    staffSession && ['FOOD_PROVIDER', 'MANAGER', 'SERVICE_PROVIDER', 'TICKETING_STAFF'].includes(staffSession.role)
+  );
+
+  if (!booking && !isStaffAssisted) {
+    supportRbacService.recordAuditLog({
+      actorName: customerPhone || bookingRef || 'Customer',
+      action: 'MANUAL_SEAT_VERIFICATION_REJECTED',
+      targetResource: `${branch.id}:${validated.screenId}:${validated.seatLabel}`,
+      details: { reason: 'No active booking found for seat' }
+    });
+    return {
+      ok: false,
+      statusCode: 403,
+      code: 'BOOKING_NOT_VERIFIED',
+      error: `No active ticket booking found for ${validated.screenName} · ${validated.section} · Row ${validated.row} · Seat ${validated.seatNumber}. Please scan your seat QR or ask cinema staff for assisted verification.`
+    };
+  }
+
+  const method = isStaffAssisted && !booking ? 'STAFF_ASSISTED' : 'MANUAL_ENTRY';
+  const payload = {
+    id: 'manual_' + crypto.randomBytes(6).toString('hex'),
+    companyId: company.id,
+    companyName: company.name,
+    branchId: branch.id,
+    branchName: branch.name,
+    city: branch.city || company.city || '',
+    screenId: validated.screenId,
+    screenName: validated.screenName,
+    section: validated.section,
+    row: validated.row,
+    seatNumber: validated.seatNumber,
+    seatLabel: validated.seatLabel,
+    bookingId: booking ? booking.id : null,
+    activeShow: booking ? (booking.movieName || booking.showTitle || booking.showId || null) : null,
+    showTime: booking ? (booking.showTime || null) : null,
+    identificationMethod: method,
+    exp: Date.now() + 30 * 60 * 1000
+  };
+
+  supportRbacService.recordAuditLog({
+    actorName: staffSession?.username || booking?.customerName || 'Customer',
+    action: 'SEAT_VERIFIED_' + method,
+    targetResource: `${branch.id}:${validated.screenId}:${validated.seatLabel}`,
+    details: { bookingId: payload.bookingId, method }
+  });
+
+  return {
+    ok: true,
+    identificationMethod: method,
+    manualVerificationToken: signManualSeatToken(payload),
+    seat: payload
+  };
+}
+
+function createRazorpayGatewayOrder({ amountPaise, receipt, notes }) {
+  const { keyId, keySecret } = getRazorpayConfig();
+  if (!keyId || !keySecret) {
+    return Promise.resolve({
+      ok: false,
+      statusCode: 503,
+      code: 'PAYMENT_GATEWAY_NOT_CONFIGURED',
+      error: 'Online payment gateway (Razorpay) is not configured on this server.'
+    });
+  }
+
+  // In automated integration tests using a local test key prefix (`rzp_test_local_`),
+  // create a deterministic local order ID without external network dependency,
+  // while still enforcing full HMAC-SHA256 signature & webhook verification.
+  if (keyId.startsWith('rzp_test_local_')) {
+    return Promise.resolve({
+      ok: true,
+      gatewayOrder: {
+        id: 'order_' + crypto.randomBytes(8).toString('hex'),
+        amount: amountPaise,
+        currency: 'INR',
+        receipt,
+        status: 'created'
+      },
+      keyId
+    });
+  }
+
+  const payload = JSON.stringify({
+    amount: amountPaise,
+    currency: 'INR',
+    receipt,
+    payment_capture: 1,
+    notes: notes || {}
+  });
+
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+  return new Promise((resolve) => {
+    const req = https.request(
+      {
+        hostname: 'api.razorpay.com',
+        path: '/v1/orders',
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${auth}`,
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload)
+        },
+        timeout: 10000
+      },
+      (res) => {
+        let raw = '';
+        res.on('data', chunk => { raw += chunk; });
+        res.on('end', () => {
+          try {
+            const parsed = JSON.parse(raw || '{}');
+            if (res.statusCode >= 200 && res.statusCode < 300 && parsed.id) {
+              resolve({ ok: true, gatewayOrder: parsed, keyId });
+            } else {
+              resolve({
+                ok: false,
+                statusCode: 502,
+                code: 'GATEWAY_ORDER_FAILED',
+                error: parsed.error?.description || 'Failed to create Razorpay order.'
+              });
+            }
+          } catch {
+            resolve({ ok: false, statusCode: 502, code: 'GATEWAY_BAD_RESPONSE', error: 'Invalid response from payment gateway.' });
+          }
+        });
+      }
+    );
+    req.on('error', (err) => {
+      resolve({ ok: false, statusCode: 502, code: 'GATEWAY_NETWORK_ERROR', error: err.message });
+    });
+    req.write(payload);
+    req.end();
+  });
+}
+
+async function createCheckoutOrder({ qrToken, manualVerificationToken, items, customerName = 'QR Guest', specialInstructions = '', idempotencyKey }) {
+  const resolved = manualVerificationToken
+    ? verifyManualSeatToken(manualVerificationToken)
+    : resolveQrSeat(qrToken, { recordScan: false });
+  if (!resolved.ok) return resolved;
+  const seat = resolved.seat;
+  const identificationMethod = resolved.identificationMethod || seat.identificationMethod || 'QR_SCAN';
+
+  const cleanItems = Array.isArray(items) ? items : [];
+  if (cleanItems.length === 0) {
+    return { ok: false, statusCode: 400, error: 'Cart is empty. Please add at least one item.' };
+  }
+
+  const idemKey = String(idempotencyKey || '').trim() || ('idem_' + crypto.randomBytes(12).toString('hex'));
+  const existingOrders = db.getFoodOrders();
+  const duplicateOrder = existingOrders.find(o => o.idempotencyKey === idemKey);
+  if (duplicateOrder) {
+    const { keyId } = getRazorpayConfig();
+    return {
+      ok: true,
+      idempotentReplay: true,
+      order: sanitizeCustomerOrder(duplicateOrder),
+      payment: {
+        gateway: 'razorpay',
+        keyId,
+        gatewayOrderId: duplicateOrder.paymentOrderId,
+        amountPaise: Math.round(Number(duplicateOrder.totalAmt) * 100),
+        currency: 'INR'
+      }
+    };
+  }
+
+  const catalog = db.getFoodProducts();
+  const lineItems = [];
+  for (const reqItem of cleanItems) {
+    const qty = Math.floor(Number(reqItem.qty || 0));
+    if (qty <= 0 || qty > 50) {
+      return { ok: false, statusCode: 400, error: 'Invalid item quantity.' };
+    }
+    const product = catalog.find(p => p.id === reqItem.id);
+    if (!product) {
+      return { ok: false, statusCode: 404, error: `Food product "${reqItem.id}" not found.` };
+    }
+    if (Number(product.stock ?? 0) < qty) {
+      return { ok: false, statusCode: 409, error: `Insufficient stock for ${product.name} (${product.stock} left).` };
+    }
+    lineItems.push({
+      id: product.id,
+      name: product.name,
+      qty,
+      unitPrice: Number(product.price),
+      lineTotal: Number((Number(product.price) * qty).toFixed(2)),
+      label: `${qty}x ${product.name}`
+    });
+  }
+
+  const subtotal = Number(lineItems.reduce((s, it) => s + it.lineTotal, 0).toFixed(2));
+  const taxAmount = Number((subtotal * GST_RATE).toFixed(2));
+  const totalAmt = Number((subtotal + taxAmount).toFixed(2));
+  const amountPaise = Math.round(totalAmt * 100);
+
+  const receiptRef = 'rcf_' + Date.now();
+  const gwRes = await createRazorpayGatewayOrder({
+    amountPaise,
+    receipt: receiptRef,
+    notes: {
+      branchId: seat.branchId,
+      screenName: seat.screenName,
+      seatLabel: seat.seatLabel
+    }
+  });
+  if (!gwRes.ok) return gwRes;
+
+  // Reserve stock atomically in catalog
+  for (const li of lineItems) {
+    const prod = catalog.find(p => p.id === li.id);
+    prod.stock = Math.max(0, Number(prod.stock || 0) - li.qty);
+  }
+  db.saveFoodProducts(catalog);
+
+  const kotNum = 1051 + existingOrders.length;
+  const orderId = 'qr_' + crypto.randomBytes(8).toString('hex');
+  const customerAccessToken = 'cust_' + crypto.randomBytes(16).toString('hex');
+  const now = new Date().toISOString();
+
+  const newOrder = {
+    id: orderId,
+    kotId: `KOT #${kotNum}`,
+    companyId: seat.companyId,
+    companyName: seat.companyName,
+    branchId: seat.branchId,
+    branchName: seat.branchName,
+    screenId: seat.screenId || 'SCREEN_1',
+    screenName: seat.screenName,
+    section: seat.section || 'General',
+    row: seat.row || '',
+    seatNumber: seat.seatNumber || '',
+    seatLabel: seat.seatLabel,
+    tableOrSeat: `${seat.screenName} · ${seat.section || ''} · ${seat.seatLabel}`.replace(/\s+·\s+·\s+/g, ' · '),
+    qrSeatId: seat.id,
+    identificationMethod,
+    bookingId: seat.bookingId || null,
+    activeShow: seat.activeShow || null,
+    customerName: String(customerName || 'QR Guest').trim().slice(0, 80),
+    specialInstructions: String(specialInstructions || '').trim().slice(0, 240),
+    items: lineItems,
+    subtotal,
+    taxAmount,
+    totalAmt,
+    paymentStatus: 'PENDING',
+    paymentOrderId: gwRes.gatewayOrder.id,
+    paymentId: null,
+    idempotencyKey: idemKey,
+    kdsStatus: 'PENDING_PAYMENT',
+    status: 'PENDING_PAYMENT',
+    stockReserved: true,
+    stockDeducted: false,
+    pickupCode: null,
+    pickupCodeHash: null,
+    pickupCodeStatus: null,
+    pickupFailedAttempts: 0,
+    pickupLockedUntil: null,
+    customerAccessTokenHash: hmacHex(customerAccessToken),
+    statusHistory: [
+      { from: null, to: 'PENDING_PAYMENT', at: now, note: 'Pending mandatory online payment' }
+    ],
+    createdAt: now,
+    updatedAt: now
+  };
+
+  existingOrders.unshift(newOrder);
+  db.saveFoodOrders(existingOrders);
+
+  const payments = db.getFoodPayments();
+  payments.unshift({
+    id: 'fpay_' + crypto.randomBytes(8).toString('hex'),
+    orderId,
+    companyId: seat.companyId,
+    branchId: seat.branchId,
+    gateway: 'razorpay',
+    gatewayOrderId: gwRes.gatewayOrder.id,
+    gatewayPaymentId: null,
+    idempotencyKey: idemKey,
+    amount: totalAmt,
+    currency: 'INR',
+    status: 'CREATED',
+    createdAt: now
+  });
+  db.saveFoodPayments(payments);
+  await db.flushWrites();
+
+  return {
+    ok: true,
+    order: sanitizeCustomerOrder(newOrder),
+    customerAccessToken,
+    payment: {
+      gateway: 'razorpay',
+      keyId: gwRes.keyId,
+      gatewayOrderId: gwRes.gatewayOrder.id,
+      amountPaise,
+      currency: 'INR'
+    }
+  };
+}
+
+function sanitizeCustomerOrder(order) {
+  return {
+    id: order.id,
+    kotId: order.kotId,
+    companyName: order.companyName,
+    branchId: order.branchId,
+    branchName: order.branchName,
+    screenName: order.screenName,
+    seatLabel: order.seatLabel,
+    tableOrSeat: order.tableOrSeat,
+    customerName: order.customerName,
+    items: order.items,
+    subtotal: order.subtotal,
+    taxAmount: order.taxAmount,
+    totalAmt: order.totalAmt,
+    paymentStatus: order.paymentStatus,
+    kdsStatus: order.kdsStatus,
+    status: order.status,
+    pickupCodeStatus: order.pickupCodeStatus,
+    createdAt: order.createdAt,
+    confirmedAt: order.confirmedAt || null
+  };
+}
+
+function sanitizeKdsOrder(order) {
+  // CRITICAL: Never expose pickupCode, pickupCodeHash, or customerAccessTokenHash to KDS!
+  return {
+    id: order.id,
+    kotId: order.kotId,
+    companyId: order.companyId,
+    branchId: order.branchId,
+    branchName: order.branchName,
+    screenName: order.screenName,
+    seatLabel: order.seatLabel,
+    tableOrSeat: order.tableOrSeat,
+    customerName: order.customerName,
+    specialInstructions: order.specialInstructions || '',
+    items: order.items,
+    subtotal: order.subtotal,
+    taxAmount: order.taxAmount,
+    totalAmt: order.totalAmt,
+    paymentStatus: order.paymentStatus,
+    kdsStatus: order.kdsStatus,
+    status: order.kdsStatus,
+    pickupCodeStatus: order.pickupCodeStatus,
+    createdAt: order.createdAt,
+    confirmedAt: order.confirmedAt || order.createdAt
+  };
+}
+
+async function confirmPaidOrder({ orderId, gatewayOrderId, gatewayPaymentId, method = 'online', webhookEventId = null }) {
+  const orders = db.getFoodOrders();
+  const idx = orders.findIndex(o => (orderId && o.id === orderId) || (gatewayOrderId && o.paymentOrderId === gatewayOrderId));
+  if (idx === -1) {
+    return { ok: false, statusCode: 404, error: 'Order not found for payment confirmation.' };
+  }
+
+  const order = orders[idx];
+  const payments = db.getFoodPayments();
+
+  // Duplicate webhook event guard
+  if (webhookEventId && payments.some(p => p.webhookEventId === webhookEventId)) {
+    return { ok: true, idempotentReplay: true, order: sanitizeCustomerOrder(order), pickupCode: order.pickupCode };
+  }
+
+  // Already confirmed guard -> never duplicate KDS ticket, stock deduction, or E-Bill
+  if (order.paymentStatus === 'PAID' && order.stockDeducted) {
+    return { ok: true, idempotentReplay: true, order: sanitizeCustomerOrder(order), pickupCode: order.pickupCode };
+  }
+
+  const now = new Date().toISOString();
+  const pickupCode = generatePickupCode();
+  order.paymentStatus = 'PAID';
+  order.paymentId = gatewayPaymentId || order.paymentId;
+  order.kdsStatus = 'NEW';
+  order.status = 'NEW';
+  order.stockDeducted = true;
+  order.pickupCode = pickupCode;
+  order.pickupCodeHash = hmacHex(pickupCode);
+  order.pickupCodeStatus = 'ACTIVE';
+  order.confirmedAt = now;
+  order.updatedAt = now;
+  order.statusHistory = Array.isArray(order.statusHistory) ? order.statusHistory : [];
+  order.statusHistory.push({
+    from: 'PENDING_PAYMENT',
+    to: 'CONFIRMED_NEW',
+    at: now,
+    note: `Verified payment ${gatewayPaymentId || ''} via ${method}`
+  });
+  orders[idx] = order;
+  db.saveFoodOrders(orders);
+
+  const pIdx = payments.findIndex(p => p.gatewayOrderId === order.paymentOrderId);
+  if (pIdx !== -1) {
+    payments[pIdx].gatewayPaymentId = gatewayPaymentId || payments[pIdx].gatewayPaymentId;
+    payments[pIdx].method = method;
+    payments[pIdx].status = 'CAPTURED';
+    payments[pIdx].webhookEventId = webhookEventId || payments[pIdx].webhookEventId;
+    payments[pIdx].verifiedAt = now;
+    db.saveFoodPayments(payments);
+  }
+
+  // Record E-Bill / Sales Ledger entry once (idempotent on billNumber)
+  const ebills = db.getEBills ? db.getEBills() : [];
+  const billNo = `FNB-${order.kotId.replace(/[^A-Z0-9]/gi, '')}-${order.id.slice(-4).toUpperCase()}`;
+  if (!ebills.some(b => b.billNumber === billNo)) {
+    ebills.unshift({
+      id: 'eb_qr_' + order.id,
+      companyId: order.companyId,
+      branchId: order.branchId,
+      billNumber: billNo,
+      invoiceNumber: 'INV-' + billNo,
+      customerName: order.customerName,
+      mobileNumber: 'QR-SEAT',
+      billingDate: now.slice(0, 10),
+      items: (order.items || []).map(it => ({
+        name: it.name,
+        qty: it.qty,
+        price: it.unitPrice,
+        total: it.lineTotal
+      })),
+      gstRate: 5,
+      subtotal: order.subtotal,
+      taxableAmount: order.subtotal,
+      totalTax: order.taxAmount,
+      grandTotal: order.totalAmt,
+      paymentStatus: 'Paid',
+      paidAmount: order.totalAmt,
+      balanceDue: 0,
+      notes: `QR Seat Order ${order.tableOrSeat} (${method})`,
+      createdAt: now
+    });
+    if (db.saveEBills) db.saveEBills(ebills);
+  }
+
+  supportRbacService.recordAuditLog({
+    actorName: 'Payment Verification Engine',
+    action: 'QR_FOOD_ORDER_CONFIRMED',
+    targetResource: order.id,
+    details: { branchId: order.branchId, kotId: order.kotId, totalAmt: order.totalAmt, gatewayPaymentId }
+  });
+
+  await db.flushWrites();
+  return { ok: true, order: sanitizeCustomerOrder(order), pickupCode };
+}
+
+async function verifyPaymentSignature({ orderId, gatewayOrderId, gatewayPaymentId, signature }) {
+  const { keySecret } = getRazorpayConfig();
+  if (!keySecret) {
+    return { ok: false, statusCode: 503, error: 'Payment gateway secret is not configured.' };
+  }
+  if (!gatewayOrderId || !gatewayPaymentId || !signature) {
+    return { ok: false, statusCode: 400, error: 'Missing payment verification parameters.' };
+  }
+  const expected = hmacHex(`${gatewayOrderId}|${gatewayPaymentId}`, keySecret);
+  if (!timingSafeHexEqual(expected, signature)) {
+    return { ok: false, statusCode: 400, code: 'INVALID_PAYMENT_SIGNATURE', error: 'Payment signature verification failed.' };
+  }
+  return confirmPaidOrder({ orderId, gatewayOrderId, gatewayPaymentId, method: 'razorpay_checkout' });
+}
+
+async function failOrCancelOrder({ orderId, gatewayOrderId, reason = 'PAYMENT_FAILED' }) {
+  const orders = db.getFoodOrders();
+  const idx = orders.findIndex(o => (orderId && o.id === orderId) || (gatewayOrderId && o.paymentOrderId === gatewayOrderId));
+  if (idx === -1) return { ok: false, statusCode: 404, error: 'Order not found.' };
+
+  const order = orders[idx];
+  if (order.paymentStatus === 'PAID') {
+    return { ok: false, statusCode: 409, error: 'Cannot cancel a paid order via failure callback.' };
+  }
+
+  if (order.stockReserved && !order.stockDeducted) {
+    const catalog = db.getFoodProducts();
+    for (const li of order.items || []) {
+      const prod = catalog.find(p => p.id === li.id);
+      if (prod) prod.stock = Number(prod.stock || 0) + Number(li.qty || 0);
+    }
+    db.saveFoodProducts(catalog);
+    order.stockReserved = false;
+  }
+
+  const now = new Date().toISOString();
+  order.paymentStatus = reason === 'CANCELLED' ? 'CANCELLED' : 'FAILED';
+  order.kdsStatus = reason === 'CANCELLED' ? 'CANCELLED' : 'PAYMENT_FAILED';
+  order.status = order.kdsStatus;
+  order.updatedAt = now;
+  order.statusHistory = Array.isArray(order.statusHistory) ? order.statusHistory : [];
+  order.statusHistory.push({ from: 'PENDING_PAYMENT', to: order.status, at: now, note: reason });
+  orders[idx] = order;
+  db.saveFoodOrders(orders);
+
+  const payments = db.getFoodPayments();
+  const pIdx = payments.findIndex(p => p.gatewayOrderId === order.paymentOrderId);
+  if (pIdx !== -1) {
+    payments[pIdx].status = order.paymentStatus;
+    db.saveFoodPayments(payments);
+  }
+  await db.flushWrites();
+  return { ok: true, order: sanitizeCustomerOrder(order) };
+}
+
+async function handleRazorpayWebhook({ rawBody, signature, payload }) {
+  const { webhookSecret } = getRazorpayConfig();
+  if (!webhookSecret) {
+    return { ok: false, statusCode: 503, error: 'Razorpay webhook secret is not configured.' };
+  }
+  const expected = hmacHex(rawBody || JSON.stringify(payload || {}), webhookSecret);
+  if (!timingSafeHexEqual(expected, signature)) {
+    return { ok: false, statusCode: 401, error: 'Invalid Razorpay webhook signature.' };
+  }
+
+  const event = String(payload?.event || '');
+  const eventId = String(payload?.id || payload?.payload?.payment?.entity?.id || '') + ':' + event;
+  const paymentEntity = payload?.payload?.payment?.entity || {};
+  const gatewayOrderId = paymentEntity.order_id || payload?.payload?.order?.entity?.id;
+  const gatewayPaymentId = paymentEntity.id;
+
+  if (event === 'payment.captured' || event === 'order.paid') {
+    return confirmPaidOrder({
+      gatewayOrderId,
+      gatewayPaymentId,
+      method: paymentEntity.method || 'razorpay_webhook',
+      webhookEventId: eventId
+    });
+  }
+  if (event === 'payment.failed') {
+    return failOrCancelOrder({ gatewayOrderId, reason: 'PAYMENT_FAILED' });
+  }
+  return { ok: true, ignoredEvent: event };
+}
+
+function getKdsOrders({ companyId, branchId, includeDelivered = false }) {
+  const orders = db.getFoodOrders().filter(o => o.paymentStatus === 'PAID');
+  return orders
+    .filter(o => {
+      if (companyId && o.companyId && o.companyId !== companyId) return false;
+      if (branchId && o.branchId && o.branchId !== branchId) return false;
+      if (!includeDelivered && (o.kdsStatus === 'DELIVERED' || o.kdsStatus === 'CANCELLED')) return false;
+      return true;
+    })
+    .map(sanitizeKdsOrder);
+}
+
+async function updateKdsStatus({ orderId, nextStatus, companyId, branchId, actor }) {
+  const allowed = ['PREPARING', 'READY'];
+  if (!allowed.includes(nextStatus)) {
+    return { ok: false, statusCode: 400, error: 'Invalid KDS status transition. Delivery requires pickup code verification.' };
+  }
+  const orders = db.getFoodOrders();
+  const idx = orders.findIndex(o => o.id === orderId);
+  if (idx === -1) return { ok: false, statusCode: 404, error: 'Order not found.' };
+  const order = orders[idx];
+  if (order.paymentStatus !== 'PAID') {
+    return { ok: false, statusCode: 403, error: 'Unpaid orders cannot enter kitchen preparation.' };
+  }
+  if (companyId && order.companyId && order.companyId !== companyId) {
+    return { ok: false, statusCode: 403, error: 'Cross-tenant KDS update denied.' };
+  }
+  if (branchId && order.branchId && order.branchId !== branchId) {
+    return { ok: false, statusCode: 403, error: 'Cross-branch KDS update denied.' };
+  }
+  if (nextStatus === 'PREPARING' && order.kdsStatus !== 'NEW') {
+    return { ok: false, statusCode: 409, error: `Order is already ${order.kdsStatus}.` };
+  }
+  if (nextStatus === 'READY' && order.kdsStatus !== 'NEW' && order.kdsStatus !== 'PREPARING') {
+    return { ok: false, statusCode: 409, error: `Cannot mark READY from ${order.kdsStatus}.` };
+  }
+
+  const now = new Date().toISOString();
+  const prev = order.kdsStatus;
+  order.kdsStatus = nextStatus;
+  order.status = nextStatus;
+  order.updatedAt = now;
+  if (nextStatus === 'PREPARING') order.acknowledgedAt = now;
+  if (nextStatus === 'READY') order.readyAt = now;
+  order.statusHistory = Array.isArray(order.statusHistory) ? order.statusHistory : [];
+  order.statusHistory.push({
+    from: prev,
+    to: nextStatus,
+    at: now,
+    actorId: actor?.id || actor?.username || 'kitchen',
+    note: `KDS status updated to ${nextStatus}`
+  });
+  orders[idx] = order;
+  db.saveFoodOrders(orders);
+  await db.flushWrites();
+  return { ok: true, order: sanitizeKdsOrder(order) };
+}
+
+async function verifyPickupCode({ orderId, code, companyId, branchId, actor }) {
+  const cleanCode = String(code || '').trim().toUpperCase();
+  if (!cleanCode) {
+    return { ok: false, statusCode: 400, error: 'Pickup verification code is required.' };
+  }
+  const orders = db.getFoodOrders();
+  const idx = orders.findIndex(o => o.id === orderId || o.kotId === orderId);
+  if (idx === -1) return { ok: false, statusCode: 404, error: 'Order not found.' };
+
+  const order = orders[idx];
+  if (companyId && order.companyId && order.companyId !== companyId) {
+    return { ok: false, statusCode: 403, error: 'Cross-tenant pickup verification denied.' };
+  }
+  if (branchId && order.branchId && order.branchId !== branchId) {
+    return { ok: false, statusCode: 403, error: 'Order belongs to a different cinema branch.' };
+  }
+  if (order.paymentStatus !== 'PAID') {
+    return { ok: false, statusCode: 403, error: 'Order payment is not confirmed.' };
+  }
+  if (order.pickupCodeStatus === 'USED' || order.kdsStatus === 'DELIVERED') {
+    return { ok: false, statusCode: 409, code: 'CODE_ALREADY_USED', error: 'Pickup code has already been used and order is delivered.' };
+  }
+  if (order.kdsStatus !== 'READY') {
+    return { ok: false, statusCode: 409, code: 'ORDER_NOT_READY', error: `Order must be READY before pickup verification (current: ${order.kdsStatus}).` };
+  }
+  if (order.pickupLockedUntil && new Date(order.pickupLockedUntil).getTime() > Date.now()) {
+    return { ok: false, statusCode: 429, code: 'RATE_LIMITED', error: 'Too many incorrect verification attempts. Please wait a few minutes.' };
+  }
+
+  const candidateHash = hmacHex(cleanCode);
+  if (!timingSafeHexEqual(candidateHash, order.pickupCodeHash)) {
+    order.pickupFailedAttempts = Number(order.pickupFailedAttempts || 0) + 1;
+    if (order.pickupFailedAttempts >= MAX_PICKUP_ATTEMPTS) {
+      order.pickupLockedUntil = new Date(Date.now() + PICKUP_LOCK_MS).toISOString();
+    }
+    orders[idx] = order;
+    db.saveFoodOrders(orders);
+    await db.flushWrites();
+    return { ok: false, statusCode: 403, code: 'INVALID_PICKUP_CODE', error: 'Incorrect pickup verification code. Handover rejected.' };
+  }
+
+  const now = new Date().toISOString();
+  order.kdsStatus = 'DELIVERED';
+  order.status = 'DELIVERED';
+  order.pickupCodeStatus = 'USED';
+  order.collectedAt = now;
+  order.collectedByStaffId = actor?.id || actor?.username || 'staff';
+  order.updatedAt = now;
+  order.statusHistory = Array.isArray(order.statusHistory) ? order.statusHistory : [];
+  order.statusHistory.push({
+    from: 'READY',
+    to: 'DELIVERED',
+    at: now,
+    actorId: order.collectedByStaffId,
+    note: 'Pickup code verified and food handed over'
+  });
+  orders[idx] = order;
+  db.saveFoodOrders(orders);
+
+  supportRbacService.recordAuditLog({
+    actorName: actor?.name || actor?.username || 'Food Staff',
+    action: 'QR_PICKUP_VERIFIED_DELIVERED',
+    targetResource: order.id,
+    details: { branchId: order.branchId, kotId: order.kotId, staffId: order.collectedByStaffId }
+  });
+
+  await db.flushWrites();
+  return { ok: true, order: sanitizeKdsOrder(order) };
+}
+
+function getCustomerOrderStatus({ orderId, accessToken }) {
+  const orders = db.getFoodOrders();
+  const order = orders.find(o => o.id === orderId);
+  if (!order) return { ok: false, statusCode: 404, error: 'Order not found.' };
+  const tokenHash = hmacHex(String(accessToken || ''));
+  if (!timingSafeHexEqual(tokenHash, order.customerAccessTokenHash)) {
+    return { ok: false, statusCode: 403, error: 'Invalid order access token.' };
+  }
+  return {
+    ok: true,
+    order: sanitizeCustomerOrder(order),
+    pickupCode: order.paymentStatus === 'PAID' ? order.pickupCode : null
+  };
+}
+
+module.exports = {
+  SCREEN_LAYOUTS,
+  createQrSeats,
+  regenerateQrSeat,
+  listQrSeats,
+  toggleQrSeat,
+  deleteQrSeat,
+  resolveQrSeat,
+  verifyManualSeat,
+  createCheckoutOrder,
+  verifyPaymentSignature,
+  failOrCancelOrder,
+  handleRazorpayWebhook,
+  getKdsOrders,
+  updateKdsStatus,
+  verifyPickupCode,
+  getCustomerOrderStatus
+};

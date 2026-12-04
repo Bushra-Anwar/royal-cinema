@@ -34,9 +34,7 @@ const defaultPreferences = {
 
 function getPreferences() {
   try {
-    if (fs.existsSync(PREFERENCES_FILE)) {
-      return JSON.parse(fs.readFileSync(PREFERENCES_FILE, 'utf8'));
-    }
+    return db.readJson(PREFERENCES_FILE) || defaultPreferences;
   } catch (err) {
     console.error('Error reading preferences:', err);
   }
@@ -47,7 +45,7 @@ function updatePreferences(newPrefs) {
   const current = getPreferences();
   const merged = { ...current, ...newPrefs };
   try {
-    fs.writeFileSync(PREFERENCES_FILE, JSON.stringify(merged, null, 2), 'utf8');
+    db.writeJson(PREFERENCES_FILE, merged);
   } catch (err) {
     console.error('Error saving preferences:', err);
   }
@@ -56,16 +54,14 @@ function updatePreferences(newPrefs) {
 
 function getNotifications() {
   try {
-    if (fs.existsSync(NOTIFICATIONS_FILE)) {
-      return JSON.parse(fs.readFileSync(NOTIFICATIONS_FILE, 'utf8'));
-    }
+    return db.readJson(NOTIFICATIONS_FILE) || [];
   } catch (e) {}
   return [];
 }
 
 function saveNotifications(list) {
   try {
-    fs.writeFileSync(NOTIFICATIONS_FILE, JSON.stringify(list, null, 2), 'utf8');
+    db.writeJson(NOTIFICATIONS_FILE, list);
   } catch (e) {}
 }
 

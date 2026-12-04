@@ -148,7 +148,7 @@ function resolveCorsOrigin(req) {
   return configured;
 }
 
-function sendJson(res, statusCode, data) {
+function sendJsonImmediate(res, statusCode, data) {
   const allowOrigin = resolveCorsOrigin(res.req);
   res.writeHead(statusCode, {
     'Content-Type': 'application/json',
@@ -160,9 +160,31 @@ function sendJson(res, statusCode, data) {
   res.end(JSON.stringify(data));
 }
 
+function sendJson(res, statusCode, data) {
+  if (res && res.__deferFlush) {
+    res.__deferredPayload = { statusCode, data };
+    return;
+  }
+  sendJsonImmediate(res, statusCode, data);
+}
+
 async function handleApiRequest(req, res) {
   res.req = req;
+  res.__deferFlush = true;
   await db.initStorage();
+  try {
+    return await handleApiRequestInner(req, res);
+  } finally {
+    await db.flushWrites();
+    if (res.__deferredPayload && !res.writableEnded) {
+      const { statusCode, data } = res.__deferredPayload;
+      res.__deferredPayload = null;
+      sendJsonImmediate(res, statusCode, data);
+    }
+  }
+}
+
+async function handleApiRequestInner(req, res) {
   const parsedUrl = url.parse(req.url, true);
   const pathname = parsedUrl.pathname;
   const method = req.method;
@@ -1681,24 +1703,25 @@ async function handleApiRequest(req, res) {
     return true;
   }
 
-  // Storage & PostgreSQL Health Endpoint (never exposes credentials)
+  // Storage & MongoDB Atlas Health Endpoint (never exposes credentials)
   if (pathname === '/api/health/storage' && method === 'GET') {
-    const pgPool = require('../database/pgPool');
-    const pgStore = require('../database/pgStore');
-    const baseStatus = pgPool.getStorageStatus();
-    const connTest = baseStatus.postgresConfigured
-      ? await pgPool.testPostgresConnection().catch(e => ({ ok: false, error: e.message }))
+    const mongoClient = require('../database/mongoClient');
+    const mongoStore = require('../database/mongoStore');
+    const baseStatus = mongoClient.getStorageStatus();
+    const connTest = baseStatus.mongoConfigured
+      ? await mongoClient.testMongoConnection().catch(e => ({ ok: false, error: e.message }))
       : { ok: false, configured: false };
-    const meta = pgStore.getStoreMeta();
+    const meta = mongoStore.getStoreMeta();
     sendJson(res, 200, {
-      ok: true,
+      ok: Boolean(connTest.ok),
       storageMode: baseStatus.storageMode,
-      postgresConfigured: baseStatus.postgresConfigured,
-      postgresConnected: Boolean(connTest.ok),
+      databaseName: baseStatus.databaseName,
+      mongoConfigured: baseStatus.mongoConfigured,
+      mongoConnected: Boolean(connTest.ok),
       queryOk: Boolean(connTest.ok),
-      migrationReady: Boolean(meta.migrationReady),
-      ephemeralStorage: baseStatus.storageMode === 'ephemeral-tmp-json',
-      ephemeralWarning: baseStatus.ephemeralWarning,
+      indexesEnsured: Boolean(meta.indexesEnsured),
+      cachedCollections: meta.cachedCollections,
+      ephemeralStorage: false,
       demoSeedDisabled: baseStatus.demoSeedDisabled
     });
     return true;
