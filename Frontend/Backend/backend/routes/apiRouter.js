@@ -20,6 +20,7 @@ const tokenService = require('../services/tokenService');
 const passwordService = require('../services/passwordService');
 const qrFoodOrderService = require('../services/qrFoodOrderService');
 const cinemaScreenService = require('../services/cinemaScreenService');
+const otpService = require('../services/otpService');
 const env = require('../config/env');
 
 function resolveAuthenticatedSession(req) {
@@ -57,6 +58,9 @@ function resolveAuthenticatedSession(req) {
 function isPublicEndpoint(pathname, method) {
   if (
     pathname === '/api/auth/login' ||
+    pathname === '/api/auth/register' ||
+    pathname === '/api/auth/otp/send' ||
+    pathname === '/api/auth/otp/verify' ||
     pathname === '/api/auth/logout' ||
     pathname === '/api/auth/session' ||
     pathname.startsWith('/api/auth/oauth/') ||
@@ -461,6 +465,49 @@ async function handleApiRequestInner(req, res) {
       'Set-Cookie': `rc_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400${secureFlag}`
     });
     res.end(JSON.stringify({ ...result, token }));
+    return true;
+  }
+
+  // 1b. Send 6-Digit Email OTP (Gmail SMTP + Hashed in MongoDB Atlas)
+  if (pathname === '/api/auth/otp/send' && method === 'POST') {
+    const body = await readBody(req);
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+    const result = await otpService.sendEmailOtp({
+      email: body.email,
+      name: body.name,
+      purpose: body.purpose || 'email_verification',
+      clientIp
+    });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  // 1c. Verify 6-Digit Email OTP
+  if (pathname === '/api/auth/otp/verify' && method === 'POST') {
+    const body = await readBody(req);
+    const result = await otpService.verifyEmailOtp({
+      email: body.email,
+      otp: body.otp,
+      purpose: body.purpose || 'email_verification'
+    });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  // 1d. Customer / User Registration (Password Hashed via passwordService + Optional Email OTP)
+  if (pathname === '/api/auth/register' && method === 'POST') {
+    const body = await readBody(req);
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+    const result = await otpService.registerUser({
+      name: body.name,
+      email: body.email,
+      password: body.password,
+      role: body.role || 'CUSTOMER',
+      otp: body.otp || '',
+      sendVerificationEmail: body.sendVerificationEmail !== false,
+      clientIp
+    });
+    sendJson(res, result.ok ? 201 : (result.statusCode || 400), result);
     return true;
   }
 

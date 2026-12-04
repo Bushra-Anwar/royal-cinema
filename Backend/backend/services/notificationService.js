@@ -3,6 +3,7 @@ const path = require('path');
 const https = require('https');
 const db = require('../database/db');
 const { getDataDir } = require('../config/paths');
+const emailService = require('./emailService');
 
 const PREFERENCES_FILE = path.join(getDataDir(), 'notification_preferences.json');
 const NOTIFICATIONS_FILE = path.join(getDataDir(), 'notifications.json');
@@ -117,7 +118,20 @@ async function dispatchNotification({ eventType, title, message, priority = 'nor
   if (isEmailEnabled && targetEmail) {
     result.email.recipient = targetEmail;
     result.email.subject = title;
-    if (!resendKey) {
+    if (emailService.isGmailConfigured()) {
+      const gmailRes = await emailService.sendEmail({
+        to: targetEmail,
+        subject: title,
+        text: message,
+        html: `<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:20px;border:1px solid #eee;border-radius:12px;">
+          <h2 style="color:#EA580C;margin-top:0;">${title}</h2>
+          <p style="font-size:14px;color:#333;line-height:1.6;">${message}</p>
+          ${meta && meta.invoiceUrl ? `<p style="margin-top:18px;"><a href="${meta.invoiceUrl}" style="display:inline-block;padding:12px 20px;background:#EA580C;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;">View &amp; Download Digital E-Invoice</a></p>` : ''}
+        </div>`
+      });
+      result.email.sent = Boolean(gmailRes.ok);
+      result.email.status = gmailRes.ok ? 'SENT_GMAIL_SMTP' : 'GMAIL_SMTP_ERROR';
+    } else if (!resendKey) {
       result.email.sent = false;
       result.email.status = 'EMAIL_PROVIDER_NOT_CONFIGURED';
     } else {

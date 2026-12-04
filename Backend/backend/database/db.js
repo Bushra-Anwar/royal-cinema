@@ -481,6 +481,14 @@ function saveMovieSchedules(schedules) {
   return writeJson(path.join(getDataDir(), 'cinema_movie_schedules.json'), schedules);
 }
 
+function getEmailOtps() {
+  return readJson(path.join(getDataDir(), 'email_otps.json')) || [];
+}
+
+function saveEmailOtps(otps) {
+  return writeJson(path.join(getDataDir(), 'email_otps.json'), otps);
+}
+
 module.exports = {
   initStorage: (forceRefresh = false) => mongoStore.initMongoStore(forceRefresh),
   flushWrites: () => mongoStore.flushPendingWrites(),
@@ -521,5 +529,7 @@ module.exports = {
   getCinemaScreens,
   saveCinemaScreens,
   getMovieSchedules,
-  saveMovieSchedules
+  saveMovieSchedules,
+  getEmailOtps,
+  saveEmailOtps
 };

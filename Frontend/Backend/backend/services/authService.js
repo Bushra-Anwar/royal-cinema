@@ -151,8 +151,9 @@ async function authenticateUser(identifier, password) {
           return { ok: false, message: 'Cinema subscription is inactive. Counter stations are locked.' };
         }
 
-        const isFood = usr.station === 'food' || usr.role === 'food' || (usr.username || '').includes('food');
-        const assignedRole = isFood ? ROLES.FOOD_PROVIDER : ROLES.MANAGER;
+        const isCustomer = String(usr.role || '').toUpperCase() === 'CUSTOMER' || usr.station === 'customer';
+        const isFood = !isCustomer && (usr.station === 'food' || usr.role === 'food' || (usr.username || '').includes('food'));
+        const assignedRole = isCustomer ? (ROLES.CUSTOMER || 'CUSTOMER') : (isFood ? ROLES.FOOD_PROVIDER : ROLES.MANAGER);
 
         return {
           ok: true,
@@ -160,13 +161,15 @@ async function authenticateUser(identifier, password) {
           isSuperAdmin: false,
           isFoodProvider: isFood,
           user: {
+            id: usr.id,
             name: usr.name,
             email: usr.email,
             username: usr.username,
             role: assignedRole,
             station: usr.station,
-            companyId: usr.companyId,
-            companyName: cmp.name
+            emailVerified: Boolean(usr.emailVerified),
+            companyId: usr.companyId || null,
+            companyName: isCustomer ? 'Royal Cinema Guest' : cmp.name
           }
         };
       }

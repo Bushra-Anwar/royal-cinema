@@ -25,7 +25,8 @@ const ARRAY_COLLECTIONS = {
   'saas_staff.json': 'saas_staff',
   'audit_logs.json': 'audit_logs',
   'offline_journal.json': 'offline_journal',
-  'seat_leases.json': 'seat_leases'
+  'seat_leases.json': 'seat_leases',
+  'email_otps.json': 'email_otps'
 };
 
 const OBJECT_COLLECTION = 'erp_collections';
@@ -93,6 +94,8 @@ async function ensureCollectionsAndIndexes(db) {
   await db.collection('bookings').createIndex({ companyId: 1, createdAt: -1 }).catch(() => {});
   await db.collection('food_orders').createIndex({ companyId: 1, createdAt: -1 }).catch(() => {});
   await db.collection('ebills').createIndex({ companyId: 1, invoiceNumber: 1 }).catch(() => {});
+  await db.collection('email_otps').createIndex({ email: 1, purpose: 1 }).catch(() => {});
+  await db.collection('email_otps').createIndex({ expiresAt: 1 }).catch(() => {});
 
   indexesEnsured = true;
 }
