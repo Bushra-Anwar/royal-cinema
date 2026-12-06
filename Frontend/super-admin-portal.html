@@ -774,23 +774,23 @@ input:focus, select:focus, textarea:focus {
     <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px;">
       <div class="kpi-card">
         <div class="kpi-title">Active Ad Campaigns</div>
-        <div class="kpi-value" id="kpiActiveAds">2</div>
+        <div class="kpi-value" id="kpiActiveAds">0</div>
         <div class="kpi-sub up">Cinema Screen &amp; Web</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-title">Total Impressions</div>
-        <div class="kpi-value" id="kpiAdImpressions">17,760</div>
+        <div class="kpi-value" id="kpiAdImpressions">0</div>
         <div class="kpi-sub">Across POS &amp; Web Kiosks</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-title">Total Click-Throughs</div>
-        <div class="kpi-value" id="kpiAdClicks">2,492</div>
+        <div class="kpi-value" id="kpiAdClicks">0</div>
         <div class="kpi-sub up">Verified Interactions</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-title">Average Click-Through (CTR)</div>
-        <div class="kpi-value" id="kpiAdCtr">14.03%</div>
-        <div class="kpi-sub up">High Engagement</div>
+        <div class="kpi-value" id="kpiAdCtr">0.00%</div>
+        <div class="kpi-sub up">Verified Ratio</div>
       </div>
     </div>
 
@@ -825,28 +825,28 @@ input:focus, select:focus, textarea:focus {
     <div class="kpi-grid">
       <div class="kpi-card">
         <div class="kpi-title">Total Organizations</div>
-        <div class="kpi-value" id="kpiTotalOrgs">1</div>
-        <div class="kpi-sub up">↑ 100% active tenants</div>
+        <div class="kpi-value" id="kpiTotalOrgs">0</div>
+        <div class="kpi-sub up" id="kpiTotalOrgsSub">Loading live tenants...</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-title">Cinema Branches</div>
-        <div class="kpi-value" id="kpiTotalBranches">3</div>
-        <div class="kpi-sub">Ahmedabad, Gandhinagar, Surat</div>
+        <div class="kpi-value" id="kpiTotalBranches">0</div>
+        <div class="kpi-sub" id="kpiTotalBranchesSub">No branches registered yet</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-title">Active Subscriptions</div>
-        <div class="kpi-value" id="kpiActiveSubs">2 / 3</div>
-        <div class="kpi-sub" style="color:#ea580c">1 Branch Expired (Surat)</div>
+        <div class="kpi-value" id="kpiActiveSubs">0 / 0</div>
+        <div class="kpi-sub" id="kpiActiveSubsSub">0 active · 0 expired</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-title">Monthly Recurring (MRR)</div>
-        <div class="kpi-value">₹41,997</div>
-        <div class="kpi-sub up">↑ Per-branch billing</div>
+        <div class="kpi-value" id="kpiMrr">₹0</div>
+        <div class="kpi-sub up" id="kpiMrrSub">Live per-branch billing</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-title">Open Support Tickets</div>
-        <div class="kpi-value" id="kpiOpenTickets" style="color:#ea580c">2</div>
-        <div class="kpi-sub">SLA: 15m Critical target</div>
+        <div class="kpi-value" id="kpiOpenTickets" style="color:#ea580c">0</div>
+        <div class="kpi-sub" id="kpiOpenTicketsSub">SLA: 15m Critical target</div>
       </div>
     </div>
 
@@ -1401,10 +1401,26 @@ setTimeout(pollSaNotifications, 1200);
 // Load backend data
 async function loadData() {
   try {
-    const compRes = await fetch('/api/client/branches', { headers: getSaAuthHeaders(), credentials: 'include' }).then(r => r.json());
-    if (compRes.ok) {
+    const [analyticsRes, compRes] = await Promise.all([
+      fetch('/api/saas/analytics', { headers: getSaAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => ({})),
+      fetch('/api/client/branches', { headers: getSaAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => ({}))
+    ]);
+
+    if (analyticsRes && analyticsRes.ok && analyticsRes.analytics) {
+      applySaasAnalyticsToUi(analyticsRes.analytics);
+      const allBranches = Array.isArray(analyticsRes.analytics.branches) ? analyticsRes.analytics.branches : [];
+      if (allBranches.length > 0 || !compRes.ok) {
+        currentCompany = compRes.company || null;
+        renderBranches(allBranches);
+      } else {
+        currentCompany = compRes.company || null;
+        renderBranches(compRes.branches || []);
+      }
+    } else if (compRes && compRes.ok) {
       currentCompany = compRes.company;
       renderBranches(compRes.branches || []);
+    } else {
+      renderBranches([]);
     }
 
     let tickRes = await fetch('/api/admin/support/tickets', { headers: getSaAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => ({}));
@@ -1421,31 +1437,104 @@ async function loadData() {
   }
 }
 
+function applySaasAnalyticsToUi(analytics) {
+  const o = (analytics && analytics.overview) || {};
+  const totalClients = Number(o.totalClients || 0);
+  const activeClients = Number(o.activeClients || 0);
+  const totalBranches = Number(o.totalBranches || 0);
+  const activeSubs = Number(o.activeSubscriptions || 0);
+  const expiredSubs = Number(o.expiredSubscriptions || 0);
+  const mrr = Number(o.mrr || 0);
+  const cities = Array.isArray(o.branchCities) ? o.branchCities : [];
+
+  const elOrgs = document.getElementById('kpiTotalOrgs');
+  const elOrgsSub = document.getElementById('kpiTotalOrgsSub');
+  const elBranches = document.getElementById('kpiTotalBranches');
+  const elBranchesSub = document.getElementById('kpiTotalBranchesSub');
+  const elSubs = document.getElementById('kpiActiveSubs');
+  const elSubsSub = document.getElementById('kpiActiveSubsSub');
+  const elMRR = document.getElementById('kpiMrr');
+  const elMrrSub = document.getElementById('kpiMrrSub');
+
+  if (elOrgs) elOrgs.textContent = String(totalClients);
+  if (elOrgsSub) {
+    if (totalClients === 0) {
+      elOrgsSub.textContent = 'No organizations onboarded yet';
+      elOrgsSub.className = 'kpi-sub';
+    } else {
+      const pct = Math.round((activeClients / totalClients) * 100);
+      elOrgsSub.textContent = `↑ ${pct}% active tenants (${activeClients}/${totalClients})`;
+      elOrgsSub.className = 'kpi-sub up';
+    }
+  }
+
+  if (elBranches) elBranches.textContent = String(totalBranches);
+  if (elBranchesSub) {
+    elBranchesSub.textContent = cities.length > 0 ? cities.join(', ') : (totalBranches > 0 ? 'Locations pending' : 'No branches registered yet');
+  }
+
+  if (elSubs) elSubs.textContent = `${activeSubs} / ${totalBranches}`;
+  if (elSubsSub) {
+    elSubsSub.textContent = expiredSubs > 0 ? `${expiredSubs} Branch${expiredSubs > 1 ? 'es' : ''} Expired` : (totalBranches > 0 ? 'All branches active' : '0 active · 0 expired');
+    elSubsSub.style.color = expiredSubs > 0 ? '#ea580c' : '#64748b';
+  }
+
+  if (elMRR) elMRR.textContent = '₹' + mrr.toLocaleString('en-IN');
+  if (elMrrSub) {
+    elMrrSub.textContent = totalClients > 0 ? `Annualized ₹${Number(o.totalRevenue || 0).toLocaleString('en-IN')}` : 'Live per-branch billing';
+  }
+
+  const ad = (analytics && analytics.advertising) || {};
+  const elActiveAds = document.getElementById('kpiActiveAds');
+  const elImp = document.getElementById('kpiAdImpressions');
+  const elClicks = document.getElementById('kpiAdClicks');
+  const elCtr = document.getElementById('kpiAdCtr');
+
+  if (elActiveAds) elActiveAds.textContent = String(Number(ad.activeCampaigns || 0));
+  if (elImp) elImp.textContent = Number(ad.totalImpressions || 0).toLocaleString('en-IN');
+  if (elClicks) elClicks.textContent = Number(ad.totalClicks || 0).toLocaleString('en-IN');
+  if (elCtr) elCtr.textContent = ad.ctr || '0.00%';
+}
+
 function renderBranches(branches) {
   const dashBody = document.getElementById('dashBranchTableBody');
   const allBody = document.getElementById('allBranchesTableBody');
 
+  if (!Array.isArray(branches) || branches.length === 0) {
+    const emptyRow = `<tr><td colspan="9" style="text-align:center;color:#64748b;padding:28px 16px;">No registered cinema organizations or branches in the database yet.</td></tr>`;
+    if (dashBody) dashBody.innerHTML = emptyRow;
+    if (allBody) allBody.innerHTML = emptyRow;
+    return;
+  }
+
   const rowsHtml = branches.map(b => {
     const sub = b.subscription || {};
-    const isAct = sub.status === 'active';
+    const statusStr = String(b.effectiveStatus || sub.status || b.status || '').toLowerCase();
+    const isAct = !b.isExpired && statusStr === 'active';
     const statusBadge = isAct
       ? `<span class="badge-status active">Active</span>`
       : `<span class="badge-status expired">Expired</span>`;
+    const orgName = escapeHtml(b.companyName || (currentCompany && currentCompany.name) || 'Cinema Organization');
+    const branchName = escapeHtml(b.branchName || b.name || 'Main Cinema Branch');
+    const city = escapeHtml(b.city || '—');
+    const planName = escapeHtml(sub.planName || 'Starter');
+    const billingCycle = escapeHtml(sub.billingCycle || 'Monthly');
+    const validTill = escapeHtml(sub.validTill || 'N/A');
 
     return `
       <tr>
-        <td><strong>Royal Cinema Group</strong></td>
-        <td><strong>${b.branchName || b.name || 'Main Cinema Branch'}</strong></td>
-        <td>${b.city || 'Gujarat'}</td>
-        <td>${b.screens || 1} Screen</td>
-        <td><strong style="color:#b45309">${sub.planName || 'Starter'}</strong></td>
-        <td>${sub.billingCycle || 'Monthly'}</td>
+        <td><strong>${orgName}</strong></td>
+        <td><strong>${branchName}</strong></td>
+        <td>${city}</td>
+        <td>${Number(b.screens || 1)} Screen</td>
+        <td><strong style="color:#b45309">${planName}</strong></td>
+        <td>${billingCycle}</td>
         <td>${statusBadge}</td>
-        <td>${sub.validTill || 'N/A'}</td>
+        <td>${validTill}</td>
         <td>
           ${!isAct 
-            ? `<button class="act-btn success" onclick="renewBranchDirect('${b.branchId}')">Renew Branch</button>` 
-            : `<button class="act-btn danger" onclick="alert('Access restricted to Surat branch only.')">Manage</button>`}
+            ? `<button class="act-btn success" onclick="renewBranchDirect('${escapeHtml(b.branchId)}')">Renew Branch</button>` 
+            : `<button class="act-btn" onclick="showView('organizationsView')">Manage</button>`}
         </td>
       </tr>
     `;
@@ -1811,28 +1900,12 @@ async function triggerExpirySweepManual() {
 async function loadSaaSAnalytics() {
   try {
     const res = await fetch('/api/saas/analytics', {
-      headers: { 'x-user-role': 'SERVICE_PROVIDER' }
+      headers: getSaAuthHeaders(),
+      credentials: 'include'
     }).then(r => r.json());
 
     if (res.ok && res.analytics) {
-      const o = res.analytics.overview || {};
-      const elOrgs = document.getElementById('kpiTotalOrgs');
-      const elMRR = document.querySelector('#dashboardView .kpi-card:nth-child(4) .kpi-value');
-      const elRevenue = document.querySelector('#dashboardView .kpi-card:nth-child(3) .kpi-value');
-
-      if (elOrgs) elOrgs.textContent = o.totalClients || '22';
-      if (elMRR) elMRR.textContent = '₹' + (o.mrr || 48833).toLocaleString();
-      
-      const ad = res.analytics.advertising || {};
-      const elActiveAds = document.getElementById('kpiActiveAds');
-      const elImp = document.getElementById('kpiAdImpressions');
-      const elClicks = document.getElementById('kpiAdClicks');
-      const elCtr = document.getElementById('kpiAdCtr');
-
-      if (elActiveAds) elActiveAds.textContent = ad.activeCampaigns || '2';
-      if (elImp) elImp.textContent = (ad.totalImpressions || 0).toLocaleString();
-      if (elClicks) elClicks.textContent = (ad.totalClicks || 0).toLocaleString();
-      if (elCtr) elCtr.textContent = ad.ctr || '14.03%';
+      applySaasAnalyticsToUi(res.analytics);
     }
   } catch(e) {
     console.error('Error loading SaaS analytics:', e);

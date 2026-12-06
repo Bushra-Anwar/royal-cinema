@@ -7,8 +7,15 @@ function getSaaSBusinessAnalytics() {
   const branches = [];
   companies.forEach(c => {
     try {
-      const bList = branchService.getCompanyBranches(c.id);
-      if (Array.isArray(bList)) branches.push(...bList);
+      const bRes = branchService.getCompanyBranches(c.id);
+      const bList = Array.isArray(bRes) ? bRes : (bRes && Array.isArray(bRes.branches) ? bRes.branches : []);
+      bList.forEach(b => {
+        branches.push({
+          ...b,
+          companyId: c.id,
+          companyName: c.name || c.companyName || 'Organization'
+        });
+      });
     } catch (_) {}
   });
   const ads = getAdvertisements();
@@ -70,12 +77,16 @@ function getSaaSBusinessAnalytics() {
   });
 
   branches.forEach(b => {
-    if (b.status === 'active' && (!b.subscription || b.subscription.status === 'active')) {
+    const statusStr = String(b.effectiveStatus || b.status || '').toLowerCase();
+    const subStr = String(b.subscription?.status || 'active').toLowerCase();
+    if (!b.isExpired && statusStr === 'active' && subStr === 'active') {
       activeSubscriptions++;
     } else {
       expiredSubscriptions++;
     }
   });
+
+  const branchCities = [...new Set(branches.map(b => b.city).filter(Boolean))];
 
   // Calculate MRR (Monthly Recurring Revenue)
   const mrr = Math.round(totalRevenue / 12);
@@ -92,10 +103,12 @@ function getSaaSBusinessAnalytics() {
       totalBranches: branches.length,
       activeSubscriptions,
       expiredSubscriptions,
+      branchCities,
       totalRevenue,
       mrr,
       currency: 'INR'
     },
+    branches,
     planDistribution,
     featureUsage,
     advertising: {
