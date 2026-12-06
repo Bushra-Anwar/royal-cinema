@@ -1104,6 +1104,19 @@ body {
               <button type="button" onclick="addBuilderRow()" class="btn-sm-primary" style="height:34px;">+ Add Row</button>
               <span style="font-size:11px; color:var(--ink-500); margin-left:auto;">Click any seat to cycle: Available → Blocked → Disabled (Right-click to rename/remove)</span>
             </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:end; padding:10px; margin-top:8px; background:#fff7ed; border:1px solid #fed7aa; border-radius:10px;">
+              <div>
+                <label style="font-size:10.5px;font-weight:800;display:block;color:#9a3412;">Exact Total Seats (Custom)</label>
+                <input id="builderExactTotalSeats" type="number" min="1" max="1500" placeholder="e.g. 263" style="width:120px;height:34px;border:1px solid #fdba74;border-radius:6px;padding:0 8px;font-weight:700;">
+              </div>
+              <div>
+                <label style="font-size:10.5px;font-weight:700;display:block;color:#9a3412;">Seats / Row</label>
+                <input id="builderExactPerRow" type="number" min="4" max="40" value="16" style="width:80px;height:34px;border:1px solid #fdba74;border-radius:6px;padding:0 8px;">
+              </div>
+              <button type="button" onclick="generateExactBuilderSeats()" class="btn-sm-primary" style="height:34px;background:#ea580c;">Generate Exact Seats</button>
+              <span style="font-size:11px;color:#9a3412;">Enter any exact seat count (e.g. 263) to auto-build rows without fixed +10 steps.</span>
+            </div>
           </div>
 
           <div id="builderErrorBanner" style="display:none; margin-bottom:12px; padding:10px 12px; border-radius:8px; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; font-size:12.5px; font-weight:700;"></div>
@@ -2488,6 +2501,65 @@ body {
       });
       const nextChar = String.fromCharCode(rowLabel.charCodeAt(0) + 1);
       if (/^[A-Z]$/.test(nextChar)) document.getElementById('addRowLabel').value = nextChar;
+      renderSeatBuilderCanvas();
+    }
+
+    function indexToRowLabel(idx) {
+      let n = idx;
+      let label = '';
+      do {
+        label = String.fromCharCode(65 + (n % 26)) + label;
+        n = Math.floor(n / 26) - 1;
+      } while (n >= 0);
+      return label;
+    }
+
+    function generateExactBuilderSeats() {
+      if (!activeBuilderScreen) return;
+      const total = Math.floor(Number(document.getElementById('builderExactTotalSeats')?.value || 0));
+      const perRow = Math.max(4, Math.min(40, Math.floor(Number(document.getElementById('builderExactPerRow')?.value || 16))));
+      const errEl = document.getElementById('builderErrorBanner');
+      if (errEl) errEl.style.display = 'none';
+      if (!Number.isFinite(total) || total < 1 || total > 1500) {
+        if (errEl) {
+          errEl.textContent = 'Please enter an exact seat count between 1 and 1500 (e.g. 263).';
+          errEl.style.display = 'block';
+        }
+        return;
+      }
+
+      const numRows = Math.ceil(total / perRow);
+      const rows = [];
+      let remaining = total;
+      for (let r = 0; r < numRows; r++) {
+        const rowCount = Math.min(perRow, remaining);
+        remaining -= rowCount;
+        const rowLabel = indexToRowLabel(r);
+        const cat = r < 2 ? 'Recliner' : (r < Math.ceil(numRows * 0.6) ? 'Gold' : 'Silver');
+        const price = Number(document.getElementById('price' + cat)?.value || (cat === 'Recliner' ? 450 : cat === 'Gold' ? 300 : 200));
+
+        const leftN = Math.floor(rowCount * 0.25);
+        const rightN = Math.floor(rowCount * 0.25);
+        const midN = rowCount - leftN - rightN;
+
+        let num = 1;
+        const mk = (count) => {
+          const arr = [];
+          for (let i = 0; i < count; i++) {
+            arr.push({ seatNumber: String(num), seatLabel: rowLabel + num, category: cat, price, status: 'AVAILABLE' });
+            num++;
+          }
+          return arr;
+        };
+        rows.push({
+          row: rowLabel,
+          category: cat,
+          blocks: { left: mk(leftN), middle: mk(midN), right: mk(rightN) }
+        });
+      }
+
+      activeBuilderScreen.layout.rows = rows;
+      activeBuilderScreen.totalCapacity = total;
       renderSeatBuilderCanvas();
     }
 

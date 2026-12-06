@@ -3883,25 +3883,123 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     }
   };
 
-  // --- Forgot Password Modal Functions ---
+  // --- Forgot Password Modal Functions (Gmail OTP Reset) ---
+  let fpResolvedEmail = '';
   window.openForgotPassModal = function() {
-  setTimeout(() => { if (window.lucide) lucide.createIcons(); }, 10);
-    document.getElementById('forgotPassModal').classList.remove('hidden');
+    setTimeout(() => { if (window.lucide) lucide.createIcons(); }, 10);
+    fpResolvedEmail = '';
+    const loginId = (document.getElementById('loginIdentifier')?.value || '').trim();
+    if (loginId && document.getElementById('fpIdentifier')) {
+      document.getElementById('fpIdentifier').value = loginId;
+    }
+    if (document.getElementById('fpStep1')) document.getElementById('fpStep1').style.display = 'block';
+    if (document.getElementById('fpStep2')) document.getElementById('fpStep2').style.display = 'none';
+    if (document.getElementById('fpOtpInput')) document.getElementById('fpOtpInput').value = '';
+    if (document.getElementById('fpNewPassword')) document.getElementById('fpNewPassword').value = '';
+    if (document.getElementById('fpConfirmPassword')) document.getElementById('fpConfirmPassword').value = '';
     document.getElementById('fpResultMsg').textContent = '';
+    document.getElementById('forgotPassModal').classList.remove('hidden');
   };
   window.closeForgotPassModal = function() {
     document.getElementById('forgotPassModal').classList.add('hidden');
   };
-  window.handleForgotPassSubmit = function(e) {
-    e.preventDefault();
-    const id = document.getElementById('fpIdentifier').value.trim();
+  window.backToForgotStep1 = function() {
+    if (document.getElementById('fpStep1')) document.getElementById('fpStep1').style.display = 'block';
+    if (document.getElementById('fpStep2')) document.getElementById('fpStep2').style.display = 'none';
+    document.getElementById('fpResultMsg').textContent = '';
+  };
+  window.handleForgotPassSendOtp = async function(e) {
+    if (e) e.preventDefault();
+    const id = (document.getElementById('fpIdentifier')?.value || '').trim();
     const msg = document.getElementById('fpResultMsg');
-    msg.style.color = '#16a34a';
-    msg.textContent = 'Reset PIN & recovery instructions dispatched to ' + id + '!';
-    setTimeout(() => {
-      closeForgotPassModal();
-      showToast('Password reset instructions dispatched to registered admin.');
-    }, 1600);
+    const btn = document.getElementById('fpSendOtpBtn');
+    if (!id) {
+      msg.style.color = '#dc2626';
+      msg.textContent = 'Please enter your registered Gmail address or username.';
+      return;
+    }
+    if (btn) btn.disabled = true;
+    msg.style.color = '#64748b';
+    msg.textContent = 'Sending 6-digit OTP to your Gmail...';
+    try {
+      const apiBase = (typeof resolveApiBase === 'function') ? resolveApiBase() : '';
+      const res = await fetch(apiBase + '/api/auth/forgot-password/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: id, email: id })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        msg.style.color = '#dc2626';
+        msg.textContent = data.error || 'Could not send reset OTP. Check your Gmail and try again.';
+        return;
+      }
+      fpResolvedEmail = data.email || id;
+      msg.style.color = '#16a34a';
+      msg.textContent = data.message || ('6-digit OTP sent to ' + fpResolvedEmail + ' (valid 5 min).');
+      if (document.getElementById('fpStep1')) document.getElementById('fpStep1').style.display = 'none';
+      if (document.getElementById('fpStep2')) document.getElementById('fpStep2').style.display = 'block';
+    } catch (err) {
+      msg.style.color = '#dc2626';
+      msg.textContent = 'Network error sending OTP. Please try again.';
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  };
+  window.handleForgotPassReset = async function(e) {
+    e.preventDefault();
+    const msg = document.getElementById('fpResultMsg');
+    const otp = (document.getElementById('fpOtpInput')?.value || '').trim();
+    const newPassword = document.getElementById('fpNewPassword')?.value || '';
+    const confirmPassword = document.getElementById('fpConfirmPassword')?.value || '';
+    const btn = document.getElementById('fpResetBtn');
+    if (!/^\d{6}$/.test(otp)) {
+      msg.style.color = '#dc2626';
+      msg.textContent = 'Please enter the 6-digit OTP from your Gmail.';
+      return;
+    }
+    if (newPassword.length < 8) {
+      msg.style.color = '#dc2626';
+      msg.textContent = 'New password must be at least 8 characters.';
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      msg.style.color = '#dc2626';
+      msg.textContent = 'Passwords do not match.';
+      return;
+    }
+    if (btn) btn.disabled = true;
+    msg.style.color = '#64748b';
+    msg.textContent = 'Verifying OTP & updating password...';
+    try {
+      const apiBase = (typeof resolveApiBase === 'function') ? resolveApiBase() : '';
+      const target = fpResolvedEmail || (document.getElementById('fpIdentifier')?.value || '').trim();
+      const res = await fetch(apiBase + '/api/auth/forgot-password/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: target, identifier: target, otp, newPassword })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        msg.style.color = '#dc2626';
+        msg.textContent = data.error || 'OTP verification failed.';
+        return;
+      }
+      msg.style.color = '#16a34a';
+      msg.textContent = data.message || 'Password reset successfully!';
+      if (document.getElementById('loginIdentifier')) {
+        document.getElementById('loginIdentifier').value = data.email || target;
+      }
+      setTimeout(() => {
+        closeForgotPassModal();
+        if (typeof showToast === 'function') showToast('Password reset successfully. You can now log in.');
+      }, 1400);
+    } catch (err) {
+      msg.style.color = '#dc2626';
+      msg.textContent = 'Network error resetting password.';
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   };
 
   // --- Book a Demo Modal Functions ---
@@ -4212,25 +4310,46 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 </div>
 
 
-<!-- FORGOT PASSWORD MODAL -->
+<!-- FORGOT PASSWORD MODAL (GMAIL OTP) -->
 <div id="forgotPassModal" class="modal-overlay hidden">
   <div class="modal-card" style="max-width:440px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <div>
-        <h2 style="font-size:18px;"><i data-lucide="key" class="tab-icon-lucide"></i> Reset Password</h2>
-        <p class="modal-sub" style="margin-bottom:0">Enter your registered email or username</p>
+        <h2 style="font-size:18px;"><i data-lucide="key" class="tab-icon-lucide"></i> Reset Password via Gmail</h2>
+        <p class="modal-sub" style="margin-bottom:0">Verify your registered Gmail with a 6-digit OTP</p>
       </div>
       <button onclick="closeForgotPassModal()" style="background:none;border:none;cursor:pointer;color:#64748b;display:inline-flex;align-items:center;" aria-label="Close"><i data-lucide="x" class="modal-close-lucide"></i></button>
     </div>
-    <form onsubmit="handleForgotPassSubmit(event)" style="margin-top:14px;">
+    <div id="fpResultMsg" style="font-size:12.5px;font-weight:700;margin-top:8px;margin-bottom:8px;"></div>
+    <form id="fpStep1" onsubmit="handleForgotPassSendOtp(event)" style="margin-top:10px;">
       <div class="field">
-        <label>Cinema Email or Username *</label>
+        <label>Registered Gmail or Username *</label>
         <input id="fpIdentifier" placeholder="admin@royalcinema.in" required>
       </div>
-      <div id="fpResultMsg" style="font-size:12.5px;font-weight:700;margin-bottom:10px;"></div>
       <div class="modal-actions">
         <button type="button" class="modal-cancel" onclick="closeForgotPassModal()">Cancel</button>
-        <button type="submit" class="add-btn" style="background:#0e2942;color:#ffffff;border:none;border-radius:10px;padding:0 20px;height:42px;font-weight:700;cursor:pointer;">Send Reset Link &rarr;</button>
+        <button type="submit" id="fpSendOtpBtn" class="add-btn" style="background:#0e2942;color:#ffffff;border:none;border-radius:10px;padding:0 20px;height:42px;font-weight:700;cursor:pointer;">Send Gmail OTP &rarr;</button>
+      </div>
+    </form>
+    <form id="fpStep2" onsubmit="handleForgotPassReset(event)" style="display:none;margin-top:10px;">
+      <div class="field">
+        <label>6-Digit Gmail OTP *</label>
+        <input id="fpOtpInput" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" required>
+      </div>
+      <div class="field">
+        <label>New Password (min 8 chars) *</label>
+        <input id="fpNewPassword" type="password" minlength="8" placeholder="Enter new password" required>
+      </div>
+      <div class="field">
+        <label>Confirm New Password *</label>
+        <input id="fpConfirmPassword" type="password" minlength="8" placeholder="Confirm new password" required>
+      </div>
+      <div class="modal-actions" style="justify-content:space-between;">
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="modal-cancel" onclick="backToForgotStep1()">Back</button>
+          <button type="button" class="modal-cancel" onclick="handleForgotPassSendOtp()">Resend OTP</button>
+        </div>
+        <button type="submit" id="fpResetBtn" class="add-btn" style="background:#0e2942;color:#ffffff;border:none;border-radius:10px;padding:0 18px;height:42px;font-weight:700;cursor:pointer;">Reset Password</button>
       </div>
     </form>
   </div>

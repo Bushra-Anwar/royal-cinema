@@ -61,6 +61,8 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/auth/register' ||
     pathname === '/api/auth/otp/send' ||
     pathname === '/api/auth/otp/verify' ||
+    pathname === '/api/auth/forgot-password/send' ||
+    pathname === '/api/auth/forgot-password/reset' ||
     pathname === '/api/auth/logout' ||
     pathname === '/api/auth/session' ||
     pathname.startsWith('/api/auth/oauth/') ||
@@ -508,6 +510,32 @@ async function handleApiRequestInner(req, res) {
       clientIp
     });
     sendJson(res, result.ok ? 201 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  // 1e. Forgot Password — Send 6-Digit OTP to Registered Gmail
+  if (pathname === '/api/auth/forgot-password/send' && method === 'POST') {
+    const body = await readBody(req);
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+    const result = await otpService.sendPasswordResetOtp({
+      email: body.email,
+      identifier: body.identifier,
+      clientIp
+    });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  // 1f. Forgot Password — Verify 6-Digit OTP & Update Password
+  if (pathname === '/api/auth/forgot-password/reset' && method === 'POST') {
+    const body = await readBody(req);
+    const result = await otpService.resetPasswordWithOtp({
+      email: body.email,
+      identifier: body.identifier,
+      otp: body.otp,
+      newPassword: body.newPassword
+    });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
     return true;
   }
 

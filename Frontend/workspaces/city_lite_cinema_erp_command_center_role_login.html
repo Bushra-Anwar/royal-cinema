@@ -1467,13 +1467,17 @@ table tbody td {
         </div>
 
         <div class="pt-4 border-t border-[#eee6e6] flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <button onclick="toggleScreenSeats('${scr.id}', 5)" class="px-3.5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold cursor-pointer">
               + Book 5 VIP Seats
             </button>
             <button onclick="toggleScreenSeats('${scr.id}', -5)" class="px-3.5 py-2 rounded-xl bg-[#f2ecec] hover:bg-[#e5dada] text-ink-800 text-xs font-bold cursor-pointer">
               - Release 5 Seats
             </button>
+            <div class="flex items-center gap-1.5 bg-[#faf7f7] border border-[#e6dddd] rounded-xl px-2 py-1">
+              <input id="manualExactSeatsInput" type="number" min="0" max="1500" value="${scr.occupiedSeats}" placeholder="e.g. 263" class="w-20 px-2 py-1 text-xs font-bold border border-[#ded2d2] rounded-lg bg-white text-ink-900" />
+              <button onclick="setExactScreenSeats('${scr.id}')" class="px-2.5 py-1 rounded-lg bg-ink-900 text-white text-[11px] font-bold cursor-pointer" title="Set exact occupied seats (expands capacity if needed)">Set Exact Seats</button>
+            </div>
           </div>
           <button onclick="closeUniversalModal()" class="px-4 py-2 rounded-xl bg-ink-900 text-white text-xs font-bold cursor-pointer">
             Done
@@ -1482,6 +1486,21 @@ table tbody td {
       `;
 
       openUniversalModal();
+    }
+
+    function setExactScreenSeats(screenId) {
+      const scr = state.screens.find(s => s.id === screenId);
+      if (!scr) return;
+      const val = Math.floor(Number(document.getElementById('manualExactSeatsInput')?.value ?? scr.occupiedSeats));
+      if (!Number.isFinite(val) || val < 0 || val > 1500) {
+        showToast('Invalid Seat Count', 'Enter an exact number between 0 and 1500 (e.g. 263).', 'crimson');
+        return;
+      }
+      if (val > scr.totalSeats) {
+        scr.totalSeats = val;
+      }
+      const delta = val - scr.occupiedSeats;
+      toggleScreenSeats(screenId, delta);
     }
 
     function toggleScreenSeats(screenId, deltaSeats) {

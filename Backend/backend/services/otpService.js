@@ -353,11 +353,130 @@ async function registerUser({ name, email, password, role = 'CUSTOMER', otp = ''
   };
 }
 
+function findAccountByIdentifier(identifier) {
+  const id = normalizeEmail(identifier);
+  if (!id) return null;
+
+  const users = db.getUsers();
+  const matchedUser = users.find(
+    (u) => normalizeEmail(u.email) === id || String(u.username || '').trim().toLowerCase() === id
+  );
+  if (matchedUser && emailService.isValidEmail(matchedUser.email)) {
+    return {
+      email: normalizeEmail(matchedUser.email),
+      name: matchedUser.name || matchedUser.username || 'User',
+      type: 'user'
+    };
+  }
+
+  const companies = db.getCompanies();
+  const matchedCompany = companies.find(
+    (c) => normalizeEmail(c.adminEmail) === id || String(c.adminUsername || '').trim().toLowerCase() === id
+  );
+  if (matchedCompany && emailService.isValidEmail(matchedCompany.adminEmail)) {
+    return {
+      email: normalizeEmail(matchedCompany.adminEmail),
+      name: matchedCompany.adminName || matchedCompany.name || 'Cinema Admin',
+      type: 'company'
+    };
+  }
+
+  return null;
+}
+
+async function sendPasswordResetOtp({ email, identifier, clientIp = 'unknown' }) {
+  const rawInput = normalizeEmail(email || identifier);
+  if (!rawInput) {
+    return { ok: false, statusCode: 400, error: 'Please enter your registered Gmail address or username.' };
+  }
+
+  const account = findAccountByIdentifier(rawInput);
+  if (!account) {
+    return { ok: false, statusCode: 404, error: 'No registered account found with that email or username.' };
+  }
+
+  const res = await sendEmailOtp({
+    email: account.email,
+    name: account.name,
+    purpose: 'password_reset',
+    clientIp
+  });
+  if (!res.ok) return res;
+
+  return {
+    ...res,
+    email: account.email
+  };
+}
+
+async function resetPasswordWithOtp({ email, identifier, otp, newPassword }) {
+  const account = findAccountByIdentifier(email || identifier);
+  const targetEmail = account ? account.email : normalizeEmail(email || identifier);
+  const rawPass = String(newPassword || '');
+
+  if (!emailService.isValidEmail(targetEmail)) {
+    return { ok: false, statusCode: 400, error: 'Valid registered email address is required.' };
+  }
+  if (rawPass.length < 8) {
+    return { ok: false, statusCode: 400, error: 'New password must be at least 8 characters.' };
+  }
+
+  const otpRes = await verifyEmailOtp({
+    email: targetEmail,
+    otp,
+    purpose: 'password_reset'
+  });
+  if (!otpRes.ok) return otpRes;
+
+  const { salt, hash } = await hashPassword(rawPass);
+  let updated = false;
+
+  const users = db.getUsers();
+  let usersChanged = false;
+  for (const u of users) {
+    if (normalizeEmail(u.email) === targetEmail) {
+      u.salt = salt;
+      u.hash = hash;
+      delete u.plainPassword;
+      u.passwordUpdatedAt = new Date().toISOString();
+      usersChanged = true;
+      updated = true;
+    }
+  }
+  if (usersChanged) db.saveUsers(users);
+
+  const companies = db.getCompanies();
+  let cmpChanged = false;
+  for (const c of companies) {
+    if (normalizeEmail(c.adminEmail) === targetEmail) {
+      c.adminSalt = salt;
+      c.adminHash = hash;
+      delete c.plainPassword;
+      c.passwordUpdatedAt = new Date().toISOString();
+      cmpChanged = true;
+      updated = true;
+    }
+  }
+  if (cmpChanged) db.saveCompanies(companies);
+
+  if (!updated) {
+    return { ok: false, statusCode: 404, error: 'No matching account found to update password.' };
+  }
+
+  return {
+    ok: true,
+    email: targetEmail,
+    message: 'Password reset successfully. You can now log in with your new password.'
+  };
+}
+
 module.exports = {
   OTP_EXPIRY_MS,
   RESEND_COOLDOWN_MS,
   sendEmailOtp,
   verifyEmailOtp,
   registerUser,
+  sendPasswordResetOtp,
+  resetPasswordWithOtp,
   sanitizeUser
 };
