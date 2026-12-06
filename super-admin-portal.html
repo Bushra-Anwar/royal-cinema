@@ -1373,7 +1373,7 @@ window.toggleSaBellDropdown = function(force) {
 
 async function pollSaNotifications() {
   try {
-    const res = await fetch('/api/notifications', { headers: getSaAuthHeaders(), credentials: 'include' });
+    const res = await fetch('/api/notifications/list', { headers: getSaAuthHeaders(), credentials: 'include' });
     const data = await res.json().catch(() => ({}));
     const list = Array.isArray(data.notifications) ? data.notifications : (Array.isArray(data) ? data : []);
     const badge = document.getElementById('saBellBadge');

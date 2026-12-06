@@ -1276,7 +1276,7 @@ async function handleApiRequestInner(req, res) {
   }
 
   // 32. In-App Notifications List (Section 10 Blueprint)
-  if (pathname === '/api/notifications/list' && method === 'GET') {
+  if ((pathname === '/api/notifications/list' || pathname === '/api/notifications') && method === 'GET') {
     const notifications = db.getNotifications ? db.getNotifications() : [];
     sendJson(res, 200, { ok: true, notifications });
     return true;
