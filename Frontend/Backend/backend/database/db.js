@@ -489,6 +489,22 @@ function saveEmailOtps(otps) {
   return writeJson(path.join(getDataDir(), 'email_otps.json'), otps);
 }
 
+function getSupportTickets() {
+  return readJson(path.join(getDataDir(), 'support_tickets.json')) || [];
+}
+
+function saveSupportTickets(tickets) {
+  return writeJson(path.join(getDataDir(), 'support_tickets.json'), tickets);
+}
+
+function getSupportAttachments() {
+  return readJson(path.join(getDataDir(), 'support_attachments.json')) || [];
+}
+
+function saveSupportAttachments(items) {
+  return writeJson(path.join(getDataDir(), 'support_attachments.json'), items);
+}
+
 module.exports = {
   initStorage: (forceRefresh = false) => mongoStore.initMongoStore(forceRefresh),
   flushWrites: () => mongoStore.flushPendingWrites(),
@@ -510,6 +526,10 @@ module.exports = {
   saveContactEnquiries,
   getTickets,
   saveTickets,
+  getSupportTickets,
+  saveSupportTickets,
+  getSupportAttachments,
+  saveSupportAttachments,
   getCallRequests,
   saveCallRequests,
   getInvoices,

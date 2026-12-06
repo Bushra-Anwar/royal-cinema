@@ -662,6 +662,19 @@ input:focus, select:focus, textarea:focus {
       <span style="font-size:12px;color:#047857;font-weight:700;display:flex;align-items:center;gap:6px">
         <span style="width:8px;height:8px;border-radius:50%;background:#10B981;display:inline-block"></span> All Microservices Operational
       </span>
+      <div style="position:relative;">
+        <button type="button" id="saBellBtn" onclick="toggleSaBellDropdown()" class="top-btn" style="position:relative;display:inline-flex;align-items:center;gap:6px;" title="Support &amp; System Alerts">
+          <i data-lucide="bell" style="width:15px;height:15px;"></i>
+          <span id="saBellBadge" style="display:none;background:#dc2626;color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">0</span>
+        </button>
+        <div id="saBellDropdown" style="display:none;position:absolute;right:0;top:42px;width:320px;max-height:360px;overflow-y:auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 16px 40px rgba(15,23,42,0.16);z-index:200;padding:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid #f1f5f9;margin-bottom:8px;">
+            <span style="font-size:12px;font-weight:800;color:#0f172a;">Live Alerts</span>
+            <button type="button" onclick="showView('supportInboxView', null); toggleSaBellDropdown(false);" style="background:none;border:none;color:#ea580c;font-size:11px;font-weight:700;cursor:pointer;">Open Helpdesk &rarr;</button>
+          </div>
+          <div id="saBellList" style="font-size:12px;color:#64748b;">Loading alerts...</div>
+        </div>
+      </div>
       <a href="client-portal.html" class="top-btn">Client Portal</a>
       <a href="index.html" class="top-btn primary">Open ERP</a>
     </div>
@@ -994,13 +1007,15 @@ input:focus, select:focus, textarea:focus {
           </div>
           <div class="thread-actions" id="threadActions" style="display:none;">
             <select id="ticketStatusSelect" onchange="updateSelectedTicketStatus()" style="padding:6px 10px;border-radius:6px;border:1px solid #cbd5e1;font-size:12px;font-weight:700;">
-              <option value="Open">Status: Open</option>
-              <option value="In Progress">Status: In Progress</option>
-              <option value="Resolved">Status: Resolved</option>
-              <option value="Closed">Status: Closed</option>
+              <option value="OPEN">Status: OPEN</option>
+              <option value="IN_PROGRESS">Status: IN_PROGRESS</option>
+              <option value="RESOLVED">Status: RESOLVED</option>
+              <option value="CLOSED">Status: CLOSED</option>
             </select>
           </div>
         </div>
+
+        <div id="threadDiagnosticsBar" style="display:none;padding:10px 16px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:11.5px;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;"></div>
 
         <div class="thread-messages" id="threadMessages">
           <div style="text-align:center;color:#94a3b8;margin-top:60px;">
@@ -1011,9 +1026,20 @@ input:focus, select:focus, textarea:focus {
         </div>
 
         <div class="thread-reply-box" id="threadReplyBox" style="display:none;">
-          <textarea class="reply-textarea" id="replyTextInput" placeholder="Type official response to cinema operator..."></textarea>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+            <select id="replyModeSelect" style="padding:4px 10px;border-radius:6px;border:1px solid #cbd5e1;font-size:11.5px;font-weight:700;background:#fff;">
+              <option value="public">Public Reply (Visible to Cinema)</option>
+              <option value="internal">Internal Admin Note (Private)</option>
+            </select>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" onclick="insertCannedResponse('spooler')" style="padding:3px 8px;border-radius:6px;border:1px solid #fed7aa;background:#fff7ed;color:#c2410c;font-size:11px;font-weight:700;cursor:pointer;">+ Restart Spooler</button>
+              <button type="button" onclick="insertCannedResponse('onsite')" style="padding:3px 8px;border-radius:6px;border:1px solid #fed7aa;background:#fff7ed;color:#c2410c;font-size:11px;font-weight:700;cursor:pointer;">+ Onsite Engineer</button>
+              <button type="button" onclick="insertCannedResponse('investigating')" style="padding:3px 8px;border-radius:6px;border:1px solid #fed7aa;background:#fff7ed;color:#c2410c;font-size:11px;font-weight:700;cursor:pointer;">+ Investigating</button>
+            </div>
+          </div>
+          <textarea class="reply-textarea" id="replyTextInput" placeholder="Type official response or internal admin note..."></textarea>
           <div class="reply-actions">
-            <span class="quick-canned" onclick="insertCannedResponse()">+ Insert canned: 'Investigating thermal printer issue'</span>
+            <span style="font-size:11px;color:#64748b;">Public replies appear instantly in cinema's My Tickets tab.</span>
             <button class="top-btn primary" onclick="sendTicketReply()">Send Reply &rarr;</button>
           </div>
         </div>
@@ -1329,17 +1355,63 @@ function showView(viewId, navEl) {
   toggleSaMobileMenu(false);
 }
 
+function getSaAuthHeaders() {
+  const h = { 'Content-Type': 'application/json' };
+  try {
+    const tok = localStorage.getItem('royal_erp_token') || sessionStorage.getItem('royal_erp_token');
+    if (tok) h['Authorization'] = 'Bearer ' + tok;
+  } catch (_) {}
+  return h;
+}
+
+window.toggleSaBellDropdown = function(force) {
+  const dd = document.getElementById('saBellDropdown');
+  if (!dd) return;
+  const show = typeof force === 'boolean' ? force : (dd.style.display === 'none' || !dd.style.display);
+  dd.style.display = show ? 'block' : 'none';
+};
+
+async function pollSaNotifications() {
+  try {
+    const res = await fetch('/api/notifications', { headers: getSaAuthHeaders(), credentials: 'include' });
+    const data = await res.json().catch(() => ({}));
+    const list = Array.isArray(data.notifications) ? data.notifications : (Array.isArray(data) ? data : []);
+    const badge = document.getElementById('saBellBadge');
+    const listEl = document.getElementById('saBellList');
+    const unreadCount = list.filter(n => !n.read).length || list.length;
+    if (badge) {
+      badge.textContent = String(Math.min(99, unreadCount));
+      badge.style.display = unreadCount > 0 ? 'inline-block' : 'none';
+    }
+    if (listEl) {
+      listEl.innerHTML = list.length
+        ? list.slice(0, 8).map(n => `
+            <div onclick="showView('supportInboxView', null); toggleSaBellDropdown(false);" style="padding:8px;border-radius:8px;border:1px solid #f1f5f9;margin-bottom:6px;cursor:pointer;background:#f8fafc;">
+              <div style="font-weight:700;font-size:11.5px;color:#0f172a;">${escapeHtml(n.title || n.type || 'Alert')}</div>
+              <div style="font-size:11px;color:#475569;margin-top:2px;">${escapeHtml(n.message || '')}</div>
+            </div>
+          `).join('')
+        : '<div style="padding:12px;text-align:center;color:#94a3b8;">No recent alerts.</div>';
+    }
+  } catch (_) {}
+}
+setInterval(pollSaNotifications, 15000);
+setTimeout(pollSaNotifications, 1200);
+
 // Load backend data
 async function loadData() {
   try {
-    const compRes = await fetch('/api/client/branches').then(r => r.json());
+    const compRes = await fetch('/api/client/branches', { headers: getSaAuthHeaders(), credentials: 'include' }).then(r => r.json());
     if (compRes.ok) {
       currentCompany = compRes.company;
       renderBranches(compRes.branches || []);
     }
 
-    const tickRes = await fetch('/api/support/tickets').then(r => r.json());
-    if (tickRes.ok) {
+    let tickRes = await fetch('/api/admin/support/tickets', { headers: getSaAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => ({}));
+    if (!tickRes || !tickRes.ok) {
+      tickRes = await fetch('/api/support/tickets', { headers: getSaAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => ({}));
+    }
+    if (tickRes && tickRes.ok) {
       currentTickets = tickRes.tickets || [];
       renderTicketsQueue(currentTickets);
       updateCounters(currentTickets);
@@ -1405,22 +1477,38 @@ function renderTicketsQueue(tickets) {
   queue.innerHTML = tickets.map(t => {
     const isAct = t.id === selectedTicketId ? 'active' : '';
     const prioClass = (t.priority || 'medium').toLowerCase();
+    const st = String(t.status || 'OPEN').toUpperCase();
+    const breached = Boolean(t.isSlaBreached);
     return `
-      <div class="ticket-item ${isAct}" onclick="selectTicket('${t.id}')">
+      <div class="ticket-item ${isAct}" onclick="selectTicket('${t.id}')" style="${breached ? 'background:#fef2f2;border-left:3px solid #dc2626;' : ''}">
         <div class="t-header">
-          <span class="t-id">${escapeHtml(t.id)}</span>
-          <span class="t-sla ${prioClass}">SLA: ${escapeHtml(t.slaTarget || '1h')}</span>
+          <span class="t-id">${escapeHtml(t.ticketNumber || t.id)}</span>
+          <span class="t-sla ${prioClass}" style="${breached ? 'background:#dc2626;color:#fff;' : ''}">${breached ? 'SLA BREACHED' : 'SLA: ' + escapeHtml(t.slaTarget || '1h')}</span>
         </div>
         <div class="t-subject">${escapeHtml(t.subject)}</div>
-        <div class="t-cinema"><i data-lucide="map-pin" class="status-pin-icon"></i> ${escapeHtml(t.branchName || "Ahmedabad Main")}</div>
+        <div class="t-cinema"><i data-lucide="map-pin" class="status-pin-icon"></i> ${escapeHtml(t.branchName || 'Branch')} · ${escapeHtml(t.counterId || 'Counter')}</div>
         <div class="t-meta">
           <span>Priority: <b>${escapeHtml(t.priority)}</b></span>
-          <span style="font-weight:700;color:${t.status === 'Open' ? '#ea580c' : '#16a34a'}">${escapeHtml(t.status)}</span>
+          <span style="font-weight:700;color:${st === 'OPEN' ? '#ea580c' : (st === 'RESOLVED' ? '#16a34a' : '#0284c7')}">${escapeHtml(st)}</span>
         </div>
       </div>
     `;
   }).join('');
 }
+
+window.openSaAttachmentZoom = function(url) {
+  let modal = document.getElementById('saZoomModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'saZoomModal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.82);display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out;';
+    modal.onclick = () => { modal.style.display = 'none'; };
+    modal.innerHTML = '<img id="saZoomImg" src="" alt="Evidence" style="max-width:92vw;max-height:90vh;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,0.5);">';
+    document.body.appendChild(modal);
+  }
+  document.getElementById('saZoomImg').src = url;
+  modal.style.display = 'flex';
+};
 
 function selectTicket(id) {
   selectedTicketId = id;
@@ -1429,25 +1517,42 @@ function selectTicket(id) {
 
   renderTicketsQueue(currentTickets);
 
-  document.getElementById('threadTitle').textContent = `[${t.id}] ${t.subject}`;
-  document.getElementById('threadSub').textContent = `Client: ${t.requesterName} • Branch: ${t.branchName} • Category: ${t.category} • Created: ${new Date(t.createdAt).toLocaleTimeString()}`;
+  const reqName = t.submittedBy?.name || t.createdBy?.userName || t.requesterName || 'Cinema Operator';
+  document.getElementById('threadTitle').textContent = `[${t.ticketNumber || t.id}] ${t.subject}`;
+  document.getElementById('threadSub').textContent = `Client: ${reqName} · Branch: ${t.branchName} · Counter: ${t.counterId || 'N/A'} · Category: ${t.category}`;
   document.getElementById('threadActions').style.display = 'flex';
   document.getElementById('threadReplyBox').style.display = 'block';
-  document.getElementById('ticketStatusSelect').value = t.status || 'Open';
+  document.getElementById('ticketStatusSelect').value = String(t.status || 'OPEN').toUpperCase().replace(/\s+/g, '_');
+
+  const diagBar = document.getElementById('threadDiagnosticsBar');
+  if (diagBar) {
+    const dc = t.deviceContext || {};
+    diagBar.style.display = 'flex';
+    diagBar.innerHTML = `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <span style="padding:3px 8px;border-radius:6px;background:#e0f2fe;color:#0369a1;font-weight:700;">Terminal: ${escapeHtml(t.counterId || 'Box Office')}</span>
+        <span style="padding:3px 8px;border-radius:6px;background:#f1f5f9;color:#334155;">${escapeHtml(dc.browser || 'Browser')} · ${escapeHtml(dc.os || 'OS')} (${escapeHtml(dc.screenResolution || 'Viewport')})</span>
+        <span style="padding:3px 8px;border-radius:6px;background:#f1f5f9;color:#334155;">Route: ${escapeHtml(dc.currentRoute || '/')} · ${escapeHtml(dc.appVersion || 'v0.3.0')}</span>
+        ${t.isSlaBreached ? '<span style="padding:3px 8px;border-radius:6px;background:#fee2e2;color:#b91c1c;font-weight:800;">SLA BREACHED — AUTO-ESCALATED</span>' : ''}
+      </div>
+      ${t.attachmentUrl ? `<button type="button" onclick="openSaAttachmentZoom('${escapeHtml(t.attachmentUrl)}')" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:11px;font-weight:700;"><img src="${escapeHtml(t.attachmentUrl)}" style="width:22px;height:22px;object-fit:cover;border-radius:4px;"> View Screenshot / Receipt</button>` : ''}
+    `;
+  }
 
   const container = document.getElementById('threadMessages');
-  let msgs = `
-    <div class="message-bubble client">
-      <div class="msg-meta">${t.requesterName} (Cinema Operator)</div>
-      <div>${t.description}</div>
+  const threadList = Array.isArray(t.messages) && t.messages.length ? t.messages : [{ author: reqName, role: 'client', timestamp: t.createdAt, text: t.description }];
+  let msgs = threadList.map(m => `
+    <div class="message-bubble ${m.role === 'agent' ? 'support' : 'client'}">
+      <div class="msg-meta">${escapeHtml(m.author || reqName)} • ${m.timestamp ? new Date(m.timestamp).toLocaleString() : 'Just now'}</div>
+      <div>${escapeHtml(m.text || m.message || '')}</div>
     </div>
-  `;
+  `).join('');
 
-  if (t.replies && t.replies.length > 0) {
-    msgs += t.replies.map(r => `
-      <div class="message-bubble ${r.author === 'Super Admin' ? 'support' : 'client'}">
-        <div class="msg-meta">${r.author} • ${new Date(r.timestamp).toLocaleTimeString()}</div>
-        <div>${r.message}</div>
+  if (Array.isArray(t.internalNotes) && t.internalNotes.length) {
+    msgs += t.internalNotes.map(n => `
+      <div class="message-bubble" style="background:#fefce8;border:1px solid #fde047;color:#713f12;align-self:flex-end;">
+        <div class="msg-meta" style="color:#a16207;">INTERNAL ADMIN NOTE (${escapeHtml(n.author || 'Super Admin')}) • ${n.timestamp ? new Date(n.timestamp).toLocaleString() : ''}</div>
+        <div>${escapeHtml(n.text || '')}</div>
       </div>
     `).join('');
   }
@@ -1460,27 +1565,22 @@ async function sendTicketReply() {
   if (!selectedTicketId) return;
   const text = document.getElementById('replyTextInput').value.trim();
   if (!text) return;
+  const isInternal = (document.getElementById('replyModeSelect')?.value === 'internal');
 
   try {
-    const res = await fetch('/api/support/ticket/reply', {
+    const res = await fetch('/api/admin/support/ticket/reply', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ticketId: selectedTicketId, message: text, author: 'Super Admin' })
+      headers: getSaAuthHeaders(),
+      credentials: 'include',
+      body: JSON.stringify({ ticketId: selectedTicketId, message: text, author: 'Super Admin', isInternal })
     }).then(r => r.json());
 
     if (res.ok) {
       document.getElementById('replyTextInput').value = '';
-      loadData();
-loadSaaSAnalytics();
-loadSaaSContent();
-loadAdvertisements();
-loadNotificationPreferences();
-loadNotificationsList();
-loadSaasStaff();
-loadAuditLogs();
+      await loadData();
       selectTicket(selectedTicketId);
     } else {
-      alert(res.message || 'Failed to send reply');
+      alert(res.error || res.message || 'Failed to send reply');
     }
   } catch(e) {
     alert('Error sending reply: ' + e.message);
@@ -1491,28 +1591,39 @@ async function updateSelectedTicketStatus() {
   if (!selectedTicketId) return;
   const newStatus = document.getElementById('ticketStatusSelect').value;
   try {
-    const res = await fetch('/api/support/ticket/status', {
+    const res = await fetch('/api/admin/support/ticket/status', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getSaAuthHeaders(),
+      credentials: 'include',
       body: JSON.stringify({ ticketId: selectedTicketId, status: newStatus })
     }).then(r => r.json());
     if (res.ok) {
-      loadData();
+      await loadData();
+      selectTicket(selectedTicketId);
     }
   } catch(e) {
     console.error(e);
   }
 }
 
-function insertCannedResponse() {
-  document.getElementById('replyTextInput').value = "Hello Team,\n\nWe are actively investigating the issue with the thermal receipt printer driver. Please verify that the USB cable is securely connected and reboot the thermal counter workstation.\n\nBest regards,\nRoyal Cinema Cloud Engineering Team";
+function insertCannedResponse(preset = 'investigating') {
+  const map = {
+    spooler: "Hello Team,\n\nPlease restart the Thermal Print Spooler service on the counter workstation, check the 80mm USB cable, and run a test print.\n\nRegards,\nRoyal Cinema Cloud Engineering",
+    onsite: "Hello Team,\n\nWe have escalated this ticket to our onsite hardware engineer for immediate inspection at your cinema counter.\n\nRegards,\nRoyal Cinema Support",
+    investigating: "Hello Team,\n\nWe are actively investigating the reported issue and will update you shortly.\n\nRegards,\nRoyal Cinema Cloud Engineering"
+  };
+  document.getElementById('replyTextInput').value = map[preset] || map.investigating;
+}
+
+function normTicketStatus(s) {
+  return String(s || 'OPEN').trim().toUpperCase().replace(/\s+/g, '_');
 }
 
 function updateCounters(tickets) {
   const all = tickets.length;
-  const op = tickets.filter(t => t.status === 'Open').length;
-  const prog = tickets.filter(t => t.status === 'In Progress').length;
-  const res = tickets.filter(t => t.status === 'Resolved').length;
+  const op = tickets.filter(t => normTicketStatus(t.status) === 'OPEN').length;
+  const prog = tickets.filter(t => normTicketStatus(t.status) === 'IN_PROGRESS').length;
+  const res = tickets.filter(t => normTicketStatus(t.status) === 'RESOLVED').length;
 
   document.getElementById('countAll').textContent = all;
   document.getElementById('countOpen').textContent = op;
@@ -1528,7 +1639,8 @@ function filterTickets(status, el) {
   if (status === 'all') {
     renderTicketsQueue(currentTickets);
   } else {
-    renderTicketsQueue(currentTickets.filter(t => t.status === status));
+    const target = normTicketStatus(status);
+    renderTicketsQueue(currentTickets.filter(t => normTicketStatus(t.status) === target));
   }
 }
 

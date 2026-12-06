@@ -8,6 +8,8 @@ const ARRAY_COLLECTIONS = {
   'demo_enquiries.json': 'demo_enquiries',
   'contact_enquiries.json': 'contact_enquiries',
   'tickets.json': 'tickets',
+  'support_tickets.json': 'support_tickets',
+  'support_attachments.json': 'support_attachments',
   'call_requests.json': 'call_requests',
   'invoices.json': 'invoices',
   'ebills.json': 'ebills',
@@ -78,7 +80,7 @@ async function ensureCollectionsAndIndexes(db) {
 
   const idIndexed = [
     'companies', 'users', 'bookings', 'demo_enquiries', 'contact_enquiries',
-    'tickets', 'call_requests', 'invoices', 'ebills', 'releases',
+    'tickets', 'support_tickets', 'support_attachments', 'call_requests', 'invoices', 'ebills', 'releases',
     'food_orders', 'food_products', 'qr_seats', 'food_payments',
     'cinema_screens', 'cinema_movie_schedules', 'notifications',
     'saas_website_ads', 'saas_staff', 'audit_logs', 'offline_journal', 'seat_leases'

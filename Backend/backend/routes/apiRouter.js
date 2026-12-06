@@ -21,6 +21,7 @@ const passwordService = require('../services/passwordService');
 const qrFoodOrderService = require('../services/qrFoodOrderService');
 const cinemaScreenService = require('../services/cinemaScreenService');
 const otpService = require('../services/otpService');
+const emailService = require('../services/emailService');
 const env = require('../config/env');
 
 function resolveAuthenticatedSession(req) {
@@ -88,6 +89,7 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/pos/receipt-token' ||
     pathname === '/api/pos/receipt-verify' ||
     pathname === '/api/pos/ebill-dispatch' ||
+    pathname.startsWith('/api/support/attachment/') ||
     pathname === '/api/health/storage' ||
     pathname.startsWith('/api/workflows/razorpay/')
   ) {
@@ -968,46 +970,164 @@ async function handleApiRequestInner(req, res) {
   // SUPPORT TICKETS, CALL REQUESTS & LIVE CHAT APIs
   // =========================================================================
 
-  // 24. List Tickets
-  if (pathname === '/api/support/tickets' && method === 'GET') {
+  // 24a. Support Attachment Upload & Binary Serve
+  if (pathname === '/api/support/upload-attachment' && method === 'POST') {
+    const body = await readBody(req);
+    const result = supportService.saveAttachment(body, authSession);
+    sendJson(res, result.ok ? 201 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname.startsWith('/api/support/attachment/') && method === 'GET') {
+    const attId = pathname.split('/').pop();
+    const att = supportService.getAttachmentById(attId);
+    if (!att) {
+      sendJson(res, 404, { ok: false, error: 'Attachment not found.' });
+      return true;
+    }
+    const buf = Buffer.from(att.base64Data, 'base64');
+    res.writeHead(200, {
+      'Content-Type': att.mimeType || 'image/png',
+      'Content-Length': buf.length,
+      'Cache-Control': 'public, max-age=86400'
+    });
+    res.end(buf);
+    return true;
+  }
+
+  // 24a. Support Context (Real Tenant Branches, Terminals, User Phone & Dynamic Direct Channels)
+  if (pathname === '/api/support/context' && method === 'GET') {
+    const context = supportService.getSupportContext(authSession);
+    sendJson(res, 200, context);
+    return true;
+  }
+
+  // 24b. Update Support Direct Channels (Service Provider / Super Admin)
+  if (pathname === '/api/support/channels' && method === 'POST') {
+    if (!authSession || authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, error: 'Only Service Provider can update direct support channels.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const channels = supportService.updateSupportChannelsConfig(body);
+    sendJson(res, 200, { ok: true, channels });
+    return true;
+  }
+
+  // 24. List Tickets (Cinema-scoped for tenants; full + internal notes for Super Admin)
+  if ((pathname === '/api/support/tickets' || pathname === '/api/admin/support/tickets') && method === 'GET') {
+    const isAdminRoute = pathname.startsWith('/api/admin/support');
+    const isSuperAdmin = authSession && authSession.role === roleRbacService.ROLES.SERVICE_PROVIDER;
+    if (isAdminRoute && !isSuperAdmin) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Super Admin role required.' });
+      return true;
+    }
     const companyName = parsedUrl.query.companyName;
-    const list = supportService.listTickets(companyName);
+    const companyId = isSuperAdmin ? (parsedUrl.query.companyId || null) : resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const list = supportService.listTickets(companyName, companyId, {
+      includeInternal: Boolean(isSuperAdmin),
+      sortSla: true
+    });
     sendJson(res, 200, { ok: true, tickets: list });
     return true;
   }
 
-  // 25. Create Ticket
+  // 25. Create Ticket (+ Instant Gmail Alert for Critical/High + In-App Bell Notification)
   if ((pathname === '/api/support/tickets' || pathname === '/api/support/ticket/create') && method === 'POST') {
     const body = await readBody(req);
-    const result = supportService.createTicket(body);
-    sendJson(res, 200, result);
+    const result = supportService.createTicket(body, authSession);
+    if (result.ok && result.ticket) {
+      const tkt = result.ticket;
+      notificationService.logDashboardNotification(
+        'ticket_created',
+        `New ${tkt.priority} Support Ticket #${tkt.ticketNumber}`,
+        `${tkt.companyName} · ${tkt.branchName} (${tkt.counterId}): ${tkt.subject}`,
+        { ticketNumber: tkt.ticketNumber, priority: tkt.priority, branchName: tkt.branchName, counterId: tkt.counterId }
+      );
+      if ((tkt.priority === 'Critical' || tkt.priority === 'High') && emailService.isGmailConfigured()) {
+        const channels = supportService.getSupportChannelsConfig();
+        const alertTo = env.SUPER_ADMIN_EMAIL || channels.supportEmail;
+        if (alertTo) {
+          emailService.sendEmail({
+            to: alertTo,
+            subject: `[${tkt.priority.toUpperCase()} SLA ALERT] Ticket #${tkt.ticketNumber} — ${tkt.branchName}`,
+            text: `Ticket #${tkt.ticketNumber}\nPriority: ${tkt.priority} (${tkt.slaTarget})\nCinema/Branch: ${tkt.companyName} — ${tkt.branchName}\nCounter: ${tkt.counterId}\nPhone: ${tkt.contactPhone}\nSubject: ${tkt.subject}\nDescription: ${tkt.description}`,
+            html: `<div style="font-family:Arial,sans-serif;max-width:580px;margin:auto;padding:20px;border:1px solid #fecaca;border-radius:12px;background:#fff;">
+              <div style="font-size:11px;font-weight:800;color:#dc2626;text-transform:uppercase;letter-spacing:1px;">${tkt.priority} Priority Support Alert · ${tkt.slaTarget}</div>
+              <h2 style="margin:6px 0 12px;color:#111827;">Ticket #${tkt.ticketNumber}: ${tkt.subject}</h2>
+              <p style="font-size:13px;color:#374151;margin:4px 0;"><strong>Cinema / Branch:</strong> ${tkt.companyName} — ${tkt.branchName}</p>
+              <p style="font-size:13px;color:#374151;margin:4px 0;"><strong>Counter / Terminal:</strong> ${tkt.counterId}</p>
+              <p style="font-size:13px;color:#374151;margin:4px 0;"><strong>Contact Phone:</strong> ${tkt.contactPhone}</p>
+              <p style="font-size:13px;color:#374151;margin:12px 0;padding:12px;background:#fef2f2;border-radius:8px;">${tkt.description}</p>
+            </div>`
+          }).catch(() => {});
+        }
+      }
+    }
+    sendJson(res, result.ok ? 201 : (result.statusCode || 400), result);
     return true;
   }
 
-  // 26. Reply to Ticket
-  if (pathname === '/api/support/ticket/reply' && method === 'POST') {
+  // 26. Reply to Ticket (Public or Internal Admin Note)
+  if ((pathname === '/api/support/ticket/reply' || pathname === '/api/admin/support/ticket/reply') && method === 'POST') {
+    const isAdminRoute = pathname.startsWith('/api/admin/support');
+    const isSuperAdmin = authSession && authSession.role === roleRbacService.ROLES.SERVICE_PROVIDER;
     const body = await readBody(req);
-    const { ticketId, text, message, replyMessage, author, role } = body;
+    if ((isAdminRoute || body.isInternal) && !isSuperAdmin) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Super Admin role required.' });
+      return true;
+    }
+    const { ticketId, text, message, replyMessage, author, role, isInternal } = body;
     const msg = text || message || replyMessage;
-    const result = supportService.replyToTicket(ticketId, msg, author, role);
-    sendJson(res, 200, result);
+    const resolvedAuthor = author || authSession?.name || (isSuperAdmin ? 'Super Admin' : 'Cinema Operator');
+    const resolvedRole = role || (isSuperAdmin ? 'agent' : 'client');
+    const result = supportService.replyToTicket(ticketId, msg, resolvedAuthor, resolvedRole, Boolean(isInternal));
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
     return true;
   }
 
-  // 27. Update Ticket Status (Super Admin)
-  if (pathname === '/api/support/ticket/status' && method === 'POST') {
+  // 26b. Reopen Resolved Ticket (Cinema Staff / Manager)
+  if (pathname === '/api/support/ticket/reopen' && method === 'POST') {
+    const body = await readBody(req);
+    const result = supportService.reopenTicket(body.ticketId, body.reason, authSession);
+    if (result.ok && result.ticket) {
+      notificationService.logDashboardNotification(
+        'ticket_created',
+        `Ticket #${result.ticket.ticketNumber || result.ticket.id} Reopened`,
+        `${result.ticket.branchName}: Reopened by ${authSession?.name || 'Cinema Staff'}`,
+        { ticketNumber: result.ticket.ticketNumber || result.ticket.id }
+      );
+    }
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  // 27. Update Ticket Status (Super Admin Only)
+  if ((pathname === '/api/support/ticket/status' || pathname === '/api/admin/support/ticket/status') && method === 'POST') {
+    if (!authSession || authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Only Super Admin can update ticket status.' });
+      return true;
+    }
     const body = await readBody(req);
     const { ticketId, status, priority, assignedTo } = body;
     const result = supportService.updateTicketStatus(ticketId, status, priority, assignedTo);
-    sendJson(res, 200, result);
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
     return true;
   }
 
-  // 28. Request Callback
+  // 28. Request Callback (+ In-App Bell Notification)
   if (pathname === '/api/support/call-request' && method === 'POST') {
     const body = await readBody(req);
-    const result = supportService.requestCall(body);
-    sendJson(res, 200, result);
+    const result = supportService.requestCall(body, authSession);
+    if (result.ok && result.callRequest) {
+      notificationService.logDashboardNotification(
+        'callback_requested',
+        `Urgent Callback #${result.callId}`,
+        `${result.callRequest.branchName} · ${result.callRequest.userName} (${result.callRequest.phone}) — ${result.callRequest.urgency}`,
+        { callId: result.callId }
+      );
+    }
+    sendJson(res, result.ok ? 201 : (result.statusCode || 400), result);
     return true;
   }
 
