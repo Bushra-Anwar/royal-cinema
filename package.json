@@ -5,7 +5,7 @@
   "description": "Royal Cinema ERP & Multi-Tenant Booking Client Portals",
   "scripts": {
     "serve": "node Backend/server.cjs",
-    "build": "node Backend/scripts/verify-build.cjs",
+    "verify:build": "node Backend/scripts/verify-build.cjs",
     "db:migrate:mongo": "node Backend/backend/database/migrate-to-mongo.js"
   },
   "dependencies": {
