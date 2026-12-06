@@ -38,3 +38,4 @@ if (typeof catchAllHandler !== 'function') {
 }
 
 console.log(`Build verification passed: ${files.length} backend/API files syntax-checked and serverless handlers loaded.`);
+process.exit(0);
