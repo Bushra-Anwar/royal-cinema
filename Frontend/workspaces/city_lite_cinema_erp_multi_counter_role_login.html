@@ -359,24 +359,24 @@ table tbody td {
         <!-- Right Clock, LIVE Badge & Executive Owner Profile -->
         <div class="flex items-center gap-3">
           <!-- Live IST Clock Pill -->
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#e6dede] shadow-sm text-[10.5px] font-mono text-ink-700">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#e6dede] shadow-sm text-[10.5px] font-mono text-ink-700" title="Real-time Indian Standard Time (Asia/Kolkata)">
             <i data-lucide="clock" class="w-3 h-3 text-crimson-600"></i>
-            <span id="liveIstClock" class="tabular-nums font-medium">IST 21:42:18</span>
+            <span id="liveIstClock" class="tabular-nums font-medium">IST --:--:--</span>
           </div>
 
-          <!-- Red LIVE / ERP Pill -->
-          <div class="inline-flex items-center bg-white border border-[#e6dede] rounded-full p-0.5 shadow-sm">
-            <span class="px-2.5 py-0.5 rounded-full bg-crimson-600 text-white text-[9.5px] font-mono font-bold uppercase tracking-wider">LIVE</span>
-            <span class="px-2 py-0.5 text-[9.5px] font-mono font-semibold text-ink-500 uppercase">ERP</span>
+          <!-- Interactive LIVE / ERP Mode Switch -->
+          <div class="inline-flex items-center bg-white border border-[#e6dede] rounded-full p-0.5 shadow-sm" role="group" aria-label="Workspace Mode Toggle">
+            <button type="button" id="btnModeLive" onclick="switchNavbarWorkspaceMode('live')" class="px-2.5 py-0.5 rounded-full bg-white text-ink-500 text-[9.5px] font-mono font-bold uppercase tracking-wider transition cursor-pointer">LIVE</button>
+            <button type="button" id="btnModeErp" onclick="switchNavbarWorkspaceMode('erp')" class="px-2.5 py-0.5 rounded-full bg-crimson-600 text-white text-[9.5px] font-mono font-bold uppercase tracking-wider transition cursor-pointer">ERP</button>
           </div>
 
-          <!-- Owner Profile -->
+          <!-- Logged-in Operator / Owner Profile -->
           <div class="flex items-center gap-2.5 pl-2 border-l border-[#e5dddd]">
             <div class="text-right leading-tight">
-              <div class="text-[12px] font-bold text-ink-900">Ashok Patel</div>
-              <div class="text-[9px] font-mono uppercase tracking-wider text-ink-400">EXECUTIVE OWNER</div>
+              <div id="navProfileName" class="text-[12px] font-bold text-ink-900">Cinema Operator</div>
+              <div id="navProfileRole" class="text-[9px] font-mono uppercase tracking-wider text-ink-400">AUTHENTICATED SESSION</div>
             </div>
-            <button onclick="showOwnerProfileModal()" title="Executive Owner Settings" class="w-8 h-8 rounded-full bg-[#7f1d1d] text-white flex items-center justify-center shadow-sm hover:ring-2 hover:ring-crimson-500/40 transition">
+            <button onclick="showOwnerProfileModal()" title="Account &amp; Cinema Profile" class="w-8 h-8 rounded-full bg-[#7f1d1d] text-white flex items-center justify-center shadow-sm hover:ring-2 hover:ring-crimson-500/40 transition cursor-pointer">
               <i data-lucide="user" class="w-4 h-4"></i>
             </button>
           </div>
@@ -1612,24 +1612,101 @@ table tbody td {
       }
     }
 
+    function getWorkspaceAuthHeaders() {
+      const h = { 'Content-Type': 'application/json' };
+      try {
+        const tok = localStorage.getItem('royal_erp_token') || sessionStorage.getItem('royal_erp_token');
+        if (tok) h['Authorization'] = 'Bearer ' + tok;
+      } catch {}
+      return h;
+    }
+
+    function escapeProfileHtml(val) {
+      return String(val || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function loadNavbarProfileContext() {
+      try {
+        const sessRes = await fetch('/api/auth/session', { headers: getWorkspaceAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => null);
+        if (sessRes && sessRes.ok && sessRes.user) {
+          window.__rcActiveProfile = sessRes.user;
+          const nameEl = document.getElementById('navProfileName');
+          const roleEl = document.getElementById('navProfileRole');
+          if (nameEl) nameEl.textContent = sessRes.user.name || sessRes.user.username || sessRes.user.email || 'Cinema Operator';
+          if (roleEl) roleEl.textContent = String(sessRes.user.role || 'OPERATOR').replace(/_/g, ' ');
+        }
+        const brRes = await fetch('/api/client/branches', { headers: getWorkspaceAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => null);
+        if (brRes && brRes.ok) {
+          window.__rcActiveCompany = brRes.company || { name: brRes.companyName, id: brRes.companyId };
+          window.__rcActiveBranches = brRes.branches || [];
+        }
+      } catch {}
+    }
+
+    function switchNavbarWorkspaceMode(mode) {
+      if (mode === 'live') {
+        openModule('boxoffice');
+      } else {
+        openModule('owner');
+      }
+    }
+
+    function syncNavbarModeToggle(moduleId) {
+      const btnLive = document.getElementById('btnModeLive');
+      const btnErp = document.getElementById('btnModeErp');
+      if (!btnLive || !btnErp) return;
+      const isLiveMode = moduleId !== 'owner';
+      btnLive.className = isLiveMode
+        ? 'px-2.5 py-0.5 rounded-full bg-crimson-600 text-white text-[9.5px] font-mono font-bold uppercase tracking-wider transition cursor-pointer'
+        : 'px-2.5 py-0.5 rounded-full bg-white text-ink-500 text-[9.5px] font-mono font-bold uppercase tracking-wider transition cursor-pointer';
+      btnErp.className = !isLiveMode
+        ? 'px-2.5 py-0.5 rounded-full bg-crimson-600 text-white text-[9.5px] font-mono font-bold uppercase tracking-wider transition cursor-pointer'
+        : 'px-2.5 py-0.5 rounded-full bg-white text-ink-500 text-[9.5px] font-mono font-bold uppercase tracking-wider transition cursor-pointer';
+    }
+
+    async function logoutFromWorkspace() {
+      try {
+        await fetch('/api/auth/logout', { method: 'POST', headers: getWorkspaceAuthHeaders(), credentials: 'include' });
+      } catch {}
+      try {
+        localStorage.removeItem('royal_erp_token');
+        localStorage.removeItem('royal_erp_session');
+        localStorage.removeItem('royal_current_user');
+        sessionStorage.removeItem('royal_erp_token');
+      } catch {}
+      window.location.href = '/index.html';
+    }
+
     function showOwnerProfileModal() {
-      document.getElementById('modalSubtitle').textContent = 'EXECUTIVE CREDENTIALS';
-      document.getElementById('modalTitle').textContent = 'Ashok Patel — Executive Owner (City Lite Cinema)';
+      const u = window.__rcActiveProfile || {};
+      const c = window.__rcActiveCompany || {};
+      const branches = Array.isArray(window.__rcActiveBranches) ? window.__rcActiveBranches : [];
+      const activeBranch = branches[0] || {};
+      const displayName = escapeProfileHtml(u.name || u.username || u.email || 'Authenticated Operator');
+      const displayRole = escapeProfileHtml(String(u.role || 'OPERATOR').replace(/_/g, ' '));
+      const displayEmail = escapeProfileHtml(u.email || u.username || 'Not linked');
+      const orgName = escapeProfileHtml(c.name || c.companyName || 'Not assigned');
+      const gstin = escapeProfileHtml(c.gstin || 'Not configured');
+      const branchLabel = escapeProfileHtml(activeBranch.branchName || activeBranch.name || (branches.length ? `${branches.length} Branch(es)` : 'No active branch'));
+
+      document.getElementById('modalSubtitle').textContent = 'AUTHENTICATED ACCOUNT';
+      document.getElementById('modalTitle').textContent = `${displayName} — ${displayRole}`;
       document.getElementById('modalBody').innerHTML = `
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
           <div class="p-4 rounded-xl bg-[#faf7f7] border border-[#ece2e2]">
-            <div class="font-mono text-[10px] text-ink-400">LICENSE & GSTIN</div>
-            <div class="font-bold text-ink-900 mt-1">24AAAPC2209H1ZV</div>
-            <div class="text-ink-500 mt-0.5">Palanpur Municipal Cinema License #GJ-BK-09</div>
+            <div class="font-mono text-[10px] text-ink-400">OPERATOR &amp; ROLE</div>
+            <div class="font-bold text-ink-900 mt-1">${displayName}</div>
+            <div class="text-ink-500 mt-0.5">${displayEmail} · ${displayRole}</div>
           </div>
           <div class="p-4 rounded-xl bg-[#faf7f7] border border-[#ece2e2]">
-            <div class="font-mono text-[10px] text-ink-400">SECURITY CLEARANCE</div>
-            <div class="font-bold text-crimson-600 mt-1">Level 5 • Master Root Token</div>
-            <div class="text-ink-500 mt-0.5">Hardware YubiKey + Biometric Active</div>
+            <div class="font-mono text-[10px] text-ink-400">ORGANIZATION &amp; GSTIN</div>
+            <div class="font-bold text-ink-900 mt-1">${orgName}</div>
+            <div class="text-ink-500 mt-0.5">GSTIN: ${gstin} · Branch: ${branchLabel}</div>
           </div>
         </div>
       `;
       document.getElementById('modalFooter').innerHTML = `
+        <button onclick="logoutFromWorkspace()" class="px-4 py-2 rounded-xl bg-white border border-[#e5d5d5] text-crimson-700 text-xs font-mono font-bold hover:bg-crimson-50 transition">LOGOUT</button>
         <button onclick="closeModal()" class="px-5 py-2 rounded-xl bg-crimson-600 text-white text-xs font-mono font-bold">CLOSE</button>
       `;
       openModal();
@@ -1654,6 +1731,7 @@ table tbody td {
     function openModule(moduleId, subFilter = null) {
       document.body.classList.remove('rc-bo-drawer-open');
       state.activeModule = moduleId;
+      syncNavbarModeToggle(moduleId);
       renderSidebar();
 
       const ownerView = document.getElementById('view-owner');
@@ -2382,27 +2460,31 @@ table tbody td {
     }
 
     // ---------------------------------------------------------------------------
-    // 7. LIVE IST CLOCK & INITIALIZATION
+    // 7. LIVE IST CLOCK (Asia/Kolkata) & INITIALIZATION
     // ---------------------------------------------------------------------------
-    let clockSeconds = 18;
-    let clockMinutes = 42;
-    let clockHours = 21;
+    function updateRealIstClock() {
+      const el = document.getElementById('liveIstClock');
+      if (!el) return;
+      try {
+        const istStr = new Date().toLocaleTimeString('en-GB', {
+          timeZone: 'Asia/Kolkata',
+          hour12: false,
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+        el.textContent = `IST ${istStr}`;
+      } catch {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        el.textContent = `IST ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+    }
 
     function startLiveClock() {
-      setInterval(() => {
-        clockSeconds++;
-        if (clockSeconds >= 60) {
-          clockSeconds = 0;
-          clockMinutes++;
-          if (clockMinutes >= 60) {
-            clockMinutes = 0;
-            clockHours = (clockHours + 1) % 24;
-          }
-        }
-        const pad = n => String(n).padStart(2, '0');
-        const el = document.getElementById('liveIstClock');
-        if (el) el.textContent = `IST ${pad(clockHours)}:${pad(clockMinutes)}:${pad(clockSeconds)}`;
-      }, 1000);
+      updateRealIstClock();
+      setInterval(updateRealIstClock, 1000);
+      loadNavbarProfileContext();
     }
 
     function saveBoxOfficeState() {
