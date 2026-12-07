@@ -105,10 +105,13 @@ async function authenticateUser(identifier, password) {
   }
 
   // 3. Check Client Cinema Managers in database
+  let matchedAccountFound = false;
+
   for (const cmp of companies) {
     const matchUser = (cmp.adminUsername || '').toLowerCase() === id;
     const matchEmail = (cmp.adminEmail || '').toLowerCase() === id;
     if (matchUser || matchEmail) {
+      matchedAccountFound = true;
       if (cmp.status && cmp.status !== 'active') {
         return { ok: false, message: 'This cinema client account is currently suspended. Please renew subscription.' };
       }
@@ -141,6 +144,7 @@ async function authenticateUser(identifier, password) {
     const matchUser = (usr.username || '').toLowerCase() === id;
     const matchEmail = (usr.email || '').toLowerCase() === id;
     if (matchUser || matchEmail) {
+      matchedAccountFound = true;
       if (usr.status && usr.status !== 'active') {
         return { ok: false, message: 'Your staff account is currently deactivated.' };
       }
@@ -174,6 +178,14 @@ async function authenticateUser(identifier, password) {
         };
       }
     }
+  }
+
+  if (matchedAccountFound) {
+    return {
+      ok: false,
+      noSubscription: false,
+      message: 'Incorrect password for this account. Please check your password or use Forgot Password via Gmail.'
+    };
   }
 
   return {
