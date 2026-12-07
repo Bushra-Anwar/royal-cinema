@@ -1,560 +1,710 @@
 /**
- * Google-Style Interactive Animated Feature Showcase & Walkthrough
- * - Central configuration for all 12 Royal Cinema ERP features
- * - Smooth step-by-step animated UI transitions, simulated cursor, click ripple & spotlight
- * - Replay, Step 1/2/3 pills, Previous/Next Feature, Escape, Backdrop click & Focus trap
+ * Realistic Web-App Capture Interactive Feature Showcase
+ * Renders genuine miniature Royal Cinema web-app screens (sidebar, topbar,
+ * seat matrix, F&B POS + KDS, Command Center Z-Report, GSTR-1, RBAC, Multi-Branch)
+ * with a realistic pointer cursor clicking through each step.
  */
 (function (global) {
   'use strict';
 
-  const DEFAULT_FEATURES = {
+  function buildSeatScene(opts) {
+    const picked = new Set(opts.picked || []);
+    const sold = new Set(opts.sold || ['A2', 'A3', 'C4']);
+    const confirmed = Boolean(opts.confirmed);
+    const seats = ['A1','A2','A3','A4','A5','A6','B1','B2','B3','B4','B5','B6','C1','C2','C3','C4','C5','C6'];
+    const seatHtml = seats.map(s => {
+      let cls = '';
+      if (picked.has(s)) cls = confirmed ? 'is-confirmed' : 'is-picked';
+      else if (sold.has(s)) cls = 'is-sold';
+      return `<div class="fvm-seat ${cls}">${s}</div>`;
+    }).join('');
+
+    return `
+      <div class="fvm-app-sidebar">
+        <div class="fvm-app-brand"><span class="fvm-app-logo">R</span>Royal Cinema</div>
+        <div class="fvm-nav-item ${opts.nav === 'screens' ? 'is-active' : ''}">Screens &amp; Layout</div>
+        <div class="fvm-nav-item ${opts.nav === 'pos' ? 'is-active' : ''}">Box Office POS</div>
+        <div class="fvm-nav-item ${opts.nav === 'online' ? 'is-active' : ''}">Online Booking</div>
+        <div class="fvm-nav-item">My Bookings</div>
+      </div>
+      <div class="fvm-app-main">
+        <div class="fvm-app-topbar">
+          <div class="fvm-app-heading">${opts.heading}</div>
+          <span class="fvm-app-pill">${opts.pill}</span>
+        </div>
+        <div class="fvm-split-layout">
+          <div class="fvm-panel">
+            <div class="fvm-panel-title">${opts.gridTitle}</div>
+            <div class="fvm-screen-arc"></div>
+            <div class="fvm-seat-grid">${seatHtml}</div>
+          </div>
+          <div class="fvm-panel">
+            <div class="fvm-panel-title">${opts.summaryTitle}</div>
+            <div style="font-size:11.5px;color:#334155;line-height:1.55;">
+              <div><strong>Show:</strong> ${opts.showInfo}</div>
+              <div><strong>Seats:</strong> ${opts.seatsLabel}</div>
+              <div><strong>Amount:</strong> ${opts.amountLabel}</div>
+            </div>
+            <div class="fvm-app-btn ${opts.btnClass || ''}">${opts.btnText}</div>
+            ${opts.receipt ? `<div class="fvm-receipt-box">${opts.receipt}</div>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildFoodScene(opts) {
+    const items = [
+      { id: 'pop', name: 'Caramel Popcorn', price: '₹220', stock: opts.lowStock ? '12 left' : '48 in stock' },
+      { id: 'nac', name: 'Cheese Nachos', price: '₹180', stock: '35 in stock' },
+      { id: 'cok', name: 'Cold Drink (L)', price: '₹120', stock: '60 in stock' },
+      { id: 'sam', name: 'Samosa Combo', price: '₹150', stock: '28 in stock' }
+    ];
+    const picked = new Set(opts.picked || []);
+    const menuHtml = items.map(it => `
+      <div class="fvm-menu-item ${picked.has(it.id) ? 'is-picked' : ''}">
+        <div style="font-weight:700;color:#0f172a;">${it.name}</div>
+        <div style="color:#ea580c;font-weight:800;margin-top:2px;">${it.price}</div>
+        <div style="font-size:9.5px;color:#64748b;">${it.stock}</div>
+      </div>
+    `).join('');
+
+    return `
+      <div class="fvm-app-sidebar">
+        <div class="fvm-app-brand"><span class="fvm-app-logo">R</span>F&amp;B Counter</div>
+        <div class="fvm-nav-item ${opts.nav === 'menu' ? 'is-active' : ''}">Concession POS</div>
+        <div class="fvm-nav-item ${opts.nav === 'kds' ? 'is-active' : ''}">Kitchen (KDS)</div>
+        <div class="fvm-nav-item ${opts.nav === 'stock' ? 'is-active' : ''}">Menu &amp; Stock</div>
+      </div>
+      <div class="fvm-app-main">
+        <div class="fvm-app-topbar">
+          <div class="fvm-app-heading">${opts.heading}</div>
+          <span class="fvm-app-pill">${opts.pill}</span>
+        </div>
+        <div class="fvm-split-layout">
+          <div class="fvm-panel">
+            <div class="fvm-panel-title">Live Branch Concession Menu</div>
+            <div class="fvm-menu-grid">${menuHtml}</div>
+          </div>
+          <div class="fvm-panel">
+            <div class="fvm-panel-title">${opts.rightTitle}</div>
+            <div style="font-size:11.5px;color:#334155;line-height:1.55;">
+              <div><strong>Order:</strong> ${opts.orderLine}</div>
+              <div><strong>GST (5%):</strong> ${opts.gstLine}</div>
+              <div><strong>Total:</strong> ${opts.totalLine}</div>
+            </div>
+            <div class="fvm-app-btn ${opts.btnClass || ''}">${opts.btnText}</div>
+            ${opts.receipt ? `<div class="fvm-receipt-box">${opts.receipt}</div>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildDashboardScene(opts) {
+    const rowsHtml = (opts.rows || []).map(r => `
+      <tr class="${r.spotlight ? 'is-spotlight' : ''}">
+        <td><strong>${r.c1}</strong></td>
+        <td>${r.c2}</td>
+        <td><span style="font-weight:700;color:${r.ok ? '#15803d' : '#c2410c'};">${r.c3}</span></td>
+      </tr>
+    `).join('');
+
+    return `
+      <div class="fvm-app-sidebar">
+        <div class="fvm-app-brand"><span class="fvm-app-logo">R</span>Command ERP</div>
+        <div class="fvm-nav-item ${opts.nav === 'zrep' ? 'is-active' : ''}">Live Z-Report</div>
+        <div class="fvm-nav-item ${opts.nav === 'gst' ? 'is-active' : ''}">GST &amp; Invoices</div>
+        <div class="fvm-nav-item ${opts.nav === 'branch' ? 'is-active' : ''}">Multi-Branch</div>
+        <div class="fvm-nav-item ${opts.nav === 'rbac' ? 'is-active' : ''}">Staff &amp; CRM</div>
+      </div>
+      <div class="fvm-app-main">
+        <div class="fvm-app-topbar">
+          <div class="fvm-app-heading">${opts.heading}</div>
+          <span class="fvm-app-pill">${opts.pill}</span>
+        </div>
+        <div class="fvm-panel">
+          <div class="fvm-panel-title">${opts.tableTitle}</div>
+          <table class="fvm-mini-table">
+            <thead><tr><th>${opts.h1}</th><th>${opts.h2}</th><th>${opts.h3}</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;">
+            <div style="font-size:11px;color:#475569;">${opts.footerNote}</div>
+            <div class="fvm-app-btn ${opts.btnClass || ''}" style="width:auto;margin-top:0;padding:7px 12px;">${opts.btnText}</div>
+          </div>
+          ${opts.receipt ? `<div class="fvm-receipt-box">${opts.receipt}</div>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  const FEATURES = {
     ticket_booking: {
       id: 'ticket_booking',
       title: 'Ticket Booking Management',
-      description: 'Interactive 2D & 3D seating matrices with custom tiers, dynamic pricing, and instant seat-locking.',
-      routeLabel: 'royalcinema.in/erp · Seat Matrix Builder',
+      description: 'See how a cashier or operator picks live seats, locks them atomically, and issues a pass.',
+      routeLabel: 'https://royalcinema.in/workspaces/box-office',
       steps: [
         {
-          label: 'Select Show & Tier',
-          caption: 'Step 1: Choose Audi 1 · 19:30 Show and highlight Gold (₹250) or Recliner (₹450) seating tiers.',
-          cards: [
-            { kicker: 'AUDITORIUM', val: 'Audi 1 · Dolby Atmos', sub: '19:30 Evening Show', state: 'spotlight' },
-            { kicker: 'SEAT TIERS', val: 'Gold ₹250 · VIP ₹450', sub: '120 Seats Configured', state: '' },
-            { kicker: 'LOCK ENGINE', val: 'Atomic Seat Lock', sub: 'Zero Double-Booking', state: '' }
-          ],
-          chips: ['19:30 Show', 'Gold ₹250', 'VIP ₹450', 'Publish Layout'],
-          activeChip: 0,
-          cursor: { x: '18%', y: '34%' }
+          label: 'Pick Show & Seats',
+          caption: 'User opens Audi 1 (19:30) and clicks open seats B3 & B4 on the interactive seat grid.',
+          cursor: { x: '44%', y: '56%' },
+          render: () => buildSeatScene({
+            nav: 'pos', heading: 'Audi 1 · 19:30 Show', pill: 'LIVE SEAT MATRIX',
+            gridTitle: 'Select Seats (Screen Front)', picked: ['B3', 'B4'],
+            summaryTitle: 'Booking Summary', showInfo: 'Audi 1 · 19:30',
+            seatsLabel: 'B3, B4 (2 Gold)', amountLabel: '₹500.00',
+            btnText: 'Confirm & Lock Seats', btnClass: ''
+          })
         },
         {
-          label: 'Pick & Lock Seats',
-          caption: 'Step 2: Click seats G4 & G5 on the live grid — seats immediately lock for checkout.',
-          cards: [
-            { kicker: 'AUDITORIUM', val: 'Audi 1 · Dolby Atmos', sub: '19:30 Evening Show', state: 'done' },
-            { kicker: 'SELECTED SEATS', val: 'G4, G5 (2 Tickets)', sub: 'Locked for 5:00 mins', state: 'spotlight' },
-            { kicker: 'TOTAL PAYABLE', val: '₹500.00', sub: 'Incl. GST Breakdown', state: '' }
-          ],
-          chips: ['G3 Open', 'G4 Locked ✓', 'G5 Locked ✓', 'Proceed to Pay'],
-          activeChip: 1,
-          cursor: { x: '50%', y: '38%' }
+          label: 'Confirm Payment',
+          caption: 'User clicks "Confirm & Lock Seats" — seats lock in MongoDB to prevent double booking.',
+          cursor: { x: '78%', y: '68%' },
+          render: () => buildSeatScene({
+            nav: 'pos', heading: 'Audi 1 · 19:30 Show', pill: 'SEATS LOCKED',
+            gridTitle: 'Select Seats (Screen Front)', picked: ['B3', 'B4'],
+            summaryTitle: 'Checkout · Cash / UPI', showInfo: 'Audi 1 · 19:30',
+            seatsLabel: 'B3, B4 (Locked)', amountLabel: '₹500.00 (Paid)',
+            btnText: 'Processing Booking...', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Confirm & Issue Pass',
-          caption: 'Step 3: Booking confirmed in MongoDB with instant QR entry pass and live occupancy sync.',
-          cards: [
-            { kicker: 'AUDITORIUM', val: 'Audi 1 · Dolby Atmos', sub: 'Occupancy Updated', state: 'done' },
-            { kicker: 'BOOKING REF', val: 'RC-TKT-84920', sub: 'Seats G4, G5 Confirmed', state: 'done' },
-            { kicker: 'ADMISSION PASS', val: 'QR + 80mm Ready', sub: 'Saved to Ledger ✓', state: 'spotlight' }
-          ],
-          chips: ['Confirmed ✓', 'QR Pass Sent', 'Print 80mm Slip'],
-          activeChip: 0,
-          doneChips: [0, 1],
-          cursor: { x: '82%', y: '42%' }
+          label: 'Pass Issued',
+          caption: 'Booking confirmed! Seats turn green and the 80mm thermal slip + QR pass is ready.',
+          cursor: { x: '78%', y: '82%' },
+          render: () => buildSeatScene({
+            nav: 'pos', heading: 'Audi 1 · 19:30 Show', pill: 'CONFIRMED ✓',
+            gridTitle: 'Live Occupancy Updated', picked: ['B3', 'B4'], confirmed: true,
+            summaryTitle: 'Admission Issued', showInfo: 'Audi 1 · 19:30',
+            seatsLabel: 'B3, B4 (Confirmed)', amountLabel: '₹500.00 Paid',
+            btnText: 'Print 80mm Pass ✓', btnClass: 'is-done',
+            receipt: '✓ Ref #RC-84920 saved · QR Pass Ready'
+          })
         }
       ]
     },
     online_booking: {
       id: 'online_booking',
       title: 'Online Ticket Booking',
-      description: 'Direct branded customer booking web app with UPI/card checkout and scannable QR entry passes.',
-      routeLabel: 'royalcinema.in/booking · Customer Web App',
+      description: 'Watch how a moviegoer selects seats on web/mobile, pays via UPI, and gets a QR pass.',
+      routeLabel: 'https://royalcinema.in/booking',
       steps: [
         {
-          label: 'Browse Published Shows',
-          caption: 'Step 1: Moviegoer picks their cinema branch, movie showtime, and preferred seats on mobile.',
-          cards: [
-            { kicker: 'LIVE SHOWTIME', val: '19:30 · Hindi 2D', sub: 'Audi 1 · Available', state: 'spotlight' },
-            { kicker: 'SEAT MAP', val: 'Real-Time Sync', sub: 'Live Seat Status', state: '' },
-            { kicker: 'PASS DELIVERY', val: 'Digital QR Ticket', sub: 'Instant Access', state: '' }
-          ],
-          chips: ['Select Show', 'Pick Seats', 'Pay via UPI'],
-          activeChip: 0,
-          cursor: { x: '19%', y: '36%' }
+          label: 'Select Seats Online',
+          caption: 'Customer opens the cinema booking page and taps seats C2 & C3.',
+          cursor: { x: '38%', y: '70%' },
+          render: () => buildSeatScene({
+            nav: 'online', heading: 'Book Tickets Online', pill: 'PUBLISHED SHOW',
+            gridTitle: 'Pick Your Seats', picked: ['C2', 'C3'],
+            summaryTitle: 'Your Cart', showInfo: '19:30 · Hindi 2D',
+            seatsLabel: 'C2, C3 (2 Seats)', amountLabel: '₹500.00',
+            btnText: 'Pay ₹500 via UPI'
+          })
         },
         {
-          label: 'UPI / Card Checkout',
-          caption: 'Step 2: Complete secure payment with server-side signature verification.',
-          cards: [
-            { kicker: 'LIVE SHOWTIME', val: '19:30 · Hindi 2D', sub: 'Seats B3, B4', state: 'done' },
-            { kicker: 'PAYMENT GATEWAY', val: 'UPI / Razorpay', sub: 'HMAC-SHA256 Verified', state: 'spotlight' },
-            { kicker: 'PASS DELIVERY', val: 'Generating QR...', sub: 'Encrypted Token', state: '' }
-          ],
-          chips: ['UPI Intent', 'Signature Verified ✓', 'Issue Ticket'],
-          activeChip: 1,
-          cursor: { x: '52%', y: '40%' }
+          label: 'UPI Verification',
+          caption: 'Customer clicks "Pay ₹500 via UPI" — server verifies Razorpay HMAC signature.',
+          cursor: { x: '78%', y: '68%' },
+          render: () => buildSeatScene({
+            nav: 'online', heading: 'Book Tickets Online', pill: 'VERIFYING UPI',
+            gridTitle: 'Seats Reserved', picked: ['C2', 'C3'],
+            summaryTitle: 'Razorpay Secure Pay', showInfo: '19:30 · Hindi 2D',
+            seatsLabel: 'C2, C3 (Locked)', amountLabel: '₹500.00',
+            btnText: 'Verifying Signature...', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Scannable QR Entry Pass',
-          caption: 'Step 3: Instant digital ticket & WhatsApp confirmation ready for gate scanning.',
-          cards: [
-            { kicker: 'TICKET STATUS', val: 'CONFIRMED', sub: 'Seats B3, B4', state: 'done' },
-            { kicker: 'PAYMENT', val: '₹500 Paid (UPI)', sub: 'Receipt #INV-2041', state: 'done' },
-            { kicker: 'ENTRY QR PASS', val: 'Scan at Gate ✓', sub: 'WhatsApp + Web Ready', state: 'spotlight' }
-          ],
-          chips: ['Ticket Confirmed ✓', 'Download Pass', 'Gate Ready'],
-          activeChip: 0,
-          doneChips: [0],
-          cursor: { x: '80%', y: '40%' }
+          label: 'QR Entry Pass',
+          caption: 'Ticket confirmed! Customer receives a scannable QR entry pass immediately.',
+          cursor: { x: '78%', y: '82%' },
+          render: () => buildSeatScene({
+            nav: 'online', heading: 'My Ticket Pass', pill: 'QR READY ✓',
+            gridTitle: 'Seats Confirmed', picked: ['C2', 'C3'], confirmed: true,
+            summaryTitle: 'Digital Entry Pass', showInfo: '19:30 · Hindi 2D',
+            seatsLabel: 'C2, C3', amountLabel: '₹500.00 Paid',
+            btnText: 'Download QR Pass ✓', btnClass: 'is-done',
+            receipt: '✓ Scannable QR Pass active for Gate Entry'
+          })
         }
       ]
     },
     counter_pos: {
       id: 'counter_pos',
       title: 'Counter POS (Box Office)',
-      description: 'Touch-optimized cashier terminal with 80mm thermal slip printing and cash tender tracking.',
-      routeLabel: 'royalcinema.in/workspaces/box-office · Counter 01',
+      description: 'Fast cashier terminal workflow: select walk-in seats, compute cash change, and print.',
+      routeLabel: 'https://royalcinema.in/workspaces/box-office',
       steps: [
         {
-          label: 'Fast Seat Selection',
-          caption: 'Step 1: Cashier taps walk-in seats on the touch screen for the upcoming show.',
-          cards: [
-            { kicker: 'COUNTER TERMINAL', val: 'Box Office #01', sub: 'Cashier Active', state: 'spotlight' },
-            { kicker: 'WALK-IN SEATS', val: 'D1, D2, D3', sub: '3 × ₹200 = ₹600', state: '' },
-            { kicker: 'THERMAL PRINTER', val: '80mm ESC/POS', sub: 'Online Ready', state: '' }
-          ],
-          chips: ['D1-D3 Selected', 'Cash Tender', 'Print Slip'],
-          activeChip: 0,
-          cursor: { x: '20%', y: '35%' }
+          label: 'Walk-in Seat Tap',
+          caption: 'Box office cashier taps A4 & A5 for a walk-in patron.',
+          cursor: { x: '48%', y: '44%' },
+          render: () => buildSeatScene({
+            nav: 'pos', heading: 'Counter #01 · Walk-in POS', pill: 'CASHIER ACTIVE',
+            gridTitle: 'Quick Seat Grid', picked: ['A4', 'A5'],
+            summaryTitle: 'Cash Tender', showInfo: 'Audi 1 · 19:30',
+            seatsLabel: 'A4, A5 (₹500)', amountLabel: 'Tendered: ₹1,000',
+            btnText: 'Calculate Change'
+          })
         },
         {
-          label: 'Cash Tender & Change',
-          caption: 'Step 2: Enter ₹1,000 cash tendered — till automatically calculates ₹400 exact change.',
-          cards: [
-            { kicker: 'COUNTER TERMINAL', val: 'Box Office #01', sub: '3 Tickets Locked', state: 'done' },
-            { kicker: 'CASH TENDERED', val: '₹1,000 → Change ₹400', sub: 'Zero Till Mismatch', state: 'spotlight' },
-            { kicker: 'THERMAL PRINTER', val: 'Spooling Slip...', sub: 'Signed QR Token', state: '' }
-          ],
-          chips: ['₹600 Bill', '₹1,000 Received', 'Change: ₹400 ✓'],
-          activeChip: 2,
-          cursor: { x: '52%', y: '38%' }
+          label: 'Tender & Print',
+          caption: 'Cashier clicks "Collect ₹500 (Change ₹500)" — zero manual math errors.',
+          cursor: { x: '78%', y: '68%' },
+          render: () => buildSeatScene({
+            nav: 'pos', heading: 'Counter #01 · Walk-in POS', pill: 'CHANGE: ₹500',
+            gridTitle: 'Quick Seat Grid', picked: ['A4', 'A5'],
+            summaryTitle: 'Cash Tender', showInfo: 'Audi 1 · 19:30',
+            seatsLabel: 'A4, A5 (₹500)', amountLabel: 'Return Change: ₹500',
+            btnText: 'Collect & Print 80mm', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: '80mm Slip + Z-Report Sync',
-          caption: 'Step 3: 80mm thermal pass prints instantly and Cash till updates in the Command Center Z-Report.',
-          cards: [
-            { kicker: 'BOOKING SAVED', val: 'MongoDB Synced', sub: 'Audit Logged', state: 'done' },
-            { kicker: '80MM SLIP', val: 'Printed & Valid', sub: 'QR Verified', state: 'done' },
-            { kicker: 'Z-REPORT TILL', val: '+₹600 Cash', sub: 'Live Shift Total ✓', state: 'spotlight' }
-          ],
-          chips: ['Printed ✓', 'PNG Pass', 'Shift Synced ✓'],
-          activeChip: 0,
-          doneChips: [0, 2],
-          cursor: { x: '82%', y: '40%' }
+          label: 'Slip Printed & Synced',
+          caption: '80mm thermal slip prints and ₹500 Cash updates the live Z-Report till.',
+          cursor: { x: '78%', y: '82%' },
+          render: () => buildSeatScene({
+            nav: 'pos', heading: 'Counter #01 · Walk-in POS', pill: 'SYNCED ✓',
+            gridTitle: 'Quick Seat Grid', picked: ['A4', 'A5'], confirmed: true,
+            summaryTitle: 'Shift Till Updated', showInfo: 'Audi 1 · 19:30',
+            seatsLabel: 'A4, A5 Confirmed', amountLabel: '+₹500 Cash Till',
+            btnText: '80mm Slip Printed ✓', btnClass: 'is-done',
+            receipt: '✓ Cash Till +₹500 · Z-Report Updated'
+          })
         }
       ]
     },
     fnb_pos: {
       id: 'fnb_pos',
       title: 'Food & Beverage POS',
-      description: 'Fast concessions terminal with itemized 5% GST billing, KOT kitchen dispatch, and digital e-Invoices.',
-      routeLabel: 'royalcinema.in/workspaces/food-pos · Concession #01',
+      description: 'Cashier adds snacks, dispatches KOT to Kitchen Display, and verifies pickup PIN.',
+      routeLabel: 'https://royalcinema.in/workspaces/food-pos',
       steps: [
         {
-          label: 'Tap Combos & Snacks',
-          caption: 'Step 1: Cashier taps Caramel Popcorn & Cold Drink from the custom branch F&B menu.',
-          cards: [
-            { kicker: 'BRANCH MENU', val: 'Caramel Popcorn ×2', sub: '₹220 each · In Stock', state: 'spotlight' },
-            { kicker: 'GST CALCULATION', val: '5% (2.5% + 2.5%)', sub: 'CGST + SGST Auto', state: '' },
-            { kicker: 'KDS DISPATCH', val: 'Kitchen Queue', sub: 'Awaiting Order', state: '' }
-          ],
-          chips: ['+ Popcorn ₹220', '+ Cold Drink ₹120', 'Charge UPI'],
-          activeChip: 0,
-          cursor: { x: '18%', y: '34%' }
+          label: 'Tap Concession Items',
+          caption: 'Food staff taps Caramel Popcorn (₹220) and Cold Drink (₹120) on the POS grid.',
+          cursor: { x: '36%', y: '45%' },
+          render: () => buildFoodScene({
+            nav: 'menu', heading: 'Concession Counter #01', pill: 'WALK-IN POS',
+            picked: ['pop', 'cok'], rightTitle: 'Current Bill',
+            orderLine: 'Popcorn + Cold Drink', gstLine: '₹17.00 (5% GST)', totalLine: '₹357.00',
+            btnText: 'Charge UPI & Send KOT'
+          })
         },
         {
-          label: 'Record Payment & KOT',
-          caption: 'Step 2: Complete Cash/UPI counter payment — KOT ticket dispatches live to Kitchen Display.',
-          cards: [
-            { kicker: 'ORDER TOTAL', val: '₹440 (UPI Paid)', sub: 'Saved via Counter API', state: 'done' },
-            { kicker: 'KOT GENERATED', val: 'KOT-4082 · PIN 7391', sub: 'Status: PREPARING', state: 'spotlight' },
-            { kicker: 'E-INVOICE QR', val: 'FSSAI + GST Ready', sub: 'Scannable Link', state: '' }
-          ],
-          chips: ['UPI Paid ✓', 'KOT Dispatched', 'Mark Ready'],
-          activeChip: 1,
-          cursor: { x: '50%', y: '38%' }
+          label: 'Dispatch KOT to KDS',
+          caption: 'Staff clicks "Charge UPI & Send KOT" — order saves to MongoDB & appears on Kitchen screen.',
+          cursor: { x: '78%', y: '68%' },
+          render: () => buildFoodScene({
+            nav: 'kds', heading: 'Kitchen Display (KDS)', pill: 'KOT-4082 · PREPARING',
+            picked: ['pop', 'cok'], rightTitle: 'Active Kitchen Ticket',
+            orderLine: 'KOT-4082 · Counter Pickup', gstLine: 'Paid via UPI', totalLine: 'Pickup PIN: 7391',
+            btnText: 'Verify Pickup PIN (7391)', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Verify Pickup & Handover',
-          caption: 'Step 3: Verify customer 4-digit pickup PIN and complete handover with live Z-Report sync.',
-          cards: [
-            { kicker: 'KDS STATUS', val: 'DELIVERED ✓', sub: 'KOT-4082 Closed', state: 'done' },
-            { kicker: 'PICKUP PIN', val: '7391 Verified', sub: 'Zero Wrong Handover', state: 'done' },
-            { kicker: 'F&B REVENUE', val: '+₹440 in Z-Report', sub: 'Real-Time Ledger ✓', state: 'spotlight' }
-          ],
-          chips: ['PIN Verified ✓', 'Handover Complete', 'e-Bill Sent'],
-          activeChip: 0,
-          doneChips: [0],
-          cursor: { x: '82%', y: '40%' }
+          label: 'Handover Verified',
+          caption: 'Customer shows PIN 7391 — staff completes handover and F&B revenue syncs to Z-Report.',
+          cursor: { x: '78%', y: '82%' },
+          render: () => buildFoodScene({
+            nav: 'kds', heading: 'Kitchen Display (KDS)', pill: 'DELIVERED ✓',
+            picked: ['pop', 'cok'], rightTitle: 'Order Completed',
+            orderLine: 'KOT-4082 Handed Over', gstLine: 'e-Invoice Generated', totalLine: '+₹357.00 Synced',
+            btnText: 'Completed ✓', btnClass: 'is-done',
+            receipt: '✓ PIN 7391 Verified · Added to Z-Report'
+          })
         }
       ]
     },
     pre_food_booking: {
       id: 'pre_food_booking',
       title: 'Pre-Food Booking',
-      description: 'Let moviegoers pre-order popcorn and beverages during seat checkout for express pickup.',
-      routeLabel: 'royalcinema.in/food-menu · Seat QR & Pre-Order',
+      description: 'Patron scans Seat QR, pre-orders combos, and collects with a 4-digit pickup PIN.',
+      routeLabel: 'https://royalcinema.in/food-menu?seat=G4',
       steps: [
         {
-          label: 'Scan Seat QR / Pre-Order',
-          caption: 'Step 1: Patron scans seat QR or adds snacks while booking tickets online.',
-          cards: [
-            { kicker: 'SEAT DETECTED', val: 'Audi 1 · Seat G4', sub: 'Verified Seat Token', state: 'spotlight' },
-            { kicker: 'EXPRESS MENU', val: 'Live Branch Items', sub: 'Popcorn, Nachos, Drinks', state: '' },
-            { kicker: 'PICKUP QUEUE', val: 'Skip Intermission Line', sub: 'Express Counter', state: '' }
-          ],
-          chips: ['Seat G4 Verified', 'Add Combo', 'Express Pay'],
-          activeChip: 0,
-          cursor: { x: '20%', y: '36%' }
+          label: 'Scan Seat QR',
+          caption: 'Patron scans QR on Seat G4 and taps Cheese Nachos & Cold Drink on their phone.',
+          cursor: { x: '48%', y: '45%' },
+          render: () => buildFoodScene({
+            nav: 'menu', heading: 'Seat G4 · Express Ordering', pill: 'SEAT VERIFIED ✓',
+            picked: ['nac', 'cok'], rightTitle: 'Pre-Order Cart',
+            orderLine: 'Nachos + Cold Drink', gstLine: '₹15.00 (5% GST)', totalLine: '₹315.00',
+            btnText: 'Pay ₹315 Online'
+          })
         },
         {
-          label: 'Razorpay Checkout',
-          caption: 'Step 2: Instant UPI payment with server-verified order & kitchen priority.',
-          cards: [
-            { kicker: 'CART ITEMS', val: 'Nacho Combo + Coke', sub: 'Seat G4 Delivery', state: 'done' },
-            { kicker: 'PAYMENT', val: '₹350 Verified ✓', sub: 'Signature Checked', state: 'spotlight' },
-            { kicker: 'KITCHEN TOKEN', val: 'Queued for Interval', sub: 'Auto-Dispatched', state: '' }
-          ],
-          chips: ['Paid ✓', 'KOT Queued', 'Track Order'],
-          activeChip: 1,
-          cursor: { x: '50%', y: '38%' }
+          label: 'Online Payment',
+          caption: 'Patron completes Razorpay checkout — KOT automatically queues for intermission.',
+          cursor: { x: '78%', y: '68%' },
+          render: () => buildFoodScene({
+            nav: 'kds', heading: 'Seat G4 · Order Queued', pill: 'PREPARING',
+            picked: ['nac', 'cok'], rightTitle: 'Live Order Tracker',
+            orderLine: 'Preparing for Seat G4', gstLine: 'Payment Verified ✓', totalLine: 'Your PIN: 4829',
+            btnText: 'Ready for Pickup', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Express Pickup Ready',
-          caption: 'Step 3: Live status updates on patron phone with 4-digit pickup PIN.',
-          cards: [
-            { kicker: 'ORDER STATUS', val: 'READY FOR PICKUP', sub: 'Counter #01 Express', state: 'done' },
-            { kicker: 'PICKUP PIN', val: '4829', sub: 'Show at Express Lane', state: 'spotlight' },
-            { kicker: 'ORDER BOOST', val: '+35% Avg F&B Spend', sub: 'Zero Queue Friction', state: 'done' }
-          ],
-          chips: ['Ready ✓', 'PIN: 4829', 'Delivered'],
-          activeChip: 1,
-          doneChips: [0],
-          cursor: { x: '80%', y: '40%' }
+          label: 'Express Pickup',
+          caption: 'Order ready! Patron skips the queue using Pickup PIN 4829.',
+          cursor: { x: '78%', y: '82%' },
+          render: () => buildFoodScene({
+            nav: 'kds', heading: 'Express Counter Pickup', pill: 'READY ✓',
+            picked: ['nac', 'cok'], rightTitle: 'Pickup Pass',
+            orderLine: 'Cheese Nachos + Cold Drink', gstLine: 'Paid ₹315', totalLine: 'PIN: 4829',
+            btnText: 'Picked Up ✓', btnClass: 'is-done',
+            receipt: '✓ Zero Queue Wait · +35% Higher F&B Spend'
+          })
         }
       ]
     },
     screen_management: {
       id: 'screen_management',
       title: 'Screen & Show Management',
-      description: 'Multi-auditorium daily scheduler with seat layout publishing and showtime control.',
-      routeLabel: 'royalcinema.in/client-portal · Screens & Schedules',
+      description: 'Create an auditorium, publish its seat layout, and schedule daily showtimes.',
+      routeLabel: 'https://royalcinema.in/client-portal',
       steps: [
         {
-          label: 'Create & Design Screen',
-          caption: 'Step 1: Add Audi 1, configure rows/aisles/categories, and publish the seat layout.',
-          cards: [
-            { kicker: 'NEW SCREEN', val: 'Audi 1 · 4K Laser', sub: '120 Seats · Draft', state: 'spotlight' },
-            { kicker: 'LAYOUT BUILDER', val: 'Rows A-H + Aisles', sub: 'Gold / VIP Pricing', state: '' },
-            { kicker: 'SHOW SCHEDULER', val: 'Awaiting Publish', sub: 'Step 2 Next', state: '' }
-          ],
-          chips: ['Add Screen', 'Edit Seat Grid', 'Publish Layout'],
-          activeChip: 2,
-          cursor: { x: '20%', y: '36%' }
+          label: 'Publish Screen Layout',
+          caption: 'Manager designs rows A–C and clicks "Publish Layout" so customers can book.',
+          cursor: { x: '78%', y: '68%' },
+          render: () => buildSeatScene({
+            nav: 'screens', heading: 'Screen Builder · Audi 1', pill: 'READY TO PUBLISH',
+            gridTitle: 'Configured Seat Matrix', picked: ['A1', 'A2', 'B1', 'B2'],
+            summaryTitle: 'Screen Details', showInfo: '4K Laser · Dolby Atmos',
+            seatsLabel: '18 Configured Seats', amountLabel: 'Gold ₹250 · VIP ₹450',
+            btnText: 'Publish Screen Layout', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Publish & Schedule Shows',
-          caption: 'Step 2: Once published, schedule Morning, Matinee, Evening, and Night shows in seconds.',
-          cards: [
-            { kicker: 'SCREEN STATUS', val: 'PUBLISHED ✓', sub: 'Visible to Customers', state: 'done' },
-            { kicker: 'SHOWTIMES', val: '10:30 · 14:15 · 19:30', sub: 'Hindi 2D / Dolby Atmos', state: 'spotlight' },
-            { kicker: 'PUBLIC PORTAL', val: 'Auto-Synced', sub: 'Bookings Enabled', state: '' }
-          ],
-          chips: ['Published ✓', 'Add 19:30 Show', 'Live on Web'],
-          activeChip: 1,
-          cursor: { x: '52%', y: '38%' }
+          label: 'Schedule Showtime',
+          caption: 'Manager schedules 19:30 Evening Show on the newly published screen.',
+          cursor: { x: '56%', y: '56%' },
+          render: () => buildDashboardScene({
+            nav: 'zrep', heading: 'Daily Show Scheduler', pill: 'SCREEN PUBLISHED ✓',
+            tableTitle: 'Audi 1 Showtimes', h1: 'Showtime', h2: 'Movie & Format', h3: 'Status',
+            rows: [
+              { c1: '14:15 Matinee', c2: 'Hindi · 2D', c3: 'Scheduled', ok: true },
+              { c1: '19:30 Evening', c2: 'Hindi · Dolby Atmos', c3: 'Publishing...', ok: false, spotlight: true }
+            ],
+            footerNote: 'Synced to Box Office & Customer Web App', btnText: 'Save Schedule', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Live Telemetry Active',
-          caption: 'Step 3: Command Center & Customer Booking Portal reflect live screen capacity immediately.',
-          cards: [
-            { kicker: 'ACTIVE SCREENS', val: 'All Audis Online', sub: 'Zero Scheduling Overlap', state: 'done' },
-            { kicker: 'SHOWTIMES', val: '4 Daily Shows Live', sub: 'Synced Across POS', state: 'done' },
-            { kicker: 'CUSTOMER PORTAL', val: '100% Live ✓', sub: 'Ready for Sales', state: 'spotlight' }
-          ],
-          chips: ['Online ✓', 'POS Synced', 'Customer Live ✓'],
-          activeChip: 2,
-          doneChips: [0, 1, 2],
-          cursor: { x: '82%', y: '40%' }
+          label: 'Live on All Portals',
+          caption: 'Showtime is immediately live across Box Office POS and Customer Online Booking.',
+          cursor: { x: '78%', y: '75%' },
+          render: () => buildDashboardScene({
+            nav: 'zrep', heading: 'Daily Show Scheduler', pill: 'LIVE ON WEB ✓',
+            tableTitle: 'Audi 1 Showtimes', h1: 'Showtime', h2: 'Movie & Format', h3: 'Status',
+            rows: [
+              { c1: '14:15 Matinee', c2: 'Hindi · 2D', c3: 'Live ✓', ok: true },
+              { c1: '19:30 Evening', c2: 'Hindi · Dolby Atmos', c3: 'Live ✓', ok: true, spotlight: true }
+            ],
+            footerNote: 'Bookings open for patrons & cashiers', btnText: 'Published ✓', btnClass: 'is-done',
+            receipt: '✓ Screen & Shows Live on Customer Portal'
+          })
         }
       ]
-    }
-  };
-
-  // Reuse clean tailored 3-step flows for remaining modules
-  const EXTRA_FEATURES = {
+    },
     staff_rbac: {
       id: 'staff_rbac',
       title: 'Staff & Role Management (RBAC)',
-      description: 'Granular role-based access routing for Super Admins, Managers, Box Office, and Food Staff.',
-      routeLabel: 'royalcinema.in/erp · Staff & RBAC',
+      description: 'Create Ticket/Food staff accounts and enforce strict role & tenant isolation.',
+      routeLabel: 'https://royalcinema.in/erp · Staff & RBAC',
       steps: [
         {
-          label: 'Create Staff Role',
-          caption: 'Step 1: Cinema Owner creates dedicated Ticket Staff or Food Staff accounts per branch.',
-          cards: [
-            { kicker: 'STAFF ACCOUNT', val: 'Box Office Cashier', sub: 'Role: TICKET_STAFF', state: 'spotlight' },
-            { kicker: 'FOOD ACCOUNT', val: 'Concession Staff', sub: 'Role: FOOD_PROVIDER', state: '' },
-            { kicker: 'ACCESS SCOPE', val: 'Tenant + Branch Locked', sub: 'Zero Cross-Leak', state: '' }
-          ],
-          chips: ['+ Add Staff', 'Assign Role', 'Save Credentials'],
-          activeChip: 0,
-          cursor: { x: '20%', y: '35%' }
+          label: 'Add Staff Account',
+          caption: 'Owner creates dedicated Box Office and Food Staff logins from the ERP portal.',
+          cursor: { x: '45%', y: '48%' },
+          render: () => buildDashboardScene({
+            nav: 'rbac', heading: 'Staff & Role Access', pill: 'TENANT SCOPED',
+            tableTitle: 'Branch Operators', h1: 'Operator', h2: 'Role', h3: 'Permissions',
+            rows: [
+              { c1: 'Ticket Cashier #1', c2: 'TICKET_STAFF', c3: 'Box Office Only', ok: true, spotlight: true },
+              { c1: 'Food Staff #1', c2: 'FOOD_PROVIDER', c3: 'F&B + KDS Only', ok: true }
+            ],
+            footerNote: 'Isolated to Ahmedabad Main Branch', btnText: '+ Add Staff User', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Enforce Permissions',
-          caption: 'Step 2: Server middleware blocks Food Staff from financial ledgers & enforces branch isolation.',
-          cards: [
-            { kicker: 'JWT + COOKIE AUTH', val: 'HS256 Verified', sub: 'Revocable on Logout', state: 'done' },
-            { kicker: 'RBAC GUARD', val: 'Role Checked (403)', sub: 'Ledgers Protected', state: 'spotlight' },
-            { kicker: 'RATE LIMITER', val: 'Brute-Force Shield', sub: '20 Auth req/min', state: '' }
-          ],
-          chips: ['JWT Active ✓', 'RBAC Enforced ✓', 'Logout Revokes'],
-          activeChip: 1,
-          cursor: { x: '50%', y: '38%' }
+          label: 'Enforce Role Guard',
+          caption: 'Server blocks Food Staff from financial ledgers (403) and enforces rate limiting.',
+          cursor: { x: '52%', y: '58%' },
+          render: () => buildDashboardScene({
+            nav: 'rbac', heading: 'RBAC & Security Guard', pill: 'JWT + RATE LIMIT',
+            tableTitle: 'Active Security Checks', h1: 'Control', h2: 'Scope', h3: 'Status',
+            rows: [
+              { c1: 'Role Isolation', c2: 'Admin vs Counter Staff', c3: 'Enforced (403)', ok: true, spotlight: true },
+              { c1: 'API Throttling', c2: '20 Auth / 180 API rpm', c3: 'Active ✓', ok: true }
+            ],
+            footerNote: 'Zero cross-tenant or privilege leaks', btnText: 'Test Logout Revoke', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Audit Trail Sealed',
-          caption: 'Step 3: Every login, cancellation, and payout action is logged with operator identity.',
-          cards: [
-            { kicker: 'STAFF ROUTING', val: 'Auto-Workspace', sub: 'Clean Station UI', state: 'done' },
-            { kicker: 'LOGOUT SECURITY', val: 'MongoDB Revoked', sub: 'Session Invalidated', state: 'done' },
-            { kicker: 'AUDIT TRAIL', val: '100% Traceable ✓', sub: 'Zero Unauth Access', state: 'spotlight' }
-          ],
-          chips: ['Verified ✓', 'Audited ✓', 'Secure'],
-          activeChip: 0,
-          doneChips: [0, 1],
-          cursor: { x: '82%', y: '40%' }
+          label: 'Logout Invalidates Token',
+          caption: 'Logging out revokes the JWT hash in MongoDB so old tokens return 401 immediately.',
+          cursor: { x: '78%', y: '75%' },
+          render: () => buildDashboardScene({
+            nav: 'rbac', heading: 'Session Security', pill: '5/5 AUDIT PASS ✓',
+            tableTitle: 'Verified Controls', h1: 'Check', h2: 'Implementation', h3: 'Result',
+            rows: [
+              { c1: 'Logout Revocation', c2: 'MongoDB revoked_tokens', c3: '401 Blocked ✓', ok: true, spotlight: true },
+              { c1: 'Audit Trail', c2: 'All staff actions logged', c3: 'Traceable ✓', ok: true }
+            ],
+            footerNote: 'Enterprise security verified live', btnText: 'Secure ✓', btnClass: 'is-done',
+            receipt: '✓ RBAC + Persistent Logout Revocation Active'
+          })
         }
       ]
     },
     customer_crm: {
       id: 'customer_crm',
       title: 'Customer Management (CRM)',
-      description: 'Lookup patrons by mobile or booking ID, reprint passes in 1 click, and process refunds.',
-      routeLabel: 'royalcinema.in/erp · Patron Lookup & Refunds',
+      description: 'Search bookings by phone, reprint passes, or cancel/refund with automatic seat release.',
+      routeLabel: 'https://royalcinema.in/erp · Bookings & Refunds',
       steps: [
         {
-          label: 'Search Patron Booking',
-          caption: 'Step 1: Search any booking instantly by mobile number or booking reference ID.',
-          cards: [
-            { kicker: 'SEARCH QUERY', val: '+91 98765 43210', sub: 'Matches Found: 2', state: 'spotlight' },
-            { kicker: 'LATEST BOOKING', val: 'Seats G4, G5 · ₹500', sub: 'Audi 1 · 19:30 Show', state: '' },
-            { kicker: 'ACTIONS', val: 'Reprint / Cancel', sub: '1-Click Control', state: '' }
-          ],
-          chips: ['Search Mobile', 'View History', 'Open Receipt'],
-          activeChip: 0,
-          cursor: { x: '20%', y: '35%' }
+          label: 'Lookup Booking',
+          caption: 'Manager searches patron mobile number to view confirmed seats and payment.',
+          cursor: { x: '45%', y: '48%' },
+          render: () => buildDashboardScene({
+            nav: 'rbac', heading: 'Patron Bookings CRM', pill: 'SEARCH BY MOBILE',
+            tableTitle: 'Matching Bookings', h1: 'Ref & Patron', h2: 'Seats & Amount', h3: 'Status',
+            rows: [
+              { c1: 'RC-84920 · +91 98765...', c2: 'B3, B4 · ₹500', c3: 'CONFIRMED', ok: true, spotlight: true }
+            ],
+            footerNote: '1-Click Reprint Pass or Cancel/Refund', btnText: 'Cancel & Refund', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Reprint or Cancel/Refund',
-          caption: 'Step 2: Reprint a 1-click e-Invoice or cancel & refund with automatic seat release.',
-          cards: [
-            { kicker: 'PATRON RECORD', val: 'Verified Booking', sub: 'Paid via UPI', state: 'done' },
-            { kicker: 'CANCEL / REFUND', val: 'Seats Released ✓', sub: 'Refund ₹500 Logged', state: 'spotlight' },
-            { kicker: 'AUDIT LOG', val: 'Manager Approved', sub: 'Timestamp Recorded', state: '' }
-          ],
-          chips: ['Reprint Pass', 'Cancel & Refund ✓', 'Release Seats'],
-          activeChip: 1,
-          cursor: { x: '52%', y: '38%' }
+          label: 'Cancel & Release Seats',
+          caption: 'Manager clicks "Cancel & Refund" — booking marks CANCELLED and seats B3, B4 reopen.',
+          cursor: { x: '78%', y: '70%' },
+          render: () => buildDashboardScene({
+            nav: 'rbac', heading: 'Refund & Seat Release', pill: 'PROCESSING REFUND',
+            tableTitle: 'Matching Bookings', h1: 'Ref & Patron', h2: 'Seats & Amount', h3: 'Status',
+            rows: [
+              { c1: 'RC-84920 · +91 98765...', c2: 'B3, B4 · Refund ₹500', c3: 'CANCELLED', ok: false, spotlight: true }
+            ],
+            footerNote: 'Audit log recorded with manager ID', btnText: 'Release Seats ✓', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Synced Across Portals',
-          caption: 'Step 3: Released seats immediately become bookable again and Z-Report reflects net revenue.',
-          cards: [
-            { kicker: 'SEAT MATRIX', val: 'Seats Reopened ✓', sub: 'Bookable Immediately', state: 'done' },
-            { kicker: 'Z-REPORT', val: 'Refund Deducted', sub: 'Accurate Net Cash', state: 'done' },
-            { kicker: 'CRM STATUS', val: '100% Synced ✓', sub: 'Zero Revenue Leakage', state: 'spotlight' }
-          ],
-          chips: ['Synced ✓', 'Net Accurate ✓'],
-          activeChip: 0,
-          doneChips: [0, 1],
-          cursor: { x: '82%', y: '40%' }
+          label: 'Z-Report & Grid Synced',
+          caption: 'Refund updates net Z-Report revenue and seats B3, B4 are immediately bookable again.',
+          cursor: { x: '78%', y: '80%' },
+          render: () => buildDashboardScene({
+            nav: 'zrep', heading: 'Refund Synced', pill: 'SEATS REOPENED ✓',
+            tableTitle: 'Ledger Impact', h1: 'Action', h2: 'Update', h3: 'Status',
+            rows: [
+              { c1: 'Seat Matrix', c2: 'B3, B4 Open Again', c3: 'Available ✓', ok: true },
+              { c1: 'Z-Report Net', c2: 'Refund ₹500 Deducted', c3: 'Balanced ✓', ok: true, spotlight: true }
+            ],
+            footerNote: 'Complete cancellation audit trail saved', btnText: 'Completed ✓', btnClass: 'is-done',
+            receipt: '✓ Refunded ₹500 & Released Seats B3, B4'
+          })
         }
       ]
     },
     inventory_management: {
       id: 'inventory_management',
       title: 'Inventory Management',
-      description: 'Real-time concession stock tracking with per-branch menu CRUD and low-stock warnings.',
-      routeLabel: 'royalcinema.in/client-portal · F&B Menu & Stock',
+      description: 'Manage branch concession stock, catch low-stock alerts, and restock in 1 click.',
+      routeLabel: 'https://royalcinema.in/workspaces/food-pos',
       steps: [
         {
-          label: 'Manage Branch Menu',
-          caption: 'Step 1: Add custom snacks, set branch pricing, and define opening stock quantities.',
-          cards: [
-            { kicker: 'MENU ITEM', val: 'Caramel Popcorn', sub: '₹220 · Stock: 50', state: 'spotlight' },
-            { kicker: 'BRANCH SCOPE', val: 'Isolated Per Branch', sub: 'Instant Public Sync', state: '' },
-            { kicker: 'STOCK MONITOR', val: 'Healthy (>15 units)', sub: 'Auto-Tracked', state: '' }
-          ],
-          chips: ['+ Add Item', 'Set Price ₹220', 'Save Menu'],
-          activeChip: 0,
-          cursor: { x: '20%', y: '35%' }
+          label: 'Low-Stock Warning',
+          caption: 'Command Center & POS highlight Caramel Popcorn when stock drops to 12 units.',
+          cursor: { x: '34%', y: '44%' },
+          render: () => buildFoodScene({
+            nav: 'stock', heading: 'Concession Inventory Alert', pill: 'LOW STOCK !',
+            picked: ['pop'], lowStock: true, rightTitle: 'Stock Monitor',
+            orderLine: 'Caramel Popcorn: 12 left', gstLine: 'Threshold: <= 15 units', totalLine: 'Reorder Suggested',
+            btnText: 'Restock +40 Units', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Low-Stock Threshold Alert',
-          caption: 'Step 2: When stock drops to <=15 units, Command Center flags a replenishment alert.',
-          cards: [
-            { kicker: 'MENU ITEM', val: 'Caramel Popcorn', sub: 'Stock: 12 units left', state: 'done' },
-            { kicker: 'LOW-STOCK ALERT', val: 'Reorder Warning !', sub: 'Visible in Command Center', state: 'spotlight' },
-            { kicker: 'COUNTER POS', val: 'Live Availability', sub: 'Auto-Updates Menu', state: '' }
-          ],
-          chips: ['12 Left !', 'Restock +40', 'Update Stock'],
-          activeChip: 1,
-          cursor: { x: '52%', y: '38%' }
+          label: 'One-Click Restock',
+          caption: 'Staff clicks "Restock +40 Units" — saved to MongoDB food_products immediately.',
+          cursor: { x: '78%', y: '68%' },
+          render: () => buildFoodScene({
+            nav: 'stock', heading: 'Updating Branch Stock...', pill: 'SAVING TO DB',
+            picked: ['pop'], rightTitle: 'Stock Update',
+            orderLine: 'Caramel Popcorn: 12 -> 52', gstLine: 'Branch: Ahmedabad Main', totalLine: 'Alert Clearing...',
+            btnText: 'Saving Stock...', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Replenished & Live',
-          caption: 'Step 3: One-click stock update clears alerts and keeps customer & counter menus accurate.',
-          cards: [
-            { kicker: 'STOCK UPDATED', val: '52 Units Available', sub: 'Alert Cleared ✓', state: 'done' },
-            { kicker: 'CUSTOMER MENU', val: 'In Stock ✓', sub: 'QR Ordering Active', state: 'done' },
-            { kicker: 'INVENTORY SYNC', val: '100% Real-Time ✓', sub: 'MongoDB Persisted', state: 'spotlight' }
-          ],
-          chips: ['Alert Cleared ✓', 'Menu Synced ✓'],
-          activeChip: 0,
-          doneChips: [0, 1],
-          cursor: { x: '82%', y: '40%' }
+          label: 'Stock Healthy & Live',
+          caption: 'Alert clears and customer QR food menu reflects live stock availability.',
+          cursor: { x: '78%', y: '82%' },
+          render: () => buildFoodScene({
+            nav: 'stock', heading: 'Concession Inventory Healthy', pill: '52 IN STOCK ✓',
+            picked: ['pop'], rightTitle: 'Inventory Synced',
+            orderLine: 'Caramel Popcorn: 52 units', gstLine: 'Customer Menu: In Stock', totalLine: 'Zero Stockouts',
+            btnText: 'Stock Healthy ✓', btnClass: 'is-done',
+            receipt: '✓ Restocked & Synced to Customer Menu'
+          })
         }
       ]
     },
     reports_analytics: {
       id: 'reports_analytics',
       title: 'Reports & Live Analytics',
-      description: 'Live box office & F&B Z-Reports, payment mode split, and occupancy telemetry.',
-      routeLabel: 'royalcinema.in/workspaces/command-center · Live Z-Report',
+      description: 'Inspect live Ticket + F&B Z-Reports and payment-mode splits in Command Center.',
+      routeLabel: 'https://royalcinema.in/workspaces/command-center',
       steps: [
         {
-          label: 'Aggregate Ticket + F&B',
-          caption: 'Step 1: Command Center pulls live ticket bookings and paid F&B orders from MongoDB.',
-          cards: [
-            { kicker: 'BOX OFFICE', val: '₹500.00 (2 Seats)', sub: 'Active Bookings', state: 'spotlight' },
-            { kicker: 'CONCESSIONS F&B', val: '₹440.00 (1 Order)', sub: 'Paid Counter + QR', state: '' },
-            { kicker: 'GROSS REVENUE', val: '₹940.00', sub: 'Live Z-Report', state: '' }
-          ],
-          chips: ['Fetch Z-Report', 'Filter Branch', 'Filter Date'],
-          activeChip: 0,
-          cursor: { x: '20%', y: '35%' }
+          label: 'Open Live Z-Report',
+          caption: 'Owner opens Command Center to see real-time Box Office + F&B totals from MongoDB.',
+          cursor: { x: '42%', y: '46%' },
+          render: () => buildDashboardScene({
+            nav: 'zrep', heading: 'Shift-End Live Z-Report', pill: 'LIVE MONGODB DATA',
+            tableTitle: 'Revenue Summary', h1: 'Stream', h2: 'Volume', h3: 'Net Total',
+            rows: [
+              { c1: 'Box Office Tickets', c2: '2 Seats Sold', c3: '₹500.00', ok: true, spotlight: true },
+              { c1: 'Concessions F&B', c2: '1 Paid Order', c3: '₹440.00', ok: true }
+            ],
+            footerNote: 'Gross Revenue: ₹940.00 · Zero Dummy Data', btnText: 'View Payment Split', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Payment Mode Breakdown',
-          caption: 'Step 2: Inspect exact Cash, UPI, Card, and Online splits for shift-end cash till tally.',
-          cards: [
-            { kicker: 'CASH TILL', val: '₹500.00', sub: 'Physical Vault Match', state: 'done' },
-            { kicker: 'UPI & ONLINE', val: '₹440.00', sub: 'Bank Settled', state: 'spotlight' },
-            { kicker: 'REFUNDS', val: '₹0.00', sub: 'Net = ₹940.00', state: '' }
-          ],
-          chips: ['Cash 53%', 'UPI 47%', 'Reconcile Till ✓'],
-          activeChip: 2,
-          cursor: { x: '52%', y: '38%' }
+          label: 'Payment Mode Split',
+          caption: 'Inspect Cash vs UPI vs Card totals to verify the physical cash till at shift close.',
+          cursor: { x: '52%', y: '58%' },
+          render: () => buildDashboardScene({
+            nav: 'zrep', heading: 'Payment Mode Reconciliation', pill: 'CASH + UPI MATCHED',
+            tableTitle: 'Tender Breakdown', h1: 'Payment Mode', h2: 'Share', h3: 'Collected',
+            rows: [
+              { c1: 'Cash Till (Vault)', c2: '53% of Shift', c3: '₹500.00', ok: true, spotlight: true },
+              { c1: 'UPI / Razorpay', c2: '47% of Shift', c3: '₹440.00', ok: true }
+            ],
+            footerNote: 'Refunds: ₹0.00 · Net = ₹940.00', btnText: 'Verify Shift EOD', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Shift Closed & Verified',
-          caption: 'Step 3: Owner verifies shift totals with zero manual Excel reconciliation.',
-          cards: [
-            { kicker: 'TICKET + FOOD', val: '100% Reconciled', sub: 'Zero Discrepancy', state: 'done' },
-            { kicker: 'SPH METRIC', val: '₹220.00 / Patron', sub: 'Auto-Computed', state: 'done' },
-            { kicker: 'EOD STATUS', val: 'SHIFT VERIFIED ✓', sub: 'Audit Ready', state: 'spotlight' }
-          ],
-          chips: ['Verified ✓', 'Export Report'],
-          activeChip: 0,
-          doneChips: [0],
-          cursor: { x: '82%', y: '40%' }
+          label: 'Shift Verified',
+          caption: 'Shift EOD closes cleanly with 100% accuracy between Counter POS and Owner HQ.',
+          cursor: { x: '78%', y: '78%' },
+          render: () => buildDashboardScene({
+            nav: 'zrep', heading: 'Shift EOD Reconciled', pill: 'SHIFT CLOSED ✓',
+            tableTitle: 'Final Audit Summary', h1: 'Metric', h2: 'Verified Value', h3: 'Status',
+            rows: [
+              { c1: 'Combined Gross', c2: 'Ticket ₹500 + F&B ₹440', c3: '₹940.00 ✓', ok: true, spotlight: true },
+              { c1: 'Physical Till', c2: 'Exact Cash Match', c3: 'Verified ✓', ok: true }
+            ],
+            footerNote: 'Saved in MongoDB Ledger', btnText: 'Shift Verified ✓', btnClass: 'is-done',
+            receipt: '✓ Live Z-Report Reconciled (₹940.00)'
+          })
         }
       ]
     },
     multi_branch: {
       id: 'multi_branch',
       title: 'Multi-Branch Management',
-      description: 'Centralized multi-property administration with strict tenant isolation and per-branch billing.',
-      routeLabel: 'royalcinema.in/client-portal · Multi-Branch HQ',
+      description: 'Add branches, switch properties, and track unified HQ analytics in real time.',
+      routeLabel: 'https://royalcinema.in/client-portal',
       steps: [
         {
           label: 'Add New Branch',
-          caption: 'Step 1: Onboard a new cinema location under your organization with independent screens.',
-          cards: [
-            { kicker: 'BRANCH 01', val: 'Ahmedabad Main', sub: 'Active · 2 Screens', state: 'done' },
-            { kicker: 'NEW BRANCH 02', val: 'Surat Multiplex', sub: '2 Screens · Pro Plan', state: 'spotlight' },
-            { kicker: 'TENANT ISOLATION', val: 'Strict Org Scope', sub: 'Protected Data', state: '' }
-          ],
-          chips: ['+ Add Branch', 'Select Plan', 'Activate'],
-          activeChip: 0,
-          cursor: { x: '50%', y: '35%' }
+          caption: 'Owner clicks "+ Add Branch" to onboard Surat Multiplex under the same organization.',
+          cursor: { x: '76%', y: '68%' },
+          render: () => buildDashboardScene({
+            nav: 'branch', heading: 'Multi-Branch Management', pill: 'ORG TENANT',
+            tableTitle: 'Registered Cinema Branches', h1: 'Branch Name', h2: 'City · Screens', h3: 'Plan Status',
+            rows: [
+              { c1: 'Ahmedabad Main', c2: 'Ahmedabad · 2 Screens', c3: 'Active ✓', ok: true },
+              { c1: 'Surat Multiplex', c2: 'Surat · 2 Screens', c3: 'Adding...', ok: false, spotlight: true }
+            ],
+            footerNote: 'Strict tenant isolation per branch', btnText: '+ Add Branch', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Independent Operations',
-          caption: 'Step 2: Each branch manages its own screens, showtimes, staff, and concession menu.',
-          cards: [
-            { kicker: 'AHMEDABAD', val: 'Independent Shows', sub: 'Staff & POS Scoped', state: 'done' },
-            { kicker: 'SURAT', val: 'Independent Menu', sub: 'Custom Pricing', state: 'spotlight' },
-            { kicker: 'SUBSCRIPTION', val: 'Per-Branch Validity', sub: 'Auto-Invoiced', state: '' }
-          ],
-          chips: ['Switch Branch', 'Manage Staff', 'View Screens'],
-          activeChip: 0,
-          cursor: { x: '50%', y: '38%' }
+          label: 'Per-Branch Independence',
+          caption: 'Each branch runs its own screens, showtimes, staff, and F&B menu independently.',
+          cursor: { x: '48%', y: '56%' },
+          render: () => buildDashboardScene({
+            nav: 'branch', heading: 'Branch Operations Scoped', pill: '2 BRANCHES ACTIVE',
+            tableTitle: 'Branch Entitlements', h1: 'Branch', h2: 'Active Plan', h3: 'Validity',
+            rows: [
+              { c1: 'Ahmedabad Main', c2: 'Professional (Yearly)', c3: 'Active ✓', ok: true },
+              { c1: 'Surat Multiplex', c2: 'Professional (Monthly)', c3: 'Active ✓', ok: true, spotlight: true }
+            ],
+            footerNote: 'Automated GST Tax Invoice generated', btnText: 'Open HQ Rollup', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Unified HQ Rollup',
-          caption: 'Step 3: Corporate HQ & Super Admin see combined multi-branch health and revenue.',
-          cards: [
-            { kicker: 'TOTAL BRANCHES', val: '2 Active Properties', sub: 'Ahmedabad, Surat', state: 'done' },
-            { kicker: 'SAAS ANALYTICS', val: 'Live MRR Updated', sub: 'Zero Dummy Data', state: 'done' },
-            { kicker: 'HQ CONTROL', val: '100% Unified ✓', sub: 'Instant Switching', state: 'spotlight' }
-          ],
-          chips: ['HQ Synced ✓', 'All Branches Live'],
-          activeChip: 0,
-          doneChips: [0],
-          cursor: { x: '82%', y: '40%' }
+          label: 'HQ Analytics Synced',
+          caption: 'Super Admin & Corporate HQ reflect live branch count, cities, and MRR instantly.',
+          cursor: { x: '78%', y: '78%' },
+          render: () => buildDashboardScene({
+            nav: 'branch', heading: 'Corporate HQ Overview', pill: 'HQ SYNCED ✓',
+            tableTitle: 'Live Rollup', h1: 'Organization', h2: 'Cities', h3: 'Total Branches',
+            rows: [
+              { c1: 'Galaxy Multiplex Pvt. Ltd.', c2: 'Ahmedabad, Surat', c3: '2 Active ✓', ok: true, spotlight: true }
+            ],
+            footerNote: '100% live MongoDB SaaS analytics', btnText: 'All Synced ✓', btnClass: 'is-done',
+            receipt: '✓ Multi-Branch HQ Live & Tenant-Isolated'
+          })
         }
       ]
     },
     financial_reports: {
       id: 'financial_reports',
       title: 'Business & Financial Reports',
-      description: 'Statutory GST breakup (CGST + SGST), SAC 999632 tax invoicing, and audit-ready exports.',
-      routeLabel: 'royalcinema.in/workspaces/command-center · Statutory GST Ledger',
+      description: 'Auto-split CGST + SGST slabs and export GSTR-1 JSON for Chartered Accountants.',
+      routeLabel: 'https://royalcinema.in/workspaces/command-center',
       steps: [
         {
           label: 'Auto-Compute GST Slabs',
-          caption: 'Step 1: Revenue splits automatically across 12% / 18% ticket slabs and 5% F&B HSN 996331.',
-          cards: [
-            { kicker: 'HSN 999611 (TICKETS)', val: 'CGST 9% + SGST 9%', sub: 'Live Taxable Base', state: 'spotlight' },
-            { kicker: 'HSN 996331 (F&B)', val: 'CGST 2.5% + SGST 2.5%', sub: 'Restaurant Slab', state: '' },
-            { kicker: 'SAC 999632', val: 'Tax Invoice Ready', sub: 'GSTIN Linked', state: '' }
-          ],
-          chips: ['View Slabs', 'Adjust Base', 'Export GSTR-1'],
-          activeChip: 0,
-          cursor: { x: '20%', y: '35%' }
+          caption: 'Command Center automatically calculates CGST + SGST across ticket & F&B HSN codes.',
+          cursor: { x: '46%', y: '48%' },
+          render: () => buildDashboardScene({
+            nav: 'gst', heading: 'Statutory GST Ledger', pill: 'SAC 999632 / HSN 999611',
+            tableTitle: 'Tax Slab Breakup', h1: 'Category', h2: 'CGST + SGST', h3: 'Base',
+            rows: [
+              { c1: 'Cinema Tickets (>₹100)', c2: '9% + 9% (18%)', c3: '₹500.00', ok: true, spotlight: true },
+              { c1: 'F&B Concessions', c2: '2.5% + 2.5% (5%)', c3: '₹440.00', ok: true }
+            ],
+            footerNote: 'Live taxable base from Z-Report', btnText: 'Export GSTR-1 JSON', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Generate GSTR-1 JSON',
-          caption: 'Step 2: Export statutory GSTR-1 ledger JSON for Chartered Accountant filing in 1 click.',
-          cards: [
-            { kicker: 'TAXABLE BASE', val: 'Synced from Z-Report', sub: 'Zero Manual Entry', state: 'done' },
-            { kicker: 'GSTR-1 EXPORT', val: 'JSON Generated ✓', sub: 'CA Filing Format', state: 'spotlight' },
-            { kicker: 'AUDIT LOG', val: 'Export Timestamped', sub: 'Compliant Ledger', state: '' }
-          ],
-          chips: ['Slabs Verified ✓', 'Download GSTR-1 JSON ✓'],
-          activeChip: 1,
-          cursor: { x: '52%', y: '38%' }
+          label: 'Click Export GSTR-1',
+          caption: 'Owner clicks "Export GSTR-1 JSON" — packages statutory ledger & GSTIN details.',
+          cursor: { x: '78%', y: '70%' },
+          render: () => buildDashboardScene({
+            nav: 'gst', heading: 'Generating GSTR-1 Dispatch', pill: 'PACKAGING JSON...',
+            tableTitle: 'Tax Slab Breakup', h1: 'Category', h2: 'Tax Liability', h3: 'Status',
+            rows: [
+              { c1: 'Cinema Tickets (18%)', c2: '₹90.00', c3: 'Included ✓', ok: true },
+              { c1: 'F&B Concessions (5%)', c2: '₹22.00', c3: 'Included ✓', ok: true, spotlight: true }
+            ],
+            footerNote: 'Total Statutory Tax: ₹112.00', btnText: 'Downloading JSON...', btnClass: 'is-spotlight'
+          })
         },
         {
-          label: 'Audit-Ready Compliance',
-          caption: 'Step 3: Tax invoices, GST breakups, and settlement sheets remain archived in MongoDB.',
-          cards: [
-            { kicker: 'CGST + SGST', val: 'Balanced 100%', sub: 'Tickets & F&B', state: 'done' },
-            { kicker: 'TAX INVOICES', val: 'RC-INV Archived', sub: 'Downloadable Anytime', state: 'done' },
-            { kicker: 'COMPLIANCE', val: 'AUDIT READY ✓', sub: 'Statutory Verified', state: 'spotlight' }
-          ],
-          chips: ['Compliant ✓', 'Archived ✓'],
-          activeChip: 0,
-          doneChips: [0],
-          cursor: { x: '82%', y: '40%' }
+          label: 'CA-Ready Export Complete',
+          caption: 'GSTR-1 ledger downloaded and tax invoices remain archived for audit anytime.',
+          cursor: { x: '78%', y: '80%' },
+          render: () => buildDashboardScene({
+            nav: 'gst', heading: 'GSTR-1 Export Complete', pill: 'AUDIT READY ✓',
+            tableTitle: 'Compliance Archive', h1: 'Document', h2: 'Format', h3: 'Status',
+            rows: [
+              { c1: 'GSTR-1 Ledger', c2: 'JSON (CA Filing)', c3: 'Downloaded ✓', ok: true, spotlight: true },
+              { c1: 'SAC 999632 Invoices', c2: 'PDF / e-Invoice', c3: 'Archived ✓', ok: true }
+            ],
+            footerNote: 'Zero manual spreadsheet work', btnText: 'Exported ✓', btnClass: 'is-done',
+            receipt: '✓ GSTR-1 JSON Ready for CA Filing'
+          })
         }
       ]
     }
   };
 
-  let featuresMap = Object.assign({}, DEFAULT_FEATURES, EXTRA_FEATURES);
+  let featuresMap = Object.assign({}, FEATURES);
   let featureOrder = Object.keys(featuresMap);
   let modalEl = null;
   let closeBtnEl = null;
@@ -572,6 +722,13 @@
   let autoTimer = null;
   let isInitialized = false;
 
+  const CURSOR_SVG = `
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4 3L20 11.5L12.5 13.8L9.8 21L4 3Z" fill="#0f172a" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+    </svg>
+    <span class="fvm-cursor-ring"></span>
+  `;
+
   function ensureModalDom() {
     if (modalEl) return;
 
@@ -588,8 +745,8 @@
       <div class="fvm-dialog" tabindex="-1">
         <div class="fvm-header">
           <div>
-            <span class="fvm-badge"><span class="fvm-badge-dot"></span> Interactive Product Walkthrough</span>
-            <h3 class="fvm-title" id="fvmModalTitle">Feature Showcase</h3>
+            <span class="fvm-badge"><span class="fvm-badge-dot"></span> Live Product Walkthrough</span>
+            <h3 class="fvm-title" id="fvmModalTitle">Feature Walkthrough</h3>
             <p class="fvm-desc" id="fvmModalDesc"></p>
           </div>
           <button type="button" class="fvm-close" id="fvmCloseBtn" aria-label="Close feature showcase">&times;</button>
@@ -599,12 +756,12 @@
           <div class="fvm-browser-frame">
             <div class="fvm-browser-bar">
               <div class="fvm-dots"><span></span><span></span><span></span></div>
-              <span id="fvmRouteLabel">royalcinema.in</span>
-              <span style="color:#ea580c;font-weight:700;">LIVE UI FLOW</span>
+              <div class="fvm-url-pill" id="fvmRouteLabel">https://royalcinema.in</div>
+              <span style="color:#ea580c;font-weight:800;font-size:10px;">● REC DEMO</span>
             </div>
             <div class="fvm-canvas" id="fvmCanvas">
-              <div id="fvmCardsHost"></div>
-              <div class="fvm-cursor" id="fvmCursor"><div class="fvm-cursor-dot"></div></div>
+              <div id="fvmSceneHost" style="display:contents;"></div>
+              <div class="fvm-cursor" id="fvmCursor">${CURSOR_SVG}</div>
             </div>
           </div>
 
@@ -633,7 +790,7 @@
     titleEl = modalEl.querySelector('#fvmModalTitle');
     descEl = modalEl.querySelector('#fvmModalDesc');
     routeEl = modalEl.querySelector('#fvmRouteLabel');
-    canvasEl = modalEl.querySelector('#fvmCardsHost');
+    canvasEl = modalEl.querySelector('#fvmSceneHost');
     calloutStepEl = modalEl.querySelector('#fvmCalloutStep');
     calloutTextEl = modalEl.querySelector('#fvmCalloutText');
     stepPillsEl = modalEl.querySelector('#fvmStepPills');
@@ -700,24 +857,7 @@
     activeStepIndex = Math.max(0, Math.min(feature.steps.length - 1, stepIdx));
     const step = feature.steps[activeStepIndex];
 
-    const cardsHtml = (step.cards || []).map(function (c) {
-      const cls = c.state === 'spotlight' ? 'is-spotlight' : (c.state === 'done' ? 'is-done' : '');
-      return `
-        <div class="fvm-ui-card ${cls}">
-          <div class="fvm-ui-kicker">${escapeHtml(c.kicker)}</div>
-          <div class="fvm-ui-val">${escapeHtml(c.val)}</div>
-          <div class="fvm-ui-sub">${escapeHtml(c.sub)}</div>
-        </div>
-      `;
-    }).join('');
-
-    const chipsHtml = (step.chips || []).map(function (ch, idx) {
-      const isDone = Array.isArray(step.doneChips) && step.doneChips.indexOf(idx) !== -1;
-      const cls = isDone ? 'is-ok' : (idx === step.activeChip ? 'is-active' : '');
-      return `<span class="fvm-ui-chip ${cls}">${escapeHtml(ch)}</span>`;
-    }).join('');
-
-    canvasEl.innerHTML = `<div class="fvm-ui-row">${cardsHtml}</div><div class="fvm-ui-chip-bar">${chipsHtml}</div>`;
+    canvasEl.innerHTML = typeof step.render === 'function' ? step.render() : '';
 
     calloutStepEl.textContent = `STEP ${activeStepIndex + 1} OF ${feature.steps.length} · ${String(step.label || '').toUpperCase()}`;
     calloutTextEl.textContent = step.caption || '';
@@ -727,7 +867,9 @@
       cursorEl.style.top = step.cursor.y;
       cursorEl.classList.remove('is-clicking');
       void cursorEl.offsetWidth;
-      cursorEl.classList.add('is-clicking');
+      setTimeout(function () {
+        if (cursorEl) cursorEl.classList.add('is-clicking');
+      }, 360);
     }
 
     stepPillsEl.innerHTML = feature.steps.map(function (s, idx) {
@@ -778,7 +920,7 @@
 
     titleEl.textContent = feature.title || 'Feature Walkthrough';
     descEl.textContent = feature.description || '';
-    routeEl.textContent = feature.routeLabel || 'royalcinema.in';
+    routeEl.textContent = feature.routeLabel || 'https://royalcinema.in';
 
     modalEl.classList.add('is-open');
     modalEl.setAttribute('aria-hidden', 'false');
