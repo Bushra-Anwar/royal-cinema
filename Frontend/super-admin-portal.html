@@ -935,19 +935,7 @@ input:focus, select:focus, textarea:focus {
             </tr>
           </thead>
           <tbody id="demoTableBody">
-            <tr>
-              <td><strong>Rajesh Sharma</strong></td>
-              <td>Citylight Multiplex</td>
-              <td>rajesh@citylightcinema.com</td>
-              <td>+91 98250 11223</td>
-              <td>Vadodara, Gujarat</td>
-              <td>2 Branches</td>
-              <td>4 Screens</td>
-              <td><span class="badge-status demo">New Lead</span></td>
-              <td>
-                <button class="act-btn success" onclick="alert('Demo link and calendar invitation sent to client!')">Schedule Demo</button>
-              </td>
-            </tr>
+            <tr><td colspan="9" style="text-align:center;color:#64748b;padding:24px;">Loading demo leads...</td></tr>
           </tbody>
         </table>
       </div>
@@ -1432,8 +1420,60 @@ async function loadData() {
       renderTicketsQueue(currentTickets);
       updateCounters(currentTickets);
     }
+
+    const demoList = await fetch('/api/sales/demo-requests', { headers: getSaAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => []);
+    renderDemoRequests(Array.isArray(demoList) ? demoList : (demoList.requests || demoList.demoRequests || []));
   } catch(e) {
     console.error('Error loading super admin data:', e);
+  }
+}
+
+function renderDemoRequests(demos) {
+  const tbody = document.getElementById('demoTableBody');
+  const badge = document.querySelector('[onclick*="demoRequestsView"] .nav-badge, [onclick*="demoRequestsView"] span:last-child');
+  if (!tbody) return;
+  if (!Array.isArray(demos) || demos.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#64748b;padding:28px 16px;">No demo requests received yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = demos.map(d => {
+    const id = escapeHtml(d.id || '');
+    const st = escapeHtml(d.status || 'Scheduled');
+    return `
+      <tr>
+        <td><strong>${escapeHtml(d.ownerName || '—')}</strong></td>
+        <td>${escapeHtml(d.companyName || '—')}</td>
+        <td>${escapeHtml(d.email || '—')}</td>
+        <td>${escapeHtml(d.mobile || '—')}</td>
+        <td>${escapeHtml(d.cityState || '—')}</td>
+        <td>${escapeHtml(String(d.branchesCount || '1'))}</td>
+        <td>${escapeHtml(String(d.screensPerBranch || '—'))}</td>
+        <td><span class="badge-status demo">${st}</span></td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="act-btn success" onclick="updateDemoStatus('${id}','Contacted')">Contacted</button>
+          <button class="act-btn" onclick="updateDemoStatus('${id}','Converted')">Convert</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function updateDemoStatus(enquiryId, status) {
+  if (!enquiryId) return;
+  try {
+    const res = await fetch('/api/sales/demo-request/status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getSaAuthHeaders() },
+      credentials: 'include',
+      body: JSON.stringify({ enquiryId, status })
+    }).then(r => r.json());
+    if (res && res.ok) {
+      await loadData();
+    } else {
+      alert((res && (res.error || res.message)) || 'Failed to update demo status.');
+    }
+  } catch (e) {
+    alert('Error updating demo status.');
   }
 }
 

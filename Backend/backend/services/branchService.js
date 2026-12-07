@@ -32,9 +32,10 @@ function getCompanyBranches(companyId) {
 }
 
 function addBranch(companyId, branchData) {
-  const { name, city, state, screensCount, planName, billingCycle } = branchData;
+  const name = String(branchData.name || branchData.branchName || '').trim();
+  const { city, state, screensCount, planName, billingCycle } = branchData;
   if (!name || !city) {
-    return { ok: false, message: 'Branch name and city are required.' };
+    return { ok: false, statusCode: 400, message: 'Branch name and city are required.' };
   }
 
   const companies = getCompanies();
@@ -62,13 +63,17 @@ function addBranch(companyId, branchData) {
   const validDurationMs = cycle === 'Yearly' ? 365 * 24 * 3600 * 1000 : 30 * 24 * 3600 * 1000;
   const validTill = new Date(Date.now() + validDurationMs).toISOString().slice(0, 10);
 
+  const numScreens = parseInt(screensCount) || planInfo.screens;
   const newBranch = {
     id: branchId,
+    branchId,
     name: name.trim(),
+    branchName: name.trim(),
     city: city.trim(),
     state: (state || 'Gujarat').trim(),
-    screensCount: parseInt(screensCount) || planInfo.screens,
-    screens: Array.from({ length: parseInt(screensCount) || planInfo.screens }, (_, i) => `Audi ${i + 1}`),
+    screensCount: numScreens,
+    screens: numScreens,
+    screenNames: Array.from({ length: numScreens }, (_, i) => `Audi ${i + 1}`),
     branchAdmin: `${name.toLowerCase().replace(/[^a-z0-9]/g, '')}_admin@${c.name.toLowerCase().replace(/[^a-z0-9]/g, '')}.in`,
     status: 'active',
     subscription: {

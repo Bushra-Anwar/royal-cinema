@@ -218,27 +218,37 @@ body {
         <div class="form-grid">
           <div class="field">
             <label>Full Name (Cinema Owner / Director) *</label>
-            <input type="text" id="ownerName" placeholder="e.g. Vikramaditya Singhania" value="Vikramaditya Singhania" required>
+            <input type="text" id="ownerName" placeholder="e.g. Rajesh Patel" required>
           </div>
 
           <div class="field">
             <label>Business Email Address *</label>
-            <input type="email" id="ownerEmail" placeholder="vikram@royalcinema.in" value="vikram@royalcinema.in" required>
+            <input type="email" id="ownerEmail" placeholder="owner@yourcinema.in" required>
           </div>
 
           <div class="field">
             <label>Mobile Number (WhatsApp Enabled) *</label>
-            <input type="tel" id="ownerMobile" placeholder="+91 98250 12345" value="+91 98250 12345" required>
+            <input type="tel" id="ownerMobile" placeholder="+91 98250 12345" required>
           </div>
 
           <div class="field">
             <label>Company / Chain Name *</label>
-            <input type="text" id="companyName" placeholder="Royal Cinema Pvt. Ltd." value="Royal Cinema Pvt. Ltd." required>
+            <input type="text" id="companyName" placeholder="e.g. Galaxy Multiplex Pvt. Ltd." required>
           </div>
 
           <div class="field">
             <label>First Branch Location Name *</label>
-            <input type="text" id="branchName" placeholder="e.g. Ahmedabad Main / Palanpur Flagship" value="Royal Cinema — Ahmedabad Main" required>
+            <input type="text" id="branchName" placeholder="e.g. Ahmedabad Main / SG Highway" required>
+          </div>
+
+          <div class="field">
+            <label>Create Login Password (min 6 chars) *</label>
+            <input type="password" id="ownerPassword" placeholder="Minimum 6 characters" minlength="6" required>
+          </div>
+
+          <div class="field">
+            <label>Confirm Password *</label>
+            <input type="password" id="ownerConfirmPassword" placeholder="Re-enter password" minlength="6" required>
           </div>
 
           <div class="field">
@@ -378,19 +388,27 @@ body {
           <div class="conf-grid">
             <div>
               <span>ORGANIZATION ID</span>
-              <strong id="actOrgId">org-994120</strong>
+              <strong id="actOrgId">—</strong>
             </div>
             <div>
               <span>BRANCH ID</span>
-              <strong id="actBranchId">br-ahm-01</strong>
+              <strong id="actBranchId">—</strong>
             </div>
             <div>
               <span>ACTIVE SUBSCRIPTION</span>
-              <strong id="actPlan">Enterprise · Valid till 17 Nov 2027</strong>
+              <strong id="actPlan">—</strong>
             </div>
             <div>
               <span>TAX INVOICE NUMBER</span>
-              <strong id="actInvoice">RC-INV-2026-0084 (Paid)</strong>
+              <strong id="actInvoice">—</strong>
+            </div>
+            <div>
+              <span>LOGIN EMAIL / USERNAME</span>
+              <strong id="actLoginEmail">—</strong>
+            </div>
+            <div>
+              <span>PORTAL ACCESS</span>
+              <strong id="actPasswordNote">Use the password you created in Step 1</strong>
             </div>
           </div>
 
@@ -413,6 +431,27 @@ body {
     let selectedPlan = 'Enterprise';
 
     function goToStage(stageNum) {
+      if (stageNum > 1 && currentStage === 1) {
+        const name = document.getElementById('ownerName').value.trim();
+        const email = document.getElementById('ownerEmail').value.trim();
+        const mobile = document.getElementById('ownerMobile').value.trim();
+        const company = document.getElementById('companyName').value.trim();
+        const branch = document.getElementById('branchName').value.trim();
+        const pw = document.getElementById('ownerPassword').value;
+        const pw2 = document.getElementById('ownerConfirmPassword').value;
+        if (!name || !email || !mobile || !company || !branch) {
+          alert('Please fill in all required owner, company, and branch fields.');
+          return;
+        }
+        if (!pw || pw.length < 6) {
+          alert('Please create a login password of at least 6 characters.');
+          return;
+        }
+        if (pw !== pw2) {
+          alert('Passwords do not match. Please re-enter.');
+          return;
+        }
+      }
       if (stageNum === 2) {
         document.getElementById('displayBranchName').textContent = document.getElementById('branchName').value || 'Primary Branch';
       }
@@ -489,6 +528,7 @@ body {
         companyName: document.getElementById('companyName').value.trim(),
         branchName: document.getElementById('branchName').value.trim(),
         screensCount: document.getElementById('screensCount').value,
+        password: document.getElementById('ownerPassword').value,
         planName: selectedPlan,
         billingCycle: document.getElementById('billingCycle').value,
         gstin: document.getElementById('billingGstin').value.trim(),
@@ -508,20 +548,18 @@ body {
           document.getElementById('actBranchId').textContent = res.branchId;
           document.getElementById('actPlan').textContent = `${selectedPlan} (${payload.billingCycle}) · Valid till ${res.validTill}`;
           document.getElementById('actInvoice').textContent = `${res.invoiceNumber} (Paid)`;
+          document.getElementById('actLoginEmail').textContent = payload.email;
           goToStage(4);
         } else {
-          alert(res?.message || 'Checkout failed. Please retry.');
+          alert(res?.message || res?.error || 'Checkout failed. Please check your details and retry.');
           btn.disabled = false;
           btn.innerHTML = '<span>💳 Confirm Payment &amp; Activate License &rarr;</span>';
         }
       } catch (err) {
         console.error('Checkout error:', err);
-        // Fallback simulation
-        document.getElementById('actOrgId').textContent = 'org-' + Date.now().toString().slice(-6);
-        document.getElementById('actBranchId').textContent = 'br-01';
-        document.getElementById('actPlan').textContent = `${selectedPlan} · Activated`;
-        document.getElementById('actInvoice').textContent = 'RC-INV-2026-PAID';
-        goToStage(4);
+        alert('Unable to reach server for checkout. Please check your internet connection and try again.');
+        btn.disabled = false;
+        btn.innerHTML = '<span>💳 Confirm Payment &amp; Activate License &rarr;</span>';
       }
     }
   </script>

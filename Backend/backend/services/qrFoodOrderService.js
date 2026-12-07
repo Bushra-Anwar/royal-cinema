@@ -1041,6 +1041,64 @@ function getCustomerOrderStatus({ orderId, accessToken }) {
   };
 }
 
+async function createCounterFoodOrder({ companyId, branchId, customerName, seatLabel, items, totalAmount, paymentMethod, actor }) {
+  const cleanItems = Array.isArray(items) ? items.filter(i => i && (i.name || i.title) && Number(i.qty || i.quantity || 1) > 0) : [];
+  if (cleanItems.length === 0) {
+    return { ok: false, statusCode: 400, error: 'At least one food item is required.' };
+  }
+  const normalizedItems = cleanItems.map(i => {
+    const qty = Math.max(1, Number(i.qty || i.quantity || 1));
+    const unitPrice = Math.max(0, Number(i.price || i.unitPrice || 0));
+    return {
+      productId: i.productId || i.id || null,
+      name: String(i.name || i.title).trim(),
+      qty,
+      unitPrice,
+      lineTotal: Number((qty * unitPrice).toFixed(2))
+    };
+  });
+  const computedTotal = normalizedItems.reduce((s, i) => s + i.lineTotal, 0);
+  const finalTotal = Number(totalAmount) > 0 ? Number(totalAmount) : computedTotal;
+  const now = new Date().toISOString();
+  const orderId = 'fo_cnt_' + crypto.randomBytes(6).toString('hex');
+  const kotNumber = 'KOT-' + Date.now().toString().slice(-5);
+  const pickupCode = String(Math.floor(1000 + Math.random() * 9000));
+
+  const order = {
+    id: orderId,
+    companyId: companyId || actor?.companyId || null,
+    branchId: branchId || actor?.branchId || null,
+    customerName: String(customerName || 'Walk-in Guest').trim(),
+    seatLabel: String(seatLabel || 'Counter Pickup').trim(),
+    items: normalizedItems,
+    totalAmount: Number(finalTotal.toFixed(2)),
+    paymentMethod: String(paymentMethod || 'Cash').trim(),
+    paymentStatus: 'PAID',
+    paymentMode: String(paymentMethod || 'Cash').trim(),
+    source: 'COUNTER_POS',
+    kotNumber,
+    pickupCode,
+    kdsStatus: 'NEW',
+    createdBy: actor?.username || actor?.email || 'food_staff',
+    createdAt: now,
+    updatedAt: now
+  };
+
+  const orders = db.getFoodOrders() || [];
+  orders.unshift(order);
+  db.saveFoodOrders(orders);
+  await db.flushWrites();
+
+  supportRbacService.recordAuditLog({
+    actorName: actor?.name || actor?.username || 'Food Staff',
+    action: 'COUNTER_FOOD_ORDER_CREATED',
+    targetResource: order.id,
+    details: { companyId: order.companyId, branchId: order.branchId, totalAmount: order.totalAmount, paymentMethod: order.paymentMethod }
+  });
+
+  return { ok: true, order: sanitizeKdsOrder(order), pickupCode };
+}
+
 module.exports = {
   SCREEN_LAYOUTS,
   createQrSeats,
@@ -1057,5 +1115,6 @@ module.exports = {
   getKdsOrders,
   updateKdsStatus,
   verifyPickupCode,
-  getCustomerOrderStatus
+  getCustomerOrderStatus,
+  createCounterFoodOrder
 };

@@ -233,6 +233,7 @@ async function handleApiRequestInner(req, res) {
       pathname === '/api/saas-staff/list' ||
       pathname === '/api/saas/clients/features' ||
       pathname === '/api/saas/website/publish' ||
+      pathname === '/api/sales/demo-request/status' ||
       pathname === '/api/workflows/subscription/expiry-sweep' ||
       (method !== 'GET' && (pathname === '/api/saas/website/content' || pathname === '/api/saas/advertisements'));
 
@@ -241,12 +242,22 @@ async function handleApiRequestInner(req, res) {
       return true;
     }
 
+    const isFoodProviderOrAbove = isManagerOrAbove || normRole === roleRbacService.ROLES.FOOD_PROVIDER;
+    if ((pathname === '/api/food-orders/counter' || pathname.startsWith('/api/client/food-menu') || pathname === '/api/client/z-report') && !isFoodProviderOrAbove) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Food Staff or Manager privileges required.' });
+      return true;
+    }
+    if (pathname === '/api/bookings/cancel' && !isManagerOrAbove) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Box Office Manager privileges required.' });
+      return true;
+    }
+
     // Manager / Admin / Service Provider operational endpoints (blocks FOOD_PROVIDER & CUSTOMER)
     const managerOperational =
       pathname.startsWith('/api/subscription') ||
       pathname.startsWith('/api/user/') ||
       pathname.startsWith('/api/ebills') ||
-      pathname.startsWith('/api/client/') ||
+      (pathname.startsWith('/api/client/') && !pathname.startsWith('/api/client/food-menu') && pathname !== '/api/client/z-report') ||
       pathname.startsWith('/api/support/') ||
       pathname.startsWith('/api/notifications/') ||
       pathname.startsWith('/api/v1/');
@@ -692,10 +703,51 @@ async function handleApiRequestInner(req, res) {
   }
 
   // 12B. Release Temporary / Failed Booking Reservation
-  if (pathname === '/api/bookings/release' && method === 'POST') {
+  if ((pathname === '/api/bookings/release' || pathname === '/api/booking/lease/release') && method === 'POST') {
     const body = await readBody(req);
     const result = await bookingService.releaseBooking(body);
     sendJson(res, 200, result);
+    return true;
+  }
+
+  // 12C. Cancel & Refund Booking (Box Office Manager / Super Admin)
+  if (pathname === '/api/bookings/cancel' && method === 'POST') {
+    const body = await readBody(req);
+    const targetId = String(body.bookingId || body.id || body.bookingRef || '').trim();
+    if (!targetId) {
+      sendJson(res, 400, { ok: false, error: 'bookingId or bookingRef is required.' });
+      return true;
+    }
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const bookings = db.getBookings ? (db.getBookings() || []) : [];
+    const idx = bookings.findIndex(b => {
+      const idMatch = b.id === targetId || b.bookingRef === targetId || b.bookingReference === targetId;
+      if (!idMatch) return false;
+      if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER && companyId && b.companyId && b.companyId !== companyId) return false;
+      return true;
+    });
+    if (idx === -1) {
+      sendJson(res, 404, { ok: false, error: 'Booking not found for this cinema.' });
+      return true;
+    }
+    if (String(bookings[idx].status || '').toUpperCase() === 'CANCELLED') {
+      sendJson(res, 400, { ok: false, error: 'Booking is already cancelled.' });
+      return true;
+    }
+    bookings[idx].status = 'CANCELLED';
+    bookings[idx].refundAmount = Number(bookings[idx].totalAmount || 0);
+    bookings[idx].cancelReason = String(body.reason || 'Customer requested cancellation').trim();
+    bookings[idx].cancelledBy = authSession?.name || authSession?.username || 'Manager';
+    bookings[idx].cancelledAt = new Date().toISOString();
+    if (db.saveBookings) db.saveBookings(bookings);
+    if (db.flushWrites) await db.flushWrites();
+    supportRbacService.recordAuditLog({
+      actorName: bookings[idx].cancelledBy,
+      action: 'BOOKING_CANCELLED_REFUNDED',
+      targetResource: bookings[idx].id || targetId,
+      details: { companyId: bookings[idx].companyId, refundAmount: bookings[idx].refundAmount, reason: bookings[idx].cancelReason }
+    });
+    sendJson(res, 200, { ok: true, booking: bookings[idx] });
     return true;
   }
 
@@ -710,7 +762,7 @@ async function handleApiRequestInner(req, res) {
   if (pathname === '/api/sales/demo-request' && method === 'POST') {
     const body = await readBody(req);
     const result = salesService.createDemoRequest(body);
-    sendJson(res, 200, result);
+    sendJson(res, result && result.ok ? 200 : 400, result);
     return true;
   }
 
@@ -718,6 +770,32 @@ async function handleApiRequestInner(req, res) {
   if (pathname === '/api/sales/demo-requests' && method === 'GET') {
     const list = salesService.listDemoRequests();
     sendJson(res, 200, list);
+    return true;
+  }
+
+  // 15B. Update Sales Demo Request Status (Super Admin)
+  if (pathname === '/api/sales/demo-request/status' && method === 'POST') {
+    const body = await readBody(req);
+    const enquiryId = String(body.enquiryId || body.id || '').trim();
+    const status = String(body.status || '').trim();
+    const allowed = ['Scheduled', 'Contacted', 'Converted', 'Closed'];
+    if (!enquiryId || !allowed.includes(status)) {
+      sendJson(res, 400, { ok: false, error: 'Valid enquiryId and status (Scheduled, Contacted, Converted, Closed) are required.' });
+      return true;
+    }
+    const enquiries = db.getDemoEnquiries ? (db.getDemoEnquiries() || []) : [];
+    const idx = enquiries.findIndex(e => e.id === enquiryId);
+    if (idx === -1) {
+      sendJson(res, 404, { ok: false, error: 'Demo enquiry not found.' });
+      return true;
+    }
+    enquiries[idx].status = status;
+    if (body.notes !== undefined) enquiries[idx].notes = String(body.notes).trim();
+    enquiries[idx].updatedAt = new Date().toISOString();
+    enquiries[idx].updatedBy = authSession?.name || authSession?.email || 'Super Admin';
+    if (db.saveDemoEnquiries) db.saveDemoEnquiries(enquiries);
+    if (db.flushWrites) await db.flushWrites();
+    sendJson(res, 200, { ok: true, enquiry: enquiries[idx] });
     return true;
   }
 
@@ -746,7 +824,7 @@ async function handleApiRequestInner(req, res) {
     const body = await readBody(req);
     const companyId = resolveTenantCompanyId(req.authSession, body.companyId || parsedUrl.query.companyId);
     const result = branchService.addBranch(companyId, body);
-    sendJson(res, 200, result);
+    sendJson(res, result && result.ok ? 200 : (result?.statusCode || 400), result);
     return true;
   }
 
@@ -1152,6 +1230,20 @@ async function handleApiRequestInner(req, res) {
       sendJson(res, 400, { ok: false, message: 'Owner name, email, company name, and first branch name are required.' });
       return true;
     }
+    const cleanEmail = String(email).trim().toLowerCase();
+    if (body.password !== undefined && String(body.password).length < 6) {
+      sendJson(res, 400, { ok: false, message: 'Password must be at least 6 characters.' });
+      return true;
+    }
+
+    const existingCompanies = db.getCompanies() || [];
+    const existingUsers = db.getUsers ? (db.getUsers() || []) : [];
+    const dupEmail = existingCompanies.some(c => String(c.adminEmail || '').toLowerCase() === cleanEmail) ||
+      existingUsers.some(u => String(u.email || u.username || '').toLowerCase() === cleanEmail);
+    if (dupEmail) {
+      sendJson(res, 409, { ok: false, message: 'An account with this email already exists. Please login or use Forgot Password.' });
+      return true;
+    }
 
     const orgId = 'org-' + Date.now().toString().slice(-6);
     const branchId = 'br-' + Date.now().toString().slice(-4);
@@ -1167,6 +1259,7 @@ async function handleApiRequestInner(req, res) {
     const amount = pInfo[cycle];
     const durationDays = cycle === 'Yearly' ? 365 : 30;
     const validTill = new Date(Date.now() + durationDays * 24 * 3600 * 1000).toISOString().slice(0, 10);
+    const numScreens = parseInt(screensCount) || pInfo.screens;
 
     const rawPass = String(body.password || 'Password@123').trim();
     const { salt: adminSalt, hash: adminHash } = await passwordService.hashPassword(rawPass);
@@ -1175,8 +1268,8 @@ async function handleApiRequestInner(req, res) {
       id: orgId,
       name: companyName.trim(),
       type: 'cinema',
-      adminUsername: email.trim(),
-      adminEmail: email.trim(),
+      adminUsername: cleanEmail,
+      adminEmail: cleanEmail,
       adminSalt,
       adminHash,
       address: address || 'Main Road',
@@ -1195,12 +1288,15 @@ async function handleApiRequestInner(req, res) {
       branches: [
         {
           id: branchId,
+          branchId,
           name: branchName.trim(),
-          city: (address || 'Palanpur').split(',')[0].trim(),
+          branchName: branchName.trim(),
+          city: (address || 'Main City').split(',')[0].trim(),
           state: 'Gujarat',
-          screensCount: parseInt(screensCount) || pInfo.screens,
-          screens: Array.from({ length: parseInt(screensCount) || pInfo.screens }, (_, i) => `Audi ${i + 1}`),
-          branchAdmin: email.trim(),
+          screensCount: numScreens,
+          screens: numScreens,
+          screenNames: Array.from({ length: numScreens }, (_, i) => `Audi ${i + 1}`),
+          branchAdmin: cleanEmail,
           status: 'active',
           subscription: {
             planName: selectedPlan,
@@ -1218,9 +1314,27 @@ async function handleApiRequestInner(req, res) {
       ]
     };
 
-    const companies = db.getCompanies();
+    const companies = existingCompanies;
     companies.push(newCompany);
     db.saveCompanies(companies);
+
+    if (db.saveUsers) {
+      existingUsers.push({
+        id: 'usr-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        companyId: orgId,
+        branchId,
+        name: ownerName.trim(),
+        username: cleanEmail,
+        email: cleanEmail,
+        phone: mobile || '',
+        role: 'MANAGER',
+        status: 'active',
+        salt: adminSalt,
+        hash: adminHash,
+        createdAt: new Date().toISOString()
+      });
+      db.saveUsers(existingUsers);
+    }
 
     // Generate Invoice
     const invoices = db.getInvoices();
@@ -1573,8 +1687,21 @@ async function handleApiRequestInner(req, res) {
   // QR SEAT FOOD ORDERING, ONLINE PAYMENT, KDS & PICKUP VERIFICATION
   // ═══════════════════════════════════════════════════════════
   if (pathname === '/api/food-products/public' && method === 'GET') {
-    const products = (db.getFoodProducts() || []).map(p => ({
+    const qCompanyId = parsedUrl.query.companyId || null;
+    const qBranchId = parsedUrl.query.branchId || null;
+    const allProducts = db.getFoodProducts() || [];
+    let filtered = allProducts;
+    if (qCompanyId) {
+      const tenantItems = allProducts.filter(p => p.companyId === qCompanyId && (!qBranchId || !p.branchId || p.branchId === qBranchId));
+      filtered = tenantItems.length > 0 ? tenantItems : allProducts.filter(p => !p.companyId);
+    } else {
+      filtered = allProducts.filter(p => !p.companyId);
+      if (filtered.length === 0) filtered = allProducts;
+    }
+    const products = filtered.map(p => ({
       id: p.id,
+      companyId: p.companyId || null,
+      branchId: p.branchId || null,
       name: p.name,
       category: p.category,
       price: Number(p.price || 0),
@@ -1583,6 +1710,158 @@ async function handleApiRequestInner(req, res) {
       image: p.image || p.image_url || ''
     }));
     sendJson(res, 200, { ok: true, products });
+    return true;
+  }
+
+  // Per-Branch Custom Food Menu CRUD (Food Staff / Cinema Manager)
+  if (pathname === '/api/client/food-menu' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = parsedUrl.query.branchId || null;
+    const all = db.getFoodProducts() || [];
+    const items = all.filter(p => p.companyId === companyId && (!branchId || !p.branchId || p.branchId === branchId));
+    sendJson(res, 200, { ok: true, items });
+    return true;
+  }
+
+  if (pathname === '/api/client/food-menu' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const name = String(body.name || '').trim();
+    const price = Number(body.price);
+    if (!name || Number.isNaN(price) || price < 0) {
+      sendJson(res, 400, { ok: false, error: 'Valid item name and non-negative price are required.' });
+      return true;
+    }
+    const all = db.getFoodProducts() || [];
+    const now = new Date().toISOString();
+    let savedItem = null;
+    if (body.id) {
+      const idx = all.findIndex(p => p.id === body.id && p.companyId === companyId);
+      if (idx === -1) {
+        sendJson(res, 404, { ok: false, error: 'Menu item not found.' });
+        return true;
+      }
+      all[idx] = {
+        ...all[idx],
+        name,
+        category: String(body.category || all[idx].category || 'Snacks').trim(),
+        price,
+        stock: body.stock !== undefined ? Math.max(0, Number(body.stock)) : all[idx].stock,
+        branchId: body.branchId !== undefined ? (body.branchId || null) : all[idx].branchId,
+        image: body.image !== undefined ? String(body.image).trim() : (all[idx].image || ''),
+        updatedAt: now
+      };
+      savedItem = all[idx];
+    } else {
+      savedItem = {
+        id: 'fm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        companyId,
+        branchId: body.branchId || authSession?.branchId || null,
+        name,
+        category: String(body.category || 'Snacks').trim(),
+        price,
+        stock: Math.max(0, Number(body.stock ?? 50)),
+        image: String(body.image || '').trim(),
+        createdAt: now,
+        updatedAt: now
+      };
+      all.unshift(savedItem);
+    }
+    db.saveFoodProducts(all);
+    if (db.flushWrites) await db.flushWrites();
+    sendJson(res, 200, { ok: true, item: savedItem });
+    return true;
+  }
+
+  if ((pathname === '/api/client/food-menu/delete' && method === 'POST') || (pathname === '/api/client/food-menu' && method === 'DELETE')) {
+    const body = method === 'POST' ? await readBody(req) : {};
+    const companyId = resolveTenantCompanyId(authSession, body.companyId || parsedUrl.query.companyId);
+    const id = String(body.id || parsedUrl.query.id || '').trim();
+    if (!id) {
+      sendJson(res, 400, { ok: false, error: 'Item id is required.' });
+      return true;
+    }
+    const all = db.getFoodProducts() || [];
+    const next = all.filter(p => !(p.id === id && p.companyId === companyId));
+    if (next.length === all.length) {
+      sendJson(res, 404, { ok: false, error: 'Menu item not found.' });
+      return true;
+    }
+    db.saveFoodProducts(next);
+    if (db.flushWrites) await db.flushWrites();
+    sendJson(res, 200, { ok: true });
+    return true;
+  }
+
+  // Shift-End Z-Report (Combined Box Office + F&B Revenue by Payment Mode)
+  if (pathname === '/api/client/z-report' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = parsedUrl.query.branchId || null;
+    const dateFilter = parsedUrl.query.date || null;
+
+    const allBookings = (db.getBookings ? (db.getBookings() || []) : []).filter(b => {
+      if (companyId && b.companyId && b.companyId !== companyId) return false;
+      if (branchId && b.branchId && b.branchId !== branchId) return false;
+      if (dateFilter && !String(b.createdAt || b.showDate || '').startsWith(dateFilter)) return false;
+      return true;
+    });
+    const activeBookings = allBookings.filter(b => String(b.status || '').toUpperCase() !== 'CANCELLED');
+    const cancelledBookings = allBookings.filter(b => String(b.status || '').toUpperCase() === 'CANCELLED');
+
+    const foodOrders = (db.getFoodOrders ? (db.getFoodOrders() || []) : []).filter(o => {
+      if (o.paymentStatus !== 'PAID') return false;
+      if (companyId && o.companyId && o.companyId !== companyId) return false;
+      if (branchId && o.branchId && o.branchId !== branchId) return false;
+      if (dateFilter && !String(o.createdAt || '').startsWith(dateFilter)) return false;
+      return true;
+    });
+
+    const byPaymentMode = { Cash: 0, UPI: 0, Card: 0, Online: 0, Other: 0 };
+    const addMode = (mode, amt) => {
+      const m = String(mode || '').toLowerCase();
+      if (m.includes('cash')) byPaymentMode.Cash += amt;
+      else if (m.includes('upi')) byPaymentMode.UPI += amt;
+      else if (m.includes('card')) byPaymentMode.Card += amt;
+      else if (m.includes('razorpay') || m.includes('online')) byPaymentMode.Online += amt;
+      else byPaymentMode.Other += amt;
+    };
+
+    let ticketRevenue = 0;
+    let seatsSold = 0;
+    activeBookings.forEach(b => {
+      const amt = Number(b.totalAmount || 0);
+      ticketRevenue += amt;
+      seatsSold += Array.isArray(b.seats) ? b.seats.length : 1;
+      addMode(b.paymentMethod || b.paymentMode, amt);
+    });
+
+    let foodRevenue = 0;
+    foodOrders.forEach(o => {
+      const amt = Number(o.totalAmount || 0);
+      foodRevenue += amt;
+      addMode(o.paymentMethod || o.paymentMode, amt);
+    });
+
+    const refundTotal = cancelledBookings.reduce((s, b) => s + Number(b.refundAmount || b.totalAmount || 0), 0);
+
+    sendJson(res, 200, {
+      ok: true,
+      report: {
+        companyId,
+        branchId,
+        date: dateFilter || 'All Dates',
+        ticketBookingsCount: activeBookings.length,
+        cancelledBookingsCount: cancelledBookings.length,
+        seatsSold,
+        ticketRevenue: Number(ticketRevenue.toFixed(2)),
+        refundTotal: Number(refundTotal.toFixed(2)),
+        foodOrdersCount: foodOrders.length,
+        foodRevenue: Number(foodRevenue.toFixed(2)),
+        grossRevenue: Number((ticketRevenue + foodRevenue).toFixed(2)),
+        netRevenue: Number((ticketRevenue + foodRevenue - refundTotal).toFixed(2)),
+        byPaymentMode
+      }
+    });
     return true;
   }
 
@@ -1772,8 +2051,27 @@ async function handleApiRequestInner(req, res) {
     sendJson(res, 402, {
       ok: false,
       code: 'ONLINE_PAYMENT_REQUIRED',
-      error: 'Direct unpaid order creation is disabled. Use /api/qr-food-orders/checkout and complete online payment verification.'
+      error: 'Direct unpaid order creation is disabled. Use /api/qr-food-orders/checkout for customer QR orders or /api/food-orders/counter for authenticated Food POS.'
     });
+    return true;
+  }
+
+  // Authenticated Walk-in Concession Counter Order (Food Staff / Manager / Super Admin)
+  if (pathname === '/api/food-orders/counter' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await qrFoodOrderService.createCounterFoodOrder({
+      companyId,
+      branchId,
+      customerName: body.customerName,
+      seatLabel: body.seatLabel,
+      items: body.items,
+      totalAmount: body.totalAmount,
+      paymentMethod: body.paymentMethod,
+      actor: authSession
+    });
+    sendJson(res, out.ok ? 201 : (out.statusCode || 400), out);
     return true;
   }
 

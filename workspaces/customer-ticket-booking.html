@@ -5230,12 +5230,14 @@
 
         // Release seats on backend if online
         try {
-          await fetch('/api/booking/lease/release', {
+          await fetch('/api/bookings/release', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              screeningKey: (activeBranch && activeBranch.id ? activeBranch.id : 'branch-palanpur') + '_sc1_20261117_1900',
-              seatIds: b.seatCodes || []
+              bookingId: b.id || b.bookingId || null,
+              bookingRef: b.bookingReference || null,
+              screeningKey: (activeBranch && activeBranch.id ? activeBranch.id : 'default') + '_' + (b.screenId || 'sc1') + '_' + (b.showDate || '') + '_' + (b.showTime || ''),
+              seats: b.seatCodes || []
             })
           });
         } catch (e) {}

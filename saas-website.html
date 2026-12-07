@@ -2008,13 +2008,7 @@ button { font-family: inherit; cursor: pointer; }
         }
       } catch (err) {
         console.error('Demo request error:', err);
-        // Fallback simulated success if server offline
-        document.getElementById('demoForm').style.display = 'none';
-        const successCard = document.getElementById('demoSuccessCard');
-        successCard.classList.add('active');
-        document.getElementById('resEnquiryId').textContent = 'DEMO-' + Date.now().toString().slice(-6);
-        document.getElementById('resCinema').textContent = payload.companyName;
-        document.getElementById('resDate').textContent = payload.preferredDateTime || 'Tomorrow 11:30 AM';
+        alert('Could not reach the server to submit your demo request. Please check your connection and try again.');
       } finally {
         btn.disabled = false;
         btn.innerHTML = origText;
