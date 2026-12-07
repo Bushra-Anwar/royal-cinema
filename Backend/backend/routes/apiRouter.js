@@ -242,7 +242,7 @@ async function handleApiRequestInner(req, res) {
       return true;
     }
 
-    const isFoodProviderOrAbove = isManagerOrAbove || normRole === roleRbacService.ROLES.FOOD_PROVIDER;
+    const isFoodProviderOrAbove = isManagerOrAbove || role === roleRbacService.ROLES.FOOD_PROVIDER;
     if ((pathname === '/api/food-orders/counter' || pathname.startsWith('/api/client/food-menu') || pathname === '/api/client/z-report') && !isFoodProviderOrAbove) {
       sendJson(res, 403, { ok: false, error: 'Forbidden: Food Staff or Manager privileges required.' });
       return true;
