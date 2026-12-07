@@ -536,6 +536,20 @@ body {
       };
 
       try {
+        const ordResp = await fetch('/api/checkout/create-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ planName: payload.planName, billingCycle: payload.billingCycle })
+        });
+        const ordRes = await ordResp.json();
+        if (!ordRes || !ordRes.ok || !ordRes.checkoutOrderToken) {
+          alert(ordRes?.message || 'Unable to initialize verified checkout order.');
+          btn.disabled = false;
+          btn.innerHTML = '<span>💳 Confirm Payment &amp; Activate License &rarr;</span>';
+          return;
+        }
+        payload.checkoutOrderToken = ordRes.checkoutOrderToken;
+
         const resp = await fetch('/api/checkout/register-checkout', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

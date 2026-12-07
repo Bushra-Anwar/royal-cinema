@@ -166,9 +166,20 @@ function saveAttachment({ fileName = 'attachment.png', mimeType = '', dataUrl = 
     return { ok: false, statusCode: 400, error: 'Only PNG, JPG, and WebP images are supported.' };
   }
   const base64Data = match[2];
-  const byteSize = Buffer.byteLength(base64Data, 'base64');
+  const rawBuf = Buffer.from(base64Data, 'base64');
+  const byteSize = rawBuf.length;
   if (byteSize <= 0 || byteSize > MAX_ATTACHMENT_BYTES) {
     return { ok: false, statusCode: 400, error: 'Attachment size must be 5 MB or less.' };
+  }
+  const isPng = rawBuf.length >= 8 && rawBuf[0] === 0x89 && rawBuf[1] === 0x50 && rawBuf[2] === 0x4E && rawBuf[3] === 0x47 && rawBuf[4] === 0x0D && rawBuf[5] === 0x0A && rawBuf[6] === 0x1A && rawBuf[7] === 0x0A;
+  const isJpg = rawBuf.length >= 3 && rawBuf[0] === 0xFF && rawBuf[1] === 0xD8 && rawBuf[2] === 0xFF;
+  const isWebp = rawBuf.length >= 12 && rawBuf.subarray(0, 4).toString('ascii') === 'RIFF' && rawBuf.subarray(8, 12).toString('ascii') === 'WEBP';
+  const magicOk =
+    (detectedMime === 'image/png' && isPng) ||
+    ((detectedMime === 'image/jpeg' || detectedMime === 'image/jpg') && isJpg) ||
+    (detectedMime === 'image/webp' && isWebp);
+  if (!magicOk) {
+    return { ok: false, statusCode: 400, error: 'Invalid or corrupted image file signature. Upload a genuine PNG, JPG, or WebP image.' };
   }
 
   const attachmentId = 'att_' + crypto.randomBytes(8).toString('hex');

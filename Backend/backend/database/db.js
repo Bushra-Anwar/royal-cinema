@@ -505,6 +505,14 @@ function saveSupportAttachments(items) {
   return writeJson(path.join(getDataDir(), 'support_attachments.json'), items);
 }
 
+function getRevokedTokens() {
+  return readJson(path.join(getDataDir(), 'revoked_tokens.json')) || [];
+}
+
+function saveRevokedTokens(list) {
+  return writeJson(path.join(getDataDir(), 'revoked_tokens.json'), list);
+}
+
 module.exports = {
   initStorage: (forceRefresh = false) => mongoStore.initMongoStore(forceRefresh),
   flushWrites: () => mongoStore.flushPendingWrites(),
@@ -551,5 +559,7 @@ module.exports = {
   getMovieSchedules,
   saveMovieSchedules,
   getEmailOtps,
-  saveEmailOtps
+  saveEmailOtps,
+  getRevokedTokens,
+  saveRevokedTokens
 };

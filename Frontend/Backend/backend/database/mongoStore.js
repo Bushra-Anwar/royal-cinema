@@ -28,7 +28,8 @@ const ARRAY_COLLECTIONS = {
   'audit_logs.json': 'audit_logs',
   'offline_journal.json': 'offline_journal',
   'seat_leases.json': 'seat_leases',
-  'email_otps.json': 'email_otps'
+  'email_otps.json': 'email_otps',
+  'revoked_tokens.json': 'revoked_tokens'
 };
 
 const OBJECT_COLLECTION = 'erp_collections';
@@ -83,7 +84,7 @@ async function ensureCollectionsAndIndexes(db) {
     'tickets', 'support_tickets', 'support_attachments', 'call_requests', 'invoices', 'ebills', 'releases',
     'food_orders', 'food_products', 'qr_seats', 'food_payments',
     'cinema_screens', 'cinema_movie_schedules', 'notifications',
-    'saas_website_ads', 'saas_staff', 'audit_logs', 'offline_journal', 'seat_leases'
+    'saas_website_ads', 'saas_staff', 'audit_logs', 'offline_journal', 'seat_leases', 'revoked_tokens'
   ];
 
   for (const colName of idIndexed) {

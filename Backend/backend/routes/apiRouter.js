@@ -1,4 +1,5 @@
 const url = require('node:url');
+const crypto = require('node:crypto');
 const authService = require('../services/authService');
 const companyService = require('../services/companyService');
 const subscriptionService = require('../services/subscriptionService');
@@ -22,6 +23,7 @@ const qrFoodOrderService = require('../services/qrFoodOrderService');
 const cinemaScreenService = require('../services/cinemaScreenService');
 const otpService = require('../services/otpService');
 const emailService = require('../services/emailService');
+const rateLimitService = require('../services/rateLimitService');
 const env = require('../config/env');
 
 function resolveAuthenticatedSession(req) {
@@ -207,6 +209,23 @@ async function handleApiRequestInner(req, res) {
     });
     res.end();
     return true;
+  }
+
+  // API Rate Limiting & Brute-Force Throttling
+  if (pathname !== '/api/health/storage') {
+    const rl = rateLimitService.checkRateLimit(req, pathname);
+    res.setHeader('X-RateLimit-Limit', String(rl.limit));
+    res.setHeader('X-RateLimit-Remaining', String(rl.remaining));
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      sendJson(res, 429, {
+        ok: false,
+        code: 'RATE_LIMITED',
+        error: `Too many requests. Please retry after ${rl.retryAfterSec}s.`,
+        retryAfterSec: rl.retryAfterSec
+      });
+      return true;
+    }
   }
 
   // Centralized Authentication, RBAC & Tenant Isolation Middleware
@@ -1216,6 +1235,36 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  // 30B. Create Server-Signed Checkout Order (before SaaS Activation)
+  if (pathname === '/api/checkout/create-order' && method === 'POST') {
+    const body = await readBody(req);
+    const planName = ['Starter', 'Professional', 'Enterprise'].includes(body.planName) ? body.planName : 'Professional';
+    const billingCycle = body.billingCycle === 'Monthly' ? 'Monthly' : 'Yearly';
+    const priceMap = {
+      'Starter': { Monthly: 999, Yearly: 9999 },
+      'Professional': { Monthly: 1699, Yearly: 16999 },
+      'Enterprise': { Monthly: 2499, Yearly: 24999 }
+    };
+    const amount = priceMap[planName][billingCycle];
+    const orderId = 'chk_ord_' + crypto.randomBytes(6).toString('hex');
+    const exp = Math.floor(Date.now() / 1000) + 1800;
+    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+    const payloadB64 = Buffer.from(JSON.stringify({ orderId, planName, billingCycle, amount, exp })).toString('base64url');
+    const sig = crypto.createHmac('sha256', secret).update('chk:' + payloadB64).digest('base64url');
+    sendJson(res, 200, {
+      ok: true,
+      orderId,
+      planName,
+      billingCycle,
+      amount,
+      currency: 'INR',
+      razorpayConfigured: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
+      razorpayKeyId: process.env.RAZORPAY_KEY_ID || null,
+      checkoutOrderToken: `${payloadB64}.${sig}`
+    });
+    return true;
+  }
+
   // 30. 4-Stage Checkout & Registration Endpoint
   if (pathname === '/api/checkout/register-checkout' && method === 'POST') {
     const body = await readBody(req);
@@ -1228,6 +1277,39 @@ async function handleApiRequestInner(req, res) {
     // Validate
     if (!ownerName || !email || !companyName || !branchName) {
       sendJson(res, 400, { ok: false, message: 'Owner name, email, company name, and first branch name are required.' });
+      return true;
+    }
+
+    // Server-side Payment / Order Token Verification
+    const selectedPlanCheck = planName || 'Professional';
+    const cycleCheck = billingCycle || 'Yearly';
+    const rzpSecret = process.env.RAZORPAY_KEY_SECRET || '';
+    let paymentVerified = false;
+    if (rzpSecret && body.razorpay_order_id && body.razorpay_payment_id && body.razorpay_signature) {
+      const expectedRzpSig = crypto.createHmac('sha256', rzpSecret).update(`${body.razorpay_order_id}|${body.razorpay_payment_id}`).digest('hex');
+      const a = Buffer.from(String(body.razorpay_signature), 'utf8');
+      const b = Buffer.from(expectedRzpSig, 'utf8');
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) paymentVerified = true;
+    } else if (body.checkoutOrderToken && typeof body.checkoutOrderToken === 'string') {
+      const parts = body.checkoutOrderToken.split('.');
+      if (parts.length === 2) {
+        const [pB64, sig] = parts;
+        const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+        const expectedSig = crypto.createHmac('sha256', secret).update('chk:' + pB64).digest('base64url');
+        const a = Buffer.from(sig, 'utf8');
+        const b = Buffer.from(expectedSig, 'utf8');
+        if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+          try {
+            const claims = JSON.parse(Buffer.from(pB64, 'base64url').toString('utf8'));
+            if (claims.exp > Math.floor(Date.now() / 1000) && claims.planName === selectedPlanCheck && claims.billingCycle === cycleCheck) {
+              paymentVerified = true;
+            }
+          } catch {}
+        }
+      }
+    }
+    if (!paymentVerified) {
+      sendJson(res, 402, { ok: false, code: 'PAYMENT_VERIFICATION_REQUIRED', message: 'Valid server-verified checkout order token or payment signature is required.' });
       return true;
     }
     const cleanEmail = String(email).trim().toLowerCase();

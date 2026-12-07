@@ -38,9 +38,26 @@ function signSessionToken(payload, ttlSeconds = 86400) {
   return { token: `${data}.${sig}`, exp: claims.exp };
 }
 
+function hashTokenForStore(token) {
+  return crypto.createHash('sha256').update(String(token)).digest('hex');
+}
+
+function isTokenPersistedRevoked(token) {
+  try {
+    const db = require('../database/db');
+    if (typeof db.getRevokedTokens !== 'function') return false;
+    const h = hashTokenForStore(token);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const list = db.getRevokedTokens() || [];
+    return list.some(item => item && item.tokenHash === h && (!item.exp || item.exp > nowSec));
+  } catch {
+    return false;
+  }
+}
+
 function verifySessionToken(token) {
   if (!token || typeof token !== 'string') return null;
-  if (revokedTokens.has(token)) return null;
+  if (revokedTokens.has(token) || isTokenPersistedRevoked(token)) return null;
   const parts = token.split('.');
   if (parts.length !== 3) return null;
 
@@ -65,7 +82,26 @@ function verifySessionToken(token) {
 }
 
 function revokeSessionToken(token) {
-  if (token) revokedTokens.add(token);
+  if (!token) return;
+  revokedTokens.add(token);
+  try {
+    const db = require('../database/db');
+    if (typeof db.getRevokedTokens === 'function' && typeof db.saveRevokedTokens === 'function') {
+      const nowSec = Math.floor(Date.now() / 1000);
+      let exp = nowSec + 86400;
+      try {
+        const parts = String(token).split('.');
+        if (parts.length === 3) {
+          const claims = JSON.parse(base64UrlDecode(parts[1]));
+          if (claims && claims.exp) exp = Number(claims.exp);
+        }
+      } catch {}
+      const h = hashTokenForStore(token);
+      const list = (db.getRevokedTokens() || []).filter(item => item && (!item.exp || item.exp > nowSec) && item.tokenHash !== h);
+      list.unshift({ tokenHash: h, exp, revokedAt: new Date().toISOString() });
+      db.saveRevokedTokens(list.slice(0, 500));
+    }
+  } catch {}
 }
 
 function extractToken(req) {
