@@ -1480,6 +1480,10 @@ table tbody td {
 
             <!-- Action Buttons -->
             <div class="space-y-2.5 pt-2">
+              <button type="button" onclick="toggleThermalUpiStatus()" id="thermalUpiToggleBtn" class="w-full py-2.5 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition">
+                <span>✓ Payment Status: PAID (Click to toggle Pending / Paid via UPI)</span>
+              </button>
+
               <button onclick="triggerRealThermalPrint()" class="w-full py-3 px-4 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white font-mono text-xs font-bold uppercase tracking-wider shadow-crimson flex items-center justify-center gap-2 transition">
                 <i data-lucide="printer" class="w-4 h-4"></i>
                 <span>Print Real 80mm Thermal Receipt</span>
@@ -2731,16 +2735,36 @@ table tbody td {
             <span>GRAND TOTAL (Incl. GST):</span>
             <span>₹${order.totalWithGst.toFixed(2)}</span>
           </div>
-          <div class="flex justify-between pt-0.5"><span>PAYMENT RECEIVED (${order.paymentMode}):</span><strong>PAID</strong></div>
+          <div class="flex justify-between pt-0.5"><span>PAYMENT STATUS (${order.paymentMode}):</span><strong id="thermalUpiStatusText">${order.paymentStatus || 'PAID'}</strong></div>
+        </div>
+
+        <div class="py-3 border-b border-dashed border-black text-center space-y-1.5">
+          <div class="text-[9.5px] font-bold uppercase">SCAN TO PAY EXACT BILL VIA UPI</div>
+          <img id="thermalUpiQrImg" alt="UPI Payment QR Code" class="w-40 h-40 mx-auto border border-black p-1.5 rounded bg-white" style="min-width:156px;min-height:156px;image-rendering:pixelated;" />
+          <div class="text-[9px] font-bold" id="thermalUpiPayeeLine">Bushra Anwar · 9113451613-1@nyes</div>
+          <div class="text-[8.5px]">Ref: #${order.orderId} · Exact ₹${order.totalWithGst.toFixed(2)} pre-filled on scan</div>
         </div>
 
         <div class="pt-3 text-center space-y-1.5">
           <div class="text-[9.5px] font-bold uppercase">SCAN QR TO VIEW &amp; DOWNLOAD E-INVOICE</div>
           <img id="thermalQrImg" src="${qrUrl}" alt="Invoice QR Code" class="w-44 h-44 mx-auto border border-black p-1.5 rounded bg-white" style="image-rendering:pixelated;" />
           <div><a id="thermalQrDirectLink" href="${invoiceMobileUrl}" target="_blank" class="hidden no-print text-[10px] font-bold text-[#ea580c] underline">Open Digital E-Invoice &rarr;</a></div>
-          <div class="text-[8.5px]">Thank You for Visiting City Lite Cinema!</div>
+          <div class="text-[8.5px]">Thank You for Visiting Royal Cinema!</div>
         </div>
       `;
+
+      if (window.RoyalUpiQr) {
+        const upiCfg = window.RoyalUpiQr.getConfig();
+        const upiImg = document.getElementById('thermalUpiQrImg');
+        const upiLine = document.getElementById('thermalUpiPayeeLine');
+        if (upiLine) upiLine.textContent = `${upiCfg.payeeName} · ${upiCfg.upiId}`;
+        window.RoyalUpiQr.renderUpiQrToImg(upiImg, {
+          upiId: upiCfg.upiId,
+          payeeName: upiCfg.payeeName,
+          amount: order.totalWithGst,
+          invoiceNumber: order.orderId
+        });
+      }
 
       // Populate Customer Digital Invoice Phone Preview
       document.getElementById('customerDigitalInvoiceContent').innerHTML = `
@@ -2761,6 +2785,22 @@ table tbody td {
       modal.classList.remove('hidden');
       modal.classList.add('flex');
       lucide.createIcons();
+    }
+
+    function toggleThermalUpiStatus() {
+      const ord = state.lastPrintedOrder;
+      if (!ord) return;
+      const curr = String(ord.paymentStatus || 'PAID').toUpperCase();
+      ord.paymentStatus = curr.includes('PAID') ? 'PENDING' : 'PAID VIA UPI';
+      const slipEl = document.getElementById('thermalUpiStatusText');
+      const btnEl = document.getElementById('thermalUpiToggleBtn');
+      if (slipEl) slipEl.textContent = ord.paymentStatus;
+      if (btnEl) {
+        btnEl.innerHTML = ord.paymentStatus === 'PENDING'
+          ? '<span>⏳ Payment Status: PENDING (Click to Mark Paid via UPI)</span>'
+          : '<span>✓ Payment Status: ' + ord.paymentStatus + ' (Click to toggle)</span>';
+      }
+      saveFoodPosDemoState();
     }
 
     function closeReceiptModal() {
@@ -4167,6 +4207,7 @@ table tbody td {
 })();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="/assets/js/upi-qr-helper.js"></script>
 <script id="rc-seat-qr-manager-js">
 (function() {
   let qrLayouts = null;

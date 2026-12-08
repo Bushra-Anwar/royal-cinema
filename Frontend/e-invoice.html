@@ -10,6 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script src="/assets/js/upi-qr-helper.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
   <style>
     :root {
@@ -227,6 +229,59 @@
     }
     .grand-row .grand-val { color: var(--brand-orange); font-size: 18px; }
 
+    .upi-pay-box {
+      margin-top: 16px;
+      background: #FFFFFF;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .upi-qr-wrap {
+      flex-shrink: 0;
+      padding: 8px;
+      background: #FFFFFF;
+      border: 1.5px solid #181412;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .upi-qr-img {
+      width: 164px;
+      height: 164px;
+      display: block;
+      image-rendering: pixelated;
+    }
+    .upi-pay-meta {
+      flex: 1;
+      min-width: 210px;
+    }
+    .upi-status-btn {
+      margin-top: 10px;
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid #A7F3D0;
+      background: #ECFDF5;
+      color: #047857;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .upi-status-btn.is-pending {
+      border-color: #FDE68A;
+      background: #FFFBEB;
+      color: #B45309;
+    }
+    @media print {
+      .no-print, .upi-status-btn { display: none !important; }
+      .upi-pay-box { break-inside: avoid; }
+    }
+
     .inv-footer {
       text-align: center;
       padding-top: 18px;
@@ -353,17 +408,24 @@
       const sgst = Number(o.sgst ?? 0);
       const total = Number(o.tot ?? (subtotal + cgst + sgst));
 
-      const rawStatus = String(o.status || 'PAID').toUpperCase();
+      const invKey = 'rc_upi_paid_' + String(o.id || 'INV');
+      let localStatusOverride = null;
+      try { localStatusOverride = localStorage.getItem(invKey); } catch (_) {}
+      const rawStatus = String(localStatusOverride || o.status || 'PAID').toUpperCase();
       let statusLabel = 'Paid';
       let statusCls = 'status-paid';
       let paidAmt = total;
       let pendingAmt = 0;
 
-      if (rawStatus === 'UNPAID') {
-        statusLabel = 'Unpaid';
+      if (rawStatus === 'UNPAID' || rawStatus === 'PENDING') {
+        statusLabel = 'Pending';
         statusCls = 'status-unpaid';
         paidAmt = 0;
         pendingAmt = total;
+      } else if (rawStatus === 'PAID VIA UPI') {
+        statusLabel = 'Paid via UPI';
+        statusCls = 'status-paid';
+        paidAmt = total;
       } else if (rawStatus === 'PARTIALLY PAID' || rawStatus === 'PARTIAL') {
         statusLabel = 'Partial';
         statusCls = 'status-partial';
@@ -466,12 +528,55 @@
           </div>
         </div>
 
+        <div class="upi-pay-box">
+          <div class="upi-qr-wrap">
+            <img id="invoiceUpiQrImg" class="upi-qr-img" alt="Scan to Pay via UPI" />
+          </div>
+          <div class="upi-pay-meta">
+            <div class="inv-section-heading" style="margin-bottom:6px;">Pay via Any UPI App (GPay / PhonePe / Paytm / Navi)</div>
+            <div class="sum-row"><span>Payee Name</span><strong id="upiPayeeLabel">Bushra Anwar</strong></div>
+            <div class="sum-row"><span>UPI ID</span><strong id="upiIdLabel" style="font-family:monospace;">9113451613-1@nyes</strong></div>
+            <div class="sum-row"><span>Invoice Ref</span><strong style="font-family:monospace;">${esc(o.id || 'RC-INV')}</strong></div>
+            <div style="font-size:11.5px; color:#047857; font-weight:600; margin-top:6px;">
+              Exact bill amount (<strong>₹${total.toFixed(2)}</strong>) is pre-filled automatically when scanned.
+            </div>
+            <button type="button" id="toggleUpiStatusBtn" class="upi-status-btn ${pendingAmt > 0 ? 'is-pending' : ''}" onclick="toggleInvoiceUpiPaid()">
+              ${pendingAmt > 0 ? '✓ Mark as Paid via UPI' : '✓ Paid via UPI (Click to mark Pending)'}
+            </button>
+          </div>
+        </div>
+
         <div class="inv-footer">
-          <div>Thank you for visiting <strong>City Lite Cinema</strong>.</div>
+          <div>Thank you for visiting <strong>Royal Cinema</strong>.</div>
           <div>Cryptographically verified digital tax invoice issued via Royal Cinema ERP.</div>
         </div>
       `;
+      if (window.RoyalUpiQr) {
+        const cfg = window.RoyalUpiQr.getConfig();
+        const qrEl = document.getElementById('invoiceUpiQrImg');
+        const pEl = document.getElementById('upiPayeeLabel');
+        const iEl = document.getElementById('upiIdLabel');
+        if (pEl) pEl.textContent = cfg.payeeName;
+        if (iEl) iEl.textContent = cfg.upiId;
+        window.RoyalUpiQr.renderUpiQrToImg(qrEl, {
+          upiId: cfg.upiId,
+          payeeName: cfg.payeeName,
+          amount: total,
+          invoiceNumber: o.id || 'RC-INV'
+        });
+      }
       refreshIcons();
+    }
+
+    function toggleInvoiceUpiPaid() {
+      if (!verifiedReceipt) return;
+      const invKey = 'rc_upi_paid_' + String(verifiedReceipt.id || 'INV');
+      let curr = '';
+      try { curr = localStorage.getItem(invKey) || String(verifiedReceipt.status || 'PAID'); } catch (_) {}
+      const next = curr.toUpperCase().includes('PAID') ? 'PENDING' : 'PAID VIA UPI';
+      try { localStorage.setItem(invKey, next); } catch (_) {}
+      verifiedReceipt.status = next;
+      renderInvoice(verifiedReceipt);
     }
 
     function downloadThermalPdf() {
