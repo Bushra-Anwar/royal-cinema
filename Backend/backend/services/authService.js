@@ -110,7 +110,8 @@ async function authenticateUser(identifier, password) {
   for (const cmp of companies) {
     const matchUser = (cmp.adminUsername || '').toLowerCase() === id;
     const matchEmail = (cmp.adminEmail || '').toLowerCase() === id;
-    if (matchUser || matchEmail) {
+    const matchCompanyName = (cmp.name || '').trim().toLowerCase() === id;
+    if (matchUser || matchEmail || matchCompanyName) {
       matchedAccountFound = true;
       if (cmp.status && cmp.status !== 'active') {
         return { ok: false, message: 'This cinema client account is currently suspended. Please renew subscription.' };

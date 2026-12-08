@@ -1,6 +1,9 @@
 const crypto = require('node:crypto');
 const { getCompanies, saveCompanies, getUsers } = require('../database/db');
 const { hashPassword } = require('./passwordService');
+const env = require('../config/env');
+
+const RESERVED_USERNAMES = new Set(['superadmin', 'super_admin', 'service_provider', 'saas_owner', 'provider']);
 
 async function onboardCompany(data) {
   const {
@@ -14,10 +17,16 @@ async function onboardCompany(data) {
     return { ok: false, message: 'Company name, admin username, email, and password are required.' };
   }
 
+  const cleanUser = String(adminUsername).trim().toLowerCase();
+  const cleanEmail = String(adminEmail).trim().toLowerCase();
+  if (RESERVED_USERNAMES.has(cleanUser) || (env.SUPER_ADMIN_EMAIL && cleanEmail === String(env.SUPER_ADMIN_EMAIL).trim().toLowerCase())) {
+    return { ok: false, message: `Username "${adminUsername}" is reserved for the Platform Owner. Please choose a unique cinema username (e.g. ${String(companyName).toLowerCase().replace(/[^a-z0-9]/g, '') || 'cinema'}_admin).` };
+  }
+
   const companies = getCompanies();
   const existing = companies.find(
-    c => (c.adminUsername || '').toLowerCase() === adminUsername.toLowerCase() ||
-      (c.adminEmail || '').toLowerCase() === adminEmail.toLowerCase()
+    c => (c.adminUsername || '').toLowerCase() === cleanUser ||
+      (c.adminEmail || '').toLowerCase() === cleanEmail
   );
 
   if (existing) {
