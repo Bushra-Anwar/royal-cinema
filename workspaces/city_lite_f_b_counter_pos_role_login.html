@@ -2854,6 +2854,13 @@ table tbody td {
         deliveryPreference: currentBillPreference
       };
 
+      const sendBtn = document.getElementById('dispatchFoodEBillBtn');
+      if (sendBtn) {
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Sending E-Bill...';
+        sendBtn.classList.add('opacity-60', 'cursor-wait');
+      }
+
       try {
         const res = await fetch('/api/pos/ebill-dispatch', {
           method: 'POST',
@@ -2869,10 +2876,17 @@ table tbody td {
         }
         const emailSent = Boolean(data.dispatch?.email?.sent);
         const emailNote = email
-          ? (emailSent ? `Sent to ${email}.` : `Email service key not set on server — use "Send via Email App" button.`)
+          ? (emailSent ? `Sent directly to ${email} via Gmail!` : `Email service key not set on server — use "Send via Email App" button.`)
           : '';
         statusEl.innerHTML = `&#10003; E-Bill <strong>${data.ebill.invoiceNumber}</strong> saved! ${emailNote} <a href="${data.invoiceUrl}" target="_blank" class="underline text-crimson-700 ml-1">View E-Invoice</a>`;
         statusEl.className = 'text-[11px] font-semibold text-emerald-700';
+      } finally {
+        if (sendBtn) {
+          sendBtn.disabled = false;
+          sendBtn.textContent = 'Send E-Bill Now';
+          sendBtn.classList.remove('opacity-60', 'cursor-wait');
+        }
+      }
         statusEl.classList.remove('hidden');
         const mailLink = document.getElementById('ebillEmailShareLink');
         if (email && mailLink) {

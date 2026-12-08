@@ -119,14 +119,47 @@ async function dispatchNotification({ eventType, title, message, priority = 'nor
     result.email.recipient = targetEmail;
     result.email.subject = title;
     if (emailService.isGmailConfigured()) {
+      const ebill = meta && meta.ebill ? meta.ebill : null;
+      const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const itemsHtml = ebill && Array.isArray(ebill.items) && ebill.items.length
+        ? `<table style="width:100%;border-collapse:collapse;margin:14px 0;font-size:13px;">
+            <thead>
+              <tr style="background:#FFF7ED;border-bottom:1px solid #FDBA74;text-align:left;color:#9A3412;">
+                <th style="padding:8px 10px;">Item</th>
+                <th style="padding:8px 10px;text-align:center;">Qty</th>
+                <th style="padding:8px 10px;text-align:right;">Rate</th>
+                <th style="padding:8px 10px;text-align:right;">Amt</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${ebill.items.map(it => `<tr style="border-bottom:1px solid #F3F4F6;">
+                <td style="padding:8px 10px;color:#1F2937;">${esc(it.name)}</td>
+                <td style="padding:8px 10px;text-align:center;color:#4B5563;">${Number(it.qty || 0)}</td>
+                <td style="padding:8px 10px;text-align:right;color:#4B5563;">&#8377;${Number(it.price || 0).toFixed(2)}</td>
+                <td style="padding:8px 10px;text-align:right;font-weight:600;color:#111827;">&#8377;${Number(it.total || 0).toFixed(2)}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+          <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px;font-size:13px;color:#374151;line-height:1.7;">
+            <div style="display:flex;justify-content:space-between;"><span>Invoice No:</span><strong>${esc(ebill.invoiceNumber)}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span>Customer:</span><span>${esc(ebill.customerName || 'Walk-in Guest')}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span>Taxable Subtotal:</span><span>&#8377;${Number(ebill.subtotal || 0).toFixed(2)}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span>CGST (2.5%) + SGST (2.5%):</span><span>&#8377;${Number(ebill.totalTax || 0).toFixed(2)}</span></div>
+            <div style="display:flex;justify-content:space-between;border-top:1px dashed #D1D5DB;margin-top:6px;padding-top:6px;font-size:15px;font-weight:700;color:#EA580C;">
+              <span>Grand Total:</span><span>&#8377;${Number(ebill.grandTotal || 0).toFixed(2)}</span>
+            </div>
+            <div style="margin-top:6px;font-size:11px;color:#6B7280;">UPI Payee: <strong>9113451613-1@nyes</strong> &middot; Status: <strong>${esc(ebill.paymentStatus || 'Paid')}</strong></div>
+          </div>`
+        : '';
       const gmailRes = await emailService.sendEmail({
         to: targetEmail,
         subject: title,
         text: message,
-        html: `<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:20px;border:1px solid #eee;border-radius:12px;">
-          <h2 style="color:#EA580C;margin-top:0;">${title}</h2>
-          <p style="font-size:14px;color:#333;line-height:1.6;">${message}</p>
-          ${meta && meta.invoiceUrl ? `<p style="margin-top:18px;"><a href="${meta.invoiceUrl}" style="display:inline-block;padding:12px 20px;background:#EA580C;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;">View &amp; Download Digital E-Invoice</a></p>` : ''}
+        html: `<div style="font-family:sans-serif;max-width:560px;margin:auto;padding:22px;border:1px solid #eee;border-radius:12px;background:#ffffff;">
+          <h2 style="color:#EA580C;margin-top:0;">${esc(title)}</h2>
+          <p style="font-size:14px;color:#333;line-height:1.6;">${esc(message)}</p>
+          ${itemsHtml}
+          ${meta && meta.invoiceUrl ? `<p style="margin-top:18px;"><a href="${esc(meta.invoiceUrl)}" style="display:inline-block;padding:12px 20px;background:#EA580C;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;">View &amp; Download Digital E-Invoice</a></p>` : ''}
         </div>`
       });
       result.email.sent = Boolean(gmailRes.ok);

@@ -2271,7 +2271,7 @@ async function handleApiRequestInner(req, res) {
       message: `Thank you ${decoded.cust}! Your Food E-Bill (${decoded.kot}, Total ₹${decoded.tot}) is ready: ${invoiceUrl}`,
       priority: 'normal',
       recipient: { phone: mobileNumber, email },
-      meta: { invoiceUrl, billNumber: billNo, orderId: decoded.id }
+      meta: { invoiceUrl, billNumber: billNo, orderId: decoded.id, ebill: ebillRecord }
     });
 
     sendJson(res, 200, { ok: true, token, invoiceUrl, ebill: ebillRecord, dispatch });
