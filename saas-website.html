@@ -1068,24 +1068,19 @@ button { font-family: inherit; cursor: pointer; }
     }
     .royal-tilt-card:hover .icon-pedestal { transform: translateZ(30px) scale(1.06); }
 
-    /* Dark & Gold Interactive Suite Showcase */
-    .royal-suite-showcase {
-      margin-top: 38px;
-      background: linear-gradient(180deg, rgba(255, 253, 249, 0.94), rgba(246, 238, 224, 0.88));
-      border: 1px solid rgba(197, 148, 58, 0.34);
-      border-radius: 26px;
-      padding: 26px 28px 30px;
-      box-shadow: var(--card-shadow);
-      text-align: left;
-    }
-    .royal-suite-header {
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
-      padding-bottom: 18px; border-bottom: 1px solid rgba(197, 148, 58, 0.2);
+    /* Royal Gold Styling for Existing Modules Bar, Preview & Feature Sections */
+    .modules-bar-wrap {
+      margin-top: 32px !important;
+      background: linear-gradient(180deg, rgba(255, 253, 249, 0.94), rgba(246, 238, 224, 0.88)) !important;
+      border: 1px solid rgba(197, 148, 58, 0.32) !important;
+      border-radius: 20px !important;
+      padding: 20px 24px !important;
+      box-shadow: var(--card-shadow) !important;
     }
     .live-sync-badge {
       display: inline-flex; align-items: center; gap: 8px;
       font-size: 12px; font-weight: 600; color: var(--gold-deep);
-      background: rgba(229, 186, 99, 0.16); padding: 6px 14px;
+      background: rgba(229, 186, 99, 0.16); padding: 5px 14px;
       border-radius: 999px; border: 1px solid rgba(197, 148, 58, 0.32);
     }
     .pulse-dot {
@@ -1097,59 +1092,53 @@ button { font-family: inherit; cursor: pointer; }
       70% { box-shadow: 0 0 0 8px rgba(34, 160, 107, 0); }
       100% { box-shadow: 0 0 0 0 rgba(34, 160, 107, 0); }
     }
-    .royal-module-tabs { display: flex; gap: 10px; margin: 18px 0; flex-wrap: wrap; }
-    .royal-tab-btn {
-      padding: 9px 18px; border-radius: 11px;
-      border: 1px solid rgba(197, 148, 58, 0.28);
-      background: rgba(255, 255, 255, 0.7);
-      font-size: 13px; font-weight: 600; color: var(--ink-600);
-      transition: all 0.25s ease;
+    .module-pill-item {
+      background: rgba(255, 253, 249, 0.95) !important;
+      border: 1px solid rgba(197, 148, 58, 0.32) !important;
+      color: var(--ink-800) !important;
+      border-radius: 12px !important;
+      box-shadow: 0 4px 12px rgba(74, 52, 18, 0.05);
     }
-    .royal-tab-btn.active {
-      background: linear-gradient(135deg, #241D17, #3A2E23);
-      color: #F4D284; border-color: var(--gold-primary);
-      box-shadow: 0 8px 20px -6px rgba(36, 29, 23, 0.45);
+    .module-pill-item:hover {
+      border-color: var(--gold-primary) !important;
+      transform: translateY(-2px);
     }
-    .royal-dashboard-frame {
-      background: linear-gradient(145deg, #191410 0%, #261E17 100%);
-      border: 1px solid rgba(229, 186, 99, 0.35);
-      border-radius: 20px; padding: 22px; color: #FBF6EC;
-      box-shadow: 0 26px 60px -15px rgba(25, 20, 16, 0.45);
-      display: grid; grid-template-columns: 1.2fr 1fr; gap: 22px; align-items: center;
+    .sec-title span, .sec-title em {
+      color: var(--gold-deep);
     }
-    .royal-screen-auditorium {
-      background: rgba(255, 248, 235, 0.04);
-      border: 1px solid rgba(229, 186, 99, 0.2);
-      border-radius: 16px; padding: 18px; text-align: center;
+    .preview-container {
+      background: linear-gradient(180deg, rgba(255, 253, 249, 0.94), rgba(246, 238, 224, 0.88)) !important;
+      border: 1px solid rgba(197, 148, 58, 0.34) !important;
+      border-radius: 26px !important;
+      box-shadow: var(--card-shadow) !important;
     }
-    .royal-curved-screen {
-      height: 10px; width: 78%; margin: 0 auto 20px; border-radius: 50%;
-      background: linear-gradient(90deg, transparent, #F4D284, transparent);
-      box-shadow: 0 10px 26px rgba(244, 210, 132, 0.55);
+    .preview-tab-btn {
+      background: rgba(255, 255, 255, 0.78) !important;
+      border: 1px solid rgba(197, 148, 58, 0.3) !important;
+      color: var(--ink-600) !important;
+      border-radius: 12px !important;
     }
-    .royal-seats-grid {
-      display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; max-width: 340px; margin: 0 auto;
+    .preview-tab-btn.active {
+      background: linear-gradient(135deg, #241D17, #3A2E23) !important;
+      color: #F4D284 !important;
+      border-color: var(--gold-primary) !important;
+      box-shadow: 0 8px 20px -6px rgba(36, 29, 23, 0.45) !important;
     }
-    .royal-seat {
-      height: 17px; border-radius: 5px 5px 2px 2px;
-      background: rgba(229, 186, 99, 0.22);
-      border: 1px solid rgba(229, 186, 99, 0.45);
-      transition: all 0.22s ease; cursor: pointer;
+    .feature-card {
+      background: linear-gradient(165deg, rgba(255, 254, 251, 0.95), rgba(249, 242, 229, 0.84)) !important;
+      border: 1px solid rgba(197, 148, 58, 0.28) !important;
+      border-radius: 22px !important;
+      box-shadow: var(--card-shadow) !important;
     }
-    .royal-seat.booked {
-      background: linear-gradient(135deg, #D5A345, #9E6F1E);
-      box-shadow: 0 0 10px rgba(213, 163, 69, 0.45);
+    .feature-card:hover {
+      border-color: rgba(197, 148, 58, 0.65) !important;
+      box-shadow: var(--card-shadow-hover) !important;
     }
-    .royal-seat:hover { transform: scale(1.16); background: #F4D284; }
-    .royal-metrics-panel { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-    .royal-metric-box {
-      background: rgba(255, 248, 235, 0.05);
-      border: 1px solid rgba(229, 186, 99, 0.2);
-      border-radius: 14px; padding: 14px;
+    .badge-pill {
+      background: linear-gradient(180deg, rgba(255, 252, 245, 0.94), rgba(247, 236, 214, 0.8)) !important;
+      border: 1px solid rgba(197, 148, 58, 0.45) !important;
+      color: var(--gold-deep) !important;
     }
-    .royal-metric-box span { font-size: 11.5px; color: #C7B9A5; display: block; margin-bottom: 5px; }
-    .royal-metric-box strong { font-size: 20px; font-weight: 700; color: #F4D284; }
-    @media (max-width: 900px) { .royal-dashboard-frame { grid-template-columns: 1fr; } }
   </style>
   <link rel="stylesheet" href="/assets/css/royal-responsive.css">
 </head>
@@ -1292,46 +1281,22 @@ button { font-family: inherit; cursor: pointer; }
         </div>
       </div>
 
-      <!-- INTERACTIVE UNIFIED CLOUD SUITE SHOWCASE -->
-      <div class="royal-suite-showcase">
-        <div class="royal-suite-header">
-          <strong style="font-size:17px; color:var(--ink-900)">Core Modules In One Unified Cloud Suite:</strong>
+      <!-- MODULES QUICK BAR (All 6 Original Modules + Royal Gold Glassmorphic Style) -->
+      <div class="modules-bar-wrap">
+        <div class="modules-bar-header">
+          <strong style="font-size:14.5px; color:var(--ink-900)">Core Modules In One Unified Cloud Suite:</strong>
           <div class="live-sync-badge">
             <span class="pulse-dot"></span>
             Real-time sync across Counter POS &amp; Cloud
           </div>
         </div>
-
-        <div class="royal-module-tabs">
-          <button type="button" class="royal-tab-btn active" onclick="switchRoyalSuiteModule(this, '₹1,48,500', '84%', '₹42,300', 'Screen 01 — Evening Show')">🎟️ Box Office &amp; 3D Seating</button>
-          <button type="button" class="royal-tab-btn" onclick="switchRoyalSuiteModule(this, '₹64,200', '92%', '184 Orders', 'Concession Counter Sync')">🍿 F&amp;B Counter POS</button>
-          <button type="button" class="royal-tab-btn" onclick="switchRoyalSuiteModule(this, '₹92,400', '52.5%', 'Auto-GST Ready', 'Distributor Net Share')">📊 Distributor Settlements</button>
-        </div>
-
-        <div class="royal-dashboard-frame">
-          <div class="royal-screen-auditorium">
-            <div style="font-size:11px;letter-spacing:0.14em;color:#C7B9A5;margin-bottom:8px;" id="royalScreenLabel">SCREEN 01 — EVENING SHOW</div>
-            <div class="royal-curved-screen"></div>
-            <div class="royal-seats-grid" id="royalSeatsGrid"></div>
-          </div>
-          <div class="royal-metrics-panel">
-            <div class="royal-metric-box">
-              <span>Sample Showtime Gross</span>
-              <strong id="royalMetric1">₹1,48,500</strong>
-            </div>
-            <div class="royal-metric-box">
-              <span>Occupancy / Efficiency</span>
-              <strong id="royalMetric2">84%</strong>
-            </div>
-            <div class="royal-metric-box">
-              <span>Counter &amp; Share Sync</span>
-              <strong id="royalMetric3">₹42,300</strong>
-            </div>
-            <div class="royal-metric-box">
-              <span>Cloud Sync</span>
-              <strong>MongoDB Atlas</strong>
-            </div>
-          </div>
+        <div class="modules-pills-row">
+          <div class="module-pill-item">🎟️ Ticket Booking</div>
+          <div class="module-pill-item">🍿 Food &amp; Beverage POS</div>
+          <div class="module-pill-item">💻 Counter Box Office</div>
+          <div class="module-pill-item">📊 Reports &amp; Analytics</div>
+          <div class="module-pill-item">🏢 Multi-Branch HQ</div>
+          <div class="module-pill-item">🖨️ 80mm Thermal Printing</div>
         </div>
       </div>
     </div>
