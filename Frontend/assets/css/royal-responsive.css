@@ -75,9 +75,10 @@ img, svg, video, canvas, model-viewer {
 /* Desktop (1441px+) */
 @media (min-width: 1441px) {
   .view-viewport {
-    max-width: 1680px;
-    margin-left: auto;
-    margin-right: auto;
+    width: 100%;
+    max-width: 100%;
+    margin-left: 0;
+    margin-right: 0;
   }
 }
 
