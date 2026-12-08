@@ -1199,6 +1199,56 @@ button { font-family: inherit; cursor: pointer; }
       border: 1px solid rgba(255, 236, 194, 0.65) !important;
       box-shadow: 0 6px 16px rgba(180, 128, 38, 0.35) !important;
     }
+    .gold-inline {
+      background: linear-gradient(90deg, #8E631B 0%, #D5A345 50%, #8E631B 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .feature-icon-box {
+      width: 58px !important;
+      height: 58px !important;
+      border-radius: 16px !important;
+      background: linear-gradient(145deg, #FFFDF8, #F4E6C8) !important;
+      border: 1px solid rgba(197, 148, 58, 0.42) !important;
+      display: grid !important;
+      place-items: center !important;
+      box-shadow: inset 0 2px 6px rgba(255,255,255,0.9), 0 8px 18px -6px rgba(156, 110, 30, 0.24) !important;
+      margin-bottom: 16px !important;
+    }
+    .sol-icon-pedestal {
+      width: 82px; height: 82px; margin: 0 auto 16px; border-radius: 20px;
+      background: linear-gradient(145deg, #FFFDF8, #F4E6C8);
+      border: 1px solid rgba(197, 148, 58, 0.42);
+      display: grid; place-items: center;
+      box-shadow: inset 0 2px 6px rgba(255,255,255,0.9), 0 12px 24px -8px rgba(156, 110, 30, 0.25);
+    }
+    .price-icon-pedestal {
+      width: 68px; height: 68px; margin: 0 auto 14px; border-radius: 18px;
+      background: linear-gradient(145deg, #FFFDF8, #F4E6C8);
+      border: 1px solid rgba(197, 148, 58, 0.42);
+      display: grid; place-items: center;
+      box-shadow: inset 0 2px 6px rgba(255,255,255,0.9), 0 10px 20px -8px rgba(156, 110, 30, 0.22);
+    }
+    .price-val {
+      font-family: var(--font-royal) !important;
+      font-size: 46px !important;
+      font-weight: 700 !important;
+      color: var(--gold-deep) !important;
+    }
+    .per-branch-pill {
+      background: rgba(229, 186, 99, 0.16) !important;
+      border: 1px solid rgba(197, 148, 58, 0.35) !important;
+      color: var(--gold-deep) !important;
+    }
+    .step-card, .demo-box, .faq-item {
+      background: linear-gradient(165deg, rgba(255, 254, 251, 0.96), rgba(249, 242, 229, 0.86)) !important;
+      border: 1px solid rgba(197, 148, 58, 0.3) !important;
+      box-shadow: var(--card-shadow) !important;
+    }
+    .step-badge {
+      background: linear-gradient(135deg, #D5A345, #B48026) !important;
+      box-shadow: 0 8px 18px -4px rgba(180, 128, 38, 0.45) !important;
+    }
     .billing-toggle-pill, .billing-toggle {
       border-color: rgba(197, 148, 58, 0.35) !important;
       background: rgba(255, 253, 249, 0.9) !important;
@@ -1371,7 +1421,7 @@ button { font-family: inherit; cursor: pointer; }
     <div class="container">
       <div class="text-center">
         <span class="badge-pill">Interactive Preview</span>
-        <h2 class="sec-title" style="margin-top:10px">Engineered For Real Cinema Speed</h2>
+        <h2 class="sec-title" style="margin-top:10px">Engineered For <span class="gold-inline">Real Cinema Speed</span></h2>
         <p class="sec-sub">Select any operational workstation below to see how Royal Cinema ERP handles high-volume box office queues with zero lag.</p>
       </div>
 
@@ -1552,19 +1602,27 @@ button { font-family: inherit; cursor: pointer; }
     <div class="container">
       <div class="text-center">
         <span class="badge-pill">Tailored Solutions</span>
-        <h2 class="sec-title" style="margin-top:10px">Built For Your Cinema Scale</h2>
+        <h2 class="sec-title" style="margin-top:10px">Built For Your <span class="gold-inline">Cinema Scale</span></h2>
         <p class="sec-sub">Whether you run a heritage single-screen theatre or an expanding regional multiplex chain, we have the exact operational blueprint for your venue.</p>
       </div>
 
       <div class="solutions-grid">
         <!-- Solution 1 -->
-        <div class="solution-card">
+        <div class="solution-card" style="text-align:center;">
           <span class="solution-badge">SINGLE-SCREEN THEATRES</span>
+          <div class="sol-icon-pedestal">
+            <svg width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <rect x="8" y="16" width="32" height="24" rx="3" fill="#F2D79B" stroke="#8E631B" stroke-width="2"/>
+              <path d="M14 16V10C14 8.9 14.9 8 16 8H32C33.1 8 34 8.9 34 10V16" fill="#DFB35B" stroke="#8E631B" stroke-width="2"/>
+              <rect x="20" y="28" width="8" height="12" rx="1.5" fill="#8E631B"/>
+              <path d="M5 40H43" stroke="#8E631B" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </div>
           <h3 class="solution-title">Heritage &amp; Standalone Cinemas</h3>
           <p class="solution-desc">
             Affordable, ultra-reliable 1-Screen plan designed to replace obsolete legacy software. Works lightning fast on standard desktop PCs and supports direct 80mm thermal printers.
           </p>
-          <ul style="list-style:none; display:flex; flex-direction:column; gap:8px; font-size:13px; color:var(--ink-800); margin-bottom:24px;">
+          <ul style="list-style:none; text-align:left; display:flex; flex-direction:column; gap:8px; font-size:13px; color:var(--ink-800); margin-bottom:24px;">
             <li>✓ 1-Screen dedicated starter license</li>
             <li>✓ Rapid counter cash &amp; UPI ticketing</li>
             <li>✓ Works seamlessly even with spotty internet</li>
@@ -1574,13 +1632,22 @@ button { font-family: inherit; cursor: pointer; }
         </div>
 
         <!-- Solution 2 -->
-        <div class="solution-card featured">
-          <span class="solution-badge" style="background:#ea580c; color:#fff; border:none">RECOMMENDED · MULTIPLEX</span>
+        <div class="solution-card featured" style="text-align:center;">
+          <span class="solution-badge" style="background:linear-gradient(135deg,#D5A345,#B48026); color:#fff; border:none">★ RECOMMENDED · MULTIPLEX</span>
+          <div class="sol-icon-pedestal">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <rect x="6" y="18" width="36" height="22" rx="3" fill="#DFB35B" stroke="#8E631B" stroke-width="2"/>
+              <circle cx="15" cy="12" r="5" fill="#F2D79B" stroke="#8E631B" stroke-width="2"/>
+              <circle cx="33" cy="12" r="5" fill="#F2D79B" stroke="#8E631B" stroke-width="2"/>
+              <rect x="13" y="24" width="22" height="6" rx="1.5" fill="#FFFDF7" stroke="#8E631B" stroke-width="1.5"/>
+              <rect x="19" y="32" width="10" height="8" rx="1" fill="#8E631B"/>
+            </svg>
+          </div>
           <h3 class="solution-title">Twin &amp; 4-Screen Multiplexes</h3>
           <p class="solution-desc">
             Complete synchronized power for multi-auditorium complexes. Run concurrent ticketing box offices alongside dedicated concession food counters with zero seat-locking collisions.
           </p>
-          <ul style="list-style:none; display:flex; flex-direction:column; gap:8px; font-size:13px; color:var(--ink-800); margin-bottom:24px;">
+          <ul style="list-style:none; text-align:left; display:flex; flex-direction:column; gap:8px; font-size:13px; color:var(--ink-800); margin-bottom:24px;">
             <li>✓ 2 to 4 screens multi-audi live scheduling</li>
             <li>✓ Concurrent Box Office POS + F&amp;B Concession stations</li>
             <li>✓ Real-time occupancy telemetry &amp; sound/laser monitoring</li>
@@ -1590,13 +1657,22 @@ button { font-family: inherit; cursor: pointer; }
         </div>
 
         <!-- Solution 3 -->
-        <div class="solution-card">
+        <div class="solution-card" style="text-align:center;">
           <span class="solution-badge">MULTI-BRANCH CHAINS</span>
+          <div class="sol-icon-pedestal">
+            <svg width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <rect x="17" y="12" width="14" height="28" rx="2" fill="#DFB35B" stroke="#8E631B" stroke-width="2"/>
+              <rect x="6" y="22" width="11" height="18" rx="2" fill="#F2D79B" stroke="#8E631B" stroke-width="2"/>
+              <rect x="31" y="20" width="11" height="20" rx="2" fill="#F2D79B" stroke="#8E631B" stroke-width="2"/>
+              <circle cx="24" cy="8" r="3" fill="#C5943A" stroke="#8E631B" stroke-width="1.6"/>
+              <path d="M4 40H44" stroke="#8E631B" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </div>
           <h3 class="solution-title">Cinema Chains &amp; Groups</h3>
           <p class="solution-desc">
             Centralized headquarters cloud governance. Oversee multiple cinema properties across different cities from one unified executive dashboard with branch-level tenant isolation.
           </p>
-          <ul style="list-style:none; display:flex; flex-direction:column; gap:8px; font-size:13px; color:var(--ink-800); margin-bottom:24px;">
+          <ul style="list-style:none; text-align:left; display:flex; flex-direction:column; gap:8px; font-size:13px; color:var(--ink-800); margin-bottom:24px;">
             <li>✓ Centralized multi-branch HQ dashboard</li>
             <li>✓ Independent per-branch operational isolation</li>
             <li>✓ Aggregated group financial &amp; tax reports</li>
@@ -1613,7 +1689,7 @@ button { font-family: inherit; cursor: pointer; }
     <div class="container">
       <div class="text-center">
         <span class="badge-pill">Complete Feature Suite</span>
-        <h2 class="sec-title" style="margin-top:10px">12 Enterprise Modules. Zero Compromises.</h2>
+        <h2 class="sec-title" style="margin-top:10px">12 Enterprise Modules. <span class="gold-inline">Zero Compromises.</span></h2>
         <p class="sec-sub">Every module is purpose-built to streamline operations, plug revenue leaks, and maximize cinema admissions.</p>
       </div>
 
@@ -1621,7 +1697,7 @@ button { font-family: inherit; cursor: pointer; }
         <!-- Feature 1 -->
         <div class="feature-card">
           <span class="feature-card-num">01</span>
-          <div class="feature-icon-box">🎟️</div>
+          <div class="feature-icon-box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8E631B" stroke-width="1.9"><rect x="3" y="6" width="18" height="12" rx="2" fill="#F2D79B"/><path d="M9 6v12M15 10h3M15 14h3" stroke-linecap="round"/></svg></div>
           <h3 class="feature-title">Ticket Booking Management</h3>
           <p class="feature-desc">Interactive 2D &amp; 3D seating matrices with customizable rows, prime recliners, club seats, dynamic pricing rules, and instant seat blocking.</p>
           <ul class="feature-bullet-list">
@@ -1635,7 +1711,7 @@ button { font-family: inherit; cursor: pointer; }
         <!-- Feature 2 -->
         <div class="feature-card">
           <span class="feature-card-num">02</span>
-          <div class="feature-icon-box">📱</div>
+          <div class="feature-icon-box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8E631B" stroke-width="1.9"><rect x="6" y="2" width="12" height="20" rx="2.5" fill="#F2D79B"/><path d="M10 18h4M9 7h6v5H9z" stroke-linecap="round"/></svg></div>
           <h3 class="feature-title">Online Ticket Booking</h3>
           <p class="feature-desc">Direct branded customer booking web app. Let moviegoers reserve seats on their phones with UPI/Cards and receive scannable WhatsApp passes.</p>
           <ul class="feature-bullet-list">
@@ -1649,7 +1725,7 @@ button { font-family: inherit; cursor: pointer; }
         <!-- Feature 3 -->
         <div class="feature-card">
           <span class="feature-card-num">03</span>
-          <div class="feature-icon-box">💻</div>
+          <div class="feature-icon-box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8E631B" stroke-width="1.9"><rect x="3" y="4" width="18" height="12" rx="2" fill="#F2D79B"/><path d="M8 20h8M12 16v4" stroke-linecap="round"/></svg></div>
           <h3 class="feature-title">Counter POS (Box Office)</h3>
           <p class="feature-desc">Ultra-fast touch-optimized cashier interface. Instant cash tendered calculators, exact due shortcuts, and split payment capabilities.</p>
           <ul class="feature-bullet-list">
@@ -1663,7 +1739,7 @@ button { font-family: inherit; cursor: pointer; }
         <!-- Feature 4 -->
         <div class="feature-card">
           <span class="feature-card-num">04</span>
-          <div class="feature-icon-box">🍿</div>
+          <div class="feature-icon-box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8E631B" stroke-width="1.9"><path d="M6 10h12l-1.5 10h-9L6 10Z" fill="#F2D79B"/><path d="M7 10a3 3 0 0 1 5-2 3 3 0 0 1 5 2" stroke-linecap="round"/></svg></div>
           <h3 class="feature-title">Food &amp; Beverage POS</h3>
           <p class="feature-desc">Fast-concessions terminal with itemized 5% GST (2.5% CGST + 2.5% SGST), FSSAI licensing printout, combo modifiers, and KOT dispatch.</p>
           <ul class="feature-bullet-list">
@@ -1677,7 +1753,7 @@ button { font-family: inherit; cursor: pointer; }
         <!-- Feature 5 -->
         <div class="feature-card">
           <span class="feature-card-num">05</span>
-          <div class="feature-icon-box">♨️</div>
+          <div class="feature-icon-box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8E631B" stroke-width="1.9"><path d="M4 16h16a1 1 0 0 1 0 2H4a1 1 0 0 1 0-2Z" fill="#DFB35B"/><path d="M5 16a7 7 0 0 1 14 0" fill="#F2D79B"/><path d="M12 6v3" stroke-linecap="round"/></svg></div>
           <h3 class="feature-title">Pre-Food Booking</h3>
           <p class="feature-desc">Allows online movie patrons to pre-order popcorn, samosas, and beverages during seat checkout for expedited counter pickup.</p>
           <ul class="feature-bullet-list">
@@ -1691,7 +1767,7 @@ button { font-family: inherit; cursor: pointer; }
         <!-- Feature 6 -->
         <div class="feature-card">
           <span class="feature-card-num">06</span>
-          <div class="feature-icon-box">🎬</div>
+          <div class="feature-icon-box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8E631B" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2" fill="#F2D79B"/><path d="M3 10h18M8 5l2 5M14 5l2 5" stroke-linecap="round"/></svg></div>
           <h3 class="feature-title">Screen &amp; Show Management</h3>
           <p class="feature-desc">Multi-auditorium daily scheduler. Manage morning, matinee, evening and night showtimes, distributor shares, and KDM security keys.</p>
           <ul class="feature-bullet-list">
@@ -1705,7 +1781,7 @@ button { font-family: inherit; cursor: pointer; }
         <!-- Feature 7 -->
         <div class="feature-card">
           <span class="feature-card-num">07</span>
-          <div class="feature-icon-box">👥</div>
+          <div class="feature-icon-box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8E631B" stroke-width="1.9"><circle cx="9" cy="8" r="3.2" fill="#F2D79B"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0" fill="#F2D79B"/><circle cx="17" cy="9" r="2.5" fill="#DFB35B"/><path d="M15.5 19h5a4 4 0 0 0-3-3.8" stroke-linecap="round"/></svg></div>
           <h3 class="feature-title">Staff &amp; Role Management (RBAC)</h3>
           <p class="feature-desc">Granular role-based access. Dedicated login environments for Super Admins, Branch Managers, Ticketing Staff, and Concessions Cashiers.</p>
           <ul class="feature-bullet-list">
@@ -1719,7 +1795,7 @@ button { font-family: inherit; cursor: pointer; }
         <!-- Feature 8 -->
         <div class="feature-card">
           <span class="feature-card-num">08</span>
-          <div class="feature-icon-box">⭐</div>
+          <div class="feature-icon-box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8E631B" stroke-width="1.9"><polygon points="12 3 14.9 8.8 21.2 9.7 16.6 14.2 17.7 20.5 12 17.5 6.3 20.5 7.4 14.2 2.8 9.7 9.1 8.8 12 3" fill="#F2D79B"/></svg></div>
           <h3 class="feature-title">Customer Management (CRM)</h3>
           <p class="feature-desc">Complete customer directory with phone number lookups, past booking records, ticket cancellation history, and VIP customer tagging.</p>
           <ul class="feature-bullet-list">
@@ -1733,7 +1809,7 @@ button { font-family: inherit; cursor: pointer; }
         <!-- Feature 9 -->
         <div class="feature-card">
           <span class="feature-card-num">09</span>
-          <div class="feature-icon-box">📦</div>
+          <div class="feature-icon-box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8E631B" stroke-width="1.9"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Z" fill="#F2D79B"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></div>
           <h3 class="feature-title">Inventory Management</h3>
           <p class="feature-desc">Live raw material and concession stock audit. Tracks popcorn tubs, syrups, cold drinks, cups, and snacks with automated low-stock warnings.</p>
           <ul class="feature-bullet-list">
@@ -1747,7 +1823,7 @@ button { font-family: inherit; cursor: pointer; }
         <!-- Feature 10 -->
         <div class="feature-card">
           <span class="feature-card-num">10</span>
-          <div class="feature-icon-box">📊</div>
+          <div class="feature-icon-box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8E631B" stroke-width="1.9"><rect x="4" y="13" width="3.5" height="7" rx="1" fill="#F2D79B"/><rect x="10.2" y="9" width="3.5" height="11" rx="1" fill="#DFB35B"/><rect x="16.5" y="5" width="3.5" height="15" rx="1" fill="#F2D79B"/></svg></div>
           <h3 class="feature-title">Reports &amp; Live Analytics</h3>
           <p class="feature-desc">Instant business intelligence. Daily box office collections, show-wise seat occupancy heatmaps, cashier cash reports, and peak hour trends.</p>
           <ul class="feature-bullet-list">
@@ -1761,7 +1837,7 @@ button { font-family: inherit; cursor: pointer; }
         <!-- Feature 11 -->
         <div class="feature-card">
           <span class="feature-card-num">11</span>
-          <div class="feature-icon-box">🏢</div>
+          <div class="feature-icon-box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8E631B" stroke-width="1.9"><rect x="4" y="4" width="16" height="16" rx="2" fill="#F2D79B"/><path d="M9 9h2M13 9h2M9 13h2M13 13h2M10 20v-3h4v3" stroke-linecap="round"/></svg></div>
           <h3 class="feature-title">Multi-Branch Management</h3>
           <p class="feature-desc">Centralized multi-property administration. Maintain independent branch operations while aggregating financial revenues at corporate HQ.</p>
           <ul class="feature-bullet-list">
@@ -1775,7 +1851,7 @@ button { font-family: inherit; cursor: pointer; }
         <!-- Feature 12 -->
         <div class="feature-card">
           <span class="feature-card-num">12</span>
-          <div class="feature-icon-box">📑</div>
+          <div class="feature-icon-box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8E631B" stroke-width="1.9"><path d="M6 3h9l4 4v14H6V3Z" fill="#F2D79B"/><path d="M9 12h6M9 16h6M9 8h3" stroke-linecap="round"/></svg></div>
           <h3 class="feature-title">Business &amp; Financial Reports</h3>
           <p class="feature-desc">Complete statutory compliance. GST breakup (CGST + SGST on tickets and food), SAC code 999632, and distributor settlement invoices.</p>
           <ul class="feature-bullet-list">
@@ -1794,7 +1870,7 @@ button { font-family: inherit; cursor: pointer; }
     <div class="container">
       <div class="text-center">
         <span class="badge-pill">Transparent Pricing</span>
-        <h2 class="sec-title" style="margin-top:10px">Simple Plans. Per Branch Billing.</h2>
+        <h2 class="sec-title" style="margin-top:10px">Simple Plans. <span class="gold-inline">Per Branch Billing.</span></h2>
         <p class="sec-sub">No hidden fees, no per-ticket commission clawbacks. You own 100% of your box office revenue.</p>
 
         <!-- Billing Toggle -->
@@ -1810,10 +1886,16 @@ button { font-family: inherit; cursor: pointer; }
 
       <div class="pricing-grid">
         <!-- Plan 1 -->
-        <div class="pricing-card">
+        <div class="pricing-card" style="text-align:center;">
+          <div class="price-icon-pedestal">
+            <svg width="36" height="36" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <rect x="8" y="12" width="32" height="22" rx="3" fill="#F2D79B" stroke="#8E631B" stroke-width="2"/>
+              <path d="M12 34v5M36 34v5M6 39h36" stroke="#8E631B" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </div>
           <div class="price-plan-name">1 Screen Starter</div>
           <div class="price-plan-sub">Perfect for standalone single-screen cinema halls</div>
-          <span class="per-branch-pill">🏢 Per Branch / Location</span>
+          <span class="per-branch-pill">Per Branch / Location</span>
           <div class="price-amount-box">
             <span class="price-val" id="price-starter">₹9,999</span>
             <span class="price-period" id="period-starter">/ year</span>
@@ -1829,10 +1911,17 @@ button { font-family: inherit; cursor: pointer; }
         </div>
 
         <!-- Plan 2 -->
-        <div class="pricing-card">
+        <div class="pricing-card" style="text-align:center;">
+          <div class="price-icon-pedestal">
+            <svg width="36" height="36" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <rect x="6" y="14" width="16" height="18" rx="2.5" fill="#F2D79B" stroke="#8E631B" stroke-width="2"/>
+              <rect x="26" y="14" width="16" height="18" rx="2.5" fill="#DFB35B" stroke="#8E631B" stroke-width="2"/>
+              <path d="M6 37h36" stroke="#8E631B" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </div>
           <div class="price-plan-name">2 Screen Twin Multiplex</div>
           <div class="price-plan-sub">Ideal for growing twin-screen cinema multiplexes</div>
-          <span class="per-branch-pill">🏢 Per Branch / Location</span>
+          <span class="per-branch-pill">Per Branch / Location</span>
           <div class="price-amount-box">
             <span class="price-val" id="price-twin">₹16,999</span>
             <span class="price-period" id="period-twin">/ year</span>
@@ -1848,11 +1937,19 @@ button { font-family: inherit; cursor: pointer; }
         </div>
 
         <!-- Plan 3 (Popular) -->
-        <div class="pricing-card popular">
-          <span class="popular-flag">MOST POPULAR</span>
+        <div class="pricing-card popular" style="text-align:center;">
+          <span class="popular-flag">★ MOST POPULAR ★</span>
+          <div class="price-icon-pedestal">
+            <svg width="38" height="38" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <rect x="8" y="16" width="32" height="24" rx="3" fill="#DFB35B" stroke="#8E631B" stroke-width="2"/>
+              <path d="M14 16V10h20v6" fill="#F2D79B" stroke="#8E631B" stroke-width="2"/>
+              <rect x="19" y="28" width="10" height="12" rx="1.5" fill="#8E631B"/>
+              <path d="M5 40h38" stroke="#8E631B" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </div>
           <div class="price-plan-name">4 Screen Multiplex Pro</div>
           <div class="price-plan-sub">Comprehensive solution for flagship multiplexes</div>
-          <span class="per-branch-pill" style="background:#fff7ed; color:#ea580c; border-color:#fed7aa">🏢 Per Branch / Location</span>
+          <span class="per-branch-pill">Per Branch / Location</span>
           <div class="price-amount-box">
             <span class="price-val" id="price-pro" style="color:var(--brand-orange)">₹24,999</span>
             <span class="price-period" id="period-pro">/ year</span>
@@ -1875,7 +1972,7 @@ button { font-family: inherit; cursor: pointer; }
     <div class="container">
       <div class="text-center">
         <span class="badge-pill">Seamless Onboarding</span>
-        <h2 class="sec-title" style="margin-top:10px">From Demo to Live In 4 Steps</h2>
+        <h2 class="sec-title" style="margin-top:10px">From Demo to Live <span class="gold-inline">In 4 Steps</span></h2>
         <p class="sec-sub">We handle the technical setup so your box office can begin issuing tickets without missing a single showtime.</p>
       </div>
 
@@ -1912,7 +2009,7 @@ button { font-family: inherit; cursor: pointer; }
     <div class="container">
       <div class="text-center">
         <span class="badge-pill">Start Here</span>
-        <h2 class="sec-title" style="margin-top:10px">Schedule Your Private Live Demo</h2>
+        <h2 class="sec-title" style="margin-top:10px">Schedule Your Private <span class="gold-inline">Live Demo</span></h2>
         <p class="sec-sub">See Royal Cinema ERP in action tailored to your cinema. Fill out this brief form and our cinema sales team will confirm your session.</p>
       </div>
 
