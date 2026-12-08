@@ -1041,7 +1041,7 @@ function getCustomerOrderStatus({ orderId, accessToken }) {
   };
 }
 
-async function createCounterFoodOrder({ companyId, branchId, customerName, seatLabel, items, totalAmount, paymentMethod, actor }) {
+async function createCounterFoodOrder({ companyId, branchId, orderId: rawOrderId, kotId: rawKotId, customerName, seatLabel, items, subtotal: rawSubtotal, cgst: rawCgst, sgst: rawSgst, totalAmount, paymentMethod, actor }) {
   const cleanItems = Array.isArray(items) ? items.filter(i => i && (i.name || i.title) && Number(i.qty || i.quantity || 1) > 0) : [];
   if (cleanItems.length === 0) {
     return { ok: false, statusCode: 400, error: 'At least one food item is required.' };
@@ -1061,8 +1061,13 @@ async function createCounterFoodOrder({ companyId, branchId, customerName, seatL
   const finalTotal = Number(totalAmount) > 0 ? Number(totalAmount) : computedTotal;
   const now = new Date().toISOString();
   const orderId = 'fo_cnt_' + crypto.randomBytes(6).toString('hex');
-  const kotNumber = 'KOT-' + Date.now().toString().slice(-5);
+  const kotNumber = rawKotId ? String(rawKotId).trim() : ('KOT-' + Date.now().toString().slice(-5));
   const pickupCode = String(Math.floor(1000 + Math.random() * 9000));
+  const cleanBillSuffix = String(rawOrderId || orderId).replace(/[^A-Za-z0-9_-]/g, '');
+  const billNumber = `POS-${cleanBillSuffix}`;
+  const subVal = Number(rawSubtotal) > 0 ? Number(rawSubtotal) : Number(computedTotal.toFixed(2));
+  const cgstVal = Number(rawCgst) >= 0 && rawCgst !== undefined ? Number(rawCgst) : Number((subVal * 0.025).toFixed(2));
+  const sgstVal = Number(rawSgst) >= 0 && rawSgst !== undefined ? Number(rawSgst) : Number((subVal * 0.025).toFixed(2));
 
   const order = {
     id: orderId,
@@ -1087,6 +1092,38 @@ async function createCounterFoodOrder({ companyId, branchId, customerName, seatL
   const orders = db.getFoodOrders() || [];
   orders.unshift(order);
   db.saveFoodOrders(orders);
+
+  if (typeof db.getEBills === 'function' && typeof db.saveEBills === 'function') {
+    const ebills = db.getEBills() || [];
+    if (!ebills.some(b => b.billNumber === billNumber)) {
+      ebills.unshift({
+        id: 'eb_pos_' + Date.now(),
+        companyId: order.companyId,
+        branchId: order.branchId,
+        billNumber,
+        invoiceNumber: 'INV-' + billNumber,
+        customerName: order.customerName,
+        mobileNumber: 'POS-COUNTER',
+        email: '',
+        billingDate: now.slice(0, 10),
+        items: normalizedItems.map(it => ({ name: it.name, qty: it.qty, price: it.unitPrice, total: it.lineTotal })),
+        gstRate: 5,
+        subtotal: subVal,
+        taxableAmount: subVal,
+        cgst: cgstVal,
+        sgst: sgstVal,
+        totalTax: Number((cgstVal + sgstVal).toFixed(2)),
+        grandTotal: order.totalAmount,
+        paymentStatus: 'Paid',
+        paidAmount: order.totalAmount,
+        balanceDue: 0,
+        notes: `Food POS (${order.seatLabel}) · ${order.paymentMethod}`,
+        createdAt: now
+      });
+      db.saveEBills(ebills);
+    }
+  }
+
   await db.flushWrites();
 
   supportRbacService.recordAuditLog({

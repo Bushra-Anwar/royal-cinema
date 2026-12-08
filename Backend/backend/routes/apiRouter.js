@@ -2146,9 +2146,14 @@ async function handleApiRequestInner(req, res) {
     const out = await qrFoodOrderService.createCounterFoodOrder({
       companyId,
       branchId,
+      orderId: body.orderId,
+      kotId: body.kotId,
       customerName: body.customerName,
       seatLabel: body.seatLabel,
       items: body.items,
+      subtotal: body.subtotal,
+      cgst: body.cgst,
+      sgst: body.sgst,
       totalAmount: body.totalAmount,
       paymentMethod: body.paymentMethod,
       actor: authSession

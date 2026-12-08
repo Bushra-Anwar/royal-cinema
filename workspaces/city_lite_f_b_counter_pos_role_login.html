@@ -2653,9 +2653,14 @@ table tbody td {
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            orderId: order.orderId,
+            kotId: order.kotId,
             customerName: order.customerName || "Walk-in Guest",
             seatLabel: order.seatOrLocation || "Counter Pickup",
             paymentMethod: order.paymentMode || "Cash",
+            subtotal: Number(order.subtotal || 0),
+            cgst: Number(order.cgst || 0),
+            sgst: Number(order.sgst || 0),
             totalAmount: Number(order.totalWithGst || 0),
             items: order.items.map(i => ({ name: i.name, qty: i.qty, price: i.price }))
           })
