@@ -2588,6 +2588,7 @@ table tbody td {
       try {
         window.RoyalDemoSync.saveFoodPosState({
           products: state.products,
+          orderHistory: (state.orderHistory || []).slice(0, 120),
           kdsOrders: (state.kdsOrders || []).slice(0, 60),
           ledger: (state.ledger || []).slice(0, 80),
           alerts: (state.alerts || []).slice(0, 40),
@@ -2606,6 +2607,9 @@ table tbody td {
       if (!saved || typeof saved !== 'object') return;
       if (Array.isArray(saved.products) && saved.products.length) {
         state.products = saved.products;
+      }
+      if (Array.isArray(saved.orderHistory) && saved.orderHistory.length) {
+        state.orderHistory = saved.orderHistory;
       }
       if (Array.isArray(saved.kdsOrders)) state.kdsOrders = saved.kdsOrders;
       if (Array.isArray(saved.ledger)) state.ledger = saved.ledger;
@@ -4173,6 +4177,31 @@ table tbody td {
       let addedNew = false;
       data.orders.slice().reverse().forEach(o => {
         if (o.paymentStatus !== 'PAID') return;
+        if (typeof state !== "undefined" && Array.isArray(state.orderHistory)) {
+          const histMatch = state.orderHistory.some(h => h.backendId === o.id || (o.kotId && h.kotId === o.kotId));
+          if (!histMatch) {
+            const tot = Number(o.totalAmt || 0);
+            const sub = +(tot / 1.05).toFixed(2);
+            const gst = +(tot - sub).toFixed(2);
+            const dtObj = o.createdAt ? new Date(o.createdAt) : new Date();
+            state.orderHistory.unshift({
+              backendId: o.id,
+              orderId: o.id,
+              kotId: o.kotId || 'KOT',
+              date: dtObj.toISOString().slice(0, 10),
+              time: dtObj.toTimeString().slice(0, 8) + ' IST',
+              customerName: o.customerName || 'Walk-in Guest',
+              seatOrLocation: o.tableOrSeat || 'Counter Pickup',
+              source: o.source === 'COUNTER_POS' ? 'Counter POS' : 'QR Menu',
+              paymentMode: o.paymentMethod || 'UPI',
+              items: (o.items || []).map(it => ({ name: it.name || it.label || 'Item', qty: Number(it.qty || 1), price: Number(it.unitPrice || it.price || 0) })),
+              subtotal: sub,
+              cgst: +(gst / 2).toFixed(2),
+              sgst: +(gst / 2).toFixed(2),
+              totalWithGst: tot
+            });
+          }
+        }
         const meta = buildKdsMeta(o.kdsStatus || 'NEW');
         const existing = typeof state !== "undefined" && Array.isArray(state.kdsOrders)
           ? state.kdsOrders.find(k => k.qrOrderId === o.id)
