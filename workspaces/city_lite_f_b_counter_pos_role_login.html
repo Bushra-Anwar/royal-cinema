@@ -2880,13 +2880,6 @@ table tbody td {
           : '';
         statusEl.innerHTML = `&#10003; E-Bill <strong>${data.ebill.invoiceNumber}</strong> saved! ${emailNote} <a href="${data.invoiceUrl}" target="_blank" class="underline text-crimson-700 ml-1">View E-Invoice</a>`;
         statusEl.className = 'text-[11px] font-semibold text-emerald-700';
-      } finally {
-        if (sendBtn) {
-          sendBtn.disabled = false;
-          sendBtn.textContent = 'Send E-Bill Now';
-          sendBtn.classList.remove('opacity-60', 'cursor-wait');
-        }
-      }
         statusEl.classList.remove('hidden');
         const mailLink = document.getElementById('ebillEmailShareLink');
         if (email && mailLink) {
@@ -2907,6 +2900,12 @@ table tbody td {
         statusEl.textContent = 'Network error sending E-Bill.';
         statusEl.className = 'text-[11px] font-semibold text-crimson-600';
         statusEl.classList.remove('hidden');
+      } finally {
+        if (sendBtn) {
+          sendBtn.disabled = false;
+          sendBtn.textContent = 'Send E-Bill Now';
+          sendBtn.classList.remove('opacity-60', 'cursor-wait');
+        }
       }
     }
 
