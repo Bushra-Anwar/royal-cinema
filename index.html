@@ -33,30 +33,34 @@
 <title>Royal Cinema ERP — Complete SaaS Cinema Management Solution</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root {
   --font-main: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-display: 'Space Grotesk', system-ui, sans-serif;
-  --bg-warm: #fffbf7;
-  --bg-card: #ffffff;
-  --bg-subtle: #fbf5ee;
-  --bg-muted: #f2eae0;
-  --ink-900: #181313;
-  --ink-800: #292020;
-  --ink-600: #574d4d;
-  --ink-400: #8a7e7e;
-  --border-light: #eeded1;
-  --border-subtle: #f5ece3;
-  --brand-orange: #ea580c;
-  --brand-amber: #f59e0b;
-  --brand-gradient: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
-  --brand-gradient-hover: linear-gradient(135deg, #d97706 0%, #c2410c 100%);
-  --brand-soft: #fff4ec;
-  --emerald-green: #10b981;
+  --font-royal: 'Cormorant Garamond', Georgia, serif;
+  --bg-warm: #FBF8F2;
+  --bg-card: #FFFDF9;
+  --bg-subtle: #F5EFE4;
+  --bg-muted: #EFE6D5;
+  --ink-900: #1E1812;
+  --ink-800: #2C231B;
+  --ink-600: #62584E;
+  --ink-400: #8D8072;
+  --border-light: rgba(197, 148, 58, 0.28);
+  --border-subtle: rgba(197, 148, 58, 0.16);
+  --gold-primary: #C5943A;
+  --gold-bright: #E5BA63;
+  --gold-deep: #8E631B;
+  --brand-orange: #B48026;
+  --brand-amber: #D5A345;
+  --brand-gradient: linear-gradient(135deg, #D5A345 0%, #B48026 50%, #D9AA52 100%);
+  --brand-gradient-hover: linear-gradient(135deg, #C28E2E 0%, #8E631B 100%);
+  --brand-soft: rgba(229, 186, 99, 0.16);
+  --emerald-green: #22A06B;
   --emerald-soft: #ecfdf5;
-  --card-shadow: 0 10px 30px rgba(40, 24, 10, 0.04), 0 1px 3px rgba(40, 24, 10, 0.03);
-  --card-shadow-hover: 0 20px 40px rgba(234, 88, 12, 0.12), 0 4px 10px rgba(0, 0, 0, 0.04);
+  --card-shadow: 0 22px 50px -15px rgba(74, 52, 18, 0.12), 0 4px 16px -4px rgba(197, 148, 58, 0.08);
+  --card-shadow-hover: 0 28px 60px -15px rgba(138, 95, 24, 0.22), 0 6px 18px rgba(197, 148, 58, 0.14);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -68,10 +72,19 @@ body {
   line-height: 1.6;
   overflow-x: hidden;
   background-image:
-    radial-gradient(at 10% 10%, rgba(245, 158, 11, 0.05) 0px, transparent 40%),
-    radial-gradient(at 90% 20%, rgba(234, 88, 12, 0.05) 0px, transparent 50%),
-    radial-gradient(at 50% 80%, rgba(245, 158, 11, 0.04) 0px, transparent 40%);
+    radial-gradient(circle at 50% 18%, rgba(229, 186, 99, 0.22) 0%, rgba(251, 248, 242, 0) 58%),
+    radial-gradient(circle at 12% 35%, rgba(197, 148, 58, 0.12) 0%, transparent 45%),
+    radial-gradient(circle at 88% 28%, rgba(197, 148, 58, 0.14) 0%, transparent 48%),
+    linear-gradient(180deg, #FDFBF7 0%, #F7F0E4 100%);
 }
+
+#goldParticles {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+section, header, footer { position: relative; z-index: 2; }
 
 a { color: inherit; text-decoration: none; }
 button { font-family: inherit; cursor: pointer; }
@@ -968,18 +981,194 @@ button { font-family: inherit; cursor: pointer; }
 }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 </style>
+  <style id="royalLuxuryOverrides">
+    .site-header {
+      background: rgba(255, 253, 249, 0.84) !important;
+      backdrop-filter: blur(18px) !important;
+      border-bottom: 1px solid rgba(197, 148, 58, 0.28) !important;
+      box-shadow: 0 12px 32px -10px rgba(60, 42, 14, 0.08);
+    }
+    .brand-icon-royal {
+      width: 40px; height: 40px; border-radius: 11px;
+      background: linear-gradient(145deg, #FFF7E6, #F1DFB6);
+      border: 1px solid rgba(197, 148, 58, 0.45);
+      display: grid; place-items: center;
+      box-shadow: 0 4px 12px rgba(197, 148, 58, 0.18);
+    }
+    .nav-links a { position: relative; }
+    .nav-links a::after {
+      content: ''; position: absolute; left: 0; bottom: -4px; width: 0%; height: 1.5px;
+      background: linear-gradient(90deg, var(--gold-primary), var(--gold-bright));
+      transition: width 0.28s ease;
+    }
+    .nav-links a:hover { color: var(--gold-deep); }
+    .nav-links a:hover::after { width: 100%; }
+
+    .filigree-pill {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 8px 22px; border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 252, 245, 0.94), rgba(247, 236, 214, 0.8));
+      border: 1px solid rgba(197, 148, 58, 0.45);
+      box-shadow: 0 6px 20px -6px rgba(197, 148, 58, 0.24);
+      font-size: 11px; font-weight: 700; letter-spacing: 0.14em;
+      color: var(--gold-deep); text-transform: uppercase;
+    }
+    .hero-title {
+      font-family: var(--font-royal) !important;
+      font-size: clamp(2.8rem, 5.4vw, 4.65rem) !important;
+      font-weight: 700 !important;
+      line-height: 1.05 !important;
+      letter-spacing: -0.015em !important;
+      color: var(--ink-900) !important;
+    }
+    .hero-title .gold-shimmer {
+      display: block;
+      background: linear-gradient(90deg, #9C6E1E 0%, #DFB35B 35%, #F4D284 50%, #B88428 75%, #9C6E1E 100%);
+      background-size: 220% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shimmerText 5.5s linear infinite;
+    }
+    @keyframes shimmerText {
+      0% { background-position: 0% center; }
+      100% { background-position: 220% center; }
+    }
+
+    .pillars-grid { perspective: 1200px; }
+    .royal-tilt-card {
+      background: linear-gradient(165deg, rgba(255, 254, 251, 0.95), rgba(249, 242, 229, 0.84)) !important;
+      border: 1px solid rgba(197, 148, 58, 0.32) !important;
+      border-radius: 22px !important;
+      padding: 28px 20px 24px !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      text-align: center !important;
+      box-shadow: var(--card-shadow) !important;
+      position: relative; overflow: hidden;
+      transform-style: preserve-3d;
+      transition: transform 0.22s ease-out, box-shadow 0.3s ease, border-color 0.3s ease !important;
+    }
+    .royal-tilt-card::before {
+      content: ''; position: absolute; inset: 0;
+      background: radial-gradient(circle at var(--mouse-x, 50%) var(--mouse-y, 20%), rgba(229, 186, 99, 0.24), transparent 65%);
+      opacity: 0; transition: opacity 0.3s ease; pointer-events: none;
+    }
+    .royal-tilt-card:hover {
+      border-color: rgba(197, 148, 58, 0.68) !important;
+      box-shadow: var(--card-shadow-hover) !important;
+    }
+    .royal-tilt-card:hover::before { opacity: 1; }
+    .icon-pedestal {
+      width: 74px; height: 74px; margin: 0 auto 14px; border-radius: 18px;
+      background: linear-gradient(145deg, #FFFDF8, #F4E6C8);
+      border: 1px solid rgba(197, 148, 58, 0.38);
+      display: grid; place-items: center;
+      box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.9), 0 10px 22px -8px rgba(156, 110, 30, 0.28);
+      transform: translateZ(20px); transition: transform 0.35s ease;
+    }
+    .royal-tilt-card:hover .icon-pedestal { transform: translateZ(30px) scale(1.06); }
+
+    /* Dark & Gold Interactive Suite Showcase */
+    .royal-suite-showcase {
+      margin-top: 38px;
+      background: linear-gradient(180deg, rgba(255, 253, 249, 0.94), rgba(246, 238, 224, 0.88));
+      border: 1px solid rgba(197, 148, 58, 0.34);
+      border-radius: 26px;
+      padding: 26px 28px 30px;
+      box-shadow: var(--card-shadow);
+      text-align: left;
+    }
+    .royal-suite-header {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      padding-bottom: 18px; border-bottom: 1px solid rgba(197, 148, 58, 0.2);
+    }
+    .live-sync-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 12px; font-weight: 600; color: var(--gold-deep);
+      background: rgba(229, 186, 99, 0.16); padding: 6px 14px;
+      border-radius: 999px; border: 1px solid rgba(197, 148, 58, 0.32);
+    }
+    .pulse-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: #22A06B;
+      animation: pulseGreen 2s infinite;
+    }
+    @keyframes pulseGreen {
+      0% { box-shadow: 0 0 0 0 rgba(34, 160, 107, 0.65); }
+      70% { box-shadow: 0 0 0 8px rgba(34, 160, 107, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 160, 107, 0); }
+    }
+    .royal-module-tabs { display: flex; gap: 10px; margin: 18px 0; flex-wrap: wrap; }
+    .royal-tab-btn {
+      padding: 9px 18px; border-radius: 11px;
+      border: 1px solid rgba(197, 148, 58, 0.28);
+      background: rgba(255, 255, 255, 0.7);
+      font-size: 13px; font-weight: 600; color: var(--ink-600);
+      transition: all 0.25s ease;
+    }
+    .royal-tab-btn.active {
+      background: linear-gradient(135deg, #241D17, #3A2E23);
+      color: #F4D284; border-color: var(--gold-primary);
+      box-shadow: 0 8px 20px -6px rgba(36, 29, 23, 0.45);
+    }
+    .royal-dashboard-frame {
+      background: linear-gradient(145deg, #191410 0%, #261E17 100%);
+      border: 1px solid rgba(229, 186, 99, 0.35);
+      border-radius: 20px; padding: 22px; color: #FBF6EC;
+      box-shadow: 0 26px 60px -15px rgba(25, 20, 16, 0.45);
+      display: grid; grid-template-columns: 1.2fr 1fr; gap: 22px; align-items: center;
+    }
+    .royal-screen-auditorium {
+      background: rgba(255, 248, 235, 0.04);
+      border: 1px solid rgba(229, 186, 99, 0.2);
+      border-radius: 16px; padding: 18px; text-align: center;
+    }
+    .royal-curved-screen {
+      height: 10px; width: 78%; margin: 0 auto 20px; border-radius: 50%;
+      background: linear-gradient(90deg, transparent, #F4D284, transparent);
+      box-shadow: 0 10px 26px rgba(244, 210, 132, 0.55);
+    }
+    .royal-seats-grid {
+      display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; max-width: 340px; margin: 0 auto;
+    }
+    .royal-seat {
+      height: 17px; border-radius: 5px 5px 2px 2px;
+      background: rgba(229, 186, 99, 0.22);
+      border: 1px solid rgba(229, 186, 99, 0.45);
+      transition: all 0.22s ease; cursor: pointer;
+    }
+    .royal-seat.booked {
+      background: linear-gradient(135deg, #D5A345, #9E6F1E);
+      box-shadow: 0 0 10px rgba(213, 163, 69, 0.45);
+    }
+    .royal-seat:hover { transform: scale(1.16); background: #F4D284; }
+    .royal-metrics-panel { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .royal-metric-box {
+      background: rgba(255, 248, 235, 0.05);
+      border: 1px solid rgba(229, 186, 99, 0.2);
+      border-radius: 14px; padding: 14px;
+    }
+    .royal-metric-box span { font-size: 11.5px; color: #C7B9A5; display: block; margin-bottom: 5px; }
+    .royal-metric-box strong { font-size: 20px; font-weight: 700; color: #F4D284; }
+    @media (max-width: 900px) { .royal-dashboard-frame { grid-template-columns: 1fr; } }
+  </style>
   <link rel="stylesheet" href="/assets/css/royal-responsive.css">
 </head>
 <body>
+  <canvas id="goldParticles"></canvas>
 
   <!-- ==================== TOP NAVIGATION HEADER ==================== -->
   <header class="site-header">
     <div class="container header-inner">
       <a href="#home" class="brand-logo">
-        <img src="/royal-cinema-logo.svg" alt="Royal Cinema" style="width:36px;height:36px;display:inline-block;vertical-align:middle;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.3));">
+        <div class="brand-icon-royal">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 17L2.5 8.5L7.5 11.5L12 5L16.5 11.5L21.5 8.5L20 17H4Z" fill="#D5A345" stroke="#7A5212" stroke-width="1.5" stroke-linejoin="round"/>
+            <rect x="4" y="18.5" width="16" height="2.2" rx="1.1" fill="#8E631B"/>
+          </svg>
+        </div>
         <div>
           <div class="logo-text-title">ROYAL CINEMA ERP</div>
-          <div class="logo-text-sub">Cloud SaaS Platform</div>
+          <div class="logo-text-sub" style="color:var(--gold-deep);letter-spacing:0.1em;font-weight:700;">CLOUD SAAS PLATFORM</div>
         </div>
       </a>
 
@@ -1010,13 +1199,16 @@ button { font-family: inherit; cursor: pointer; }
   <section class="hero-sec" id="home">
     <div class="container text-center">
       <div class="hero-badge-wrap">
-        <span class="badge-pill">
-          <span>★</span> One Platform. Every Cinema Operation.
+        <span class="filigree-pill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="#C5943A" aria-hidden="true">
+            <path d="M12 2L14.9 8.6L22 9.3L16.6 14L18.2 21L12 17.3L5.8 21L7.4 14L2 9.3L9.1 8.6L12 2Z"/>
+          </svg>
+          One Platform. Every Cinema Operation.
         </span>
       </div>
 
       <h1 class="hero-title">
-        Manage Your Cinema. <span>All in One Place.</span>
+        Manage Your Cinema. <span class="gold-shimmer">All in One Place.</span>
       </h1>
 
       <p class="hero-description">
@@ -1032,34 +1224,67 @@ button { font-family: inherit; cursor: pointer; }
         </a>
       </div>
 
-      <!-- 4 ARCHITECTURAL PILLARS -->
+      <!-- 4 ARCHITECTURAL PILLARS (3D Tilt + Gold Duotone Icons) -->
       <div class="pillars-grid">
-        <div class="pillar-card">
-          <div class="pillar-icon">🏢</div>
+        <div class="pillar-card royal-tilt-card">
+          <div class="icon-pedestal">
+            <svg width="38" height="38" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <rect x="8" y="16" width="32" height="24" rx="3" fill="#F2D79B" stroke="#8E631B" stroke-width="2"/>
+              <path d="M14 16V10C14 8.9 14.9 8 16 8H32C33.1 8 34 8.9 34 10V16" fill="#DFB35B" stroke="#8E631B" stroke-width="2"/>
+              <rect x="20" y="28" width="8" height="12" rx="1.5" fill="#8E631B"/>
+              <rect x="12" y="21" width="4" height="4" rx="1" fill="#8E631B"/>
+              <rect x="32" y="21" width="4" height="4" rx="1" fill="#8E631B"/>
+              <path d="M5 40H43" stroke="#8E631B" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </div>
           <div>
             <div class="pillar-title">Per Branch</div>
             <div class="pillar-desc">Independent subscription &amp; tenant isolation per cinema branch.</div>
           </div>
         </div>
 
-        <div class="pillar-card">
-          <div class="pillar-icon">🗓️</div>
+        <div class="pillar-card royal-tilt-card">
+          <div class="icon-pedestal">
+            <svg width="38" height="38" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <rect x="8" y="10" width="32" height="28" rx="4" fill="#F2D79B" stroke="#8E631B" stroke-width="2"/>
+              <path d="M8 18H40" stroke="#8E631B" stroke-width="2"/>
+              <path d="M16 6V12M32 6V12" stroke="#8E631B" stroke-width="2.4" stroke-linecap="round"/>
+              <circle cx="33" cy="33" r="8" fill="#DFB35B" stroke="#8E631B" stroke-width="2"/>
+              <path d="M29.5 33L32 35.5L36.5 30.5" stroke="#5A3D0C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
           <div>
             <div class="pillar-title">Monthly / Yearly</div>
             <div class="pillar-desc">Two flexible billing cycles. Save 20% with annual plans.</div>
           </div>
         </div>
 
-        <div class="pillar-card">
-          <div class="pillar-icon">🎬</div>
+        <div class="pillar-card royal-tilt-card">
+          <div class="icon-pedestal">
+            <svg width="38" height="38" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <rect x="7" y="20" width="24" height="15" rx="3" fill="#DFB35B" stroke="#8E631B" stroke-width="2"/>
+              <circle cx="14" cy="13" r="5" fill="#F2D79B" stroke="#8E631B" stroke-width="2"/>
+              <circle cx="25" cy="13" r="5" fill="#F2D79B" stroke="#8E631B" stroke-width="2"/>
+              <path d="M31 24L40 20V35L31 31V24Z" fill="#C5943A" stroke="#8E631B" stroke-width="2" stroke-linejoin="round"/>
+              <polygon points="17,24.5 23,27.5 17,30.5" fill="#5A3D0C"/>
+            </svg>
+          </div>
           <div>
             <div class="pillar-title">Demo First</div>
             <div class="pillar-desc">Experience a live tailored walkthrough before any purchase.</div>
           </div>
         </div>
 
-        <div class="pillar-card">
-          <div class="pillar-icon">🎧</div>
+        <div class="pillar-card royal-tilt-card">
+          <div class="icon-pedestal">
+            <svg width="38" height="38" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <path d="M11 26V22C11 14.8 16.8 9 24 9C31.2 9 37 14.8 37 22V26" stroke="#8E631B" stroke-width="2.4" stroke-linecap="round"/>
+              <rect x="8" y="23" width="6" height="11" rx="3" fill="#DFB35B" stroke="#8E631B" stroke-width="2"/>
+              <rect x="34" y="23" width="6" height="11" rx="3" fill="#DFB35B" stroke="#8E631B" stroke-width="2"/>
+              <rect x="19" y="19" width="10" height="14" rx="2" fill="#F2D79B" stroke="#8E631B" stroke-width="1.8"/>
+              <path d="M37 34C37 38 33 40 27 40" stroke="#8E631B" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
           <div>
             <div class="pillar-title">Complete Support</div>
             <div class="pillar-desc">Dedicated ticketing, WhatsApp chat and 24/7 hotline.</div>
@@ -1067,19 +1292,46 @@ button { font-family: inherit; cursor: pointer; }
         </div>
       </div>
 
-      <!-- MODULES QUICK BAR -->
-      <div class="modules-bar-wrap">
-        <div class="modules-bar-header">
-          <strong style="font-size:14px; color:var(--ink-800)">Core Modules In One Unified Cloud Suite:</strong>
-          <span style="font-size:12px; color:var(--ink-400)">Real-time sync across Counter POS &amp; Cloud</span>
+      <!-- INTERACTIVE UNIFIED CLOUD SUITE SHOWCASE -->
+      <div class="royal-suite-showcase">
+        <div class="royal-suite-header">
+          <strong style="font-size:17px; color:var(--ink-900)">Core Modules In One Unified Cloud Suite:</strong>
+          <div class="live-sync-badge">
+            <span class="pulse-dot"></span>
+            Real-time sync across Counter POS &amp; Cloud
+          </div>
         </div>
-        <div class="modules-pills-row">
-          <div class="module-pill-item">🎟️ Ticket Booking</div>
-          <div class="module-pill-item">🍿 Food &amp; Beverage POS</div>
-          <div class="module-pill-item">💻 Counter Box Office</div>
-          <div class="module-pill-item">📊 Reports &amp; Analytics</div>
-          <div class="module-pill-item">🏢 Multi-Branch HQ</div>
-          <div class="module-pill-item">🖨️ 80mm Thermal Printing</div>
+
+        <div class="royal-module-tabs">
+          <button type="button" class="royal-tab-btn active" onclick="switchRoyalSuiteModule(this, '₹1,48,500', '84%', '₹42,300', 'Screen 01 — Evening Show')">🎟️ Box Office &amp; 3D Seating</button>
+          <button type="button" class="royal-tab-btn" onclick="switchRoyalSuiteModule(this, '₹64,200', '92%', '184 Orders', 'Concession Counter Sync')">🍿 F&amp;B Counter POS</button>
+          <button type="button" class="royal-tab-btn" onclick="switchRoyalSuiteModule(this, '₹92,400', '52.5%', 'Auto-GST Ready', 'Distributor Net Share')">📊 Distributor Settlements</button>
+        </div>
+
+        <div class="royal-dashboard-frame">
+          <div class="royal-screen-auditorium">
+            <div style="font-size:11px;letter-spacing:0.14em;color:#C7B9A5;margin-bottom:8px;" id="royalScreenLabel">SCREEN 01 — EVENING SHOW</div>
+            <div class="royal-curved-screen"></div>
+            <div class="royal-seats-grid" id="royalSeatsGrid"></div>
+          </div>
+          <div class="royal-metrics-panel">
+            <div class="royal-metric-box">
+              <span>Sample Showtime Gross</span>
+              <strong id="royalMetric1">₹1,48,500</strong>
+            </div>
+            <div class="royal-metric-box">
+              <span>Occupancy / Efficiency</span>
+              <strong id="royalMetric2">84%</strong>
+            </div>
+            <div class="royal-metric-box">
+              <span>Counter &amp; Share Sync</span>
+              <strong id="royalMetric3">₹42,300</strong>
+            </div>
+            <div class="royal-metric-box">
+              <span>Cloud Sync</span>
+              <strong>MongoDB Atlas</strong>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -2100,5 +2352,90 @@ button { font-family: inherit; cursor: pointer; }
   </script>
   <script src="/assets/js/feature-video-modal.js" defer></script>
   <script src="/assets/js/royal-responsive.js" defer></script>
+  <script id="royalLuxuryEffects">
+    (function () {
+      // 1. Floating Golden Dust Particles
+      const canvas = document.getElementById('goldParticles');
+      if (canvas && canvas.getContext) {
+        const ctx = canvas.getContext('2d');
+        const particles = [];
+        function resizeCanvas() {
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        for (let i = 0; i < 40; i++) {
+          particles.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 2.1 + 0.6,
+            vx: (Math.random() - 0.5) * 0.28,
+            vy: -Math.random() * 0.35 - 0.1,
+            alpha: Math.random() * 0.5 + 0.18
+          });
+        }
+        function animateParticles() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            if (p.y < 0) p.y = canvas.height;
+            if (p.x < 0) p.x = canvas.width;
+            if (p.x > canvas.width) p.x = 0;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(213, 163, 69, ' + p.alpha + ')';
+            ctx.fill();
+          }
+          requestAnimationFrame(animateParticles);
+        }
+        animateParticles();
+      }
+
+      // 2. 3D Tilt & Spotlight Hover on Bento Cards
+      document.querySelectorAll('.royal-tilt-card').forEach(function (card) {
+        card.addEventListener('mousemove', function (e) {
+          const rect = card.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          const rotateX = ((y - rect.height / 2) / (rect.height / 2)) * -6;
+          const rotateY = ((x - rect.width / 2) / (rect.width / 2)) * 6;
+          card.style.setProperty('--mouse-x', ((x / rect.width) * 100) + '%');
+          card.style.setProperty('--mouse-y', ((y / rect.height) * 100) + '%');
+          card.style.transform = 'rotateX(' + rotateX + 'deg) rotateY(' + rotateY + 'deg) translateY(-4px)';
+        });
+        card.addEventListener('mouseleave', function () {
+          card.style.transform = 'rotateX(0deg) rotateY(0deg) translateY(0px)';
+        });
+      });
+
+      // 3. Interactive Auditorium Seats in Showcase
+      const seatsGrid = document.getElementById('royalSeatsGrid');
+      if (seatsGrid) {
+        for (let i = 0; i < 40; i++) {
+          const seat = document.createElement('div');
+          seat.className = 'royal-seat' + ((i % 3 === 0 || i % 7 === 0) ? ' booked' : '');
+          seat.title = 'Seat R' + (Math.floor(i / 10) + 1) + '-' + ((i % 10) + 1);
+          seat.addEventListener('click', function () { seat.classList.toggle('booked'); });
+          seatsGrid.appendChild(seat);
+        }
+      }
+
+      window.switchRoyalSuiteModule = function (btn, m1, m2, m3, label) {
+        document.querySelectorAll('.royal-tab-btn').forEach(function (b) { b.classList.remove('active'); });
+        if (btn) btn.classList.add('active');
+        const e1 = document.getElementById('royalMetric1');
+        const e2 = document.getElementById('royalMetric2');
+        const e3 = document.getElementById('royalMetric3');
+        const lbl = document.getElementById('royalScreenLabel');
+        if (e1) e1.textContent = m1;
+        if (e2) e2.textContent = m2;
+        if (e3) e3.textContent = m3;
+        if (lbl) lbl.textContent = String(label || '').toUpperCase();
+      };
+    })();
+  </script>
 </body>
 </html>
