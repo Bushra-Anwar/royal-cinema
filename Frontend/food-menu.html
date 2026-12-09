@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -742,16 +742,22 @@
 
         .order-modal {
             width: 100%;
-            max-width: 440px;
-            background: rgba(18, 18, 22, 0.88);
+            max-width: 460px;
+            background: rgba(18, 18, 22, 0.94);
             border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 28px;
-            padding: 1.8rem;
+            padding: 1.65rem;
             color: #ffffff;
             box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
             max-height: 90vh;
             overflow-y: auto;
+            overflow-x: hidden;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(251, 207, 232, 0.28) transparent;
         }
+        .order-modal::-webkit-scrollbar { width: 6px; height: 6px; }
+        .order-modal::-webkit-scrollbar-track { background: transparent; }
+        .order-modal::-webkit-scrollbar-thumb { background: rgba(251, 207, 232, 0.26); border-radius: 999px; }
 
         .order-modal-header {
             display: flex;
@@ -1131,18 +1137,25 @@
                             background-color: #1c1917 !important;
                             color: #ffffff !important;
                         }
+                        #manualSeatPanel select, #manualSeatPanel input {
+                            min-width: 0;
+                            width: 100%;
+                            max-width: 100%;
+                            box-sizing: border-box;
+                            text-overflow: ellipsis;
+                        }
                     </style>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.45rem;margin-bottom:0.45rem;">
+                    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0.45rem;margin-bottom:0.45rem;">
                         <select id="manualBranchSelect" style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"></select>
                         <select id="manualScreenSelect" style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"></select>
                     </div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.45rem;margin-bottom:0.45rem;">
+                    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:0.45rem;margin-bottom:0.45rem;">
                         <select id="manualSectionSelect" style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"></select>
                         <select id="manualRowSelect" style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"></select>
                         <select id="manualSeatSelect" style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"></select>
                     </div>
                     <div style="display:flex;gap:0.45rem;align-items:center;">
-                        <input id="manualBookingRef" type="text" placeholder="Booking ID or Mobile (optional)" style="flex:1;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem 0.55rem;border-radius:8px;font-size:0.74rem;">
+                        <input id="manualBookingRef" type="text" placeholder="Booking ID or Mobile (optional)" style="flex:1;min-width:0;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem 0.55rem;border-radius:8px;font-size:0.74rem;">
                         <button type="button" id="verifyManualSeatBtn" style="background:#EA580C;border:none;color:#fff;padding:0.45rem 0.75rem;border-radius:8px;font-size:0.74rem;font-weight:700;cursor:pointer;white-space:nowrap;">Verify My Seat</button>
                     </div>
                     <div id="manualSeatError" style="display:none;margin-top:0.4rem;font-size:0.72rem;color:#fca5a5;"></div>
@@ -2038,7 +2051,12 @@
             try {
                 seatingLayoutsData = data;
                 const branches = data.branches;
-                branchSel.innerHTML = branches.map(b => `<option value="${b.id}">${b.companyName} — ${b.name}</option>`).join('');
+                branchSel.innerHTML = branches.map(b => {
+                    const bName = String(b.name || '');
+                    const cName = String(b.companyName || '');
+                    const label = (cName && bName.toLowerCase().startsWith(cName.toLowerCase())) ? bName : `${cName} — ${bName}`;
+                    return `<option value="${b.id}">${label}</option>`;
+                }).join('');
                 const screens = Object.values(data.layouts || {});
                 screenSel.innerHTML = screens.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
 
