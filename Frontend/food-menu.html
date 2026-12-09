@@ -1980,7 +1980,10 @@
                 headerPill.style.display = 'inline-block';
             }
             if (submitBtn) submitBtn.disabled = false;
-            if (toggleBtn) toggleBtn.style.display = 'none';
+            if (toggleBtn) {
+                toggleBtn.textContent = 'Change Seat';
+                toggleBtn.style.display = 'inline-block';
+            }
             if (manualPanel) manualPanel.style.display = 'none';
         }
 
@@ -2080,8 +2083,10 @@
                 resolvedQrToken = '';
                 if (bannerTitle) bannerTitle.textContent = 'Scan Seat QR or Enter Seat Manually';
                 if (bannerSub) bannerSub.textContent = 'Verify your cinema seat before online checkout.';
-                if (toggleBtn) toggleBtn.style.display = 'inline-block';
-                if (submitBtn) submitBtn.disabled = true;
+                if (toggleBtn) {
+                    toggleBtn.textContent = 'Enter Seat Manually';
+                    toggleBtn.style.display = 'inline-block';
+                }
                 initManualSeatSelector();
                 return;
             }
@@ -2095,8 +2100,10 @@
                     if (bannerTitle) bannerTitle.textContent = 'QR Code Unavailable';
                     if (bannerSub) bannerSub.textContent = (data && data.error) || 'Invalid, disabled, or expired seat QR code.';
                     if (seatInput) seatInput.value = '';
-                    if (toggleBtn) toggleBtn.style.display = 'inline-block';
-                    if (submitBtn) submitBtn.disabled = true;
+                    if (toggleBtn) {
+                        toggleBtn.textContent = 'Enter Seat Manually';
+                        toggleBtn.style.display = 'inline-block';
+                    }
                     initManualSeatSelector();
                     return;
                 }
@@ -2107,8 +2114,10 @@
             } catch (_) {
                 if (bannerTitle) bannerTitle.textContent = 'Unable to verify QR';
                 if (bannerSub) bannerSub.textContent = 'Please check your connection or verify your seat manually.';
-                if (toggleBtn) toggleBtn.style.display = 'inline-block';
-                if (submitBtn) submitBtn.disabled = true;
+                if (toggleBtn) {
+                    toggleBtn.textContent = 'Enter Seat Manually';
+                    toggleBtn.style.display = 'inline-block';
+                }
                 initManualSeatSelector();
             }
         }
@@ -2118,6 +2127,16 @@
             toggleManualBtn.addEventListener('click', () => {
                 const p = document.getElementById('manualSeatPanel');
                 if (p) p.style.display = p.style.display === 'none' ? 'block' : 'none';
+                if (!seatingLayoutsData) initManualSeatSelector();
+            });
+        }
+
+        const orderSeatEl = document.getElementById('orderSeat');
+        if (orderSeatEl) {
+            orderSeatEl.style.cursor = 'pointer';
+            orderSeatEl.addEventListener('click', () => {
+                const p = document.getElementById('manualSeatPanel');
+                if (p) p.style.display = 'block';
                 if (!seatingLayoutsData) initManualSeatSelector();
             });
         }
@@ -2243,7 +2262,11 @@
             const statusEl = document.getElementById('orderStatus');
             const submitBtn = document.getElementById('submitOrderBtn');
             if ((!resolvedQrToken && !manualVerificationToken) || !resolvedQrSeat) {
-                statusEl.textContent = 'Please scan a valid cinema seat QR code or verify your seat manually first.';
+                const p = document.getElementById('manualSeatPanel');
+                if (p) p.style.display = 'block';
+                if (!seatingLayoutsData) initManualSeatSelector();
+                statusEl.style.color = '#fbcfe8';
+                statusEl.textContent = 'Please select your Branch, Screen & Seat above and click "Verify My Seat" first.';
                 return;
             }
             if (cart.length === 0) {
