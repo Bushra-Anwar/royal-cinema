@@ -652,14 +652,19 @@ table tbody td {
         <!-- LEFT 6 COLS: DISTRIBUTOR SETTLEMENTS (EXACT MATCH TO screen_5.jpg) -->
         <div id="sec-distributors" class="lg:col-span-6 bg-white rounded-2xl p-5 sm:p-6 border border-[#ece2e2] shadow-card flex flex-col justify-between space-y-4">
           <div class="space-y-3">
-            <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-2">
                 <i data-lucide="handshake" class="w-4 h-4 text-crimson-600"></i>
                 <h3 class="font-serif font-bold text-xl text-ink-900">Distributor Settlements</h3>
               </div>
-              <span class="px-2.5 py-0.5 rounded bg-[#f5ebd6] border border-[#e5d3ae] text-[9px] font-bold uppercase tracking-wider text-[#6e5015]">
-                RULE: 80% NET GBO
-              </span>
+              <div class="flex items-center gap-2">
+                <a href="/dcr-report.html" target="_blank" class="px-2.5 py-1 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-[10px] font-bold uppercase tracking-wider transition inline-flex items-center gap-1">
+                  <i data-lucide="printer" class="w-3 h-3"></i> DCR Report (PDF)
+                </a>
+                <span class="px-2.5 py-0.5 rounded bg-[#f5ebd6] border border-[#e5d3ae] text-[9px] font-bold uppercase tracking-wider text-[#6e5015]">
+                  RULE: 80% NET GBO
+                </span>
+              </div>
             </div>
 
             <p class="text-xs text-ink-500">

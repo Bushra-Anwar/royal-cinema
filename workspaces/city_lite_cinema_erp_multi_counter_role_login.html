@@ -1473,6 +1473,7 @@ table tbody td {
       `;
       document.getElementById('modalFooter').innerHTML = `
         <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-[#e2d8d8] text-xs font-mono">CANCEL</button>
+        <a href="/dcr-report.html" target="_blank" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-ink-900 hover:bg-black text-white text-xs font-mono font-bold inline-flex items-center">OPEN PRINTABLE DCR (PDF)</a>
         <button onclick="downloadCsvReport(); closeModal();" class="px-5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-mono font-bold">DOWNLOAD DCR CSV / EXCEL</button>
       `;
       openModal();

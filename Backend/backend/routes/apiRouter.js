@@ -23,6 +23,7 @@ const qrFoodOrderService = require('../services/qrFoodOrderService');
 const cinemaScreenService = require('../services/cinemaScreenService');
 const otpService = require('../services/otpService');
 const emailService = require('../services/emailService');
+const dcrReportService = require('../services/dcrReportService');
 const rateLimitService = require('../services/rateLimitService');
 const env = require('../config/env');
 
@@ -279,6 +280,7 @@ async function handleApiRequestInner(req, res) {
       (pathname.startsWith('/api/client/') && !pathname.startsWith('/api/client/food-menu') && pathname !== '/api/client/z-report') ||
       pathname.startsWith('/api/support/') ||
       pathname.startsWith('/api/notifications/') ||
+      pathname.startsWith('/api/reports/') ||
       pathname.startsWith('/api/v1/');
 
     if (managerOperational && !isManagerOrAbove) {
@@ -1944,6 +1946,25 @@ async function handleApiRequestInner(req, res) {
         byPaymentMode
       }
     });
+    return true;
+  }
+
+  if (pathname === '/api/reports/distributor-collection' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const out = dcrReportService.buildDistributorCollectionReport({
+      companyId,
+      branchId,
+      screen: parsedUrl.query.screen || 'ALL',
+      movie: parsedUrl.query.movie || '',
+      distributor: parsedUrl.query.distributor || '',
+      date: parsedUrl.query.date || '',
+      week: parsedUrl.query.week || '1',
+      run: parsedUrl.query.run || '1',
+      inrTax: parsedUrl.query.inrTax || '0',
+      msTax: parsedUrl.query.msTax || '0'
+    });
+    sendJson(res, 200, out);
     return true;
   }
 
