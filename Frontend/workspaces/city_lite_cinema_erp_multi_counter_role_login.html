@@ -2222,10 +2222,12 @@ table tbody td {
         isPosBookingSubmitting = false;
       }
     }
-    // --- MODULE B: CONCESSION F&B POS ---
+    // --- MODULE B: CONCESSION F&B POS (PHOTO 3 LAYOUT) ---
     let fnbSearchQuery = '';
     let fnbCategoryFilter = 'ALL';
     let fnbPaymentMethod = 'UPI';
+    let fnbOrderMode = 'Counter Pickup';
+    let fnbCustomerSeat = '';
 
     function setFnbSearch(val) {
       fnbSearchQuery = String(val || '');
@@ -2242,6 +2244,11 @@ table tbody td {
       renderConcessionPosModule(document.getElementById('view-dynamic-module'));
     }
 
+    function setFnbOrderMode(mode) {
+      fnbOrderMode = mode || 'Counter Pickup';
+      renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+    }
+
     function updateFnbCartQty(itemId, delta) {
       const idx = state.fnbCart.findIndex(c => c.id === itemId);
       if (idx === -1 && delta > 0) {
@@ -2253,6 +2260,18 @@ table tbody td {
         if (state.fnbCart[idx].qty <= 0) state.fnbCart.splice(idx, 1);
       }
       renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+    }
+
+    function getFnbCatIcon(cat) {
+      const c = String(cat || '').toUpperCase();
+      if (c === 'ALL') return 'layout-grid';
+      if (c.includes('COMBO')) return 'sparkles';
+      if (c.includes('POPCORN')) return 'flame';
+      if (c.includes('NACHOS')) return 'triangle';
+      if (c.includes('DRINK') || c.includes('BEVERAGE')) return 'cup-soda';
+      if (c.includes('PUFF') || c.includes('SNACK')) return 'utensils';
+      if (c.includes('OFFER')) return 'tag';
+      return 'package';
     }
 
     function renderConcessionPosModule(container) {
@@ -2270,106 +2289,149 @@ table tbody td {
       const cartTax = +(cartGross - cartBase).toFixed(2);
 
       container.innerHTML = `
-        <div class="rc-card p-5 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">CANDY BAR • COUNTER POS</div>
-            <h2 class="text-xl font-bold text-[#181412] mt-0.5">Concession F&amp;B Point of Sale</h2>
-          </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <input type="text" value="${fnbSearchQuery.replace(/"/g, '&quot;')}" oninput="setFnbSearch(this.value)" placeholder="Search snacks, drinks, combos..." class="rc-input w-56" />
-            <div class="px-3.5 py-1.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-right">
-              <div class="text-[9.5px] font-mono text-[#786F6A]">LIVE F&amp;B REVENUE</div>
-              <div class="text-base font-bold text-[#EA580C] tabular-nums">${formatINR(state.fnbRevenue)}</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap gap-2">
-          ${cats.map(cat => {
-            const cnt = cat === 'ALL' ? allMenu.length : allMenu.filter(i => String(i.category || 'F&B').toUpperCase() === cat).length;
-            const active = fnbCategoryFilter === cat;
-            return `<button onclick="setFnbCategory('${cat}')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${active ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#3D3530] border-[#EDE4DC] hover:border-[#EA580C]'}">${cat} <span class="opacity-75">(${cnt})</span></button>`;
-          }).join('')}
-        </div>
-
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            ${filtered.length === 0 ? `
-              <div class="col-span-full rc-card p-8 text-center text-sm text-[#786F6A]">
-                No food items found. Add items from <strong>Food POS &rarr; Menu Catalog</strong>.
+          <!-- LEFT 8 COLS: Search + Icon Category Cards + Photo Product Grid -->
+          <div class="lg:col-span-8 space-y-4">
+            <div class="rc-card p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div class="relative flex-1 min-w-[220px]">
+                <i data-lucide="search" class="w-4 h-4 text-[#786F6A] absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" value="${fnbSearchQuery.replace(/"/g, '&quot;')}" oninput="setFnbSearch(this.value)" placeholder="Search food, combos, drinks here..." class="rc-input w-full pl-9" />
               </div>
-            ` : filtered.map(item => {
-              const inCart = state.fnbCart.find(c => c.id === item.id);
-              const qty = inCart ? inCart.qty : 0;
-              const stockVal = Number(item.stock ?? 20);
-              return `
-                <div class="rc-card p-4 flex flex-col justify-between gap-3 hover:border-[#EA580C] transition">
-                  <div>
-                    ${item.image ? `<div class="h-28 rounded-xl bg-[#FAF6F2] mb-3 overflow-hidden flex items-center justify-center"><img src="${item.image}" alt="${item.name}" class="h-full w-full object-contain p-1" onerror="this.parentElement.style.display='none'" /></div>` : ''}
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="rc-pill rc-pill-warn">${item.category || 'F&B'}</span>
-                      <span class="text-[10px] font-mono ${stockVal <= 5 ? 'text-[#DC2626] font-bold' : 'text-[#786F6A]'}">${stockVal} left</span>
+              <div class="flex items-center gap-2.5">
+                <span class="text-xs text-[#786F6A]">Live F&amp;B: <strong class="text-[#EA580C] font-mono">${formatINR(state.fnbRevenue)}</strong></span>
+                <a href="/food-menu" target="_blank" class="rc-btn-secondary h-9 px-3 text-xs">QR Menu &#8599;</a>
+              </div>
+            </div>
+
+            <!-- Category Icon Cards Row (Photo 3 Style) -->
+            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
+              ${cats.map(cat => {
+                const cnt = cat === 'ALL' ? allMenu.length : allMenu.filter(i => String(i.category || 'F&B').toUpperCase() === cat).length;
+                const active = fnbCategoryFilter === cat;
+                return `
+                  <button onclick="setFnbCategory('${cat}')" class="p-3 rounded-2xl border text-left transition flex flex-col justify-between gap-2 ${active ? 'bg-[#FFF7ED] border-[#EA580C] shadow-xs' : 'bg-white border-[#EDE4DC] hover:border-[#EA580C]'}">
+                    <div class="w-8 h-8 rounded-xl flex items-center justify-center ${active ? 'bg-[#EA580C] text-white' : 'bg-[#FAF6F2] text-[#3D3530]'}">
+                      <i data-lucide="${getFnbCatIcon(cat)}" class="w-4 h-4"></i>
                     </div>
-                    <h4 class="font-bold text-sm text-[#181412] mt-2 leading-snug">${item.name}</h4>
-                  </div>
-                  <div class="pt-3 border-t border-[#F4ECE4] flex items-center justify-between gap-2">
-                    <span class="font-mono font-bold text-base text-[#181412] tabular-nums">${formatINR(item.price)}</span>
+                    <div>
+                      <div class="text-xs font-bold text-[#181412] truncate">${cat === 'ALL' ? 'All' : cat.charAt(0) + cat.slice(1).toLowerCase()}</div>
+                      <div class="text-[10px] text-[#786F6A]">${cnt} Items</div>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Photo Product Cards Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              ${filtered.length === 0 ? `
+                <div class="col-span-full rc-card p-8 text-center text-sm text-[#786F6A]">
+                  No food items found. Add items from <strong>Food POS &rarr; Menu Catalog</strong>.
+                </div>
+              ` : filtered.map(item => {
+                const inCart = state.fnbCart.find(c => c.id === item.id);
+                const qty = inCart ? inCart.qty : 0;
+                const stockVal = Number(item.stock ?? 20);
+                const imgSrc = item.image || 'https://images.unsplash.com/photo-1585647347483-22b66260dfff?auto=format&fit=crop&w=600&q=80';
+                return `
+                  <div class="rc-card p-3.5 flex flex-col justify-between gap-3 transition ${qty > 0 ? 'border-[#EA580C] ring-1 ring-[#EA580C]/20' : 'hover:border-[#EA580C]'}">
+                    <div>
+                      <div class="relative h-36 rounded-xl bg-[#FAF6F2] overflow-hidden mb-3">
+                        <img src="${imgSrc}" alt="${item.name}" class="h-full w-full object-cover" onerror="this.src='https://images.unsplash.com/photo-1585647347483-22b66260dfff?auto=format&fit=crop&w=600&q=80'" />
+                        ${item.offerTag ? `<span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#F59E0B] text-white text-[9.5px] font-bold shadow">${item.offerTag}</span>` : ''}
+                        <span class="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-white/90 text-[#181412] text-[10px] font-mono font-bold">${stockVal} left</span>
+                      </div>
+                      <h4 class="font-bold text-sm text-[#181412] leading-snug line-clamp-2">${item.name}</h4>
+                      ${item.subtitle ? `<p class="text-[11px] text-[#786F6A] mt-0.5 truncate">${item.subtitle}</p>` : ''}
+                      <div class="flex items-center justify-between mt-2">
+                        <span class="font-mono font-bold text-base text-[#181412] tabular-nums">${formatINR(item.price)}</span>
+                        <span class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#059669]"><span class="w-2 h-2 rounded-full bg-[#059669]"></span> ${item.category || 'Veg'}</span>
+                      </div>
+                    </div>
+
                     ${qty > 0 ? `
-                      <div class="inline-flex items-center gap-1.5 bg-[#FFF7ED] border border-[#FED7AA] rounded-lg px-1.5 py-1">
-                        <button onclick="updateFnbCartQty('${item.id}', -1)" class="w-6 h-6 rounded bg-white text-[#181412] font-bold text-xs border border-[#EDE4DC]">-</button>
-                        <span class="font-mono font-bold text-xs px-1">${qty}</span>
-                        <button onclick="updateFnbCartQty('${item.id}', 1)" class="w-6 h-6 rounded bg-[#EA580C] text-white font-bold text-xs">+</button>
+                      <div class="flex items-center justify-between bg-[#FFF7ED] border border-[#FED7AA] rounded-xl p-1">
+                        <button onclick="updateFnbCartQty('${item.id}', -1)" class="w-8 h-8 rounded-lg bg-white text-[#181412] font-bold text-sm border border-[#EDE4DC]">-</button>
+                        <span class="font-mono font-bold text-sm text-[#181412]">${qty}</span>
+                        <button onclick="updateFnbCartQty('${item.id}', 1)" class="w-8 h-8 rounded-lg bg-[#EA580C] text-white font-bold text-sm">+</button>
                       </div>
                     ` : `
-                      <button onclick="addFnbToCart('${item.id}')" class="rc-btn-primary h-8 px-3 text-[11px]">+ Add</button>
+                      <button onclick="addFnbToCart('${item.id}')" class="w-full h-9 rounded-xl bg-[#FFF7ED] hover:bg-[#EA580C] text-[#EA580C] hover:text-white border border-[#FED7AA] text-xs font-bold transition">
+                        Add to Order
+                      </button>
                     `}
                   </div>
-                </div>
-              `;
-            }).join('')}
+                `;
+              }).join('')}
+            </div>
           </div>
 
+          <!-- RIGHT 4 COLS: Sticky Order Tray (Photo 3 Style) -->
           <div class="lg:col-span-4 rc-card p-5 space-y-4 sticky top-4">
-            <div class="flex items-center justify-between border-b border-[#EDE4DC] pb-3">
-              <h3 class="font-bold text-base text-[#181412]">Concession Order Tray</h3>
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-lg text-[#181412]">Counter Order</h3>
+                <p class="text-[11px] text-[#786F6A]">Concession F&amp;B • 5% GST</p>
+              </div>
               <span class="rc-pill rc-pill-warn">${state.fnbCart.reduce((s, c) => s + c.qty, 0)} Items</span>
             </div>
-            <div class="space-y-2.5 max-h-64 overflow-y-auto">
-              ${state.fnbCart.length === 0 ? `<p class="text-xs text-[#786F6A] py-8 text-center">Select items from the menu to build an order.</p>` : state.fnbCart.map(c => `
-                <div class="p-3 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] flex items-center justify-between gap-2 text-xs">
-                  <div class="min-w-0">
-                    <div class="font-bold text-[#181412] truncate">${c.name}</div>
-                    <div class="font-mono text-[#786F6A]">${c.qty} &times; ${formatINR(c.price)}</div>
-                  </div>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <button onclick="updateFnbCartQty('${c.id}', -1)" class="w-6 h-6 rounded bg-white border border-[#EDE4DC] font-bold">-</button>
-                    <span class="font-mono font-bold text-[#181412]">${formatINR(c.qty * c.price)}</span>
-                  </div>
-                </div>
+
+            <!-- Delivery Mode Tabs -->
+            <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC]">
+              ${['Counter Pickup', 'Audi In-Seat', 'Takeaway'].map(m => `
+                <button onclick="setFnbOrderMode('${m}')" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition ${fnbOrderMode === m ? 'bg-[#EA580C] text-white shadow-xs' : 'text-[#786F6A] hover:text-[#181412]'}">${m}</button>
               `).join('')}
             </div>
 
-            <div class="pt-3 border-t border-[#EDE4DC] space-y-2 text-xs">
-              <div class="flex justify-between text-[#786F6A]"><span>Taxable Base</span><span class="font-mono tabular-nums">${formatINR(cartBase, 2)}</span></div>
-              <div class="flex justify-between text-[#786F6A]"><span>CGST + SGST (5%)</span><span class="font-mono tabular-nums">${formatINR(cartTax, 2)}</span></div>
-              <div class="flex justify-between text-base font-bold text-[#181412] pt-2 border-t border-dashed border-[#EDE4DC]">
-                <span>Total Payable</span>
+            <input type="text" value="${fnbCustomerSeat.replace(/"/g, '&quot;')}" oninput="fnbCustomerSeat=this.value" placeholder="${fnbOrderMode === 'Audi In-Seat' ? 'Seat / Audi (e.g. Audi 1 - G12)' : 'Guest Name / Phone (optional)'}" class="rc-input w-full text-xs" />
+
+            <!-- Cart Items with Thumbnails -->
+            <div class="space-y-2.5 max-h-60 overflow-y-auto">
+              ${state.fnbCart.length === 0 ? `<p class="text-xs text-[#786F6A] py-8 text-center">Click "Add to Order" on any item to start.</p>` : state.fnbCart.map(c => {
+                const orig = allMenu.find(m => m.id === c.id) || {};
+                const thumb = c.image || orig.image || 'https://images.unsplash.com/photo-1585647347483-22b66260dfff?auto=format&fit=crop&w=200&q=60';
+                return `
+                  <div class="p-2.5 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] flex items-center justify-between gap-2.5 text-xs">
+                    <img src="${thumb}" alt="" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-white" onerror="this.style.display='none'" />
+                    <div class="min-w-0 flex-1">
+                      <div class="font-bold text-[#181412] truncate">${c.name}</div>
+                      <div class="font-mono text-[11px] text-[#786F6A]">${formatINR(c.price)} &times; ${c.qty}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button onclick="updateFnbCartQty('${c.id}', -1)" class="w-6 h-6 rounded bg-white border border-[#EDE4DC] font-bold">-</button>
+                      <span class="font-mono font-bold text-[#181412] w-12 text-right">${formatINR(c.qty * c.price)}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] space-y-1.5 text-xs">
+              <div class="flex justify-between text-[#786F6A]"><span>Sub Total</span><span class="font-mono tabular-nums">${formatINR(cartBase, 2)}</span></div>
+              <div class="flex justify-between text-[#786F6A]"><span>Tax 5% (CGST+SGST)</span><span class="font-mono tabular-nums">${formatINR(cartTax, 2)}</span></div>
+              <div class="flex justify-between text-base font-bold text-[#181412] pt-2 border-t border-dashed border-[#DFD3C8]">
+                <span>Total Amount</span>
                 <span class="font-mono text-[#EA580C] tabular-nums">${formatINR(cartGross)}</span>
               </div>
             </div>
 
+            <!-- Payment Mode Icon Buttons -->
             <div class="grid grid-cols-3 gap-2">
-              ${['Cash', 'Card', 'UPI'].map(m => `
-                <button onclick="setFnbPaymentMethod('${m}')" class="py-2 rounded-lg text-[11px] font-bold border transition ${fnbPaymentMethod === m ? 'bg-[#FFF7ED] border-[#EA580C] text-[#EA580C]' : 'bg-white border-[#EDE4DC] text-[#786F6A]'}">${m}</button>
+              ${[['Cash', 'banknote'], ['Card', 'credit-card'], ['UPI', 'qr-code']].map(([m, ic]) => `
+                <button onclick="setFnbPaymentMethod('${m}')" class="py-2.5 px-2 rounded-xl text-[11px] font-bold border flex flex-col items-center gap-1 transition ${fnbPaymentMethod === m ? 'bg-[#FFF7ED] border-[#EA580C] text-[#EA580C]' : 'bg-white border-[#EDE4DC] text-[#786F6A]'}">
+                  <i data-lucide="${ic}" class="w-4 h-4"></i>
+                  <span>${m === 'UPI' ? 'QR Code' : m}</span>
+                </button>
               `).join('')}
             </div>
 
-            <button onclick="checkoutFnbOrder()" class="rc-btn-primary w-full justify-center h-10 text-xs uppercase tracking-wider">
-              DISPENSE &amp; BILL ORDER
+            <button onclick="checkoutFnbOrder()" class="rc-btn-primary w-full justify-center h-11 text-sm rounded-xl">
+              Place Order &amp; Bill
             </button>
           </div>
         </div>
       `;
+      if (window.lucide) lucide.createIcons();
     }
 
     function addFnbToCart(itemId) {
@@ -2811,16 +2873,44 @@ table tbody td {
         const matchQ = !q || String(l.title || '').toLowerCase().includes(q) || String(l.detail || '').toLowerCase().includes(q);
         return matchAct && matchQ;
       });
+      const actionCounts = {};
+      logs.forEach(l => {
+        const k = String(l.action || l.title || 'EVENT').split(':')[0].trim();
+        actionCounts[k] = (actionCounts[k] || 0) + 1;
+      });
+      const topActions = Object.entries(actionCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const maxAct = Math.max(1, ...topActions.map(a => a[1]));
 
       container.innerHTML = `
-        <div class="rc-card p-5 flex flex-wrap items-center justify-between gap-4">
+        <!-- Dark Header Banner (Photo 6 Style) -->
+        <div class="rounded-2xl bg-[#181412] text-white p-6 flex flex-wrap items-center justify-between gap-4 shadow-card">
           <div>
-            <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">SHA-256 IMMUTABLE EVENT CHAIN</div>
-            <h2 class="text-xl font-bold text-[#181412] mt-0.5">Master Security Audit Logs</h2>
+            <h2 class="text-2xl font-bold">Audit Log</h2>
+            <p class="text-xs text-[#A39A94] mt-1">Platform-wide cinema activity tracking and verification</p>
           </div>
-          <div class="flex flex-wrap items-center gap-2.5">
-            <span class="rc-pill rc-pill-warn">${logs.length} Events</span>
-            <button onclick="exportAuditCsv()" class="rc-btn-secondary">Export CSV</button>
+          <div class="flex items-center gap-6 text-center">
+            <div><div class="text-2xl font-bold tabular-nums">${logs.length}</div><div class="text-[10px] font-mono uppercase text-[#A39A94]">Total Events</div></div>
+            <div><div class="text-2xl font-bold tabular-nums">${topActions.length}</div><div class="text-[10px] font-mono uppercase text-[#A39A94]">Action Types</div></div>
+            <button onclick="exportAuditCsv()" class="rc-btn-primary">Export CSV</button>
+          </div>
+        </div>
+
+        <!-- Activity Breakdown Card (Photo 6 Style) -->
+        <div class="rc-card p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-[#786F6A]">Activity Breakdown</span>
+            <span class="rc-pill rc-pill-ok">SHA-256 Verified</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            ${topActions.length === 0 ? `<div class="col-span-full text-xs text-[#786F6A]">No activity breakdown recorded yet.</div>` : topActions.map(([act, cnt]) => `
+              <div class="p-3 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] space-y-1.5">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-bold text-[#181412] truncate pr-1">${act}</span>
+                  <span class="font-mono font-bold text-[#EA580C]">${cnt}</span>
+                </div>
+                <div class="rc-seg-bar" style="height:6px;"><div class="rc-seg-fill" style="width:${Math.round((cnt / maxAct) * 100)}%"></div></div>
+              </div>
+            `).join('')}
           </div>
         </div>
 
@@ -2829,16 +2919,16 @@ table tbody td {
             <select onchange="setAuditAction(this.value)" class="rc-select">
               ${actions.map(a => `<option value="${a}" ${auditActionFilter === a ? 'selected' : ''}>${a === 'ALL' ? 'All Actions' : a}</option>`).join('')}
             </select>
-            <input type="text" value="${auditSearchQ.replace(/"/g, '&quot;')}" oninput="setAuditSearch(this.value)" placeholder="Search user, seat, invoice, or action..." class="rc-input w-64" />
+            <input type="text" value="${auditSearchQ.replace(/"/g, '&quot;')}" oninput="setAuditSearch(this.value)" placeholder="Filter by user, seat, invoice, or action..." class="rc-input w-64" />
           </div>
           <div class="overflow-x-auto">
             <table class="rc-table">
               <thead>
                 <tr>
                   <th>Time (IST)</th>
-                  <th>Event / Action</th>
+                  <th>Action</th>
                   <th>Details</th>
-                  <th>Status</th>
+                  <th>Verification</th>
                 </tr>
               </thead>
               <tbody>
@@ -3000,6 +3090,8 @@ table tbody td {
           state.fnbMenu = menuRes.products.map(p => ({
             id: p.id,
             name: p.name,
+            subtitle: p.subtitle || '',
+            offerTag: p.offerTag || '',
             category: p.category || 'F&B',
             price: Number(p.price || 0),
             stock: Number(p.stock ?? 0),
@@ -3061,6 +3153,7 @@ table tbody td {
         }
 
         updateOwnerDashboardKPIs();
+        if (state.activeModule && state.activeModule !== 'owner') openModule(state.activeModule);
       } catch (_) {}
     }
 
