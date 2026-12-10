@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Distributor Collection Report (DCR) — Royal Cinema ERP</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f3f4f6;
+      color: #111111;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 11px;
+    }
+    .toolbar {
+      background: #ffffff;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    .tb-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .tb-field label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #4b5563;
+      letter-spacing: 0.4px;
+    }
+    .tb-field input, .tb-field select {
+      height: 32px;
+      padding: 0 8px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 12px;
+      background: #fff;
+      color: #111827;
+    }
+    .tb-btn {
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 6px;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #111827;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tb-btn.primary {
+      background: #ea580c;
+      border-color: #ea580c;
+      color: #ffffff;
+    }
+    .tb-btn.dark {
+      background: #111827;
+      border-color: #111827;
+      color: #ffffff;
+    }
+    .page-wrap {
+      padding: 18px;
+      display: flex;
+      justify-content: center;
+    }
+    .dcr-sheet {
+      width: 210mm;
+      min-height: 297mm;
+      background: #ffffff;
+      padding: 10mm 10mm 8mm;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.1);
+      color: #000000;
+    }
+    .dcr-top {
+      display: grid;
+      grid-template-columns: 1.15fr 1.35fr 0.85fr;
+      gap: 10px;
+      align-items: start;
+      margin-bottom: 6px;
+    }
+    .dcr-cinema-title {
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .dcr-meta-line {
+      font-size: 10.5px;
+      line-height: 1.45;
+    }
+    .dcr-center-title {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      margin-bottom: 6px;
+    }
+    .dcr-center-box {
+      border: 1.2px solid #000;
+      text-align: center;
+      font-size: 11px;
+    }
+    .dcr-center-box > div {
+      padding: 4px 6px;
+      border-bottom: 1px solid #000;
+    }
+    .dcr-center-box > div:first-child {
+      background: #d1d5db;
+      font-weight: 700;
+    }
+    .dcr-center-box > div:last-child {
+      border-bottom: none;
+    }
+    .dcr-screen-line {
+      text-align: center;
+      font-weight: 700;
+      font-size: 10.5px;
+      margin-top: 5px;
+    }
+    .dcr-right-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 3px 10px;
+      font-size: 10.5px;
+      justify-content: end;
+    }
+    .dcr-right-grid .lbl { font-weight: 700; }
+    .dcr-right-grid .val { font-weight: 700; text-align: left; }
+
+    table.dcr-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 4px;
+      font-size: 10px;
+    }
+    table.dcr-table th, table.dcr-table td {
+      border: 1px solid #000;
+      padding: 3px 5px;
+    }
+    table.dcr-table th {
+      font-weight: 700;
+      text-align: center;
+      background: #ffffff;
+    }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .ctr { text-align: center; }
+    .bold { font-weight: 700; }
+    .show-banner td {
+      font-weight: 700;
+      background: #f9fafb;
+      padding: 4px 6px;
+    }
+    .split-tables {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .deductions-box {
+      margin-top: 10px;
+      border: 1px solid #000;
+    }
+    .deductions-head {
+      text-align: center;
+      font-weight: 700;
+      padding: 4px;
+      border-bottom: 1px solid #000;
+    }
+    .deductions-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.1fr 1fr;
+      border-bottom: 1px solid #000;
+      min-height: 44px;
+    }
+    .deductions-grid > div {
+      padding: 5px 8px;
+      border-right: 1px solid #000;
+    }
+    .deductions-grid > div:last-child { border-right: none; }
+    .tax-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .deductions-footer {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 10px;
+      font-weight: 700;
+      font-size: 10.5px;
+    }
+    .sig-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 18px;
+      padding-right: 48px;
+      font-weight: 700;
+      font-size: 11px;
+    }
+    .sig-row > div {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .print-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 18px;
+      font-size: 9.5px;
+      color: #374151;
+    }
+    .status-msg {
+      padding: 24px;
+      text-align: center;
+      font-size: 13px;
+      color: #b91c1c;
+      font-weight: 700;
+    }
+    @media print {
+      body { background: #ffffff; }
+      .no-print { display: none !important; }
+      .page-wrap { padding: 0; }
+      .dcr-sheet {
+        box-shadow: none;
+        width: 100%;
+        min-height: auto;
+        padding: 4mm;
+      }
+      @page { size: A4 portrait; margin: 6mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar no-print">
+    <div class="tb-field">
+      <label for="fBranch">Branch</label>
+      <select id="fBranch"></select>
+    </div>
+    <div class="tb-field">
+      <label for="fScreen">Screen</label>
+      <select id="fScreen"><option value="ALL">All Screen</option></select>
+    </div>
+    <div class="tb-field">
+      <label for="fMovie">Movie</label>
+      <input id="fMovie" type="text" placeholder="All / Movie Title" list="fMovieList">
+      <datalist id="fMovieList"></datalist>
+    </div>
+    <div class="tb-field">
+      <label for="fDistributor">Distributor</label>
+      <input id="fDistributor" type="text" placeholder="Distributor Name">
+    </div>
+    <div class="tb-field">
+      <label for="fDate">Report Date</label>
+      <input id="fDate" type="date">
+    </div>
+    <div class="tb-field" style="width:62px;">
+      <label for="fWeek">Week</label>
+      <input id="fWeek" type="number" min="1" value="1">
+    </div>
+    <div class="tb-field" style="width:62px;">
+      <label for="fRun">Run</label>
+      <input id="fRun" type="number" min="1" value="1">
+    </div>
+    <div class="tb-field" style="width:82px;">
+      <label for="fInrTax">INR Tax</label>
+      <input id="fInrTax" type="number" step="0.01" min="0" value="0">
+    </div>
+    <div class="tb-field" style="width:82px;">
+      <label for="fMsTax">MS Tax</label>
+      <input id="fMsTax" type="number" step="0.01" min="0" value="0">
+    </div>
+    <button type="button" class="tb-btn primary" onclick="loadDcrReport()">Generate Report</button>
+    <button type="button" class="tb-btn dark" onclick="window.print()">Print / Save PDF</button>
+    <button type="button" class="tb-btn" onclick="exportDcrCsv()">Export CSV</button>
+  </div>
+
+  <div class="page-wrap">
+    <div class="dcr-sheet" id="dcrSheet">
+      <div class="status-msg" style="color:#4b5563;">Loading Distributor Collection Report...</div>
+    </div>
+  </div>
+
+  <script>
+    let lastReportData = null;
+    const fmt = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    document.getElementById('fDate').value = new Date().toISOString().slice(0, 10);
+
+    async function loadDcrReport() {
+      const sheet = document.getElementById('dcrSheet');
+      const params = new URLSearchParams({
+        branchId: document.getElementById('fBranch').value || '',
+        screen: document.getElementById('fScreen').value || 'ALL',
+        movie: document.getElementById('fMovie').value.trim(),
+        distributor: document.getElementById('fDistributor').value.trim(),
+        date: document.getElementById('fDate').value || '',
+        week: document.getElementById('fWeek').value || '1',
+        run: document.getElementById('fRun').value || '1',
+        inrTax: document.getElementById('fInrTax').value || '0',
+        msTax: document.getElementById('fMsTax').value || '0'
+      });
+
+      try {
+        const res = await fetch('/api/reports/distributor-collection?' + params.toString(), { credentials: 'include' });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          sheet.innerHTML = `<div class="status-msg">${esc((data && data.error) || 'Please sign in as Cinema Manager to view DCR Report.')}<br><br><a href="/client-login.html" style="color:#ea580c;">Go to Login &rarr;</a></div>`;
+          return;
+        }
+        lastReportData = data.report;
+        populateFilters(data.availableFilters || {});
+        renderDcrSheet(data.report);
+      } catch (_) {
+        sheet.innerHTML = '<div class="status-msg">Network error loading Distributor Collection Report.</div>';
+      }
+    }
+
+    function populateFilters(filters) {
+      const bSel = document.getElementById('fBranch');
+      if (bSel && bSel.options.length === 0 && Array.isArray(filters.branches)) {
+        bSel.innerHTML = filters.branches.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('');
+      }
+      const sSel = document.getElementById('fScreen');
+      if (sSel && sSel.options.length <= 1 && Array.isArray(filters.screens)) {
+        filters.screens.forEach(sc => {
+          const opt = document.createElement('option');
+          opt.value = sc;
+          opt.textContent = sc;
+          sSel.appendChild(opt);
+        });
+      }
+      const mList = document.getElementById('fMovieList');
+      if (mList && Array.isArray(filters.movies)) {
+        mList.innerHTML = filters.movies.map(m => `<option value="${esc(m)}"></option>`).join('');
+      }
+    }
+
+    function renderDcrSheet(r) {
+      const h = r.header;
+      const showRowsHtml = r.shows.map(sh => {
+        const classRows = sh.classes.map(c => `
+          <tr>
+            <td>${esc(c.className)}:</td>
+            <td class="num">${fmt(c.rate)}</td>
+            <td class="ctr">${esc(c.openNo)}</td>
+            <td class="ctr">${esc(c.clNo)}</td>
+            <td class="ctr">${c.totalSold}</td>
+            <td class="num">${fmt(c.nett)}</td>
+            <td class="num">${fmt(c.cgst)}</td>
+            <td class="num">${fmt(c.sgst)}</td>
+            <td class="num">${fmt(c.grossReceipts)}</td>
+            <td class="num">${fmt(c.serviceCharge)}</td>
+          </tr>
+        `).join('');
+        return `
+          <tr class="show-banner">
+            <td colspan="4">${esc(sh.screenName)} &nbsp;&nbsp;&nbsp; ${esc(sh.showLabel)}</td>
+            <td colspan="6" class="ctr">@ &nbsp;&nbsp; ${esc(sh.showTime)}</td>
+          </tr>
+          ${classRows}
+          <tr class="bold">
+            <td colspan="4">Total :</td>
+            <td class="ctr">${sh.totals.totalSold}</td>
+            <td class="num">${fmt(sh.totals.nett)}</td>
+            <td class="num">${fmt(sh.totals.cgst)}</td>
+            <td class="num">${fmt(sh.totals.sgst)}</td>
+            <td class="num">${fmt(sh.totals.grossReceipts)}</td>
+            <td class="num">${fmt(sh.totals.serviceCharge)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const daysRowsHtml = r.daysBreakdown.map(d => `
+        <tr>
+          <td class="bold">${esc(d.dayLabel)}</td>
+          <td class="ctr">${d.shows}</td>
+          <td class="ctr">${d.admits}</td>
+          <td class="num">${fmt(d.housefullNet)}</td>
+          <td class="num">${fmt(d.net)}</td>
+          <td class="num">${fmt(d.pct)}</td>
+        </tr>
+      `).join('');
+
+      const weekRowsHtml = r.weeksBreakdown.map(w => `
+        <tr>
+          <td class="ctr bold">${w.week === r.header.week ? w.week : 0}</td>
+          <td class="ctr">${w.shows}</td>
+          <td class="ctr">${w.admits}</td>
+          <td class="num">${fmt(w.housefullNet)}</td>
+          <td class="num">${fmt(w.net)}</td>
+          <td class="num">${fmt(w.pct)}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('dcrSheet').innerHTML = `
+        <div class="dcr-top">
+          <div>
+            <div class="dcr-cinema-title">${esc(h.cinemaName)}</div>
+            <div class="dcr-meta-line">${esc(h.address || 'Cinema Complex')}</div>
+            <div class="dcr-meta-line" style="margin-top:6px;"><strong>Phone :</strong> &nbsp; ${esc(h.phone || '-')}</div>
+            <div class="dcr-meta-line"><strong>GSTIN :</strong> &nbsp; ${esc(h.gstin || '-')}</div>
+          </div>
+          <div>
+            <div class="dcr-center-title">DISTRIBUTOR COLLECTION REPORT</div>
+            <div class="dcr-center-box">
+              <div>${esc(h.cinemaName)}</div>
+              <div>${esc(h.movieName)}</div>
+              <div>${esc(h.distributorName)}</div>
+            </div>
+            <div class="dcr-screen-line">Screen : &nbsp;&nbsp;&nbsp; ${esc(h.screenLabel)}</div>
+          </div>
+          <div class="dcr-right-grid">
+            <span class="lbl">Date :</span><span class="val">${esc(h.dateLabel)}</span>
+            <span class="lbl">Days :</span><span class="val">${esc(h.dayName)}</span>
+            <span class="lbl">Week :</span><span class="val">${esc(h.week)}</span>
+            <span class="lbl">Week Day :</span><span class="val">${esc(h.weekDay)}</span>
+            <span class="lbl">Run :</span><span class="val">${esc(h.run)}</span>
+          </div>
+        </div>
+
+        <table class="dcr-table">
+          <thead>
+            <tr>
+              <th>CLASS</th>
+              <th>RATE</th>
+              <th>OPEN<br>NO</th>
+              <th>CL<br>NO</th>
+              <th>TOTAL<br>SOLD</th>
+              <th>NETT</th>
+              <th>CGST</th>
+              <th>SGST</th>
+              <th>GROSS RECEIPTS</th>
+              <th>SERVICE<br>CHARGE</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${showRowsHtml}
+            <tr class="bold">
+              <td colspan="4">Today's Total :</td>
+              <td class="ctr">${r.todaysTotal.totalSold}</td>
+              <td class="num">${fmt(r.todaysTotal.nett)}</td>
+              <td class="num">${fmt(r.todaysTotal.cgst)}</td>
+              <td class="num">${fmt(r.todaysTotal.sgst)}</td>
+              <td class="num">${fmt(r.todaysTotal.grossReceipts)}</td>
+              <td class="num">${fmt(r.todaysTotal.serviceCharge)}</td>
+            </tr>
+            <tr class="bold">
+              <td colspan="4">Previous Total :</td>
+              <td class="ctr">${r.previousTotal.totalSold}</td>
+              <td class="num">${fmt(r.previousTotal.nett)}</td>
+              <td class="num">${fmt(r.previousTotal.cgst)}</td>
+              <td class="num">${fmt(r.previousTotal.sgst)}</td>
+              <td class="num">${fmt(r.previousTotal.grossReceipts)}</td>
+              <td class="num">${fmt(r.previousTotal.serviceCharge)}</td>
+            </tr>
+            <tr class="bold">
+              <td colspan="4">Grand Total :</td>
+              <td class="ctr">${r.grandTotal.totalSold}</td>
+              <td class="num">${fmt(r.grandTotal.nett)}</td>
+              <td class="num">${fmt(r.grandTotal.cgst)}</td>
+              <td class="num">${fmt(r.grandTotal.sgst)}</td>
+              <td class="num">${fmt(r.grandTotal.grossReceipts)}</td>
+              <td class="num">${fmt(r.grandTotal.serviceCharge)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="split-tables">
+          <table class="dcr-table" style="margin-top:0;">
+            <thead>
+              <tr>
+                <th>Days</th>
+                <th>Shows</th>
+                <th>Admits</th>
+                <th>Housefull Net</th>
+                <th>Net</th>
+                <th>%</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${daysRowsHtml}
+              <tr class="bold">
+                <td>Total :</td>
+                <td class="ctr">${r.daysTotals.shows}</td>
+                <td class="ctr">${r.daysTotals.admits}</td>
+                <td class="num">${fmt(r.daysTotals.housefullNet)}</td>
+                <td class="num">${fmt(r.daysTotals.net)}</td>
+                <td class="num">${fmt(r.daysTotals.pct)}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <table class="dcr-table" style="margin-top:0;">
+            <thead>
+              <tr>
+                <th>Week</th>
+                <th>Shows</th>
+                <th>Admits</th>
+                <th>Housefull Net</th>
+                <th>Net</th>
+                <th>%</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${weekRowsHtml}
+              <tr class="bold">
+                <td>Total :</td>
+                <td class="ctr">${r.weeksTotals.shows}</td>
+                <td class="ctr">${r.weeksTotals.admits}</td>
+                <td class="num">${fmt(r.weeksTotals.housefullNet)}</td>
+                <td class="num">${fmt(r.weeksTotals.net)}</td>
+                <td class="num">${fmt(r.weeksTotals.pct)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="deductions-box">
+          <div class="deductions-head">Deductions (Rs.)</div>
+          <div class="deductions-grid">
+            <div></div>
+            <div>
+              <div class="tax-row"><span>INR Tax</span><span>${fmt(r.deductions.inrTax)}</span></div>
+              <div class="tax-row" style="margin-bottom:0;"><span>MS Tax</span><span>${fmt(r.deductions.msTax)}</span></div>
+            </div>
+            <div></div>
+          </div>
+          <div class="deductions-footer">
+            <span>Total Nett : &nbsp;&nbsp; ${fmt(r.deductions.totalNett)}</span>
+            <span>Total Deduction : &nbsp;&nbsp; ${fmt(r.deductions.totalDeduction)}</span>
+            <span>Total : &nbsp;&nbsp; ${fmt(r.deductions.finalTotal)}</span>
+          </div>
+        </div>
+
+        <div class="sig-row">
+          <div>
+            <span>For,</span>
+            <span>Manager</span>
+          </div>
+        </div>
+
+        <div class="print-footer">
+          <span><strong>ROYAL CINEMA ERP</strong> &nbsp; Printed On : ${esc(r.printedOn)}</span>
+          <span>Page 1 of 1</span>
+        </div>
+      `;
+    }
+
+    function exportDcrCsv() {
+      if (!lastReportData) return;
+      const r = lastReportData;
+      const rows = [
+        ['Distributor Collection Report', r.header.cinemaName, r.header.movieName, r.header.distributorName, r.header.dateLabel],
+        ['Screen', 'Show', 'Time', 'Class', 'Rate', 'Open No', 'CL No', 'Total Sold', 'Nett', 'CGST', 'SGST', 'Gross Receipts', 'Service Charge']
+      ];
+      r.shows.forEach(sh => {
+        sh.classes.forEach(c => {
+          rows.push([sh.screenName, sh.showLabel, sh.showTime, c.className, c.rate, c.openNo, c.clNo, c.totalSold, c.nett, c.cgst, c.sgst, c.grossReceipts, c.serviceCharge]);
+        });
+      });
+      rows.push(['Todays Total', '', '', '', '', '', '', r.todaysTotal.totalSold, r.todaysTotal.nett, r.todaysTotal.cgst, r.todaysTotal.sgst, r.todaysTotal.grossReceipts, r.todaysTotal.serviceCharge]);
+      rows.push(['Previous Total', '', '', '', '', '', '', r.previousTotal.totalSold, r.previousTotal.nett, r.previousTotal.cgst, r.previousTotal.sgst, r.previousTotal.grossReceipts, r.previousTotal.serviceCharge]);
+      rows.push(['Grand Total', '', '', '', '', '', '', r.grandTotal.totalSold, r.grandTotal.nett, r.grandTotal.cgst, r.grandTotal.sgst, r.grandTotal.grossReceipts, r.grandTotal.serviceCharge]);
+      const csv = rows.map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `DCR_${r.header.date || 'report'}.csv`;
+      a.click();
+    }
+
+    loadDcrReport();
+  </script>
+</body>
+</html>
