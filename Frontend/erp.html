@@ -3894,16 +3894,32 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     $('activeWorkspaceFrame').src = `workspaces/${ws.file}?${params.toString()}#cl-session=${encodeURIComponent(JSON.stringify(session))}`;
   }
 
-  // Restore authenticated session across page reloads
+  // Restore authenticated session across page reloads without flashing login screen
   (async function restoreSessionOnLoad() {
     try {
       if (currentUser || new URLSearchParams(window.location.search).has('oauth_token')) return;
+      try {
+        const cached = localStorage.getItem('royal_current_user');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed && (parsed.email || parsed.username)) {
+            currentUser = parsed;
+            openAppShell();
+          }
+        }
+      } catch (_) {}
       const sRes = await fetch('/api/auth/session', { credentials: 'include' });
-      if (!sRes.ok) return;
+      if (!sRes.ok) {
+        if (currentUser) doAppLogout();
+        return;
+      }
       const sData = await sRes.json().catch(() => ({}));
       if (sData && sData.ok && sData.user) {
         currentUser = sData.user;
+        try { localStorage.setItem('royal_current_user', JSON.stringify(sData.user)); } catch (_) {}
         openAppShell();
+      } else if (currentUser) {
+        doAppLogout();
       }
     } catch (e) { console.error('Session restore error:', e); }
   })();

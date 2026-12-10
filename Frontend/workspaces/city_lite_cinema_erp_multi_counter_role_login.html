@@ -447,81 +447,87 @@ table tbody td {
             </div>
           </section>
 
-          <!-- 4 EXECUTIVE KPI METRIC CARDS ROW (SAAS ANALYTICS DESIGN SYSTEM) -->
-          <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <!-- ANALYTICS OVERVIEW (PHOTO 1 LAYOUT: 8-COL TREND CHART + 4-COL STACKED KPI CARDS) -->
+          <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <!-- Left 8 Cols: Revenue & Activity Trends Area Chart -->
+            <div class="lg:col-span-8 rc-card p-5 flex flex-col justify-between">
+              <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+                <div>
+                  <h3 class="text-base font-bold text-[#181412]">Cinema Revenue Trends</h3>
+                  <p class="text-xs text-[#786F6A]">Box Office &amp; Concession F&amp;B live performance</p>
+                  <div class="text-2xl font-bold text-[#181412] tabular-nums mt-2" id="chartGrossTotal">₹0</div>
+                </div>
+                <div class="flex items-center gap-3 text-[11px] font-medium text-[#786F6A]">
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#EA580C]"></span> Box Office</span>
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B]"></span> F&amp;B POS</span>
+                </div>
+              </div>
+              <div id="ownerTrendChartWrap" class="w-full h-52"></div>
+            </div>
 
-            <!-- KPI 1: GROSS BOX OFFICE -->
-            <div onclick="openModule('boxoffice')" class="rc-kpi-card hover:border-[#EA580C] transition cursor-pointer justify-between">
-              <div class="space-y-3">
+            <!-- Right 4 Cols: 4 Stacked Compact KPI Cards with Segmented Bars -->
+            <div class="lg:col-span-4 flex flex-col justify-between gap-3">
+              <div onclick="openModule('boxoffice')" class="rc-kpi-card hover:border-[#EA580C] transition cursor-pointer">
                 <div class="rc-kpi-top justify-between">
-                  <div class="flex items-center gap-2.5">
-                    <div class="rc-kpi-icon"><i data-lucide="ticket" class="w-4 h-4"></i></div>
-                    <span class="text-xs font-bold text-[#3D3530]">Gross Box Office</span>
-                  </div>
+                  <div class="flex items-center gap-2"><div class="rc-kpi-icon"><i data-lucide="ticket" class="w-4 h-4"></i></div><span class="text-xs font-bold text-[#3D3530]">Gross Box Office</span></div>
                   <span class="rc-pill rc-pill-warn" id="kpiOverallOcc">0.0%</span>
                 </div>
-                <div class="rc-seg-bar"><div class="rc-seg-fill" style="width:72%"></div></div>
+                <div class="rc-seg-bar"><div class="rc-seg-fill" id="segBarBox" style="width:72%"></div></div>
+                <div class="flex items-baseline justify-between"><strong class="text-lg text-[#181412] tabular-nums" id="kpiBoxOffice">₹0</strong><span class="text-[11px] font-mono text-[#786F6A]" id="kpiTotalAdmissions">0 Tickets</span></div>
               </div>
-              <div class="flex items-baseline justify-between pt-1">
-                <div class="text-2xl font-bold text-[#181412] tabular-nums" id="kpiBoxOffice">₹0</div>
-                <div class="text-[11px] font-mono text-[#786F6A]" id="kpiTotalAdmissions">0 Tickets</div>
-              </div>
-            </div>
 
-            <!-- KPI 2: CONCESSION F&B REVENUE -->
-            <div onclick="openModule('concession')" class="rc-kpi-card hover:border-[#EA580C] transition cursor-pointer justify-between">
-              <div class="space-y-3">
+              <div onclick="openModule('concession')" class="rc-kpi-card hover:border-[#EA580C] transition cursor-pointer">
                 <div class="rc-kpi-top justify-between">
-                  <div class="flex items-center gap-2.5">
-                    <div class="rc-kpi-icon"><i data-lucide="coffee" class="w-4 h-4"></i></div>
-                    <span class="text-xs font-bold text-[#3D3530]">Concession F&amp;B</span>
-                  </div>
+                  <div class="flex items-center gap-2"><div class="rc-kpi-icon"><i data-lucide="coffee" class="w-4 h-4"></i></div><span class="text-xs font-bold text-[#3D3530]">Concession F&amp;B</span></div>
                   <span class="text-[11px] font-mono text-[#786F6A]" id="kpiSphText">5% GST</span>
                 </div>
-                <div class="rc-seg-bar"><div class="rc-seg-fill amber" style="width:58%"></div></div>
+                <div class="rc-seg-bar"><div class="rc-seg-fill amber" id="segBarFnb" style="width:55%"></div></div>
+                <div class="flex items-baseline justify-between"><strong class="text-lg text-[#181412] tabular-nums" id="kpiFnbRevenue">₹0</strong><span class="text-[11px] font-mono text-[#786F6A]">Counter POS</span></div>
               </div>
-              <div class="flex items-baseline justify-between pt-1">
-                <div class="text-2xl font-bold text-[#181412] tabular-nums" id="kpiFnbRevenue">₹0</div>
-                <div class="text-[11px] font-mono text-[#786F6A]">Live POS</div>
-              </div>
-            </div>
 
-            <!-- KPI 3: COMBINED NET REVENUE -->
-            <div onclick="openModule('ledger')" class="rc-kpi-card hover:border-[#EA580C] transition cursor-pointer justify-between">
-              <div class="space-y-3">
+              <div onclick="openModule('ledger')" class="rc-kpi-card hover:border-[#EA580C] transition cursor-pointer">
                 <div class="rc-kpi-top justify-between">
-                  <div class="flex items-center gap-2.5">
-                    <div class="rc-kpi-icon"><i data-lucide="wallet" class="w-4 h-4"></i></div>
-                    <span class="text-xs font-bold text-[#3D3530]">Combined Net Revenue</span>
-                  </div>
+                  <div class="flex items-center gap-2"><div class="rc-kpi-icon"><i data-lucide="wallet" class="w-4 h-4"></i></div><span class="text-xs font-bold text-[#3D3530]">Combined Net Revenue</span></div>
                   <span class="rc-pill rc-pill-ok">Live Sync</span>
                 </div>
-                <div class="rc-seg-bar"><div class="rc-seg-fill emerald" style="width:82%"></div></div>
+                <div class="rc-seg-bar"><div class="rc-seg-fill emerald" id="segBarNet" style="width:82%"></div></div>
+                <div class="flex items-baseline justify-between"><strong class="text-lg text-[#181412] tabular-nums" id="kpiCombinedRevenue">₹0</strong><span class="text-[11px] font-mono text-[#786F6A]">Today</span></div>
               </div>
-              <div class="flex items-baseline justify-between pt-1">
-                <div class="text-2xl font-bold text-[#181412] tabular-nums" id="kpiCombinedRevenue">₹0</div>
-                <div class="text-[11px] font-mono text-[#786F6A]">Today</div>
-              </div>
-            </div>
 
-            <!-- KPI 4: TILL AUDIT TOTAL -->
-            <div onclick="toggleSupervisorSignoff()" class="rc-kpi-card hover:border-[#EA580C] transition cursor-pointer justify-between">
-              <div class="space-y-3">
+              <div onclick="toggleSupervisorSignoff()" class="rc-kpi-card hover:border-[#EA580C] transition cursor-pointer">
                 <div class="rc-kpi-top justify-between">
-                  <div class="flex items-center gap-2.5">
-                    <div class="rc-kpi-icon"><i data-lucide="shield-check" class="w-4 h-4"></i></div>
-                    <span class="text-xs font-bold text-[#3D3530]">Till Audit Total</span>
-                  </div>
+                  <div class="flex items-center gap-2"><div class="rc-kpi-icon"><i data-lucide="shield-check" class="w-4 h-4"></i></div><span class="text-xs font-bold text-[#3D3530]">Till Audit Total</span></div>
                   <span id="supervisorBadge" class="rc-pill rc-pill-ok">VERIFIED</span>
                 </div>
-                <div class="rc-seg-bar"><div class="rc-seg-fill" style="width:65%"></div></div>
-              </div>
-              <div class="flex items-baseline justify-between pt-1">
-                <div class="text-2xl font-bold text-[#181412] tabular-nums" id="kpiTillAudit">₹0</div>
-                <div class="text-[11px] font-mono text-[#786F6A]">EOD Sign-off</div>
+                <div class="rc-seg-bar"><div class="rc-seg-fill" id="segBarTill" style="width:64%"></div></div>
+                <div class="flex items-baseline justify-between"><strong class="text-lg text-[#181412] tabular-nums" id="kpiTillAudit">₹0</strong><span class="text-[11px] font-mono text-[#786F6A]">EOD Sign-off</span></div>
               </div>
             </div>
+          </section>
 
+          <!-- ANALYTICS ROW 2: REVENUE DONUT + SCREEN BREAKDOWN BARS (PHOTO 1 STYLE) -->
+          <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div class="lg:col-span-5 rc-card p-5 flex flex-col justify-between">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <h3 class="text-base font-bold text-[#181412]">Revenue &amp; Tax Mix</h3>
+                  <p class="text-xs text-[#786F6A]">Tickets vs Concessions &amp; GST Share</p>
+                </div>
+                <span class="rc-pill rc-pill-warn">Live Split</span>
+              </div>
+              <div id="ownerDonutChartWrap" class="flex items-center justify-center py-2"></div>
+            </div>
+
+            <div class="lg:col-span-7 rc-card p-5 flex flex-col justify-between">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <h3 class="text-base font-bold text-[#181412]">Screen Collection Breakdown</h3>
+                  <p class="text-xs text-[#786F6A]">Per-auditorium gross contribution</p>
+                </div>
+                <span class="text-xs font-mono text-[#786F6A]" id="chartScreenGrossLabel">₹0</span>
+              </div>
+              <div id="ownerBarChartWrap" class="w-full pt-2"></div>
+            </div>
           </section>
 
           <!-- REAL-TIME HALL TELEMETRY: MULTI-AUDITORIUM OPERATIONS DISPATCHER -->
@@ -1082,6 +1088,98 @@ table tbody td {
 
       // Render Security Audit Trail
       renderOwnerAuditTrail();
+
+      // Render Analytics Charts (Trend Area, Donut, Screen Bars)
+      renderOwnerAnalyticsCharts();
+    }
+
+    function renderOwnerAnalyticsCharts() {
+      const box = Number(state.grossBoxOffice) || 0;
+      const fnb = Number(state.fnbRevenue) || 0;
+      const total = box + fnb;
+      const totEl = document.getElementById('chartGrossTotal');
+      if (totEl) totEl.textContent = formatINR(total);
+      const scrLbl = document.getElementById('chartScreenGrossLabel');
+      if (scrLbl) scrLbl.textContent = formatINR(box);
+
+      const trendWrap = document.getElementById('ownerTrendChartWrap');
+      if (trendWrap) {
+        const labels = ['Matinee', '1st Show', '2nd Show', '3rd Show', 'F&B Peak', 'Closing'];
+        const vals = [box * 0.15, box * 0.25, box * 0.35, box * 0.25, fnb * 0.7, total * 0.4];
+        const maxV = Math.max(100, ...vals);
+        const pts = vals.map((v, idx) => {
+          const x = Math.round((idx / (vals.length - 1)) * 540) + 20;
+          const y = Math.round(145 - (v / maxV) * 115);
+          return `${x},${y}`;
+        });
+        const poly = pts.join(' ');
+        const area = `20,155 ${poly} 560,155`;
+        trendWrap.innerHTML = `
+          <svg viewBox="0 0 580 185" class="w-full h-full">
+            <defs>
+              <linearGradient id="rcAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#EA580C" stop-opacity="0.28" />
+                <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.02" />
+              </linearGradient>
+            </defs>
+            <line x1="20" y1="30" x2="560" y2="30" stroke="#F3ECE5" stroke-dasharray="3 3"/>
+            <line x1="20" y1="90" x2="560" y2="90" stroke="#F3ECE5" stroke-dasharray="3 3"/>
+            <line x1="20" y1="155" x2="560" y2="155" stroke="#EDE4DC"/>
+            <polygon points="${area}" fill="url(#rcAreaGrad)" />
+            <polyline points="${poly}" fill="none" stroke="#EA580C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            ${vals.map((v, idx) => {
+              const x = Math.round((idx / (vals.length - 1)) * 540) + 20;
+              const y = Math.round(145 - (v / maxV) * 115);
+              return `<circle cx="${x}" cy="${y}" r="4.5" fill="#FFFFFF" stroke="#EA580C" stroke-width="2.5" />
+                      <text x="${x}" y="175" text-anchor="middle" font-size="10" fill="#786F6A">${labels[idx]}</text>`;
+            }).join('')}
+          </svg>
+        `;
+      }
+
+      const donutWrap = document.getElementById('ownerDonutChartWrap');
+      if (donutWrap) {
+        const boxPct = total > 0 ? Math.round((box / total) * 100) : 50;
+        const fnbPct = 100 - boxPct;
+        const r = 52;
+        const c = 2 * Math.PI * r;
+        const boxDash = (boxPct / 100) * c;
+        donutWrap.innerHTML = `
+          <div class="flex flex-col sm:flex-row items-center gap-6">
+            <svg width="144" height="144" viewBox="0 0 144 144">
+              <circle cx="72" cy="72" r="${r}" fill="none" stroke="#F59E0B" stroke-width="18" />
+              <circle cx="72" cy="72" r="${r}" fill="none" stroke="#EA580C" stroke-width="18" stroke-dasharray="${boxDash} ${c}" transform="rotate(-90 72 72)" stroke-linecap="round" />
+              <text x="72" y="68" text-anchor="middle" font-size="10" fill="#786F6A">Total</text>
+              <text x="72" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="#181412">${formatINR(total)}</text>
+            </svg>
+            <div class="space-y-2 text-xs">
+              <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-[#EA580C]"></span><span>Box Office Tickets: <strong>${formatINR(box)}</strong> (${boxPct}%)</span></div>
+              <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-[#F59E0B]"></span><span>Concession F&amp;B: <strong>${formatINR(fnb)}</strong> (${fnbPct}%)</span></div>
+            </div>
+          </div>
+        `;
+      }
+
+      const barWrap = document.getElementById('ownerBarChartWrap');
+      if (barWrap) {
+        const screens = (state.screens || []).slice(0, 4);
+        const maxG = Math.max(100, ...screens.map(s => Number(s.gross || 0)));
+        barWrap.innerHTML = `
+          <div class="grid grid-cols-${Math.max(1, screens.length)} gap-4 items-end h-40 pt-4">
+            ${screens.map(s => {
+              const g = Number(s.gross || 0);
+              const hPct = Math.max(18, Math.round((g / maxG) * 100));
+              return `
+                <div class="flex flex-col items-center gap-2 h-full justify-end">
+                  <div class="text-[11px] font-mono font-bold text-[#181412]">${formatINR(g)}</div>
+                  <div class="w-14 rounded-full bg-[#EA580C]" style="height:${hPct}%; background: repeating-linear-gradient(-45deg, #EA580C, #EA580C 6px, #F97316 6px, #F97316 12px);"></div>
+                  <div class="text-[11px] font-semibold text-[#786F6A] truncate max-w-full">${s.badge}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
     }
 
     function renderAuditoriumCards() {
@@ -1682,6 +1780,7 @@ table tbody td {
     function openModule(moduleId, subFilter = null) {
       document.body.classList.remove('rc-bo-drawer-open');
       state.activeModule = moduleId;
+      try { sessionStorage.setItem('rc_bo_active_module', moduleId); } catch (_) {}
       syncNavbarModeToggle(moduleId);
       renderSidebar();
 
@@ -2972,6 +3071,10 @@ table tbody td {
       hydrateLiveTenantData();
       startLiveClock();
       lucide.createIcons();
+      try {
+        const savedMod = sessionStorage.getItem('rc_bo_active_module');
+        if (savedMod && savedMod !== 'owner') openModule(savedMod);
+      } catch (_) {}
       if (window.RoyalDemoSync) {
         window.RoyalDemoSync.onSync((topic) => {
           if (topic === 'bookings_updated') {
