@@ -220,6 +220,8 @@ function resolveTenantContext(identifier, allCompanies = [], allUsers = []) {
 }
 
 module.exports = {
+  getSeatLeases,
+  saveSeatLeases,
   acquireSeatLease,
   recordOfflineBooking,
   reconcileOfflineJournal,

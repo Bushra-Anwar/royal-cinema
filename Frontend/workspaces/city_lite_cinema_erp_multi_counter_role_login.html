@@ -941,7 +941,7 @@ table tbody td {
         { id: 'ticketBooking', label: 'Ticket', icon: 'ticket', badge: 'BOOKING' },
         { id: 'owner', label: 'Owner ERP', icon: 'shield', badge: null },
         { id: 'manager', label: 'Manager Ops', icon: 'sliders', subItems: ['Operations Overview', 'Screen Controls'] },
-        { id: 'boxoffice', label: 'Box Office Desk POS', icon: 'ticket', subItems: ['Seat Booking Terminal', 'Bookings & Refunds', 'Daily Collection (DCR)'] },
+        { id: 'boxoffice', label: 'Box Office Desk POS', icon: 'ticket', subItems: ['Counter Dashboard', 'New Ticket Booking', 'Seat Map & Reservations', 'Booking Summary', 'Payment & Checkout', 'Ticket Printing', 'Booking History', 'Cancellation & Refunds', 'Counter Transactions', 'Shift & Cash Closing'] },
         { id: 'concession', label: 'Concession F&B POS', icon: 'coffee', subItems: ['Counter Pickup POS', 'Audi In-Seat Delivery', 'Full Food POS Portal'] },
         { id: 'scanner', label: 'Gate QR Scanner', icon: 'qr-code', badge: 'LIVE' }
       ],
@@ -1811,14 +1811,33 @@ table tbody td {
         invFilterMode = 'LOW';
       } else if (subFilter === 'All Stock Items') {
         invFilterMode = 'ALL';
-      } else if (subFilter === 'Bookings & Refunds') {
-        boxOfficeSubTab = 'bookings';
-      } else if (subFilter === 'Seat Booking Terminal') {
-        boxOfficeSubTab = 'terminal';
+      } else if (subFilter === 'Bookings & Refunds' || subFilter === 'Booking History') {
+        boxOfficeSubTab = 'bo_history';
+      } else if (subFilter === 'Seat Booking Terminal' || subFilter === 'New Ticket Booking') {
+        boxOfficeSubTab = 'bo_booking';
+      } else if (subFilter === 'Counter Dashboard') {
+        boxOfficeSubTab = 'bo_dashboard';
+      } else if (subFilter === 'Seat Map & Reservations') {
+        boxOfficeSubTab = 'bo_seats';
+      } else if (subFilter === 'Booking Summary') {
+        boxOfficeSubTab = 'bo_summary';
+      } else if (subFilter === 'Payment & Checkout') {
+        boxOfficeSubTab = 'bo_payment';
+      } else if (subFilter === 'Ticket Printing') {
+        boxOfficeSubTab = 'bo_printing';
+      } else if (subFilter === 'Cancellation & Refunds') {
+        boxOfficeSubTab = 'bo_refunds';
+      } else if (subFilter === 'Counter Transactions') {
+        boxOfficeSubTab = 'bo_transactions';
+      } else if (subFilter === 'Shift & Cash Closing') {
+        boxOfficeSubTab = 'bo_shift';
       } else if (subFilter === 'Audi In-Seat Delivery') {
         fnbOrderMode = 'Audi In-Seat';
       } else if (subFilter === 'Counter Pickup POS') {
         fnbOrderMode = 'Counter Pickup';
+      }
+      if (moduleId === 'boxoffice') {
+        state.expandedSidebarGroup = 'boxoffice';
       }
       try { sessionStorage.setItem('rc_bo_active_module', moduleId); } catch (_) {}
       syncNavbarModeToggle(moduleId);
@@ -1895,15 +1914,72 @@ table tbody td {
         <iframe title="Royal Cinema customer ticket booking" src="customer-ticket-booking.html" style="display:block;width:100%;height:calc(100vh - 205px);min-height:720px;border:0;background:#fff"></iframe>
       </section>`;
     }
-    // --- MODULE A: BOX OFFICE DESK POS (LIVE SEAT TICKET ISSUANCE + BOOKINGS & REFUNDS) ---
+    // --- MODULE A: COMPLETE 10-PAGE BOX OFFICE DESK POS ---
     let selectedPosScreenId = 1;
     let selectedPosSeats = [];
-    let boxOfficeSubTab = 'terminal';
+    let boxOfficeSubTab = 'bo_dashboard';
     let bookingsSearchQ = '';
 
+    const boState = {
+      loading: false,
+      error: '',
+      bootstrap: null,
+      movieQuery: '',
+      movieLang: 'ALL',
+      selectedMovie: '',
+      selectedDate: new Date().toISOString().slice(0, 10),
+      selectedSchedule: null,
+      bookingType: 'Regular',
+      customerName: 'Walk-in Guest',
+      customerPhone: '',
+      customerEmail: '',
+      discountPct: 0,
+      promoCode: '',
+      seatStatus: null,
+      lockedUntil: 0,
+      lockTimerId: null,
+      summary: null,
+      paymentMethod: 'CASH',
+      amountReceived: '',
+      paymentRef: '',
+      splitCash: 0,
+      splitUpi: 0,
+      idempotencyKey: '',
+      lastConfirmedBooking: null,
+      historyFilterDate: '',
+      historyFilterMovie: 'ALL',
+      historyFilterStatus: 'ALL',
+      txFilterMethod: 'ALL',
+      txFilterStatus: 'ALL',
+      refundSearch: ''
+    };
+
+    const boNavItems = [
+      { id: 'bo_dashboard', label: '1. Counter Dashboard', icon: 'layout-dashboard' },
+      { id: 'bo_booking', label: '2. New Ticket Booking', icon: 'film' },
+      { id: 'bo_seats', label: '3. Seat Map & Reservations', icon: 'armchair' },
+      { id: 'bo_summary', label: '4. Booking Summary', icon: 'file-text' },
+      { id: 'bo_payment', label: '5. Payment & Checkout', icon: 'credit-card' },
+      { id: 'bo_printing', label: '6. Ticket Printing', icon: 'printer' },
+      { id: 'bo_history', label: '7. Booking History', icon: 'history' },
+      { id: 'bo_refunds', label: '8. Cancellation & Refunds', icon: 'rotate-ccw' },
+      { id: 'bo_transactions', label: '9. Counter Transactions', icon: 'arrow-left-right' },
+      { id: 'bo_shift', label: '10. Shift & Cash Closing', icon: 'calculator' }
+    ];
+
+    function boEsc(v) {
+      return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
     function setBoxOfficeSubTab(tab) {
-      boxOfficeSubTab = tab || 'terminal';
-      renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
+      boxOfficeSubTab = tab || 'bo_dashboard';
+      if (boxOfficeSubTab === 'bo_seats' && boState.selectedSchedule) {
+        loadBoSeatMap();
+      } else if (boxOfficeSubTab === 'bo_summary' && selectedPosSeats.length) {
+        calculateBoSummary();
+      } else {
+        renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
+      }
     }
 
     function setBookingsSearch(v) {
@@ -1911,217 +1987,776 @@ table tbody td {
       renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
     }
 
-    async function cancelBookingFromPos(bookingId) {
-      if (!bookingId || !confirm(`Cancel booking ${bookingId} and record refund?`)) return;
+    async function loadBoBootstrap(silent = false) {
+      if (!silent) {
+        boState.loading = true;
+        boState.error = '';
+        renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
+      }
+      try {
+        const res = await fetch('/api/boxoffice/bootstrap', { credentials: 'include' });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Failed to load Box Office data');
+        boState.bootstrap = json;
+        if (!boState.selectedSchedule && Array.isArray(json.schedules) && json.schedules.length) {
+          boState.selectedSchedule = json.schedules[0];
+          boState.selectedMovie = json.schedules[0].movieTitle || '';
+          selectedPosScreenId = json.schedules[0].screenId;
+        }
+      } catch (err) {
+        boState.error = err.message || 'Unable to connect to Box Office backend.';
+      } finally {
+        boState.loading = false;
+        renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
+      }
+    }
+
+    async function loadBoSeatMap() {
+      const sched = boState.selectedSchedule;
+      if (!sched) {
+        renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
+        return;
+      }
+      try {
+        const qs = new URLSearchParams({
+          showId: sched.id || '',
+          screenId: sched.screenId || '',
+          movieTitle: sched.movieTitle || '',
+          showtime: sched.showTime || ''
+        });
+        const res = await fetch('/api/boxoffice/seats?' + qs.toString(), { credentials: 'include' });
+        const json = await res.json();
+        if (res.ok && json.ok) boState.seatStatus = json;
+      } catch (err) {
+        showToast('Seat Map Sync', err.message, 'crimson');
+      }
+      renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
+    }
+
+    async function lockSelectedBoSeats() {
+      if (!selectedPosSeats.length) {
+        showToast('Select Seats', 'Pick at least one available seat first.', 'crimson');
+        return;
+      }
+      const sched = boState.selectedSchedule;
+      if (!sched) return;
+      try {
+        const res = await fetch('/api/boxoffice/seat-lock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            showId: sched.id,
+            screenId: sched.screenId,
+            movieTitle: sched.movieTitle,
+            showtime: sched.showTime,
+            seats: selectedPosSeats
+          })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) {
+          showToast('Seat Conflict', json.error || 'Selected seats could not be locked.', 'crimson');
+          await loadBoSeatMap();
+          return;
+        }
+        boState.lockedUntil = json.expiresAt;
+        showToast('Seats Locked (5m)', `${selectedPosSeats.join(', ')} reserved for checkout.`, 'emerald');
+        await loadBoSeatMap();
+      } catch (err) {
+        showToast('Lock Error', err.message, 'crimson');
+      }
+    }
+
+    async function releaseBoSeatLocks() {
+      const sched = boState.selectedSchedule;
+      if (!sched) return;
+      try {
+        await fetch('/api/boxoffice/seat-unlock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            showId: sched.id,
+            screenId: sched.screenId,
+            movieTitle: sched.movieTitle,
+            showtime: sched.showTime,
+            seats: selectedPosSeats
+          })
+        });
+        boState.lockedUntil = 0;
+        selectedPosSeats = [];
+        showToast('Locks Released', 'Temporary seat holds cleared.', 'emerald');
+        await loadBoSeatMap();
+      } catch (_) {}
+    }
+
+    async function calculateBoSummary() {
+      const sched = boState.selectedSchedule;
+      if (!sched || !selectedPosSeats.length) {
+        boState.summary = null;
+        renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
+        return;
+      }
+      try {
+        const res = await fetch('/api/boxoffice/calculate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            screenId: sched.screenId,
+            seats: selectedPosSeats,
+            bookingType: boState.bookingType,
+            discountPct: boState.discountPct,
+            promoCode: boState.promoCode
+          })
+        });
+        const json = await res.json();
+        if (res.ok && json.ok) {
+          boState.summary = json;
+          if (!boState.amountReceived) boState.amountReceived = String(json.totalPayable);
+          if (!boState.idempotencyKey) boState.idempotencyKey = 'POS-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        }
+      } catch (_) {}
+      renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
+    }
+
+    async function submitBoPayment(simulateFailure = false) {
+      const sched = boState.selectedSchedule;
+      if (!sched || !selectedPosSeats.length) {
+        showToast('Incomplete Booking', 'Select a show and seats first.', 'crimson');
+        return;
+      }
+      if (!boState.idempotencyKey) boState.idempotencyKey = 'POS-' + Date.now();
+
+      try {
+        const screens = boState.bootstrap?.screens || [];
+        const scr = screens.find(s => s.id === sched.screenId) || {};
+        const payload = {
+          idempotencyKey: boState.idempotencyKey,
+          showId: sched.id,
+          screenId: sched.screenId,
+          screenName: scr.name || ('Screen ' + (scr.screenNumber || 1)),
+          movieTitle: sched.movieTitle,
+          showDate: sched.showDate || boState.selectedDate,
+          showtime: sched.showTime,
+          seats: selectedPosSeats,
+          bookingType: boState.bookingType,
+          customerName: boState.customerName || 'Walk-in Guest',
+          customerPhone: boState.customerPhone || '',
+          customerEmail: boState.customerEmail || '',
+          discountPct: boState.discountPct,
+          promoCode: boState.promoCode,
+          paymentMethod: boState.paymentMethod,
+          paymentRef: boState.paymentRef || undefined,
+          amountReceived: Number(boState.amountReceived || boState.summary?.totalPayable || 0),
+          splitBreakdown: boState.paymentMethod === 'SPLIT' ? { cash: Number(boState.splitCash || 0), upi: Number(boState.splitUpi || 0) } : null,
+          simulateFailure
+        };
+
+        const res = await fetch('/api/boxoffice/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) {
+          showToast(simulateFailure ? 'Payment Failed' : 'Checkout Error', json.error || 'Could not confirm booking.', 'crimson');
+          boState.idempotencyKey = 'POS-' + Date.now(); // allow clean retry
+          await loadBoBootstrap(true);
+          return;
+        }
+
+        boState.lastConfirmedBooking = json.booking;
+        selectedPosSeats = [];
+        boState.lockedUntil = 0;
+        boState.idempotencyKey = '';
+        boState.summary = null;
+        showToast('Booking Confirmed', `Ref ${json.booking.bookingReference} issued!`, 'emerald');
+        await hydrateLiveTenantData();
+        await loadBoBootstrap(true);
+        setBoxOfficeSubTab('bo_printing');
+      } catch (err) {
+        showToast('Network Error', err.message, 'crimson');
+      }
+    }
+
+    async function reprintBoTicket(bookingId) {
+      try {
+        await fetch('/api/boxoffice/reprint', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ bookingId })
+        });
+      } catch (_) {}
+      const b = (boState.bootstrap?.bookings || []).find(x => x.bookingReference === bookingId || x.id === bookingId) || boState.lastConfirmedBooking;
+      if (b) {
+        currentTicketData = {
+          ref: b.bookingReference || b.bookingRef || b.id,
+          movie: b.movieTitle || b.movie || 'Movie',
+          screenBadge: b.screenName || b.screen || 'Screen 1',
+          screenTech: 'Digital 4K • Dolby Atmos',
+          showTime: `${b.showDate || ''} ${b.showTime || b.showtime || ''}`.trim(),
+          seats: Array.isArray(b.seats) ? b.seats : String(b.seat || '').split(',').filter(Boolean),
+          amount: Number(b.totalAmount || b.amount || 0),
+          paymentMode: b.paymentMethod || b.paymentMode || 'CASH'
+        };
+        printTicketSlip();
+        showToast('Ticket Reprinted', `Audit log recorded for ${currentTicketData.ref}.`, 'emerald');
+      }
+    }
+
+    async function cancelBookingFromPos(bookingId, fee = 0) {
+      if (!bookingId || !confirm(`Cancel booking ${bookingId} (Cancellation Fee: ₹${fee}) and release seats?`)) return;
       try {
         const res = await fetch('/api/bookings/cancel', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ bookingId, reason: 'Box Office Counter Cancellation' })
+          body: JSON.stringify({ bookingId, cancellationFee: fee, reason: 'Box Office Counter Cancellation' })
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {
           showToast('Cancel Failed', (data && data.error) || 'Could not cancel booking.', 'crimson');
           return;
         }
-        showToast('Booking Cancelled', `Refund recorded for ${bookingId}.`, 'emerald');
+        showToast('Booking Cancelled', `Refund ₹${data.booking.refundAmount} recorded for ${bookingId}.`, 'emerald');
         await hydrateLiveTenantData();
-        renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
+        await loadBoBootstrap(true);
       } catch (_) {
         showToast('Network Error', 'Failed to reach cancellation server.', 'crimson');
       }
     }
 
+    async function submitBoOpenShift(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        const res = await fetch('/api/boxoffice/shift/open', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ counterName: fd.get('counterName'), openingCash: Number(fd.get('openingCash') || 0) })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Could not open shift');
+        showToast('Shift Opened', `${json.shift.payload.counterName} shift started.`, 'emerald');
+        await loadBoBootstrap(true);
+      } catch (err) {
+        showToast('Shift Error', err.message, 'crimson');
+      }
+    }
+
+    async function submitBoCloseShift(e, shiftId) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        const res = await fetch('/api/boxoffice/shift/close', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            shiftId,
+            actualCash: Number(fd.get('actualCash') || 0),
+            handoverTo: fd.get('handoverTo'),
+            notes: fd.get('notes'),
+            managerApproval: Boolean(fd.get('managerApproval'))
+          })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Could not close shift');
+        showToast('Shift Closed', `Variance: ${formatINR(json.shift.payload.variance, 2)}.`, 'emerald');
+        await loadBoBootstrap(true);
+      } catch (err) {
+        showToast('Shift Close Error', err.message, 'crimson');
+      }
+    }
+
+    function openBoBookingDetailModal(ref) {
+      const b = (boState.bootstrap?.bookings || []).find(x => (x.bookingReference || x.bookingRef || x.id) === ref);
+      if (!b) return;
+      const body = `
+        <div class="space-y-4 text-xs">
+          <div class="grid grid-cols-2 gap-3 bg-[#faf6f6] p-4 rounded-xl border border-[#ece2e2]">
+            <div><span class="text-ink-400 block text-[10px] uppercase font-bold">Booking Ref</span><strong class="font-mono">${boEsc(ref)}</strong></div>
+            <div><span class="text-ink-400 block text-[10px] uppercase font-bold">Status</span><strong class="uppercase">${boEsc(b.status || 'CONFIRMED')}</strong></div>
+            <div><span class="text-ink-400 block text-[10px] uppercase font-bold">Movie &amp; Show</span><strong>${boEsc(b.movieTitle || b.movie)} (${boEsc(b.showTime || b.showtime)})</strong></div>
+            <div><span class="text-ink-400 block text-[10px] uppercase font-bold">Screen &amp; Seats</span><strong>${boEsc(b.screenName || b.screen)} • ${boEsc(Array.isArray(b.seats) ? b.seats.join(', ') : b.seat)}</strong></div>
+            <div><span class="text-ink-400 block text-[10px] uppercase font-bold">Customer</span><strong>${boEsc(b.customerName || 'Walk-in')} ${b.customerPhone ? '(' + boEsc(b.customerPhone) + ')' : ''}</strong></div>
+            <div><span class="text-ink-400 block text-[10px] uppercase font-bold">Payment Mode</span><strong>${boEsc(b.paymentMethod || b.paymentMode || 'CASH')} (${formatINR(b.totalAmount || 0, 2)})</strong></div>
+          </div>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button onclick="reprintBoTicket('${boEsc(ref)}')" class="rc-btn-primary text-xs">Reprint Thermal Ticket</button>
+            ${String(b.status || '').toUpperCase() !== 'CANCELLED' ? `<button onclick="closeModal(); cancelBookingFromPos('${boEsc(b.id || ref)}')" class="rc-btn-secondary text-xs text-rose-600">Cancel &amp; Refund</button>` : ''}
+          </div>
+        </div>
+      `;
+      openModal(`Booking Details • ${ref}`, body);
+    }
+
     function renderBoxOfficePosModule(container) {
-      const bookings = Array.isArray(state.bookings) ? state.bookings : [];
-      if (boxOfficeSubTab === 'bookings') {
-        const q = bookingsSearchQ.trim().toLowerCase();
-        const filtered = bookings.filter(b =>
-          !q || String(b.id || b.bookingRef || '').toLowerCase().includes(q) ||
-          String(b.movie || '').toLowerCase().includes(q) ||
-          String(b.customerName || '').toLowerCase().includes(q) ||
-          String(b.customerPhone || b.phone || '').toLowerCase().includes(q)
-        );
-        container.innerHTML = `
-          <div class="rc-card p-5 flex flex-wrap items-center justify-between gap-4">
+      if (!container) return;
+      if (!boState.bootstrap && !boState.loading && !boState.error) {
+        loadBoBootstrap();
+        return;
+      }
+      if (boState.loading && !boState.bootstrap) {
+        container.innerHTML = `<div class="rc-card p-10 text-center text-xs text-[#786F6A]">Loading Box Office Desk POS live data...</div>`;
+        return;
+      }
+      if (boState.error && !boState.bootstrap) {
+        container.innerHTML = `<div class="rc-card p-6 bg-rose-50 border-rose-200 text-xs text-rose-800 flex items-center justify-between"><span><strong>Error:</strong> ${boEsc(boState.error)}</span><button onclick="loadBoBootstrap()" class="rc-btn-primary text-xs">Retry</button></div>`;
+        return;
+      }
+
+      const d = boState.bootstrap || { screens: [], schedules: [], movies: [], bookings: [], shifts: [], transactions: [], taxConfig: {} };
+      const bookings = d.bookings || [];
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayBookings = bookings.filter(b => String(b.confirmedAt || b.createdAt || '').slice(0, 10) === todayStr);
+      const paidToday = todayBookings.filter(b => String(b.status || '').toUpperCase() !== 'CANCELLED');
+      const todayRev = paidToday.reduce((s, b) => s + Number(b.totalAmount || 0), 0);
+      const todayTix = paidToday.reduce((s, b) => s + (Array.isArray(b.seats) ? b.seats.length : 1), 0);
+      const failedTxCount = (d.transactions || []).filter(t => t.payload?.status === 'FAILED').length;
+
+      const topNav = `
+        <div class="rc-card p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">COUNTER #01 • BOOKINGS &amp; REFUNDS</div>
-              <h2 class="text-xl font-bold text-[#181412] mt-0.5">Ticket Bookings &amp; Cancellation Desk</h2>
+              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">ROYAL CINEMA • BOX OFFICE DESK POS</div>
+              <div class="text-xs text-[#786F6A]">Active Shift: <strong>${d.openShift ? boEsc(d.openShift.payload?.counterName + ' (' + d.openShift.payload?.cashier + ')') : 'No Open Shift'}</strong></div>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button onclick="setBoxOfficeSubTab('terminal')" class="rc-btn-secondary">Seat Booking Terminal</button>
-              <button onclick="setBoxOfficeSubTab('bookings')" class="rc-btn-primary">Bookings &amp; Refunds (${bookings.length})</button>
+            <div class="flex items-center gap-2">
+              <button onclick="loadBoBootstrap()" class="rc-btn-secondary h-8 px-3 text-xs flex items-center gap-1"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sync</button>
+              <button onclick="setBoxOfficeSubTab('bo_booking')" class="rc-btn-primary h-8 px-3 text-xs">+ New Booking</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 pt-2 border-t border-[#EDE4DC]">
+            ${boNavItems.map(n => `
+              <button onclick="setBoxOfficeSubTab('${n.id}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                boxOfficeSubTab === n.id ? 'bg-[#EA580C] text-white shadow-xs' : 'bg-[#FAF6F2] text-[#3D3530] border border-[#EDE4DC] hover:border-[#EA580C]'
+              }">
+                <i data-lucide="${n.icon}" class="w-3.5 h-3.5"></i><span>${n.label}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      let pageHtml = '';
+
+      if (boxOfficeSubTab === 'bo_dashboard') {
+        const pmSums = {};
+        for (const b of paidToday) {
+          const pm = String(b.paymentMethod || b.paymentMode || 'CASH').toUpperCase();
+          pmSums[pm] = (pmSums[pm] || 0) + Number(b.totalAmount || 0);
+        }
+        pageHtml = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div onclick="setBoxOfficeSubTab('bo_transactions')" class="rc-kpi-card cursor-pointer hover:border-[#EA580C]"><div class="text-[10px] font-bold uppercase text-[#786F6A]">Today's Revenue</div><div class="text-2xl font-bold text-[#181412] mt-1">${formatINR(todayRev)}</div><div class="text-[11px] text-[#EA580C] mt-1">View transactions &rarr;</div></div>
+            <div onclick="setBoxOfficeSubTab('bo_history')" class="rc-kpi-card cursor-pointer hover:border-[#EA580C]"><div class="text-[10px] font-bold uppercase text-[#786F6A]">Tickets Sold Today</div><div class="text-2xl font-bold text-[#181412] mt-1">${todayTix}</div><div class="text-[11px] text-[#786F6A] mt-1">${paidToday.length} bookings</div></div>
+            <div onclick="setBoxOfficeSubTab('bo_transactions')" class="rc-kpi-card cursor-pointer hover:border-[#EA580C]"><div class="text-[10px] font-bold uppercase text-[#786F6A]">Failed Payments</div><div class="text-2xl font-bold text-rose-600 mt-1">${failedTxCount}</div><div class="text-[11px] text-[#786F6A] mt-1">Click to inspect</div></div>
+            <div onclick="setBoxOfficeSubTab('bo_shift')" class="rc-kpi-card cursor-pointer hover:border-[#EA580C]"><div class="text-[10px] font-bold uppercase text-[#786F6A]">Active Shift</div><div class="text-lg font-bold text-[#181412] mt-1">${d.openShift ? 'OPEN' : 'CLOSED'}</div><div class="text-[11px] text-[#786F6A] mt-1">${d.openShift ? boEsc(d.openShift.payload?.counterName) : 'Open shift to reconcile'}</div></div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 rc-card p-5 space-y-3">
+              <div class="flex items-center justify-between"><h3 class="font-bold text-sm text-[#181412]">Active &amp; Upcoming Shows (Click to Book)</h3><span class="text-xs text-[#786F6A]">${(d.schedules || []).length} shows</span></div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                ${(d.schedules || []).slice(0, 6).map(sc => {
+                  const scr = (d.screens || []).find(s => s.id === sc.screenId);
+                  return `
+                    <div onclick="boState.selectedSchedule=${JSON.stringify(sc).replace(/"/g, '&quot;')}; boState.selectedMovie='${boEsc(sc.movieTitle)}'; setBoxOfficeSubTab('bo_seats')" class="p-3 rounded-xl border border-[#EDE4DC] hover:border-[#EA580C] bg-[#FAF6F2] cursor-pointer transition">
+                      <div class="font-bold text-xs text-[#181412]">${boEsc(sc.movieTitle)}</div>
+                      <div class="text-[11px] text-[#786F6A] mt-0.5">${boEsc(scr?.name || 'Screen')} &bull; ${boEsc(sc.showDate)} ${boEsc(sc.showTime)}</div>
+                      <div class="text-[10px] font-bold text-[#EA580C] mt-1">Select Seats &rarr;</div>
+                    </div>
+                  `;
+                }).join('') || `<div class="col-span-2 py-6 text-center text-xs text-[#786F6A]">No scheduled shows found. Add shows in Movies &amp; Schedules.</div>`}
+              </div>
+            </div>
+
+            <div class="rc-card p-5 space-y-3">
+              <h3 class="font-bold text-sm text-[#181412]">Payment Mode Mix (Today)</h3>
+              ${Object.keys(pmSums).length ? Object.entries(pmSums).map(([pm, amt]) => `
+                <div class="flex justify-between text-xs py-1.5 border-b border-[#EDE4DC]">
+                  <span class="font-bold">${boEsc(pm)}</span>
+                  <span class="font-mono font-bold">${formatINR(amt)}</span>
+                </div>
+              `).join('') : `<div class="py-6 text-center text-xs text-[#786F6A]">No collections recorded today.</div>`}
             </div>
           </div>
 
           <div class="rc-card overflow-hidden">
-            <div class="p-4 border-b border-[#EDE4DC] flex flex-wrap items-center justify-between gap-3">
-              <span class="text-xs font-bold text-[#181412]">All Ticket Bookings</span>
-              <input type="text" value="${bookingsSearchQ.replace(/"/g, '&quot;')}" oninput="setBookingsSearch(this.value)" placeholder="Search booking ID, movie, customer, phone..." class="rc-input w-64" />
+            <div class="px-5 py-3.5 border-b border-[#EDE4DC] flex items-center justify-between"><h3 class="font-bold text-sm">Recent Counter Bookings</h3><button onclick="setBoxOfficeSubTab('bo_history')" class="text-xs font-bold text-[#EA580C] cursor-pointer">View All &rarr;</button></div>
+            <div class="overflow-x-auto">
+              <table class="rc-table"><thead><tr><th>Ref</th><th>Movie &amp; Show</th><th>Seats</th><th class="text-right">Amount</th><th>Status</th></tr></thead><tbody>
+                ${bookings.slice(0, 8).map(b => {
+                  const ref = b.bookingReference || b.bookingRef || b.id;
+                  return `<tr onclick="openBoBookingDetailModal('${boEsc(ref)}')" class="cursor-pointer"><td class="font-mono font-bold text-xs">${boEsc(ref)}</td><td class="text-xs">${boEsc(b.movieTitle || b.movie)} (${boEsc(b.showTime || b.showtime)})</td><td class="font-mono text-xs">${boEsc(Array.isArray(b.seats) ? b.seats.join(', ') : b.seat)}</td><td class="text-right font-bold">${formatINR(b.totalAmount || 0)}</td><td><span class="rc-pill ${String(b.status).toUpperCase()==='CANCELLED' ? 'rc-pill-low' : 'rc-pill-ok'}">${boEsc(b.status || 'CONFIRMED')}</span></td></tr>`;
+                }).join('') || `<tr><td colspan="5" class="text-center py-6 text-xs text-[#786F6A]">No bookings yet.</td></tr>`}
+              </tbody></table>
+            </div>
+          </div>
+        `;
+      } else if (boxOfficeSubTab === 'bo_booking') {
+        const movies = d.movies || [];
+        const q = boState.movieQuery.trim().toLowerCase();
+        const filteredMovies = movies.filter(m => (!q || m.title.toLowerCase().includes(q)) && (boState.movieLang === 'ALL' || m.language === boState.movieLang));
+        const activeShows = (d.schedules || []).filter(sc => !boState.selectedMovie || sc.movieTitle === boState.selectedMovie);
+
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 rc-card p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-bold text-sm text-[#181412]">Step 1: Select Active Movie</h3>
+                <input type="text" value="${boEsc(boState.movieQuery)}" oninput="boState.movieQuery=this.value; renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" placeholder="Search movie..." class="rc-input w-48" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                ${filteredMovies.map(m => `
+                  <div onclick="boState.selectedMovie='${boEsc(m.title)}'; renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" class="p-3.5 rounded-xl border cursor-pointer transition ${boState.selectedMovie === m.title ? 'border-[#EA580C] bg-[#FFF7ED]' : 'border-[#EDE4DC] bg-white hover:border-[#EA580C]'}">
+                    <div class="font-bold text-sm text-[#181412]">${boEsc(m.title)}</div>
+                    <div class="text-[11px] text-[#786F6A] mt-0.5">${boEsc(m.language)} &bull; ${boEsc(m.certification)} &bull; ${boEsc(m.duration)}</div>
+                    <div class="text-[10px] font-bold text-[#EA580C] mt-1">${m.showsCount} scheduled shows</div>
+                  </div>
+                `).join('') || `<div class="col-span-2 py-8 text-center text-xs text-[#786F6A]">No movies scheduled.</div>`}
+              </div>
+
+              <div class="pt-3 border-t border-[#EDE4DC] space-y-2.5">
+                <h3 class="font-bold text-sm text-[#181412]">Step 2: Select Showtime &amp; Screen</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  ${activeShows.map(sc => {
+                    const scr = (d.screens || []).find(s => s.id === sc.screenId);
+                    const isPicked = boState.selectedSchedule?.id === sc.id;
+                    const disabled = String(sc.status || '').toUpperCase() === 'CANCELLED' || String(sc.status || '').toUpperCase() === 'COMPLETED';
+                    return `
+                      <button ${disabled ? 'disabled' : ''} onclick="boState.selectedSchedule=${JSON.stringify(sc).replace(/"/g, '&quot;')}; selectedPosScreenId='${boEsc(sc.screenId)}'; selectedPosSeats=[]; setBoxOfficeSubTab('bo_seats')" class="p-3 rounded-xl border text-left transition ${disabled ? 'opacity-50 cursor-not-allowed bg-gray-100' : (isPicked ? 'border-[#EA580C] bg-[#FFF7ED]' : 'border-[#EDE4DC] hover:border-[#EA580C] cursor-pointer')}">
+                        <div class="font-bold text-xs">${boEsc(sc.movieTitle)} — ${boEsc(sc.showTime)}</div>
+                        <div class="text-[11px] text-[#786F6A]">${boEsc(scr?.name || 'Screen')} &bull; ${boEsc(sc.showDate)} &bull; ${formatINR(scr?.ticketPrice || 150)}</div>
+                      </button>
+                    `;
+                  }).join('') || `<div class="col-span-2 py-4 text-xs text-[#786F6A]">Select a movie above to view shows.</div>`}
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 rc-card p-5 space-y-4">
+              <h3 class="font-bold text-sm text-[#181412]">Step 3: Customer &amp; Booking Type</h3>
+              <div class="space-y-3 text-xs">
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Booking Type</label>
+                  <select onchange="boState.bookingType=this.value" class="rc-input w-full">
+                    ${['Regular', 'Group', 'Membership', 'Promotional'].map(t => `<option value="${t}" ${boState.bookingType === t ? 'selected' : ''}>${t}</option>`).join('')}
+                  </select>
+                </div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Customer Name</label><input type="text" value="${boEsc(boState.customerName)}" oninput="boState.customerName=this.value" class="rc-input w-full" placeholder="Walk-in Guest" /></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Mobile Number</label><input type="tel" value="${boEsc(boState.customerPhone)}" oninput="boState.customerPhone=this.value" class="rc-input w-full" placeholder="10-digit mobile" /></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Email (for E-Ticket)</label><input type="email" value="${boEsc(boState.customerEmail)}" oninput="boState.customerEmail=this.value" class="rc-input w-full" placeholder="customer@email.com" /></div>
+                <button onclick="setBoxOfficeSubTab('bo_seats')" class="rc-btn-primary w-full py-2.5 text-xs">Continue to Seat Map &rarr;</button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (boxOfficeSubTab === 'bo_seats') {
+        const sched = boState.selectedSchedule;
+        const ss = boState.seatStatus;
+        const rows = ss?.layout?.rows || [];
+        const bookedSet = new Set(ss?.bookedSeats || []);
+        const blockedSet = new Set(ss?.blockedSeats || []);
+        const lockedMap = ss?.lockedSeats || {};
+        const lockRemainingSec = boState.lockedUntil > Date.now() ? Math.ceil((boState.lockedUntil - Date.now()) / 1000) : 0;
+
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-8 rc-card p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-base text-[#181412]">${boEsc(sched?.movieTitle || 'Select a Show')} — ${boEsc(ss?.screen?.name || 'Auditorium')}</h3>
+                  <p class="text-xs text-[#786F6A]">${boEsc(sched?.showDate || '')} ${boEsc(sched?.showTime || '')} ${lockRemainingSec ? `• Lock Active (${Math.floor(lockRemainingSec/60)}m ${lockRemainingSec%60}s)` : ''}</p>
+                </div>
+                <div class="flex gap-2">
+                  <button onclick="loadBoSeatMap()" class="rc-btn-secondary h-8 px-3 text-xs">Refresh Availability</button>
+                  <button onclick="releaseBoSeatLocks()" class="rc-btn-secondary h-8 px-3 text-xs text-rose-600">Release Locks</button>
+                </div>
+              </div>
+
+              <div class="text-center pt-1"><div class="rc-bo-screen-curve"></div><div class="text-[10px] font-mono uppercase tracking-[0.2em] text-[#786F6A]">SCREEN THIS WAY</div></div>
+              <div class="flex flex-wrap justify-center gap-3 text-[11px]">
+                <span><span class="inline-block w-3 h-3 rounded bg-[#3D3530] mr-1"></span>Available</span>
+                <span><span class="inline-block w-3 h-3 rounded bg-[#EA580C] mr-1"></span>Selected</span>
+                <span><span class="inline-block w-3 h-3 rounded bg-amber-500 mr-1"></span>Temp Locked</span>
+                <span><span class="inline-block w-3 h-3 rounded bg-[#1E1B18] border border-gray-600 mr-1"></span>Booked</span>
+                <span><span class="inline-block w-3 h-3 rounded bg-sky-700 mr-1"></span>Accessible</span>
+              </div>
+
+              <div class="py-4 px-3 rounded-2xl bg-[#181412] space-y-2 overflow-x-auto">
+                ${rows.length ? rows.map(r => `
+                  <div class="flex items-center justify-center gap-2 min-w-max mx-auto">
+                    <span class="w-5 text-right font-mono text-xs font-bold text-[#A39A94]">${boEsc(r.rowLabel)}</span>
+                    <span class="w-24 text-[10px] text-[#A39A94] truncate">${boEsc(r.category)} (₹${r.price})</span>
+                    <div class="flex gap-1.5">
+                      ${(r.seats || []).map(st => {
+                        const code = st.code;
+                        const isBooked = bookedSet.has(code);
+                        const isBlocked = blockedSet.has(code) || st.blocked;
+                        const isLocked = Boolean(lockedMap[code]);
+                        const isPicked = selectedPosSeats.includes(code);
+                        const disabled = isBooked || isBlocked;
+                        let cls = 'bg-[#3D3530] text-white border-[#524741] hover:border-[#EA580C]';
+                        if (isBooked || isBlocked) cls = 'bg-[#2C2522] text-[#6B5E5E] border-[#382E2E] cursor-not-allowed';
+                        else if (isPicked) cls = 'bg-[#EA580C] text-white border-[#F59E0B]';
+                        else if (isLocked) cls = 'bg-amber-600 text-white border-amber-400';
+                        else if (st.accessible) cls = 'bg-sky-800 text-white border-sky-500';
+                        return `<button ${disabled ? 'disabled' : ''} onclick="if(selectedPosSeats.includes('${code}')){selectedPosSeats=selectedPosSeats.filter(x=>x!=='${code}')}else{selectedPosSeats.push('${code}')}; renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" class="w-8 h-8 rounded-lg font-mono text-[11px] font-bold border transition ${cls}" title="${boEsc(st.category)} - ₹${st.price}">${boEsc(code)}</button>`;
+                      }).join('')}
+                    </div>
+                  </div>
+                `).join('') : `<div class="py-10 text-center text-xs text-[#A39A94]">Select a scheduled show in "2. New Ticket Booking" to load its seat map.</div>`}
+              </div>
+            </div>
+
+            <div class="lg:col-span-4 rc-card p-5 flex flex-col justify-between space-y-4">
+              <div class="space-y-3">
+                <h4 class="font-bold text-base text-[#181412]">Selected Seats (${selectedPosSeats.length})</h4>
+                <div class="p-3 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] text-xs font-mono">
+                  ${selectedPosSeats.length ? selectedPosSeats.join(', ') : 'No seats selected'}
+                </div>
+              </div>
+              <div class="space-y-2">
+                <button onclick="lockSelectedBoSeats()" class="rc-btn-secondary w-full py-2 text-xs">Temporarily Lock Selected Seats (5m)</button>
+                <button onclick="setBoxOfficeSubTab('bo_summary')" class="rc-btn-primary w-full py-2.5 text-xs">Proceed to Booking Summary &rarr;</button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (boxOfficeSubTab === 'bo_summary') {
+        const sm = boState.summary;
+        const sched = boState.selectedSchedule;
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 rc-card p-5 space-y-4">
+              <h3 class="font-bold text-base text-[#181412]">Booking Summary &amp; Tax Breakdown</h3>
+              ${!sm ? `<div class="py-8 text-center text-xs text-[#786F6A]">Select seats first to calculate summary. <button onclick="setBoxOfficeSubTab('bo_seats')" class="text-[#EA580C] font-bold underline cursor-pointer">Go to Seat Map</button></div>` : `
+                <div class="space-y-2 text-xs">
+                  <div class="flex justify-between py-1 border-b border-[#EDE4DC]"><span>Movie / Show</span><strong>${boEsc(sched?.movieTitle)} (${boEsc(sched?.showTime)})</strong></div>
+                  <div class="flex justify-between py-1 border-b border-[#EDE4DC]"><span>Seats (${sm.quantity})</span><strong class="font-mono">${boEsc(sm.seats.join(', '))}</strong></div>
+                  <div class="flex justify-between py-1 border-b border-[#EDE4DC]"><span>Base Ticket Price</span><strong>${formatINR(sm.baseTotal, 2)}</strong></div>
+                  <div class="flex justify-between py-1 border-b border-[#EDE4DC]"><span>Booking Fees</span><strong>${formatINR(sm.feesTotal, 2)}</strong></div>
+                  <div class="flex justify-between py-1 border-b border-[#EDE4DC]"><span>Discount (${sm.discountPct}%)</span><strong class="text-rose-600">-${formatINR(sm.discountAmount, 2)}</strong></div>
+                  <div class="flex justify-between py-1 border-b border-[#EDE4DC]"><span>CGST (${sm.gstPct/2}%) + SGST (${sm.gstPct/2}%)</span><strong>${formatINR(sm.cgst, 2)} + ${formatINR(sm.sgst, 2)}</strong></div>
+                  <div class="flex justify-between py-2 text-base font-bold text-[#181412]"><span>Total Payable</span><span class="text-[#EA580C]">${formatINR(sm.totalPayable, 2)}</span></div>
+                </div>
+              `}
+            </div>
+
+            <div class="lg:col-span-5 rc-card p-5 space-y-3 text-xs">
+              <h3 class="font-bold text-sm text-[#181412]">Adjust Customer / Discount</h3>
+              <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Customer Name</label><input type="text" value="${boEsc(boState.customerName)}" oninput="boState.customerName=this.value" class="rc-input w-full" /></div>
+              <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Discount % (Cashier capped at 10%)</label><input type="number" min="0" max="50" value="${boEsc(boState.discountPct)}" onchange="boState.discountPct=Number(this.value||0); calculateBoSummary()" class="rc-input w-full" /></div>
+              <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Promo Code (e.g. ROYAL10)</label><input type="text" value="${boEsc(boState.promoCode)}" onchange="boState.promoCode=this.value; calculateBoSummary()" class="rc-input w-full" /></div>
+              <button onclick="setBoxOfficeSubTab('bo_payment')" class="rc-btn-primary w-full py-2.5 text-xs">Proceed to Payment &amp; Checkout &rarr;</button>
+            </div>
+          </div>
+        `;
+      } else if (boxOfficeSubTab === 'bo_payment') {
+        const payable = Number(boState.summary?.totalPayable || 0);
+        const received = Number(boState.amountReceived || payable);
+        const changeDue = boState.paymentMethod === 'CASH' ? Math.max(0, received - payable) : 0;
+
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 rc-card p-5 space-y-4">
+              <h3 class="font-bold text-base text-[#181412]">Payment &amp; Checkout</h3>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                ${['CASH', 'UPI', 'DEBIT CARD', 'CREDIT CARD', 'GATEWAY', 'SPLIT'].map(pm => `
+                  <button onclick="boState.paymentMethod='${pm}'; renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" class="py-2.5 px-3 rounded-xl border text-xs font-bold cursor-pointer ${boState.paymentMethod === pm ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white border-[#EDE4DC] text-[#3D3530]'}">${pm}</button>
+                `).join('')}
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-2">
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Amount Received (₹)</label><input type="number" value="${boEsc(boState.amountReceived || payable)}" oninput="boState.amountReceived=this.value; renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" class="rc-input w-full" /></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Transaction / UTR Reference</label><input type="text" value="${boEsc(boState.paymentRef)}" oninput="boState.paymentRef=this.value" placeholder="Auto-generated if blank" class="rc-input w-full" /></div>
+              </div>
+
+              ${boState.paymentMethod === 'SPLIT' ? `
+                <div class="grid grid-cols-2 gap-3 text-xs bg-[#FAF6F2] p-3 rounded-xl border border-[#EDE4DC]">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Cash Part (₹)</label><input type="number" value="${boState.splitCash}" oninput="boState.splitCash=this.value" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">UPI Part (₹)</label><input type="number" value="${boState.splitUpi}" oninput="boState.splitUpi=this.value" class="rc-input w-full" /></div>
+                </div>
+              ` : ''}
+
+              <div class="flex flex-wrap gap-2 pt-2">
+                <button onclick="submitBoPayment(false)" class="rc-btn-primary flex-1 py-3 text-xs">Verify &amp; Confirm Booking (${formatINR(payable, 2)})</button>
+                <button onclick="submitBoPayment(true)" class="rc-btn-secondary py-3 px-4 text-xs text-rose-600">Simulate Payment Failure</button>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 rc-card p-5 space-y-3 text-xs">
+              <h4 class="font-bold text-sm text-[#181412]">Checkout Verification</h4>
+              <div class="flex justify-between py-1 border-b border-[#EDE4DC]"><span>Total Payable</span><strong class="text-base text-[#EA580C]">${formatINR(payable, 2)}</strong></div>
+              <div class="flex justify-between py-1 border-b border-[#EDE4DC]"><span>Payment Method</span><strong>${boEsc(boState.paymentMethod)}</strong></div>
+              <div class="flex justify-between py-1 border-b border-[#EDE4DC]"><span>Change Due</span><strong class="text-emerald-700">${formatINR(changeDue, 2)}</strong></div>
+              <div class="text-[11px] text-[#786F6A]">Idempotency Key: <span class="font-mono">${boEsc(boState.idempotencyKey || 'Ready')}</span></div>
+            </div>
+          </div>
+        `;
+      } else if (boxOfficeSubTab === 'bo_printing') {
+        const b = boState.lastConfirmedBooking || bookings[0] || null;
+        const ref = b ? (b.bookingReference || b.bookingRef || b.id) : '';
+        const qrData = b ? encodeURIComponent(JSON.stringify({ ref, movie: b.movieTitle || b.movie, seats: b.seats })) : '';
+        pageHtml = `
+          <div class="rc-card p-6 max-w-2xl mx-auto space-y-4">
+            <h3 class="font-bold text-lg text-[#181412]">Ticket Printing &amp; Digital E-Ticket</h3>
+            ${!b ? `<div class="py-8 text-center text-xs text-[#786F6A]">No confirmed ticket available yet. Complete a booking first.</div>` : `
+              <div class="p-4 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+                <div class="space-y-1">
+                  <div class="font-mono font-bold text-[#EA580C]">${boEsc(ref)}</div>
+                  <div class="text-base font-bold text-[#181412]">${boEsc(b.movieTitle || b.movie)}</div>
+                  <div>${boEsc(b.screenName || b.screen)} &bull; ${boEsc(b.showDate || '')} ${boEsc(b.showTime || b.showtime || '')}</div>
+                  <div>Seats: <strong>${boEsc(Array.isArray(b.seats) ? b.seats.join(', ') : b.seat)}</strong></div>
+                  <div>Paid: <strong>${formatINR(b.totalAmount || 0, 2)}</strong> (${boEsc(b.paymentMethod || b.paymentMode || 'CASH')})</div>
+                </div>
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=130x130&data=${qrData}" alt="Ticket QR" class="w-32 h-32 rounded-lg border border-[#EDE4DC] bg-white p-1" />
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="reprintBoTicket('${boEsc(ref)}')" class="rc-btn-primary text-xs">Print Thermal / Reprint (Audit Logged)</button>
+                <button onclick="window.print()" class="rc-btn-secondary text-xs">Print PDF Layout</button>
+              </div>
+            `}
+          </div>
+        `;
+      } else if (boxOfficeSubTab === 'bo_history') {
+        const q = bookingsSearchQ.trim().toLowerCase();
+        const filtered = bookings.filter(b => {
+          const ref = String(b.bookingReference || b.bookingRef || b.id || '').toLowerCase();
+          const mv = String(b.movieTitle || b.movie || '').toLowerCase();
+          const cust = String(b.customerName || '').toLowerCase();
+          if (q && !ref.includes(q) && !mv.includes(q) && !cust.includes(q)) return false;
+          if (boState.historyFilterStatus !== 'ALL' && String(b.status || 'CONFIRMED').toUpperCase() !== boState.historyFilterStatus) return false;
+          return true;
+        });
+        pageHtml = `
+          <div class="rc-card overflow-hidden">
+            <div class="p-4 border-b border-[#EDE4DC] flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-sm text-[#181412]">Booking History (${filtered.length})</h3>
+              <div class="flex flex-wrap gap-2">
+                <input type="text" value="${boEsc(bookingsSearchQ)}" oninput="setBookingsSearch(this.value)" placeholder="Search Ref, movie, customer..." class="rc-input w-56" />
+                <select onchange="boState.historyFilterStatus=this.value; renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" class="rc-input">
+                  <option value="ALL">All Status</option><option value="CONFIRMED">Confirmed</option><option value="CANCELLED">Cancelled</option>
+                </select>
+              </div>
             </div>
             <div class="overflow-x-auto">
               <table class="rc-table">
-                <thead>
-                  <tr>
-                    <th>Booking Ref</th>
-                    <th>Movie &amp; Screen</th>
-                    <th>Seats</th>
-                    <th>Customer</th>
-                    <th class="text-right">Amount</th>
-                    <th>Status</th>
-                    <th class="text-right">Action</th>
-                  </tr>
-                </thead>
+                <thead><tr><th>Booking ID</th><th>Customer</th><th>Movie &amp; Show</th><th>Screen</th><th>Seats</th><th class="text-right">Amount</th><th>Mode</th><th>Status</th><th>Cashier</th></tr></thead>
                 <tbody>
-                  ${filtered.length === 0 ? `<tr><td colspan="7" class="text-center py-8 text-[#786F6A]">No bookings found.</td></tr>` : filtered.slice(0, 40).map(b => {
-                    const bid = b.bookingRef || b.bookingReference || b.id;
-                    const cancelled = String(b.status || '').toUpperCase() === 'CANCELLED';
-                    return `
-                      <tr>
-                        <td class="font-mono font-bold text-xs text-[#181412]">${bid}</td>
-                        <td>
-                          <div class="font-bold text-xs text-[#181412]">${b.movie || '-'}</div>
-                          <div class="text-[11px] text-[#786F6A]">${b.screenName || 'Screen 1'} • ${b.showTime || ''}</div>
-                        </td>
-                        <td class="font-mono text-xs">${Array.isArray(b.seats) ? b.seats.join(', ') : (b.seat || '-')}</td>
-                        <td class="text-xs">${b.customerName || 'Walk-in'}</td>
-                        <td class="text-right font-mono font-bold">${formatINR(b.totalAmount || 0)}</td>
-                        <td><span class="rc-pill ${cancelled ? 'rc-pill-low' : 'rc-pill-ok'}">${b.status || 'CONFIRMED'}</span></td>
-                        <td class="text-right">
-                          ${cancelled ? `<span class="text-[11px] text-[#786F6A]">Refunded</span>` : `<button onclick="cancelBookingFromPos('${b.id || bid}')" class="rc-btn-secondary h-7 px-2.5 text-[11px] text-[#DC2626]">Cancel / Refund</button>`}
-                        </td>
-                      </tr>
-                    `;
-                  }).join('')}
+                  ${filtered.slice(0, 50).map(b => {
+                    const ref = b.bookingReference || b.bookingRef || b.id;
+                    return `<tr onclick="openBoBookingDetailModal('${boEsc(ref)}')" class="cursor-pointer"><td class="font-mono font-bold text-xs">${boEsc(ref)}</td><td class="text-xs">${boEsc(b.customerName || 'Walk-in')}</td><td class="text-xs">${boEsc(b.movieTitle || b.movie)} (${boEsc(b.showTime || b.showtime)})</td><td class="text-xs">${boEsc(b.screenName || b.screen || 'Screen 1')}</td><td class="font-mono text-xs">${boEsc(Array.isArray(b.seats) ? b.seats.join(', ') : b.seat)}</td><td class="text-right font-bold">${formatINR(b.totalAmount || 0)}</td><td class="text-xs">${boEsc(b.paymentMethod || b.paymentMode || 'CASH')}</td><td><span class="rc-pill ${String(b.status).toUpperCase()==='CANCELLED' ? 'rc-pill-low' : 'rc-pill-ok'}">${boEsc(b.status || 'CONFIRMED')}</span></td><td class="text-xs">${boEsc(b.cashierName || 'POS')}</td></tr>`;
+                  }).join('') || `<tr><td colspan="9" class="text-center py-8 text-xs text-[#786F6A]">No bookings match your filters.</td></tr>`}
                 </tbody>
               </table>
             </div>
           </div>
         `;
-        return;
-      }
-
-      const scr = state.screens.find(s => s.id === selectedPosScreenId) || state.screens[0];
-      const rows = ['A', 'B', 'C', 'D', 'E', 'F'];
-      const cols = scr.id === 3 ? 6 : 8;
-      const subtotal = selectedPosSeats.length * scr.ticketPrice;
-      const gstRate = scr.ticketPrice > 100 ? 18 : 12;
-
-      container.innerHTML = `
-        <div class="rc-card p-5 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div class="flex items-center gap-2 mb-1">
-              <button onclick="setBoxOfficeSubTab('terminal')" class="px-2.5 py-1 rounded-lg bg-[#EA580C] text-white text-[10.5px] font-bold">Seat Booking Terminal</button>
-              <button onclick="setBoxOfficeSubTab('bookings')" class="px-2.5 py-1 rounded-lg bg-[#FAF6F2] border border-[#EDE4DC] text-[#3D3530] text-[10.5px] font-bold hover:border-[#EA580C]">Bookings &amp; Refunds (${bookings.length})</button>
+      } else if (boxOfficeSubTab === 'bo_refunds') {
+        const feePct = Number(d.taxConfig?.cancellationFeePct ?? 10);
+        const rq = boState.refundSearch.trim().toLowerCase();
+        const eligible = bookings.filter(b => !rq || String(b.bookingReference || b.id || '').toLowerCase().includes(rq) || String(b.customerName || '').toLowerCase().includes(rq));
+        pageHtml = `
+          <div class="rc-card overflow-hidden">
+            <div class="p-4 border-b border-[#EDE4DC] flex flex-wrap items-center justify-between gap-2">
+              <div><h3 class="font-bold text-sm text-[#181412]">Cancellation &amp; Refunds</h3><p class="text-[11px] text-[#786F6A]">Configured cancellation charge: ${feePct}% (Manager authorization enforced by backend).</p></div>
+              <input type="text" value="${boEsc(boState.refundSearch)}" oninput="boState.refundSearch=this.value; renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" placeholder="Search booking ID / customer..." class="rc-input w-56" />
             </div>
-            <h2 class="text-xl font-bold text-[#181412] mt-1">Box Office Desk POS — Thermal Ticket Terminal</h2>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            ${state.screens.map(s => `
-              <button onclick="selectPosScreen(${s.id})" class="px-3.5 py-2 rounded-xl font-mono text-xs font-bold border transition ${
-                s.id === scr.id ? 'bg-[#EA580C] text-white border-[#EA580C] shadow-xs' : 'bg-white text-[#3D3530] border-[#EDE4DC] hover:border-[#EA580C]'
-              }">
-                ${s.badge}: ${s.movie}
-              </button>
-            `).join('')}
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <!-- Seat Picker -->
-          <div class="lg:col-span-8 bg-white rounded-2xl p-6 border border-[#ece4e4] shadow-card space-y-5">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="font-serif font-bold text-lg text-ink-900">${scr.movie} (${scr.cert}) — ${scr.badge}</h3>
-                <p class="text-xs text-ink-500">${scr.showtime} • ${scr.techSpec}</p>
-              </div>
-              <span class="font-mono text-xs font-bold text-crimson-600">${formatINR(scr.ticketPrice)} / Seat (Incl. ${gstRate}% GST)</span>
-            </div>
-
-            <div class="text-center pt-1">
-              <div class="rc-bo-screen-curve"></div>
-              <div class="text-[10px] font-mono uppercase tracking-[0.22em] text-ink-400">ALL EYES THIS WAY • CINEMA SCREEN</div>
-            </div>
-            <div class="flex flex-wrap items-center justify-center gap-4 text-[11px] font-medium text-ink-600">
-              <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded border border-[#D6CBC1] bg-white inline-block"></span> Available</span>
-              <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded border border-[#C2410C] bg-[#EA580C] inline-block"></span> Selected</span>
-              <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded border border-[#DDD4CC] bg-[#E7E0D8] inline-block"></span> Booked</span>
-            </div>
-
-            <div class="py-5 px-3 rounded-2xl bg-[#181412] border border-[#2D2622] space-y-2.5 overflow-x-auto">
-              ${rows.map(r => `
-                <div class="flex items-center justify-center gap-2 min-w-max mx-auto">
-                  <span class="w-5 text-right font-mono text-xs font-bold text-[#A39A94]">${r}</span>
-                  <div class="flex gap-1.5">
-                    ${Array.from({ length: cols }, (_, i) => {
-                      const code = `${r}${i + 1}`;
-                      const sold = scr.bookedSeats.has(code);
-                      const picked = selectedPosSeats.includes(code);
-                      return `
-                        <button
-                          ${sold ? 'disabled' : ''}
-                          onclick="togglePosSeat('${code}')"
-                          class="seat-btn w-9 h-9 rounded-lg font-mono text-xs font-bold border transition ${
-                            sold
-                              ? 'bg-[#2C2522] text-[#6B5E5E] border-[#382E2E] cursor-not-allowed'
-                              : picked
-                              ? 'bg-[#EA580C] text-white border-[#F59E0B] shadow-sm'
-                              : 'bg-[#3D3530] text-white border-[#524741] hover:border-[#EA580C] hover:bg-[#4A3F39]'
-                          }"
-                        >${code}</button>
-                      `;
-                    }).join('')}
-                  </div>
-                </div>
-              `).join('')}
+            <div class="overflow-x-auto">
+              <table class="rc-table">
+                <thead><tr><th>Booking ID</th><th>Movie &amp; Seats</th><th class="text-right">Paid</th><th class="text-right">Cancel Fee (${feePct}%)</th><th class="text-right">Net Refund</th><th>Status</th><th class="text-right">Action</th></tr></thead>
+                <tbody>
+                  ${eligible.slice(0, 40).map(b => {
+                    const ref = b.bookingReference || b.bookingRef || b.id;
+                    const amt = Number(b.totalAmount || 0);
+                    const fee = Number(((amt * feePct) / 100).toFixed(2));
+                    const netRef = Math.max(0, Number((amt - fee).toFixed(2)));
+                    const isCancelled = String(b.status || '').toUpperCase() === 'CANCELLED';
+                    return `<tr><td class="font-mono font-bold text-xs">${boEsc(ref)}</td><td class="text-xs">${boEsc(b.movieTitle || b.movie)} • ${boEsc(Array.isArray(b.seats) ? b.seats.join(', ') : b.seat)}</td><td class="text-right">${formatINR(amt, 2)}</td><td class="text-right text-rose-600">${formatINR(fee, 2)}</td><td class="text-right font-bold">${formatINR(isCancelled ? (b.refundAmount ?? netRef) : netRef, 2)}</td><td><span class="rc-pill ${isCancelled ? 'rc-pill-low' : 'rc-pill-ok'}">${boEsc(b.status || 'CONFIRMED')}</span></td><td class="text-right">${isCancelled ? `<span class="text-[11px] text-[#786F6A]">Refunded</span>` : `<button onclick="cancelBookingFromPos('${boEsc(b.id || ref)}', ${fee})" class="rc-btn-secondary h-7 px-2.5 text-[11px] text-rose-600">Approve Cancel &amp; Refund</button>`}</td></tr>`;
+                  }).join('') || `<tr><td colspan="7" class="text-center py-8 text-xs text-[#786F6A]">No bookings found.</td></tr>`}
+                </tbody>
+              </table>
             </div>
           </div>
-
-          <!-- Checkout Bill Box -->
-          <div class="lg:col-span-4 bg-white rounded-2xl p-6 border border-[#ece4e4] shadow-card flex flex-col justify-between">
-            <div class="space-y-4">
-              <div class="text-[10px] font-mono uppercase tracking-wider text-crimson-600 font-bold">LIVE THERMAL CART</div>
-              <h4 class="font-serif font-bold text-xl text-ink-900">Booking Summary</h4>
-              <div class="p-4 rounded-xl bg-[#faf7f7] border border-[#ece2e2] space-y-2 text-xs font-mono">
-                <div class="flex justify-between"><span>Show / Screen:</span><strong>${scr.badge}</strong></div>
-                <div class="flex justify-between"><span>Ticket Quantity:</span><strong>${selectedPosSeats.length}</strong></div>
-                <div class="flex justify-between gap-2"><span>Selected Seats:</span><strong class="text-right">${selectedPosSeats.length ? selectedPosSeats.join(', ') : 'None'}</strong></div>
-                <div class="flex justify-between"><span>Rate per Ticket:</span><span>${formatINR(scr.ticketPrice)}</span></div>
-                <div class="flex justify-between"><span>Statutory GST (${gstRate}%):</span><span>Included</span></div>
-                <div class="border-t border-[#e5dddd] pt-2 flex justify-between text-base font-bold text-ink-900">
-                  <span>Total Payable:</span>
-                  <span class="text-crimson-600">${formatINR(subtotal)}</span>
-                </div>
+        `;
+      } else if (boxOfficeSubTab === 'bo_transactions') {
+        const txs = (d.transactions || []).filter(t => {
+          if (boState.txFilterStatus !== 'ALL' && t.payload?.status !== boState.txFilterStatus) return false;
+          if (boState.txFilterMethod !== 'ALL' && t.payload?.paymentMethod !== boState.txFilterMethod) return false;
+          return true;
+        });
+        pageHtml = `
+          <div class="rc-card overflow-hidden">
+            <div class="p-4 border-b border-[#EDE4DC] flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-sm text-[#181412]">Counter Financial Transactions (${txs.length})</h3>
+              <div class="flex gap-2">
+                <select onchange="boState.txFilterStatus=this.value; renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" class="rc-input"><option value="ALL">All Status</option><option value="SUCCESS">Success</option><option value="FAILED">Failed</option></select>
+                <select onchange="boState.txFilterMethod=this.value; renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" class="rc-input"><option value="ALL">All Modes</option><option value="CASH">Cash</option><option value="UPI">UPI</option><option value="SPLIT">Split</option></select>
               </div>
             </div>
-
-            <div class="space-y-2.5 mt-6">
-              <button onclick="completePosBooking('UPI')" class="w-full py-3 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white font-mono text-xs font-bold uppercase tracking-wider shadow-crimson-btn transition">
-                ISSUE TICKETS • UPI QR (${formatINR(subtotal)})
-              </button>
-              <button onclick="completePosBooking('CASH')" class="w-full py-2.5 rounded-xl bg-[#f3efef] hover:bg-[#e7dfdf] text-ink-800 font-mono text-xs font-bold uppercase tracking-wider transition">
-                COLLECT CASH • DESK #01
-              </button>
+            <div class="overflow-x-auto">
+              <table class="rc-table">
+                <thead><tr><th>Txn Ref</th><th>Booking Ref</th><th>Movie / Seats</th><th>Mode</th><th>Status</th><th class="text-right">Amount</th><th>Timestamp</th></tr></thead>
+                <tbody>
+                  ${txs.slice(0, 50).map(t => `<tr><td class="font-mono text-xs">${boEsc(t.payload?.paymentRef || t.id)}</td><td class="font-mono font-bold text-xs">${boEsc(t.payload?.bookingRef || '—')}</td><td class="text-xs">${boEsc(t.payload?.movieTitle || '')} (${boEsc((t.payload?.seats||[]).join(', '))})</td><td class="text-xs">${boEsc(t.payload?.paymentMethod)}</td><td><span class="rc-pill ${t.payload?.status === 'SUCCESS' ? 'rc-pill-ok' : 'rc-pill-low'}">${boEsc(t.payload?.status)}</span></td><td class="text-right font-bold">${formatINR(t.payload?.amount || 0, 2)}</td><td class="text-xs font-mono">${boEsc(new Date(t.createdAt).toLocaleString('en-IN'))}</td></tr>`).join('') || `<tr><td colspan="7" class="text-center py-8 text-xs text-[#786F6A]">No counter transactions recorded yet.</td></tr>`}
+                </tbody>
+              </table>
             </div>
           </div>
-        </div>
-      `;
-    }
+        `;
+      } else if (boxOfficeSubTab === 'bo_shift') {
+        const openSh = d.openShift;
+        const closedShifts = (d.shifts || []).filter(s => s.payload?.status === 'CLOSED');
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-5 rc-card p-5 space-y-4 text-xs">
+              ${!openSh ? `
+                <h3 class="font-bold text-base text-[#181412]">Open Cashier Shift</h3>
+                <form onsubmit="submitBoOpenShift(event)" class="space-y-3">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Counter Name</label><input name="counterName" type="text" value="Counter #01" required class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Opening Cash Drawer (₹)</label><input name="openingCash" type="number" step="0.01" min="0" value="2000" required class="rc-input w-full" /></div>
+                  <button type="submit" class="rc-btn-primary w-full py-2.5 text-xs">Open Shift</button>
+                </form>
+              ` : `
+                <h3 class="font-bold text-base text-[#181412]">Close Active Shift (${boEsc(openSh.payload?.counterName)})</h3>
+                <div class="p-3 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] space-y-1">
+                  <div>Cashier: <strong>${boEsc(openSh.payload?.cashier)}</strong></div>
+                  <div>Opening Cash: <strong>${formatINR(openSh.payload?.openingCash || 0, 2)}</strong></div>
+                  <div>Started: <strong>${boEsc(new Date(openSh.payload?.startTime || openSh.createdAt).toLocaleString('en-IN'))}</strong></div>
+                </div>
+                <form onsubmit="submitBoCloseShift(event, '${boEsc(openSh.id)}')" class="space-y-3">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Actual Cash Counted (₹)</label><input name="actualCash" type="number" step="0.01" min="0" required class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Handover To</label><input name="handoverTo" type="text" placeholder="Supervisor / Vault" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Closing Notes</label><input name="notes" type="text" placeholder="Optional remarks" class="rc-input w-full" /></div>
+                  <label class="flex items-center gap-2"><input name="managerApproval" type="checkbox" /> <span>Manager Approval Verified</span></label>
+                  <button type="submit" class="rc-btn-primary w-full py-2.5 text-xs">Close Shift &amp; Reconcile</button>
+                </form>
+              `}
+            </div>
 
-    function selectPosScreen(id) {
-      selectedPosScreenId = id;
-      selectedPosSeats = [];
-      renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
-    }
-
-    function togglePosSeat(code) {
-      if (selectedPosSeats.includes(code)) {
-        selectedPosSeats = selectedPosSeats.filter(s => s !== code);
-      } else {
-        selectedPosSeats.push(code);
+            <div class="lg:col-span-7 rc-card overflow-hidden">
+              <div class="p-4 border-b border-[#EDE4DC]"><h3 class="font-bold text-sm text-[#181412]">Shift Closing &amp; Reconciliation History</h3></div>
+              <div class="overflow-x-auto">
+                <table class="rc-table">
+                  <thead><tr><th>Counter / Cashier</th><th class="text-right">Total Sales</th><th class="text-right">Expected Cash</th><th class="text-right">Actual Cash</th><th class="text-right">Variance</th></tr></thead>
+                  <tbody>
+                    ${closedShifts.map(s => `<tr><td class="text-xs"><strong>${boEsc(s.payload?.counterName)}</strong><div class="text-[11px] text-[#786F6A]">${boEsc(s.payload?.cashier)}</div></td><td class="text-right font-bold">${formatINR(s.payload?.totalSales || 0, 2)}</td><td class="text-right">${formatINR(s.payload?.expectedCash || 0, 2)}</td><td class="text-right">${formatINR(s.payload?.actualCash || 0, 2)}</td><td class="text-right font-bold ${(s.payload?.variance||0)<0 ? 'text-rose-600' : 'text-emerald-700'}">${formatINR(s.payload?.variance || 0, 2)}</td></tr>`).join('') || `<tr><td colspan="5" class="text-center py-8 text-xs text-[#786F6A]">No closed shifts recorded yet.</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
       }
-      renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
+
+      container.innerHTML = topNav + pageHtml;
+      lucide.createIcons();
     }
 
     

@@ -25,6 +25,7 @@ const otpService = require('../services/otpService');
 const emailService = require('../services/emailService');
 const dcrReportService = require('../services/dcrReportService');
 const ownerAnalyticsService = require('../services/ownerAnalyticsService');
+const boxOfficeService = require('../services/boxOfficeService');
 const rateLimitService = require('../services/rateLimitService');
 const env = require('../config/env');
 
@@ -282,6 +283,7 @@ async function handleApiRequestInner(req, res) {
       pathname.startsWith('/api/notifications/') ||
       pathname.startsWith('/api/reports/') ||
       pathname.startsWith('/api/owner/') ||
+      pathname.startsWith('/api/boxoffice/') ||
       pathname === '/api/tickets/validate-entry' ||
       pathname === '/api/audit-logs/list' ||
       pathname.startsWith('/api/v1/');
@@ -759,7 +761,9 @@ async function handleApiRequestInner(req, res) {
       return true;
     }
     bookings[idx].status = 'CANCELLED';
-    bookings[idx].refundAmount = Number(bookings[idx].totalAmount || 0);
+    const cancellationFee = Math.max(0, Number(body.cancellationFee || 0));
+    bookings[idx].cancellationFee = cancellationFee;
+    bookings[idx].refundAmount = Math.max(0, Number((Number(bookings[idx].totalAmount || 0) - cancellationFee).toFixed(2)));
     bookings[idx].cancelReason = String(body.reason || 'Customer requested cancellation').trim();
     bookings[idx].cancelledBy = authSession?.name || authSession?.username || 'Manager';
     bookings[idx].cancelledAt = new Date().toISOString();
@@ -1989,6 +1993,135 @@ async function handleApiRequestInner(req, res) {
       paymentMethod: parsedUrl.query.paymentMethod || 'ALL'
     });
     sendJson(res, 200, out);
+    return true;
+  }
+
+  // ===== BOX OFFICE DESK POS ENDPOINTS =====
+  if (pathname === '/api/boxoffice/bootstrap' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    sendJson(res, 200, boxOfficeService.getPosBootstrap({ companyId, branchId }));
+    return true;
+  }
+
+  if (pathname === '/api/boxoffice/seats' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    sendJson(res, 200, boxOfficeService.getShowSeatStatus({
+      companyId,
+      branchId,
+      showId: parsedUrl.query.showId || '',
+      screenId: parsedUrl.query.screenId || '',
+      movieTitle: parsedUrl.query.movieTitle || '',
+      showtime: parsedUrl.query.showtime || ''
+    }));
+    return true;
+  }
+
+  if (pathname === '/api/boxoffice/seat-lock' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = boxOfficeService.acquireTempSeatLock({
+      companyId,
+      branchId,
+      showId: body.showId,
+      screenId: body.screenId,
+      movieTitle: body.movieTitle,
+      showtime: body.showtime,
+      seats: body.seats,
+      operatorId: body.operatorId || authSession?.id || authSession?.username,
+      durationMs: body.durationMs
+    });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 409), out);
+    return true;
+  }
+
+  if (pathname === '/api/boxoffice/seat-unlock' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = boxOfficeService.releaseTempSeatLock({
+      companyId,
+      branchId,
+      showId: body.showId,
+      screenId: body.screenId,
+      movieTitle: body.movieTitle,
+      showtime: body.showtime,
+      seats: body.seats,
+      operatorId: body.operatorId || authSession?.id || authSession?.username
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+
+  if (pathname === '/api/boxoffice/calculate' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = boxOfficeService.calculateSummary({
+      companyId,
+      branchId,
+      screenId: body.screenId,
+      seats: body.seats,
+      bookingType: body.bookingType,
+      discountPct: body.discountPct,
+      promoCode: body.promoCode,
+      role: authSession?.role || 'MANAGER'
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+
+  if (pathname === '/api/boxoffice/confirm' && method === 'POST') {
+    const body = await readBody(req);
+    body.companyId = resolveTenantCompanyId(authSession, body.companyId);
+    if (!body.branchId && authSession?.branchId) body.branchId = authSession.branchId;
+    const out = await boxOfficeService.processPosBooking({ body, authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 409), out);
+    return true;
+  }
+
+  if (pathname === '/api/boxoffice/reprint' && method === 'POST') {
+    const body = await readBody(req);
+    const out = await boxOfficeService.recordTicketReprint({
+      bookingId: body.bookingId,
+      actor: authSession
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+
+  if (pathname === '/api/boxoffice/shift/open' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await boxOfficeService.openShift({
+      companyId,
+      branchId,
+      counterName: body.counterName,
+      openingCash: body.openingCash,
+      actor: authSession
+    });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/boxoffice/shift/close' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await boxOfficeService.closeShift({
+      companyId,
+      branchId,
+      shiftId: body.shiftId,
+      actualCash: body.actualCash,
+      handoverTo: body.handoverTo,
+      notes: body.notes,
+      managerApproval: body.managerApproval,
+      actor: authSession
+    });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
     return true;
   }
 
