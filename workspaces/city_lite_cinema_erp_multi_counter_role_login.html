@@ -447,116 +447,78 @@ table tbody td {
             </div>
           </section>
 
-          <!-- 4 EXECUTIVE KPI METRIC CARDS ROW -->
+          <!-- 4 EXECUTIVE KPI METRIC CARDS ROW (SAAS ANALYTICS DESIGN SYSTEM) -->
           <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
             <!-- KPI 1: GROSS BOX OFFICE -->
-            <div onclick="openModule('boxoffice')" class="bg-white rounded-2xl p-5 border border-[#ece4e4] shadow-card hover:shadow-card-hover transition cursor-pointer flex flex-col justify-between">
-              <div>
-                <div class="flex items-start justify-between mb-3">
-                  <span class="text-[9.5px] font-mono font-semibold uppercase tracking-wider text-ink-400">GROSS BOX OFFICE</span>
-                  <div class="w-6 h-6 rounded-md bg-crimson-50 text-crimson-600 flex items-center justify-center">
-                    <i data-lucide="ticket" class="w-3.5 h-3.5"></i>
+            <div onclick="openModule('boxoffice')" class="rc-kpi-card hover:border-[#EA580C] transition cursor-pointer justify-between">
+              <div class="space-y-3">
+                <div class="rc-kpi-top justify-between">
+                  <div class="flex items-center gap-2.5">
+                    <div class="rc-kpi-icon"><i data-lucide="ticket" class="w-4 h-4"></i></div>
+                    <span class="text-xs font-bold text-[#3D3530]">Gross Box Office</span>
                   </div>
+                  <span class="rc-pill rc-pill-warn" id="kpiOverallOcc">0.0%</span>
                 </div>
-                <div class="font-serif font-bold text-[28px] text-ink-900 tabular-nums leading-none mb-2" id="kpiBoxOffice">₹1,42,850</div>
-                <div class="flex items-center gap-1 text-[11px] font-medium text-crimson-600">
-                  <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
-                  <span id="kpiBoxGrowth">+14.2% vs Yesterday</span>
-                </div>
+                <div class="rc-seg-bar"><div class="rc-seg-fill" style="width:72%"></div></div>
               </div>
-
-              <div class="mt-4 pt-3 px-3 pb-2.5 rounded-xl bg-[#faf7f7] border border-[#f0eaea] text-[11px] space-y-1">
-                <div class="flex items-center justify-between">
-                  <span class="text-ink-500">Overall Occupancy:</span>
-                  <span class="font-mono font-bold text-ink-900" id="kpiOverallOcc">81.4%</span>
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-ink-500">Admissions:</span>
-                  <span class="font-mono font-medium text-ink-700" id="kpiTotalAdmissions">642 Tix (Aud 1-3)</span>
-                </div>
+              <div class="flex items-baseline justify-between pt-1">
+                <div class="text-2xl font-bold text-[#181412] tabular-nums" id="kpiBoxOffice">₹0</div>
+                <div class="text-[11px] font-mono text-[#786F6A]" id="kpiTotalAdmissions">0 Tickets</div>
               </div>
             </div>
 
             <!-- KPI 2: CONCESSION F&B REVENUE -->
-            <div onclick="openModule('concession')" class="bg-white rounded-2xl p-5 border border-[#ece4e4] shadow-card hover:shadow-card-hover transition cursor-pointer flex flex-col justify-between">
-              <div>
-                <div class="flex items-start justify-between mb-3">
-                  <span class="text-[9.5px] font-mono font-semibold uppercase tracking-wider text-ink-400 leading-tight">CONCESSION F&amp;B<br/>REVENUE</span>
-                  <div class="w-6 h-6 rounded-md bg-crimson-50 text-crimson-600 flex items-center justify-center">
-                    <i data-lucide="coffee" class="w-3.5 h-3.5"></i>
+            <div onclick="openModule('concession')" class="rc-kpi-card hover:border-[#EA580C] transition cursor-pointer justify-between">
+              <div class="space-y-3">
+                <div class="rc-kpi-top justify-between">
+                  <div class="flex items-center gap-2.5">
+                    <div class="rc-kpi-icon"><i data-lucide="coffee" class="w-4 h-4"></i></div>
+                    <span class="text-xs font-bold text-[#3D3530]">Concession F&amp;B</span>
                   </div>
+                  <span class="text-[11px] font-mono text-[#786F6A]" id="kpiSphText">5% GST</span>
                 </div>
-                <div class="font-serif font-bold text-[28px] text-ink-900 tabular-nums leading-none mb-2" id="kpiFnbRevenue">₹48,600</div>
-                <div class="flex items-center gap-1.5 text-[11px] text-ink-500">
-                  <i data-lucide="trending-up" class="w-3.5 h-3.5 text-ink-400"></i>
-                  <span id="kpiSphText">Avg SPH: ₹154.20</span>
-                </div>
+                <div class="rc-seg-bar"><div class="rc-seg-fill amber" style="width:58%"></div></div>
               </div>
-
-              <div class="mt-4 pt-3 px-3 pb-2.5 rounded-xl bg-[#faf7f7] border border-[#f0eaea] text-[11px] space-y-1">
-                <div class="flex items-center justify-between">
-                  <span class="text-ink-500">Combo Conversion:</span>
-                  <span class="font-mono font-bold text-ink-900">68% attach rate</span>
-                </div>
-                <div class="flex items-start justify-between gap-2">
-                  <span class="text-ink-500 shrink-0">Top Item:</span>
-                  <span class="text-right font-medium text-ink-700 leading-tight">XL Caramel Tub + Coke</span>
-                </div>
+              <div class="flex items-baseline justify-between pt-1">
+                <div class="text-2xl font-bold text-[#181412] tabular-nums" id="kpiFnbRevenue">₹0</div>
+                <div class="text-[11px] font-mono text-[#786F6A]">Live POS</div>
               </div>
             </div>
 
             <!-- KPI 3: COMBINED NET REVENUE -->
-            <div onclick="openModule('ledger')" class="bg-white rounded-2xl p-5 border border-[#ece4e4] shadow-card hover:shadow-card-hover transition cursor-pointer flex flex-col justify-between">
-              <div>
-                <div class="flex items-start justify-between mb-3">
-                  <span class="text-[9.5px] font-mono font-semibold uppercase tracking-wider text-ink-400">COMBINED NET REVENUE</span>
-                  <div class="w-6 h-6 rounded-md bg-crimson-50 text-crimson-600 flex items-center justify-center">
-                    <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+            <div onclick="openModule('ledger')" class="rc-kpi-card hover:border-[#EA580C] transition cursor-pointer justify-between">
+              <div class="space-y-3">
+                <div class="rc-kpi-top justify-between">
+                  <div class="flex items-center gap-2.5">
+                    <div class="rc-kpi-icon"><i data-lucide="wallet" class="w-4 h-4"></i></div>
+                    <span class="text-xs font-bold text-[#3D3530]">Combined Net Revenue</span>
                   </div>
+                  <span class="rc-pill rc-pill-ok">Live Sync</span>
                 </div>
-                <div class="font-serif font-bold text-[28px] text-ink-900 tabular-nums leading-none mb-2" id="kpiCombinedRevenue">₹1,91,450</div>
-                <div class="text-[11px] text-ink-500">Today's Total Run Rate</div>
+                <div class="rc-seg-bar"><div class="rc-seg-fill emerald" style="width:82%"></div></div>
               </div>
-
-              <div class="mt-4 pt-3 px-3 pb-3 rounded-xl bg-[#faf7f7] border border-[#f0eaea]">
-                <div class="grid grid-cols-3 text-[10px] font-mono text-ink-500 mb-1.5">
-                  <div>UPI<br/><strong class="text-ink-900" id="splitUpiLabel">64%</strong></div>
-                  <div class="text-center">Cash<br/><strong class="text-ink-900" id="splitCashLabel">23%</strong></div>
-                  <div class="text-right">Card<br/><strong class="text-ink-900" id="splitCardLabel">13%</strong></div>
-                </div>
-                <div class="w-full h-1.5 rounded-full bg-[#e6dede] overflow-hidden flex gap-0.5">
-                  <div class="bg-crimson-600 h-full" style="width: 64%"></div>
-                  <div class="bg-crimson-800 h-full" style="width: 23%"></div>
-                  <div class="bg-ink-400 h-full" style="width: 13%"></div>
-                </div>
+              <div class="flex items-baseline justify-between pt-1">
+                <div class="text-2xl font-bold text-[#181412] tabular-nums" id="kpiCombinedRevenue">₹0</div>
+                <div class="text-[11px] font-mono text-[#786F6A]">Today</div>
               </div>
             </div>
 
             <!-- KPI 4: TILL AUDIT TOTAL -->
-            <div onclick="toggleSupervisorSignoff()" class="bg-white rounded-2xl p-5 border border-[#ece4e4] shadow-card hover:shadow-card-hover transition cursor-pointer flex flex-col justify-between">
-              <div>
-                <div class="flex items-start justify-between mb-3">
-                  <span class="text-[9.5px] font-mono font-semibold uppercase tracking-wider text-ink-400">TILL AUDIT TOTAL</span>
-                  <div class="w-6 h-6 rounded-md bg-crimson-50 text-crimson-600 flex items-center justify-center">
-                    <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+            <div onclick="toggleSupervisorSignoff()" class="rc-kpi-card hover:border-[#EA580C] transition cursor-pointer justify-between">
+              <div class="space-y-3">
+                <div class="rc-kpi-top justify-between">
+                  <div class="flex items-center gap-2.5">
+                    <div class="rc-kpi-icon"><i data-lucide="shield-check" class="w-4 h-4"></i></div>
+                    <span class="text-xs font-bold text-[#3D3530]">Till Audit Total</span>
                   </div>
+                  <span id="supervisorBadge" class="rc-pill rc-pill-ok">VERIFIED</span>
                 </div>
-                <div class="font-serif font-bold text-[28px] text-ink-900 tabular-nums leading-none mb-2" id="kpiTillAudit">₹84,200</div>
-                <div class="flex items-start gap-1 text-[10.5px] text-crimson-600 leading-tight">
-                  <span class="font-bold">⚑</span>
-                  <span>Flagged surplus: ₹50 in Desk #1</span>
-                </div>
+                <div class="rc-seg-bar"><div class="rc-seg-fill" style="width:65%"></div></div>
               </div>
-
-              <div class="mt-4 pt-2.5 px-3 pb-2.5 rounded-xl bg-[#faf7f7] border border-[#f0eaea] flex items-center justify-between">
-                <div>
-                  <div class="text-[9px] font-mono uppercase tracking-wider text-ink-400">Verification</div>
-                  <div class="text-[11px] font-medium text-ink-800 leading-tight mt-0.5">Dual<br/>Supervisor<br/>Sign-off</div>
-                </div>
-                <span id="supervisorBadge" class="px-2 py-0.5 rounded bg-crimson-50 border border-crimson-100 text-crimson-700 font-mono text-[9px] font-bold uppercase tracking-wider">
-                  VERIFIED
-                </span>
+              <div class="flex items-baseline justify-between pt-1">
+                <div class="text-2xl font-bold text-[#181412] tabular-nums" id="kpiTillAudit">₹0</div>
+                <div class="text-[11px] font-mono text-[#786F6A]">EOD Sign-off</div>
               </div>
             </div>
 
@@ -1841,10 +1803,10 @@ table tbody td {
               <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded border border-[#DDD4CC] bg-[#E7E0D8] inline-block"></span> Booked</span>
             </div>
 
-            <div class="py-4 px-3 rounded-xl bg-[#F8F6F3] border border-[#EDE4DC] space-y-2.5 overflow-x-auto">
+            <div class="py-5 px-3 rounded-2xl bg-[#181412] border border-[#2D2622] space-y-2.5 overflow-x-auto">
               ${rows.map(r => `
                 <div class="flex items-center justify-center gap-2 min-w-max mx-auto">
-                  <span class="w-5 text-right font-mono text-xs font-bold text-ink-400">${r}</span>
+                  <span class="w-5 text-right font-mono text-xs font-bold text-[#A39A94]">${r}</span>
                   <div class="flex gap-1.5">
                     ${Array.from({ length: cols }, (_, i) => {
                       const code = `${r}${i + 1}`;
@@ -1856,10 +1818,10 @@ table tbody td {
                           onclick="togglePosSeat('${code}')"
                           class="seat-btn w-9 h-9 rounded-lg font-mono text-xs font-bold border transition ${
                             sold
-                              ? 'bg-[#e2d8d8] text-ink-400 border-[#d5c8c8] cursor-not-allowed'
+                              ? 'bg-[#2C2522] text-[#6B5E5E] border-[#382E2E] cursor-not-allowed'
                               : picked
-                              ? 'bg-crimson-600 text-white border-crimson-700 shadow-sm'
-                              : 'bg-white text-ink-800 border-[#dcd0d0] hover:border-crimson-500'
+                              ? 'bg-[#EA580C] text-white border-[#F59E0B] shadow-sm'
+                              : 'bg-[#3D3530] text-white border-[#524741] hover:border-[#EA580C] hover:bg-[#4A3F39]'
                           }"
                         >${code}</button>
                       `;
