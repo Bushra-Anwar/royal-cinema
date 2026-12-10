@@ -3365,7 +3365,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   // --- API Polyfill for Browser & Electron ---
   if (!window.royalERP) {
     window.royalERP = {
-      login: (data) => fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(r => r.json()),
+      login: (data) => fetch('/api/auth/login', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(r => r.json()),
       onboardCompany: (data) => fetch('/api/company/onboard', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(r => r.json()),
       getSubscription: (companyId) => {
         const cid = companyId || (currentUser ? currentUser.companyId : '');
@@ -3585,7 +3585,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
       currentUser = res.user;
       try {
-        localStorage.removeItem('royal_erp_token');
+        if (res.token) localStorage.setItem('royal_erp_token', res.token);
+        localStorage.setItem('royal_current_user', JSON.stringify(currentUser));
         localStorage.setItem('royal_erp_session', JSON.stringify({
           name: res.user?.name,
           role: res.user?.role,
@@ -3654,7 +3655,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
       currentUser = res.user;
       try {
-        localStorage.removeItem('royal_erp_token');
+        if (res.token) localStorage.setItem('royal_erp_token', res.token);
+        localStorage.setItem('royal_current_user', JSON.stringify(currentUser));
         localStorage.setItem('royal_erp_session', JSON.stringify({
           name: res.user?.name,
           role: res.user?.role,
@@ -3898,17 +3900,20 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   (async function restoreSessionOnLoad() {
     try {
       if (currentUser || new URLSearchParams(window.location.search).has('oauth_token')) return;
+      let savedToken = '';
       try {
-        const cached = localStorage.getItem('royal_current_user');
+        savedToken = localStorage.getItem('royal_erp_token') || '';
+        const cached = localStorage.getItem('royal_current_user') || localStorage.getItem('royal_erp_session');
         if (cached) {
           const parsed = JSON.parse(cached);
-          if (parsed && (parsed.email || parsed.username)) {
+          if (parsed && (parsed.email || parsed.username || parsed.name)) {
             currentUser = parsed;
             openAppShell();
           }
         }
       } catch (_) {}
-      const sRes = await fetch('/api/auth/session', { credentials: 'include' });
+      const hdrs = savedToken ? { 'Authorization': 'Bearer ' + savedToken } : {};
+      const sRes = await fetch('/api/auth/session', { credentials: 'include', headers: hdrs });
       if (!sRes.ok) {
         if (currentUser) doAppLogout();
         return;
@@ -4100,7 +4105,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     if (res.ok) {
       currentUser = res.user;
       try {
-        localStorage.removeItem('royal_erp_token');
+        if (res.token) localStorage.setItem('royal_erp_token', res.token);
+        localStorage.setItem('royal_current_user', JSON.stringify(currentUser));
         localStorage.setItem('royal_erp_session', JSON.stringify({
           name: res.user?.name,
           role: res.user?.role,
