@@ -249,7 +249,6 @@ async function handleApiRequestInner(req, res) {
       pathname === '/api/company/toggleStatus' ||
       pathname === '/api/company/renew' ||
       pathname === '/api/saas/analytics' ||
-      pathname === '/api/audit-logs/list' ||
       pathname === '/api/saas-staff/list' ||
       pathname === '/api/saas/clients/features' ||
       pathname === '/api/saas/website/publish' ||
@@ -281,6 +280,7 @@ async function handleApiRequestInner(req, res) {
       pathname.startsWith('/api/support/') ||
       pathname.startsWith('/api/notifications/') ||
       pathname.startsWith('/api/reports/') ||
+      pathname === '/api/audit-logs/list' ||
       pathname.startsWith('/api/v1/');
 
     if (managerOperational && !isManagerOrAbove) {
@@ -1487,9 +1487,13 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
-  // 34. Audit Logs (Section 11 Blueprint)
+  // 34. Audit Logs (Tenant-scoped for Manager, global for Service Provider)
   if (pathname === '/api/audit-logs/list' && method === 'GET') {
-    const logs = supportRbacService.getAuditLogs();
+    const isProvider = roleRbacService.normalizeRole(authSession?.role) === roleRbacService.ROLES.SERVICE_PROVIDER;
+    let logs = supportRbacService.getAuditLogs() || [];
+    if (!isProvider && authSession?.companyId) {
+      logs = logs.filter(l => !l.details?.companyId || l.details.companyId === authSession.companyId);
+    }
     sendJson(res, 200, { ok: true, logs });
     return true;
   }

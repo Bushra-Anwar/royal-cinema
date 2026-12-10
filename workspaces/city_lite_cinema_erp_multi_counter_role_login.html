@@ -2430,6 +2430,22 @@ table tbody td {
             </button>
           </div>
         </div>
+
+        <!-- Bottom Live KDS Orders Strip (Photo 3 Style) -->
+        <div class="rc-card p-3.5 mt-4 flex flex-wrap items-center gap-3">
+          <span class="text-[10.5px] font-mono font-bold uppercase tracking-wider text-[#786F6A] shrink-0">Active Kitchen Queue:</span>
+          ${(!Array.isArray(state.kdsLiveOrders) || state.kdsLiveOrders.length === 0) ? `
+            <span class="text-xs text-[#786F6A]">No active kitchen orders right now.</span>
+          ` : state.kdsLiveOrders.slice(0, 5).map((ko, idx) => `
+            <div class="px-3 py-1.5 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] flex items-center gap-2.5 text-xs">
+              <span class="w-7 h-7 rounded-full bg-[#EA580C] text-white font-bold flex items-center justify-center text-[11px]">T${idx + 1}</span>
+              <div class="leading-tight">
+                <div class="font-bold text-[#181412]">${ko.customerName || ko.kotId || 'Guest'} <span class="rc-pill rc-pill-warn ml-1">${ko.kdsStatus || 'NEW'}</span></div>
+                <div class="text-[10.5px] text-[#786F6A]">${(ko.items || []).length} Items &rarr; Kitchen</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
       `;
       if (window.lucide) lucide.createIcons();
     }
@@ -3039,13 +3055,15 @@ table tbody td {
 
     async function hydrateLiveTenantData() {
       try {
-        const [meRes, zRes, menuRes, scrRes, ebRes, audRes] = await Promise.all([
+        const [meRes, zRes, menuRes, scrRes, schedRes, ebRes, audRes, foRes] = await Promise.all([
           fetch('/api/auth/me', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/client/z-report', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/client/food-menu', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/cinema-screens', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/client/screens', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/client/schedules', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/ebills', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/audit-logs/list', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null)
+          fetch('/api/audit-logs/list', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/food-orders', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null)
         ]);
 
         if (meRes && meRes.ok && meRes.user) {
@@ -3113,28 +3131,36 @@ table tbody td {
         }
 
         if (scrRes && scrRes.ok && Array.isArray(scrRes.screens) && scrRes.screens.length > 0) {
-          state.screens = scrRes.screens.map((sc, idx) => ({
-            id: idx + 1,
-            backendId: sc.id,
-            badge: (sc.name || `SCREEN ${sc.screenNumber || idx + 1}`).toUpperCase(),
-            techSpec: `${sc.technology || '4K LASER'} • ${sc.auditoriumType || 'STANDARD'}`.toUpperCase(),
-            movie: sc.currentMovie || 'Scheduled Show',
-            cert: 'UA',
-            showtime: sc.showtime || 'Active Screen',
-            occupied: 0,
-            capacity: Number(sc.totalCapacity || 0),
-            gross: 0,
-            ticketPrice: Number(sc.layout?.categoryPrices?.Gold || sc.layout?.categoryPrices?.Standard || 200),
-            barColor: idx % 2 === 0 ? 'crimson' : 'emerald',
-            cardStyle: idx % 2 === 0 ? 'screen-card-warm' : 'bg-white border border-[#e6dddd]',
-            distributor: sc.distributor || 'Direct',
-            sharePct: 50,
-            bookedSeats: new Set()
-          }));
+          const schedList = (schedRes && schedRes.ok && Array.isArray(schedRes.schedules)) ? schedRes.schedules : [];
+          state.screens = scrRes.screens.map((sc, idx) => {
+            const matchSched = schedList.find(sh => sh.screenId === sc.id || sh.screenName === sc.name) || schedList[idx] || null;
+            return {
+              id: idx + 1,
+              backendId: sc.id,
+              badge: (sc.name || `SCREEN ${sc.screenNumber || idx + 1}`).toUpperCase(),
+              techSpec: `${sc.technology || '4K LASER'} • ${sc.auditoriumType || 'STANDARD'}`.toUpperCase(),
+              movie: (matchSched && (matchSched.movieTitle || matchSched.movie)) || sc.currentMovie || 'Scheduled Show',
+              cert: (matchSched && matchSched.certification) || 'UA',
+              showtime: (matchSched && (matchSched.showTime || matchSched.time)) || sc.showtime || 'Active Screen',
+              occupied: 0,
+              capacity: Number(sc.totalCapacity || 0),
+              gross: 0,
+              ticketPrice: Number(sc.layout?.categoryPrices?.Gold || sc.layout?.categoryPrices?.Standard || 200),
+              barColor: idx % 2 === 0 ? 'crimson' : 'emerald',
+              cardStyle: idx % 2 === 0 ? 'screen-card-warm' : 'bg-white border border-[#e6dddd]',
+              distributor: (matchSched && matchSched.distributor) || sc.distributor || 'Direct',
+              sharePct: Number((matchSched && matchSched.sharePct) || 50),
+              bookedSeats: new Set()
+            };
+          });
           const hdrEl = document.getElementById('screensActiveHeader');
           const badgeEl = document.getElementById('heroScreensBadge');
           if (hdrEl) hdrEl.textContent = `${scrRes.screens.length} / ${scrRes.screens.length} SCREENS ACTIVE`;
           if (badgeEl) badgeEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-crimson-600 live-dot"></span> ${scrRes.screens.length} LIVE SCREENS`;
+        }
+
+        if (foRes && foRes.ok && Array.isArray(foRes.orders)) {
+          state.kdsLiveOrders = foRes.orders;
         }
 
         if (ebRes && ebRes.ok && Array.isArray(ebRes.ebills)) {
