@@ -12,6 +12,7 @@
   <!-- Lucide Icons -->
   <script src="lucide.min.js"></script>
   <script src="/assets/js/royal-demo-sync.js"></script>
+  <link rel="stylesheet" href="/assets/css/royal-erp-ds.css" />
 
   <script>
     tailwind.config = {
@@ -446,6 +447,27 @@ table tbody td {
           <button onclick="switchSidebarModule('command')" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition">
             Show Full Command Center
           </button>
+        </div>
+      </div>
+
+      <!-- OWNER COMMAND CENTER DEDICATED 6-PAGE WORKSPACE -->
+      <section id="view-owner-subpage" class="hidden space-y-5">
+        <!-- Rendered dynamically by renderOwnerSubpage() -->
+      </section>
+
+      <!-- OWNER DETAIL & ACTION MODAL (Transactions, Show Utilization, Add/Edit Expense, Alert Assign) -->
+      <div id="ownerDetailModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-[#e6dddd] shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+          <div class="px-5 py-4 border-b border-[#eee5e5] bg-[#faf6f6] flex items-center justify-between">
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-crimson-600" id="ownerModalTag">DETAILS</div>
+              <h3 class="font-serif font-bold text-lg text-ink-900" id="ownerModalTitle">Record Detail</h3>
+            </div>
+            <button onclick="closeOwnerModal()" class="p-1.5 rounded-lg hover:bg-[#eae2e2] text-ink-600 cursor-pointer" aria-label="Close">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div class="p-5 overflow-y-auto text-xs text-ink-700 space-y-4" id="ownerModalBody"></div>
         </div>
       </div>
 
@@ -983,8 +1005,17 @@ table tbody td {
     // =========================================================================
     // 3. LEFT SIDEBAR NAVIGATION & MODULE SWITCHING (ALL 5 ITEMS WORKABLE)
     // =========================================================================
+    const ownerChildModules = [
+      { id: 'owner_revenue', label: 'Revenue Overview', icon: 'trending-up' },
+      { id: 'owner_sales', label: 'Ticket & Food Sales', icon: 'receipt' },
+      { id: 'owner_occupancy', label: 'Occupancy Analytics', icon: 'armchair' },
+      { id: 'owner_profit', label: 'Profit & Expenses', icon: 'wallet' },
+      { id: 'owner_alerts', label: 'Alerts & Notifications', icon: 'bell-ring' },
+      { id: 'owner_reports', label: 'Reports & Analytics', icon: 'bar-chart-3' }
+    ];
+
     const sidebarModules = [
-      { id: 'command', label: 'Command Center', icon: 'layout-dashboard' },
+      { id: 'command', label: 'Owner Command Center', icon: 'layout-dashboard', hasChildren: true },
       { id: 'gst', label: 'Statutory GST Ledger', icon: 'landmark' },
       { id: 'distributors', label: 'Distributor Settlements', icon: 'file-spreadsheet' },
       { id: 'telemetry', label: 'Auditorium Telemetry', icon: 'sliders-horizontal' },
@@ -992,12 +1023,90 @@ table tbody td {
       { id: 'tickets', label: 'Support & Escalations', icon: 'life-buoy' }
     ];
 
+    const ownerState = {
+      menuExpanded: true,
+      loading: false,
+      error: '',
+      data: null,
+      activeReport: 'daily_business',
+      reportPage: 1,
+      filters: {
+        range: 'this_month',
+        dateFrom: '',
+        dateTo: '',
+        branchId: '',
+        screen: 'ALL',
+        movie: 'ALL',
+        paymentMethod: 'ALL'
+      }
+    };
+
+    function toggleOwnerSubmenu(e) {
+      if (e) e.stopPropagation();
+      ownerState.menuExpanded = !ownerState.menuExpanded;
+      renderSidebarNav();
+    }
+
     function renderSidebarNav() {
       const nav = document.getElementById('sidebarNavContainer');
       if (!nav) return;
 
+      const isOwnerChildActive = String(state.activeSidebarModule || '').startsWith('owner_');
+      if (isOwnerChildActive) ownerState.menuExpanded = true;
+
       nav.innerHTML = sidebarModules.map(mod => {
         const isActive = state.activeSidebarModule === mod.id;
+        if (mod.hasChildren) {
+          const parentHighlighted = isActive || isOwnerChildActive;
+          const childrenHtml = ownerState.menuExpanded ? `
+            <div class="mt-1 ml-3 pl-2.5 border-l border-[#dfd4d4] space-y-0.5">
+              ${ownerChildModules.map(ch => {
+                const chActive = state.activeSidebarModule === ch.id;
+                return `
+                  <button
+                    onclick="switchSidebarModule('${ch.id}')"
+                    class="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-[11.5px] font-semibold transition cursor-pointer ${
+                      chActive
+                        ? 'bg-crimson-600 text-white shadow-crimson'
+                        : 'text-ink-600 hover:bg-[#eae2e2]/75 hover:text-ink-900'
+                    }"
+                  >
+                    <i data-lucide="${ch.icon}" class="w-3.5 h-3.5 shrink-0 ${chActive ? 'text-white' : 'text-ink-500'}"></i>
+                    <span class="truncate text-left">${ch.label}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          ` : '';
+
+          return `
+            <div>
+              <div class="w-full flex items-center rounded-lg transition ${
+                isActive
+                  ? 'bg-crimson-600 text-white shadow-crimson'
+                  : (parentHighlighted ? 'bg-[#eae2e2] text-ink-900' : 'text-ink-700 hover:bg-[#eae2e2]/70 hover:text-ink-900')
+              }">
+                <button
+                  onclick="switchSidebarModule('${mod.id}')"
+                  class="flex-1 flex items-center gap-2.5 px-3 py-2.5 text-xs font-bold cursor-pointer text-left"
+                >
+                  <i data-lucide="${mod.icon}" class="w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-ink-600'}"></i>
+                  <span class="truncate">${mod.label}</span>
+                </button>
+                <button
+                  onclick="toggleOwnerSubmenu(event)"
+                  title="${ownerState.menuExpanded ? 'Collapse submenu' : 'Expand submenu'}"
+                  aria-label="Toggle Owner Command Center submenu"
+                  class="px-2.5 py-2.5 cursor-pointer ${isActive ? 'text-white/90 hover:text-white' : 'text-ink-500 hover:text-ink-900'}"
+                >
+                  <i data-lucide="${ownerState.menuExpanded ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              ${childrenHtml}
+            </div>
+          `;
+        }
+
         return `
           <button
             onclick="switchSidebarModule('${mod.id}')"
@@ -1018,10 +1127,17 @@ table tbody td {
 
     function switchSidebarModule(moduleId) {
       state.activeSidebarModule = moduleId;
+      if (String(moduleId).startsWith('owner_')) ownerState.menuExpanded = true;
+      try {
+        if (!location.hash.startsWith('#cl-session=')) {
+          history.replaceState(null, '', '#module=' + encodeURIComponent(moduleId));
+        }
+      } catch (_) {}
       renderSidebarNav();
       toggleMobileSidebar(false);
 
       const banner = document.getElementById('moduleFocusedBanner');
+      const secOwnerSub = document.getElementById('view-owner-subpage');
       const secKpis = document.getElementById('sec-kpis');
       const secTelemetry = document.getElementById('sec-telemetry');
       const secGst = document.getElementById('sec-gst');
@@ -1030,6 +1146,30 @@ table tbody td {
       const secAudit = document.getElementById('sec-audit');
       const secTickets = document.getElementById('sec-tickets');
       const topBadge = document.getElementById('topActiveModuleBadge');
+
+      if (String(moduleId).startsWith('owner_')) {
+        [secKpis, secTelemetry, secGst, secDistributors, secInventory, secAudit, secTickets].forEach(el => {
+          if (el) el.classList.add('hidden');
+        });
+        if (banner) {
+          banner.classList.add('hidden');
+          banner.classList.remove('flex');
+        }
+        if (secOwnerSub) secOwnerSub.classList.remove('hidden');
+        const childObj = ownerChildModules.find(c => c.id === moduleId);
+        if (topBadge) {
+          topBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-crimson-600"></span><span>Owner Command Center &rsaquo; ${childObj ? childObj.label : 'Analytics'}</span>`;
+        }
+        document.title = `Royal Cinema ERP • ${childObj ? childObj.label : 'Owner Command Center'}`;
+        if (!ownerState.data) {
+          loadOwnerAnalytics();
+        } else {
+          renderOwnerSubpage();
+        }
+        return;
+      }
+
+      if (secOwnerSub) secOwnerSub.classList.add('hidden');
 
       // Reset visibility first
       [secKpis, secTelemetry, secGst, secDistributors, secInventory, secAudit, secTickets].forEach(el => {
@@ -1041,8 +1181,7 @@ table tbody td {
           tag: 'SLA TICKET RESOLUTION',
           title: 'Branch Help Desk & HQ Escalations',
           desc: 'Monitor and resolve grievances from box office counters, concessions terminals, and customer booking portal.',
-          btn: 'Export Tickets CSV',
-          action: () => showToast('Tickets audit log exported')
+          actionLabel: 'Export Tickets CSV'
         },
         command: {
           title: 'Command Center',
@@ -1075,6 +1214,7 @@ table tbody td {
       if (topBadge) {
         topBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-crimson-600"></span><span>${currentMeta.title}</span>`;
       }
+      document.title = `Royal Cinema ERP • ${currentMeta.title}`;
 
       if (moduleId === 'command') {
         banner.classList.add('hidden');
@@ -2128,9 +2268,938 @@ table tbody td {
       lucide.createIcons();
     }
 
+    // =========================================================================
+    // OWNER COMMAND CENTER: 6 DEDICATED SUBPAGES, REAL ANALYTICS & CRUD
+    // =========================================================================
+    function escHtml(v) {
+      return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function openOwnerModal(tag, title, bodyHtml) {
+      document.getElementById('ownerModalTag').textContent = tag;
+      document.getElementById('ownerModalTitle').textContent = title;
+      document.getElementById('ownerModalBody').innerHTML = bodyHtml;
+      document.getElementById('ownerDetailModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeOwnerModal() {
+      document.getElementById('ownerDetailModal').classList.add('hidden');
+    }
+
+    function downloadCsvFile(filename, headers, rows) {
+      const escapeCell = (val) => '"' + String(val ?? '').replace(/"/g, '""') + '"';
+      const lines = [headers.map(escapeCell).join(',')];
+      for (const r of rows) lines.push(r.map(escapeCell).join(','));
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Export Complete', `${filename} downloaded (${rows.length} rows).`, 'emerald');
+    }
+
+    async function loadOwnerAnalytics() {
+      ownerState.loading = true;
+      ownerState.error = '';
+      renderOwnerSubpage();
+      try {
+        const f = ownerState.filters;
+        const qs = new URLSearchParams();
+        if (f.range) qs.set('range', f.range);
+        if (f.range === 'custom') {
+          if (f.dateFrom) qs.set('dateFrom', f.dateFrom);
+          if (f.dateTo) qs.set('dateTo', f.dateTo);
+        }
+        if (f.branchId) qs.set('branchId', f.branchId);
+        if (f.screen && f.screen !== 'ALL') qs.set('screen', f.screen);
+        if (f.movie && f.movie !== 'ALL') qs.set('movie', f.movie);
+        if (f.paymentMethod && f.paymentMethod !== 'ALL') qs.set('paymentMethod', f.paymentMethod);
+
+        const res = await fetch('/api/owner/analytics?' + qs.toString(), { credentials: 'include' });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Failed to load owner analytics');
+        ownerState.data = json;
+      } catch (err) {
+        ownerState.error = err.message || 'Unable to fetch owner analytics.';
+      } finally {
+        ownerState.loading = false;
+        renderOwnerSubpage();
+      }
+    }
+
+    function setOwnerFilter(key, val) {
+      ownerState.filters[key] = val;
+      ownerState.reportPage = 1;
+      if (key !== 'range' || val !== 'custom') {
+        loadOwnerAnalytics();
+      } else {
+        renderOwnerSubpage();
+      }
+    }
+
+    function resetOwnerFilters() {
+      ownerState.filters = { range: 'this_month', dateFrom: '', dateTo: '', branchId: '', screen: 'ALL', movie: 'ALL', paymentMethod: 'ALL' };
+      ownerState.reportPage = 1;
+      loadOwnerAnalytics();
+    }
+
+    function renderOwnerFilterBar(d) {
+      const f = ownerState.filters;
+      const af = d?.availableFilters || { branches: [], screens: [], movies: [] };
+      const generatedStr = d?.generatedAt ? new Date(d.generatedAt).toLocaleString('en-IN') : '—';
+      return `
+        <div class="bg-white rounded-2xl p-4 border border-[#ece2e2] shadow-card space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${[
+                ['today', 'Today'],
+                ['yesterday', 'Yesterday'],
+                ['this_week', 'This Week'],
+                ['this_month', 'This Month'],
+                ['custom', 'Custom Range']
+              ].map(([id, label]) => `
+                <button onclick="setOwnerFilter('range', '${id}')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                  f.range === id ? 'bg-crimson-600 text-white shadow-xs' : 'bg-[#f4efef] text-ink-700 hover:bg-[#eae2e2]'
+                }">${label}</button>
+              `).join('')}
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-ink-500">
+              <span>Last synced: <strong class="font-mono text-ink-800">${escHtml(generatedStr)}</strong></span>
+              <button onclick="loadOwnerAnalytics()" class="px-2.5 py-1.5 rounded-lg bg-[#f4efef] hover:bg-[#eae2e2] text-ink-800 font-bold flex items-center gap-1 cursor-pointer">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i> Refresh
+              </button>
+              <button onclick="resetOwnerFilters()" class="px-2.5 py-1.5 rounded-lg border border-[#e2d8d8] hover:bg-[#faf6f6] text-ink-600 font-bold cursor-pointer">Reset</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 pt-2 border-t border-[#f3ecec]">
+            ${f.range === 'custom' ? `
+              <div>
+                <label class="block text-[9.5px] font-bold uppercase text-ink-400 mb-1">From Date</label>
+                <input type="date" value="${escHtml(f.dateFrom)}" onchange="ownerState.filters.dateFrom=this.value; loadOwnerAnalytics()" class="w-full px-2.5 py-1.5 rounded-lg border border-[#dfd5d5] text-xs" />
+              </div>
+              <div>
+                <label class="block text-[9.5px] font-bold uppercase text-ink-400 mb-1">To Date</label>
+                <input type="date" value="${escHtml(f.dateTo)}" onchange="ownerState.filters.dateTo=this.value; loadOwnerAnalytics()" class="w-full px-2.5 py-1.5 rounded-lg border border-[#dfd5d5] text-xs" />
+              </div>
+            ` : ''}
+            <div>
+              <label class="block text-[9.5px] font-bold uppercase text-ink-400 mb-1">Branch</label>
+              <select onchange="setOwnerFilter('branchId', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-[#dfd5d5] text-xs bg-white">
+                <option value="">All Branches</option>
+                ${(af.branches || []).map(b => `<option value="${escHtml(b.id)}" ${f.branchId === b.id ? 'selected' : ''}>${escHtml(b.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[9.5px] font-bold uppercase text-ink-400 mb-1">Screen</label>
+              <select onchange="setOwnerFilter('screen', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-[#dfd5d5] text-xs bg-white">
+                <option value="ALL">All Screens</option>
+                ${(af.screens || []).map(s => `<option value="${escHtml(s.name)}" ${f.screen === s.name ? 'selected' : ''}>${escHtml(s.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[9.5px] font-bold uppercase text-ink-400 mb-1">Movie</label>
+              <select onchange="setOwnerFilter('movie', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-[#dfd5d5] text-xs bg-white">
+                <option value="ALL">All Movies</option>
+                ${(af.movies || []).map(m => `<option value="${escHtml(m)}" ${f.movie === m ? 'selected' : ''}>${escHtml(m)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[9.5px] font-bold uppercase text-ink-400 mb-1">Payment Mode</label>
+              <select onchange="setOwnerFilter('paymentMethod', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-[#dfd5d5] text-xs bg-white">
+                ${['ALL', 'CASH', 'UPI', 'CARD', 'ONLINE'].map(pm => `<option value="${pm}" ${f.paymentMethod === pm ? 'selected' : ''}>${pm === 'ALL' ? 'All Methods' : pm}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openTxDetailModal(txId) {
+      const list = ownerState.data?.revenue?.recentTransactions || [];
+      const tx = list.find(t => t.id === txId);
+      if (!tx) return;
+      openOwnerModal(
+        `${tx.kind} TRANSACTION`,
+        `${tx.title} (${tx.id})`,
+        `
+          <div class="grid grid-cols-2 gap-3 bg-[#faf6f6] p-4 rounded-xl border border-[#ece2e2]">
+            <div><span class="text-ink-400 block text-[10px] uppercase font-bold">Date & Time</span><strong>${escHtml(new Date(tx.createdAt).toLocaleString('en-IN'))}</strong></div>
+            <div><span class="text-ink-400 block text-[10px] uppercase font-bold">Payment Mode</span><strong>${escHtml(tx.paymentMethod)}</strong></div>
+            <div><span class="text-ink-400 block text-[10px] uppercase font-bold">Customer</span><strong>${escHtml(tx.customerName || 'Walk-in Guest')}</strong></div>
+            <div><span class="text-ink-400 block text-[10px] uppercase font-bold">Status</span><strong class="uppercase">${escHtml(tx.status)}</strong></div>
+            <div><span class="text-ink-400 block text-[10px] uppercase font-bold">Screen / Counter</span><strong>${escHtml(tx.screen || 'Concession Counter')}</strong></div>
+            <div><span class="text-ink-400 block text-[10px] uppercase font-bold">Cashier / Operator</span><strong>${escHtml(tx.cashier || 'POS')}</strong></div>
+          </div>
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="p-3 rounded-xl border border-[#ece2e2]"><div class="text-[10px] text-ink-400 font-bold uppercase">Amount</div><div class="text-base font-bold text-ink-900 mt-1">${formatINR(tx.amount, 2)}</div></div>
+            <div class="p-3 rounded-xl border border-[#ece2e2]"><div class="text-[10px] text-ink-400 font-bold uppercase">Tax Included</div><div class="text-base font-bold text-ink-900 mt-1">${formatINR(tx.taxAmount, 2)}</div></div>
+            <div class="p-3 rounded-xl border border-[#ece2e2]"><div class="text-[10px] text-ink-400 font-bold uppercase">Discount</div><div class="text-base font-bold text-crimson-600 mt-1">${formatINR(tx.discount, 2)}</div></div>
+          </div>
+        `
+      );
+    }
+
+    function openFilteredTxModal(title, filterFn) {
+      const list = (ownerState.data?.revenue?.recentTransactions || []).filter(filterFn);
+      openOwnerModal(
+        'FILTERED RECORDS',
+        `${title} (${list.length})`,
+        list.length ? `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#faf6f6] border-b border-[#eee5e5] text-[10px] uppercase text-ink-500">
+                <tr><th class="py-2 px-3">ID</th><th class="py-2 px-3">Type</th><th class="py-2 px-3">Details</th><th class="py-2 px-3">Mode</th><th class="py-2 px-3 text-right">Amount</th></tr>
+              </thead>
+              <tbody class="divide-y divide-[#f4ecec]">
+                ${list.slice(0, 40).map(tx => `
+                  <tr onclick="openTxDetailModal('${escHtml(tx.id)}')" class="hover:bg-[#faf6f6] cursor-pointer">
+                    <td class="py-2 px-3 font-mono">${escHtml(tx.id)}</td>
+                    <td class="py-2 px-3 font-bold">${escHtml(tx.kind)}</td>
+                    <td class="py-2 px-3">${escHtml(tx.title)}</td>
+                    <td class="py-2 px-3">${escHtml(tx.paymentMethod)}</td>
+                    <td class="py-2 px-3 text-right font-bold">${formatINR(tx.amount, 2)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : `<div class="py-6 text-center text-ink-400">No matching transactions in this period.</div>`
+      );
+    }
+
+    function renderOwnerRevenuePage(d) {
+      const r = d.revenue;
+      const trend = r.trendSeries || [];
+      const maxTrend = Math.max(1, ...trend.map(t => t.total));
+      const hourly = r.hourlySeries || [];
+      const maxHour = Math.max(1, ...hourly.map(h => h.total));
+      const pmList = r.paymentBreakdown || [];
+
+      const svgBars = trend.length ? trend.slice(-14).map((pt, idx, arr) => {
+        const w = Math.floor(560 / arr.length);
+        const h = Math.max(6, Math.round((pt.total / maxTrend) * 120));
+        const x = idx * w + 12;
+        const y = 140 - h;
+        return `
+          <g class="cursor-pointer" onclick="openFilteredTxModal('Transactions on ${pt.date}', tx => String(tx.createdAt).slice(0,10) === '${pt.date}')">
+            <rect x="${x}" y="${y}" width="${Math.max(10, w - 8)}" height="${h}" rx="4" fill="#c81e1e" opacity="0.86"><title>${pt.date}: ${formatINR(pt.total)}</title></rect>
+            <text x="${x + Math.max(5, (w - 8) / 2)}" y="156" text-anchor="middle" font-size="9" fill="#736565">${pt.date.slice(5)}</text>
+          </g>
+        `;
+      }).join('') : '';
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-serif font-bold text-2xl text-ink-900">Revenue Overview</h2>
+            <p class="text-xs text-ink-500">Real-time MongoDB revenue reconciliation (${escHtml(d.rangeLabel)}) — tax & refunds tracked without double-counting.</p>
+          </div>
+          <button onclick="downloadCsvFile('revenue-transactions.csv', ['ID','Kind','Title','Date','Screen','Mode','Status','Amount','Tax','Discount'], (ownerState.data?.revenue?.recentTransactions||[]).map(t=>[t.id,t.kind,t.title,t.createdAt,t.screen,t.paymentMethod,t.status,t.amount,t.taxAmount,t.discount]))" class="px-3.5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Revenue CSV
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          ${[
+            ['Gross Revenue', formatINR(r.grossRevenue), 'Click for all transactions', "() => openFilteredTxModal('All Paid Transactions', () => true)"],
+            ['Ticket Revenue', formatINR(r.ticketRevenue), 'Box Office + Online + Kiosk', "() => openFilteredTxModal('Ticket Transactions', tx => tx.kind === 'TICKET')"],
+            ['F&B Revenue', formatINR(r.fnbRevenue), 'Concession POS & QR Menu', "() => openFilteredTxModal('Food & Beverage Orders', tx => tx.kind === 'F&B')"],
+            ['Net Revenue', formatINR(r.netRevenue), `Discounts: ${formatINR(r.discounts)} • Refunds: ${formatINR(r.refunds)}`, "() => openFilteredTxModal('Net Sales Ledger', () => true)"],
+            ['Tax Collected / Avg Tx', formatINR(r.taxCollected), `Avg Tx: ${formatINR(r.avgTransactionValue)} (${r.transactionCount} tx)`, "() => openFilteredTxModal('Taxable Transactions', tx => tx.taxAmount > 0)"]
+          ].map(([lbl, val, sub, clickFn]) => `
+            <div onclick="${clickFn}()" class="bg-white rounded-2xl p-4 border border-[#ece2e2] shadow-card hover:border-crimson-300 cursor-pointer transition">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-ink-400">${lbl}</div>
+              <div class="font-serif font-bold text-2xl text-ink-900 mt-1 tabular-nums">${val}</div>
+              <div class="text-[10.5px] text-ink-500 mt-1.5 truncate">${sub}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-[#ece2e2] shadow-card">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="font-bold text-sm text-ink-900">Daily Revenue Trend (Click a bar to inspect records)</h3>
+                <p class="text-[11px] text-ink-500">Ticket vs F&B daily totals</p>
+              </div>
+            </div>
+            ${trend.length ? `<svg viewBox="0 0 584 168" class="w-full h-44">${svgBars}</svg>` : `<div class="py-12 text-center text-xs text-ink-400">No paid transactions in selected period.</div>`}
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-[#ece2e2] shadow-card space-y-3">
+            <h3 class="font-bold text-sm text-ink-900">Payment Method Breakdown</h3>
+            ${pmList.length ? pmList.map(pm => {
+              const pct = r.grossRevenue > 0 ? Math.round((pm.amount / r.grossRevenue) * 100) : 0;
+              return `
+                <div onclick="openFilteredTxModal('${escHtml(pm.method)} Transactions', tx => tx.paymentMethod === '${escHtml(pm.method)}')" class="cursor-pointer hover:bg-[#faf6f6] p-2 rounded-lg transition">
+                  <div class="flex justify-between text-xs font-bold"><span>${escHtml(pm.method)} (${pm.count})</span><span>${formatINR(pm.amount)}</span></div>
+                  <div class="w-full h-2 bg-[#f3ecec] rounded-full mt-1 overflow-hidden"><div class="h-full bg-crimson-600 rounded-full" style="width:${pct}%"></div></div>
+                </div>
+              `;
+            }).join('') : `<div class="py-8 text-center text-xs text-ink-400">No payment records found.</div>`}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl p-5 border border-[#ece2e2] shadow-card">
+            <h3 class="font-bold text-sm text-ink-900 mb-3">Hourly Sales Distribution</h3>
+            <div class="space-y-2 max-h-60 overflow-y-auto pr-1">
+              ${hourly.filter(h => h.total > 0).length ? hourly.filter(h => h.total > 0).map(h => `
+                <div class="flex items-center gap-3 text-xs">
+                  <span class="w-12 font-mono text-ink-500">${escHtml(h.label)}</span>
+                  <div class="flex-1 h-2.5 bg-[#f4efef] rounded-full overflow-hidden"><div class="h-full bg-amber-500 rounded-full" style="width:${Math.round((h.total / maxHour) * 100)}%"></div></div>
+                  <span class="w-24 text-right font-bold tabular-nums">${formatINR(h.total)}</span>
+                </div>
+              `).join('') : `<div class="py-8 text-center text-xs text-ink-400">No hourly sales data for this range.</div>`}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-[#ece2e2] shadow-card">
+            <h3 class="font-bold text-sm text-ink-900 mb-3">Branch Performance</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#faf6f6] border-b border-[#eee5e5] text-[10px] uppercase text-ink-500">
+                  <tr><th class="py-2 px-3">Branch</th><th class="py-2 px-3 text-right">Tickets</th><th class="py-2 px-3 text-right">F&B</th><th class="py-2 px-3 text-right">Total</th></tr>
+                </thead>
+                <tbody class="divide-y divide-[#f4ecec]">
+                  ${(r.branchBreakdown || []).map(b => `
+                    <tr><td class="py-2 px-3 font-bold">${escHtml(b.branchName)}</td><td class="py-2 px-3 text-right">${formatINR(b.ticketRevenue)}</td><td class="py-2 px-3 text-right">${formatINR(b.fnbRevenue)}</td><td class="py-2 px-3 text-right font-bold text-crimson-700">${formatINR(b.total)}</td></tr>
+                  `).join('') || `<tr><td colspan="4" class="py-6 text-center text-ink-400">No branch breakdown available.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-[#ece2e2] shadow-card overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-[#eee5e5] bg-[#faf6f6] flex items-center justify-between">
+            <h3 class="font-bold text-sm text-ink-900">Recent Transactions (Click any row for full detail)</h3>
+            <span class="text-[11px] font-mono text-ink-500">${(r.recentTransactions || []).length} records</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#fcfafa] border-b border-[#eee5e5] text-[10px] uppercase text-ink-500">
+                <tr><th class="py-2.5 px-4">ID</th><th class="py-2.5 px-4">Type</th><th class="py-2.5 px-4">Item / Movie</th><th class="py-2.5 px-4">Customer</th><th class="py-2.5 px-4">Mode</th><th class="py-2.5 px-4 text-right">Amount</th></tr>
+              </thead>
+              <tbody class="divide-y divide-[#f4ecec]">
+                ${(r.recentTransactions || []).slice(0, 20).map(tx => `
+                  <tr onclick="openTxDetailModal('${escHtml(tx.id)}')" class="hover:bg-[#faf6f6] cursor-pointer">
+                    <td class="py-2.5 px-4 font-mono">${escHtml(tx.id)}</td>
+                    <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-[#f4efef] font-bold text-[10px]">${escHtml(tx.kind)}</span></td>
+                    <td class="py-2.5 px-4 font-semibold">${escHtml(tx.title)}</td>
+                    <td class="py-2.5 px-4">${escHtml(tx.customerName || 'Walk-in')}</td>
+                    <td class="py-2.5 px-4">${escHtml(tx.paymentMethod)}</td>
+                    <td class="py-2.5 px-4 text-right font-bold">${formatINR(tx.amount, 2)}</td>
+                  </tr>
+                `).join('') || `<tr><td colspan="6" class="py-8 text-center text-ink-400">No transactions recorded in this period.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOwnerSalesPage(d) {
+      const t = d.sales.tickets;
+      const f = d.sales.food;
+      return `
+        <div>
+          <h2 class="font-serif font-bold text-2xl text-ink-900">Ticket &amp; Food Sales</h2>
+          <p class="text-xs text-ink-500">Channel split, movie/screen/show breakdowns, concession product velocity, and cashier reconciliation.</p>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <!-- Ticket Sales -->
+          <div class="bg-white rounded-2xl p-5 border border-[#ece2e2] shadow-card space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-base text-ink-900 flex items-center gap-2"><i data-lucide="ticket" class="w-4 h-4 text-crimson-600"></i> Ticket Sales</h3>
+              <span class="text-xs font-bold text-crimson-700">Avg Ticket: ${formatINR(t.avgTicketPrice)}</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div onclick="openFilteredTxModal('Ticket Sales', tx => tx.kind==='TICKET')" class="p-3 rounded-xl bg-[#faf6f6] border border-[#eee5e5] cursor-pointer"><div class="text-[10px] text-ink-400 font-bold uppercase">Tickets Sold</div><div class="text-xl font-bold mt-0.5">${t.totalTickets}</div></div>
+              <div class="p-3 rounded-xl bg-[#faf6f6] border border-[#eee5e5]"><div class="text-[10px] text-ink-400 font-bold uppercase">Box Office</div><div class="text-xl font-bold mt-0.5">${formatINR(t.boxOfficeRevenue)}</div></div>
+              <div class="p-3 rounded-xl bg-[#faf6f6] border border-[#eee5e5]"><div class="text-[10px] text-ink-400 font-bold uppercase">Online / Kiosk</div><div class="text-xl font-bold mt-0.5">${formatINR(t.onlineRevenue + t.kioskRevenue)}</div></div>
+            </div>
+
+            <div class="text-xs font-bold text-ink-700 pt-1">Movie-Wise Ticket Sales</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#faf6f6] text-[10px] uppercase text-ink-500"><tr><th class="py-2 px-3">Movie</th><th class="py-2 px-3 text-right">Bookings</th><th class="py-2 px-3 text-right">Tickets</th><th class="py-2 px-3 text-right">Revenue</th></tr></thead>
+                <tbody class="divide-y divide-[#f4ecec]">
+                  ${(t.byMovie || []).map(m => `
+                    <tr onclick="openFilteredTxModal('Movie: ${escHtml(m.movie)}', tx => tx.kind==='TICKET' && tx.title==='${escHtml(m.movie)}')" class="hover:bg-[#faf6f6] cursor-pointer">
+                      <td class="py-2 px-3 font-bold">${escHtml(m.movie)}</td><td class="py-2 px-3 text-right">${m.bookings}</td><td class="py-2 px-3 text-right">${m.tickets}</td><td class="py-2 px-3 text-right font-bold text-crimson-700">${formatINR(m.revenue)}</td>
+                    </tr>
+                  `).join('') || `<tr><td colspan="4" class="py-6 text-center text-ink-400">No ticket sales in this range.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="text-xs font-bold text-ink-700 pt-1">Cancellations &amp; Refunds (${t.cancelledCount})</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#faf6f6] text-[10px] uppercase text-ink-500"><tr><th class="py-2 px-3">Booking</th><th class="py-2 px-3">Movie</th><th class="py-2 px-3">Status</th><th class="py-2 px-3 text-right">Refund</th></tr></thead>
+                <tbody class="divide-y divide-[#f4ecec]">
+                  ${(t.cancellations || []).slice(0, 8).map(c => `
+                    <tr><td class="py-2 px-3 font-mono">${escHtml(c.id)}</td><td class="py-2 px-3">${escHtml(c.movie)}</td><td class="py-2 px-3 uppercase text-crimson-600 font-bold">${escHtml(c.status)}</td><td class="py-2 px-3 text-right font-bold">${formatINR(c.amount)}</td></tr>
+                  `).join('') || `<tr><td colspan="4" class="py-4 text-center text-ink-400">No cancellations recorded.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Food & Beverage Sales -->
+          <div class="bg-white rounded-2xl p-5 border border-[#ece2e2] shadow-card space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-base text-ink-900 flex items-center gap-2"><i data-lucide="utensils" class="w-4 h-4 text-amber-600"></i> Food &amp; Beverage Sales</h3>
+              <span class="text-xs font-bold text-amber-700">Avg Order: ${formatINR(f.avgOrderValue)}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+              <div onclick="openFilteredTxModal('F&B Orders', tx => tx.kind==='F&B')" class="p-3 rounded-xl bg-[#faf6f6] border border-[#eee5e5] cursor-pointer"><div class="text-[10px] text-ink-400 font-bold uppercase">Food Orders</div><div class="text-xl font-bold mt-0.5">${f.totalOrders}</div></div>
+              <div class="p-3 rounded-xl bg-[#faf6f6] border border-[#eee5e5]"><div class="text-[10px] text-ink-400 font-bold uppercase">F&amp;B Revenue</div><div class="text-xl font-bold mt-0.5">${formatINR(f.fnbRevenue)}</div></div>
+              <div class="p-3 rounded-xl bg-[#faf6f6] border border-[#eee5e5]"><div class="text-[10px] text-ink-400 font-bold uppercase">Categories</div><div class="text-xl font-bold mt-0.5">${(f.byCategory || []).length}</div></div>
+            </div>
+
+            <div class="text-xs font-bold text-ink-700 pt-1">Top-Selling Products</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#faf6f6] text-[10px] uppercase text-ink-500"><tr><th class="py-2 px-3">Product</th><th class="py-2 px-3">Category</th><th class="py-2 px-3 text-right">Qty</th><th class="py-2 px-3 text-right">Revenue</th></tr></thead>
+                <tbody class="divide-y divide-[#f4ecec]">
+                  ${(f.byProduct || []).slice(0, 10).map(p => `
+                    <tr><td class="py-2 px-3 font-bold">${escHtml(p.name)}</td><td class="py-2 px-3">${escHtml(p.category)}</td><td class="py-2 px-3 text-right">${p.qty}</td><td class="py-2 px-3 text-right font-bold text-amber-700">${formatINR(p.revenue)}</td></tr>
+                  `).join('') || `<tr><td colspan="4" class="py-6 text-center text-ink-400">No F&B orders in this range.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="text-xs font-bold text-ink-700 pt-1">Cashier Performance</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#faf6f6] text-[10px] uppercase text-ink-500"><tr><th class="py-2 px-3">Cashier</th><th class="py-2 px-3 text-right">Orders/Bookings</th><th class="py-2 px-3 text-right">Total Sales</th></tr></thead>
+                <tbody class="divide-y divide-[#f4ecec]">
+                  ${(d.sales.byCashier || []).map(c => `
+                    <tr><td class="py-2 px-3 font-bold">${escHtml(c.cashier)}</td><td class="py-2 px-3 text-right">${c.count}</td><td class="py-2 px-3 text-right font-bold">${formatINR(c.revenue)}</td></tr>
+                  `).join('') || `<tr><td colspan="3" class="py-4 text-center text-ink-400">No cashier activity recorded.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openShowSeatDetailModal(showIdx) {
+      const sh = (ownerState.data?.occupancy?.byShow || [])[showIdx];
+      if (!sh) return;
+      openOwnerModal(
+        'SHOW SEAT UTILIZATION',
+        `${sh.movie} — ${sh.screen} (${sh.showTime || 'Show'})`,
+        `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div class="p-3 rounded-xl bg-[#faf6f6] border border-[#ece2e2]"><div class="text-[10px] uppercase font-bold text-ink-400">Sellable Seats</div><div class="text-lg font-bold mt-0.5">${sh.sellableCapacity}</div></div>
+            <div class="p-3 rounded-xl bg-[#faf6f6] border border-[#ece2e2]"><div class="text-[10px] uppercase font-bold text-ink-400">Seats Sold</div><div class="text-lg font-bold text-crimson-600 mt-0.5">${sh.seatsSold}</div></div>
+            <div class="p-3 rounded-xl bg-[#faf6f6] border border-[#ece2e2]"><div class="text-[10px] uppercase font-bold text-ink-400">Available</div><div class="text-lg font-bold text-emerald-700 mt-0.5">${sh.availableSeats}</div></div>
+            <div class="p-3 rounded-xl bg-[#faf6f6] border border-[#ece2e2]"><div class="text-[10px] uppercase font-bold text-ink-400">Occupancy</div><div class="text-lg font-bold mt-0.5">${sh.occupancyPct}%</div></div>
+          </div>
+          <div class="p-3.5 rounded-xl border border-[#ece2e2] bg-white space-y-2">
+            <div class="flex justify-between text-xs"><span>Gross Show Collection</span><strong>${formatINR(sh.revenue)}</strong></div>
+            <div class="w-full h-3 bg-[#f3ecec] rounded-full overflow-hidden"><div class="h-full bg-crimson-600 rounded-full" style="width:${Math.min(100, sh.occupancyPct)}%"></div></div>
+            <div class="text-[11px] text-ink-500">Show Date: ${escHtml(sh.showDate || 'Scheduled')} &bull; Blocked/Non-sellable seats excluded from sellable capacity.</div>
+          </div>
+        `
+      );
+    }
+
+    function renderOwnerOccupancyPage(d) {
+      const o = d.occupancy;
+      return `
+        <div>
+          <h2 class="font-serif font-bold text-2xl text-ink-900">Occupancy Analytics</h2>
+          <p class="text-xs text-ink-500">Sellable capacity excludes blocked/maintenance seats. Click any show row for seat utilization details.</p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          ${[
+            ['Total Capacity', o.totalCapacity],
+            ['Sellable Seats', o.sellableCapacity],
+            ['Blocked Seats', o.blockedSeats],
+            ['Seats Sold', o.seatsSold],
+            ['Available Seats', o.availableSeats],
+            ['Occupancy %', `${o.occupancyPct}%`]
+          ].map(([l, v]) => `
+            <div class="bg-white rounded-2xl p-4 border border-[#ece2e2] shadow-card">
+              <div class="text-[10px] font-bold uppercase text-ink-400">${l}</div>
+              <div class="font-serif font-bold text-2xl text-ink-900 mt-1 tabular-nums">${v}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl p-5 border border-[#ece2e2] shadow-card space-y-3">
+            <h3 class="font-bold text-sm text-ink-900">Screen-Wise Utilization</h3>
+            ${(o.byScreen || []).map(sc => `
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1"><span>${escHtml(sc.screen)} (${sc.seatsSold}/${sc.sellableCapacity})</span><span>${sc.occupancyPct}%</span></div>
+                <div class="w-full h-2.5 bg-[#f3ecec] rounded-full overflow-hidden"><div class="h-full bg-crimson-600 rounded-full" style="width:${Math.min(100, sc.occupancyPct)}%"></div></div>
+              </div>
+            `).join('') || `<div class="py-6 text-center text-xs text-ink-400">No screens configured.</div>`}
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-[#ece2e2] shadow-card">
+            <h3 class="font-bold text-sm text-ink-900 mb-3">Movie-Wise Occupancy</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#faf6f6] text-[10px] uppercase text-ink-500"><tr><th class="py-2 px-3">Movie</th><th class="py-2 px-3 text-right">Shows</th><th class="py-2 px-3 text-right">Sold</th><th class="py-2 px-3 text-right">Occ %</th></tr></thead>
+                <tbody class="divide-y divide-[#f4ecec]">
+                  ${(o.byMovie || []).map(m => `
+                    <tr><td class="py-2 px-3 font-bold">${escHtml(m.movie)}</td><td class="py-2 px-3 text-right">${m.shows}</td><td class="py-2 px-3 text-right">${m.seatsSold}</td><td class="py-2 px-3 text-right font-bold text-crimson-700">${m.occupancyPct}%</td></tr>
+                  `).join('') || `<tr><td colspan="4" class="py-6 text-center text-ink-400">No scheduled shows found.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-[#ece2e2] shadow-card overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-[#eee5e5] bg-[#faf6f6] flex items-center justify-between">
+            <h3 class="font-bold text-sm text-ink-900">Show Performance Table (Click row for seat utilization modal)</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#fcfafa] border-b border-[#eee5e5] text-[10px] uppercase text-ink-500">
+                <tr><th class="py-2.5 px-4">Movie</th><th class="py-2.5 px-4">Screen</th><th class="py-2.5 px-4">Date / Time</th><th class="py-2.5 px-4 text-right">Sold / Sellable</th><th class="py-2.5 px-4 text-right">Occupancy</th><th class="py-2.5 px-4 text-right">Status</th></tr>
+              </thead>
+              <tbody class="divide-y divide-[#f4ecec]">
+                ${(o.byShow || []).map((sh, idx) => `
+                  <tr onclick="openShowSeatDetailModal(${idx})" class="hover:bg-[#faf6f6] cursor-pointer">
+                    <td class="py-2.5 px-4 font-bold">${escHtml(sh.movie)}</td>
+                    <td class="py-2.5 px-4">${escHtml(sh.screen)}</td>
+                    <td class="py-2.5 px-4 font-mono">${escHtml(sh.showDate)} ${escHtml(sh.showTime)}</td>
+                    <td class="py-2.5 px-4 text-right">${sh.seatsSold} / ${sh.sellableCapacity}</td>
+                    <td class="py-2.5 px-4 text-right font-bold">${sh.occupancyPct}%</td>
+                    <td class="py-2.5 px-4 text-right">
+                      <span class="px-2 py-0.5 rounded text-[10px] font-bold ${sh.occupancyPct >= 75 ? 'bg-emerald-50 text-emerald-700' : (sh.occupancyPct < 25 ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700')}">
+                        ${sh.occupancyPct >= 75 ? 'High Demand' : (sh.occupancyPct < 25 ? 'Low Performing' : 'Normal')}
+                      </span>
+                    </td>
+                  </tr>
+                `).join('') || `<tr><td colspan="6" class="py-8 text-center text-ink-400">No shows scheduled in this period.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openExpenseFormModal(existingId = '') {
+      const list = ownerState.data?.profit?.expensesList || [];
+      const rec = existingId ? list.find(e => e.id === existingId) : null;
+      const p = rec?.payload || {};
+      const cats = ['Food Cost', 'Staff', 'Electricity & Utilities', 'Rent', 'Maintenance', 'Gateway Fees', 'Other'];
+      openOwnerModal(
+        rec ? 'EDIT EXPENSE' : 'NEW EXPENSE ENTRY',
+        rec ? `Update Expense (${rec.id})` : 'Record Operating Expense',
+        `
+          <form onsubmit="submitExpenseForm(event, '${escHtml(existingId)}')" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-ink-500 mb-1">Category</label>
+                <select name="category" required class="w-full px-3 py-2 rounded-lg border border-[#dfd5d5] text-xs bg-white">
+                  ${cats.map(c => `<option value="${c}" ${p.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-ink-500 mb-1">Amount (INR)</label>
+                <input name="amount" type="number" step="0.01" min="0" required value="${escHtml(p.amount ?? '')}" class="w-full px-3 py-2 rounded-lg border border-[#dfd5d5] text-xs" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-ink-500 mb-1">Expense Date</label>
+                <input name="date" type="date" required value="${escHtml(p.date || new Date().toISOString().slice(0, 10))}" class="w-full px-3 py-2 rounded-lg border border-[#dfd5d5] text-xs" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-ink-500 mb-1">Payment Method</label>
+                <select name="paymentMethod" class="w-full px-3 py-2 rounded-lg border border-[#dfd5d5] text-xs bg-white">
+                  ${['Bank Transfer', 'UPI', 'Cash', 'Card', 'Cheque'].map(m => `<option value="${m}" ${p.paymentMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-ink-500 mb-1">Vendor / Payee</label>
+                <input name="vendor" type="text" required value="${escHtml(p.vendor || '')}" placeholder="e.g., Torrent Power / Staff Payroll" class="w-full px-3 py-2 rounded-lg border border-[#dfd5d5] text-xs" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-ink-500 mb-1">Approval Status</label>
+                <select name="approvalStatus" class="w-full px-3 py-2 rounded-lg border border-[#dfd5d5] text-xs bg-white">
+                  ${['Approved', 'Pending', 'Paid'].map(s => `<option value="${s}" ${p.approvalStatus === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-ink-500 mb-1">Notes / Invoice Ref</label>
+              <input name="notes" type="text" value="${escHtml(p.notes || '')}" placeholder="Optional bill number or remarks" class="w-full px-3 py-2 rounded-lg border border-[#dfd5d5] text-xs" />
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeOwnerModal()" class="px-4 py-2 rounded-lg border border-[#dfd5d5] text-xs font-bold cursor-pointer">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold cursor-pointer">${rec ? 'Save Changes' : 'Save Expense'}</button>
+            </div>
+          </form>
+        `
+      );
+    }
+
+    async function submitExpenseForm(e, existingId) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = {
+        category: fd.get('category'),
+        amount: Number(fd.get('amount') || 0),
+        date: fd.get('date'),
+        paymentMethod: fd.get('paymentMethod'),
+        vendor: fd.get('vendor'),
+        approvalStatus: fd.get('approvalStatus'),
+        notes: fd.get('notes')
+      };
+      try {
+        const url = existingId ? '/api/client/erp-records/update' : '/api/client/erp-records';
+        const body = existingId ? { type: 'expenses', recordId: existingId, payload } : { type: 'expenses', branchId: ownerState.filters.branchId || null, payload };
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(body)
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Failed to save expense');
+        closeOwnerModal();
+        showToast('Expense Saved', `${payload.category} (${formatINR(payload.amount)}) recorded.`, 'emerald');
+        loadOwnerAnalytics();
+      } catch (err) {
+        showToast('Save Failed', err.message, 'crimson');
+      }
+    }
+
+    function renderOwnerProfitPage(d) {
+      const p = d.profit;
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-serif font-bold text-2xl text-ink-900">Profit &amp; Expenses</h2>
+            <p class="text-xs text-ink-500">Net Sales minus Taxes, Distributor Payable, and recorded Operating Expenses.</p>
+          </div>
+          <button onclick="openExpenseFormModal('')" class="px-4 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Expense
+          </button>
+        </div>
+
+        ${p.incompleteCostWarning ? `
+          <div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start gap-3">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+            <div>
+              <strong>Incomplete Financial Cost Data:</strong> ${escHtml(p.incompleteCostWarning)}
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          ${[
+            ['Net Sales', formatINR(p.netSales)],
+            ['Taxes (GST)', formatINR(p.taxes)],
+            ['Distributor Payable', formatINR(p.distributorPayable)],
+            ['Operating Expenses', formatINR(p.totalOperatingExpenses)],
+            ['Operating Profit', formatINR(p.operatingProfit)],
+            ['Expense Entries', (p.expensesList || []).length]
+          ].map(([l, v]) => `
+            <div class="bg-white rounded-2xl p-4 border border-[#ece2e2] shadow-card">
+              <div class="text-[10px] font-bold uppercase text-ink-400">${l}</div>
+              <div class="font-serif font-bold text-xl text-ink-900 mt-1 tabular-nums">${v}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="bg-white rounded-2xl p-5 border border-[#ece2e2] shadow-card space-y-2.5">
+            <h3 class="font-bold text-sm text-ink-900">Expense Category Breakdown</h3>
+            ${(p.expensesByCategory || []).map(c => `
+              <div class="flex justify-between text-xs py-1.5 border-b border-[#f4ecec]">
+                <span class="font-semibold">${escHtml(c.category)}</span>
+                <span class="font-bold tabular-nums">${formatINR(c.amount)}</span>
+              </div>
+            `).join('') || `<div class="py-8 text-center text-xs text-ink-400">No expenses logged yet.</div>`}
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-[#ece2e2] shadow-card overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-[#eee5e5] bg-[#faf6f6] flex items-center justify-between">
+              <h3 class="font-bold text-sm text-ink-900">Expense Ledger</h3>
+              <span class="text-[11px] text-ink-500">${(p.expensesList || []).length} entries</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#fcfafa] border-b border-[#eee5e5] text-[10px] uppercase text-ink-500">
+                  <tr><th class="py-2.5 px-4">Date</th><th class="py-2.5 px-4">Category</th><th class="py-2.5 px-4">Vendor</th><th class="py-2.5 px-4">Status</th><th class="py-2.5 px-4 text-right">Amount</th><th class="py-2.5 px-4 text-right">Action</th></tr>
+                </thead>
+                <tbody class="divide-y divide-[#f4ecec]">
+                  ${(p.expensesList || []).map(rec => `
+                    <tr class="hover:bg-[#faf6f6]">
+                      <td class="py-2.5 px-4 font-mono">${escHtml(rec.payload?.date || String(rec.createdAt).slice(0, 10))}</td>
+                      <td class="py-2.5 px-4 font-bold">${escHtml(rec.payload?.category || 'Other')}</td>
+                      <td class="py-2.5 px-4">${escHtml(rec.payload?.vendor || '—')}</td>
+                      <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-[#f4efef] text-[10px] font-bold">${escHtml(rec.payload?.approvalStatus || 'Approved')}</span></td>
+                      <td class="py-2.5 px-4 text-right font-bold">${formatINR(rec.payload?.amount || 0, 2)}</td>
+                      <td class="py-2.5 px-4 text-right"><button onclick="openExpenseFormModal('${escHtml(rec.id)}')" class="text-crimson-600 hover:underline font-bold cursor-pointer">Edit</button></td>
+                    </tr>
+                  `).join('') || `<tr><td colspan="6" class="py-8 text-center text-ink-400">No expense records found. Click "+ Add Expense" to log operating costs.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function updateOwnerAlertAction(alertId, patch) {
+      try {
+        const res = await fetch('/api/client/erp-records/update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ type: 'alert_actions', alertId, ...patch })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Failed to update alert');
+        showToast('Alert Updated', `Alert ${alertId} saved.`, 'emerald');
+        loadOwnerAnalytics();
+      } catch (err) {
+        showToast('Update Failed', err.message, 'crimson');
+      }
+    }
+
+    function assignOwnerAlertPrompt(alertId) {
+      const name = window.prompt('Assign alert to staff member / manager:');
+      if (name && name.trim()) {
+        updateOwnerAlertAction(alertId, { assignedTo: name.trim(), status: 'Acknowledged', isRead: true });
+      }
+    }
+
+    function renderOwnerAlertsPage(d) {
+      const alerts = d.alerts || [];
+      const openCount = alerts.filter(a => a.status === 'Open').length;
+      const ackCount = alerts.filter(a => a.status === 'Acknowledged').length;
+      const resCount = alerts.filter(a => a.status === 'Resolved').length;
+      return `
+        <div>
+          <h2 class="font-serif font-bold text-2xl text-ink-900">Alerts &amp; Notifications</h2>
+          <p class="text-xs text-ink-500">Live operational alerts generated directly from MongoDB inventory, payment, schedule, and subscription records.</p>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-white rounded-2xl p-4 border border-[#ece2e2] shadow-card"><div class="text-[10px] font-bold uppercase text-rose-600">Open Alerts</div><div class="font-serif font-bold text-2xl mt-1">${openCount}</div></div>
+          <div class="bg-white rounded-2xl p-4 border border-[#ece2e2] shadow-card"><div class="text-[10px] font-bold uppercase text-amber-600">Acknowledged</div><div class="font-serif font-bold text-2xl mt-1">${ackCount}</div></div>
+          <div class="bg-white rounded-2xl p-4 border border-[#ece2e2] shadow-card"><div class="text-[10px] font-bold uppercase text-emerald-700">Resolved</div><div class="font-serif font-bold text-2xl mt-1">${resCount}</div></div>
+        </div>
+
+        <div class="space-y-3">
+          ${alerts.length ? alerts.map(a => `
+            <div class="bg-white rounded-2xl p-4 border ${a.severity === 'Critical' ? 'border-rose-300' : 'border-[#ece2e2]'} shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${a.severity === 'Critical' ? 'bg-rose-100 text-rose-700' : (a.severity === 'Warning' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700')}">${escHtml(a.severity)}</span>
+                  <span class="px-2 py-0.5 rounded bg-[#f4efef] text-[10px] font-bold text-ink-700">${escHtml(a.category)}</span>
+                  <span class="text-[10px] font-mono text-ink-500">Status: <strong>${escHtml(a.status)}</strong>${a.assignedTo ? ' &bull; Assigned: ' + escHtml(a.assignedTo) : ''}</span>
+                </div>
+                <div class="font-bold text-sm text-ink-900">${escHtml(a.title)}</div>
+                <div class="text-xs text-ink-600">${escHtml(a.description)}</div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                ${a.targetModule ? `<button onclick="switchSidebarModule('${escHtml(a.targetModule)}')" class="px-2.5 py-1.5 rounded-lg border border-[#dfd5d5] hover:bg-[#faf6f6] text-[11px] font-bold cursor-pointer">Open Module</button>` : ''}
+                ${!a.isRead ? `<button onclick="updateOwnerAlertAction('${escHtml(a.id)}', { isRead: true })" class="px-2.5 py-1.5 rounded-lg bg-[#f4efef] hover:bg-[#eae2e2] text-[11px] font-bold cursor-pointer">Mark Read</button>` : ''}
+                ${a.status === 'Open' ? `<button onclick="updateOwnerAlertAction('${escHtml(a.id)}', { status: 'Acknowledged', isRead: true })" class="px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold cursor-pointer">Acknowledge</button>` : ''}
+                <button onclick="assignOwnerAlertPrompt('${escHtml(a.id)}')" class="px-2.5 py-1.5 rounded-lg bg-[#f4efef] hover:bg-[#eae2e2] text-[11px] font-bold cursor-pointer">Assign</button>
+                ${a.status !== 'Resolved' ? `<button onclick="updateOwnerAlertAction('${escHtml(a.id)}', { status: 'Resolved', isRead: true })" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Resolve</button>` : ''}
+              </div>
+            </div>
+          `).join('') : `<div class="bg-white rounded-2xl p-10 text-center text-xs text-ink-400 border border-[#ece2e2]">All systems clear — no active alerts in this tenant.</div>`}
+        </div>
+      `;
+    }
+
+    function buildOwnerReportSpec(d, reportKey) {
+      const r = d.revenue; const s = d.sales; const o = d.occupancy; const p = d.profit;
+      const specs = {
+        daily_business: {
+          title: 'Daily Business Report',
+          headers: ['Date', 'Tickets', 'F&B', 'Total Revenue'],
+          rows: (r.trendSeries || []).map(x => [x.date, x.ticket, x.fnb, x.total])
+        },
+        monthly_business: {
+          title: 'Monthly Business Report',
+          headers: ['Metric', 'Value'],
+          rows: [['Gross Revenue', r.grossRevenue], ['Ticket Revenue', r.ticketRevenue], ['F&B Revenue', r.fnbRevenue], ['Discounts', r.discounts], ['Refunds', r.refunds], ['Taxes', r.taxCollected], ['Net Revenue', r.netRevenue]]
+        },
+        ticket_sales: {
+          title: 'Ticket Sales Report',
+          headers: ['Movie', 'Bookings', 'Tickets', 'Revenue'],
+          rows: (s.tickets.byMovie || []).map(m => [m.movie, m.bookings, m.tickets, m.revenue])
+        },
+        fnb_sales: {
+          title: 'F&B Sales Report',
+          headers: ['Product', 'Category', 'Quantity', 'Revenue'],
+          rows: (s.food.byProduct || []).map(x => [x.name, x.category, x.qty, x.revenue])
+        },
+        occupancy: {
+          title: 'Occupancy Report',
+          headers: ['Show / Movie', 'Screen', 'Date', 'Sold', 'Sellable', 'Occ %'],
+          rows: (o.byShow || []).map(x => [x.movie, x.screen, x.showDate, x.seatsSold, x.sellableCapacity, x.occupancyPct])
+        },
+        movie_performance: {
+          title: 'Movie Performance Report',
+          headers: ['Movie', 'Shows', 'Seats Sold', 'Occ %', 'Revenue'],
+          rows: (o.byMovie || []).map(x => [x.movie, x.shows, x.seatsSold, x.occupancyPct, x.revenue])
+        },
+        screen_performance: {
+          title: 'Screen Performance Report',
+          headers: ['Screen', 'Shows', 'Seats Sold', 'Sellable', 'Occ %', 'Revenue'],
+          rows: (o.byScreen || []).map(x => [x.screen, x.shows, x.seatsSold, x.sellableCapacity, x.occupancyPct, x.revenue])
+        },
+        cashier_performance: {
+          title: 'Cashier Performance Report',
+          headers: ['Cashier', 'Transactions', 'Total Sales'],
+          rows: (s.byCashier || []).map(x => [x.cashier, x.count, x.revenue])
+        },
+        payment_reconciliation: {
+          title: 'Payment Reconciliation',
+          headers: ['Method', 'Transactions', 'Total Amount'],
+          rows: (r.paymentBreakdown || []).map(x => [x.method, x.count, x.amount])
+        },
+        refund_report: {
+          title: 'Refund & Cancellation Report',
+          headers: ['Booking ID', 'Movie', 'Date', 'Status', 'Refund Amount'],
+          rows: (s.tickets.cancellations || []).map(x => [x.id, x.movie, x.createdAt, x.status, x.amount])
+        },
+        expense_report: {
+          title: 'Expense Report',
+          headers: ['Date', 'Category', 'Vendor', 'Payment Method', 'Status', 'Amount'],
+          rows: (p.expensesList || []).map(x => [x.payload?.date || x.createdAt, x.payload?.category, x.payload?.vendor, x.payload?.paymentMethod, x.payload?.approvalStatus, x.payload?.amount || 0])
+        },
+        profit_loss: {
+          title: 'Profit & Loss Statement',
+          headers: ['Line Item', 'Amount (INR)'],
+          rows: [['Gross Sales', p.grossSales], ['Discounts', -p.discounts], ['Refunds', -p.refunds], ['Net Sales', p.netSales], ['Taxes', -p.taxes], ['Distributor Payable', -p.distributorPayable], ['Operating Expenses', -p.totalOperatingExpenses], ['Operating Profit', p.operatingProfit]]
+        },
+        distributor_collection: {
+          title: 'Distributor Collection Report (DCR)',
+          headers: ['Movie', 'Bookings', 'Tickets', 'Gross Collection'],
+          rows: (s.tickets.byMovie || []).map(m => [m.movie, m.bookings, m.tickets, m.revenue])
+        }
+      };
+      return specs[reportKey] || specs.daily_business;
+    }
+
+    function renderOwnerReportsPage(d) {
+      const reportTabs = [
+        ['daily_business', 'Daily Business'], ['monthly_business', 'Monthly Business'], ['ticket_sales', 'Ticket Sales'],
+        ['fnb_sales', 'F&B Sales'], ['occupancy', 'Occupancy'], ['movie_performance', 'Movie Perf.'],
+        ['screen_performance', 'Screen Perf.'], ['cashier_performance', 'Cashier Perf.'], ['payment_reconciliation', 'Payment Recon'],
+        ['refund_report', 'Refunds'], ['expense_report', 'Expenses'], ['profit_loss', 'Profit & Loss'], ['distributor_collection', 'Distributor DCR']
+      ];
+      const spec = buildOwnerReportSpec(d, ownerState.activeReport);
+      const pageSize = 15;
+      const totalPages = Math.max(1, Math.ceil(spec.rows.length / pageSize));
+      const curPage = Math.min(ownerState.reportPage, totalPages);
+      const pageRows = spec.rows.slice((curPage - 1) * pageSize, curPage * pageSize);
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-serif font-bold text-2xl text-ink-900">Reports &amp; Analytics</h2>
+            <p class="text-xs text-ink-500">13 real-time operational &amp; financial reports generated from saved database records.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            ${ownerState.activeReport === 'distributor_collection' ? `<a href="dcr_report_viewer.html" target="_blank" class="px-3.5 py-2 rounded-xl border border-crimson-600 text-crimson-700 hover:bg-crimson-50 text-xs font-bold">Open Official DCR PDF</a>` : ''}
+            <button onclick="const sp = buildOwnerReportSpec(ownerState.data, ownerState.activeReport); downloadCsvFile(ownerState.activeReport + '.csv', sp.headers, sp.rows);" class="px-3.5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">
+          ${reportTabs.map(([id, lbl]) => `
+            <button onclick="ownerState.activeReport='${id}'; ownerState.reportPage=1; renderOwnerSubpage();" class="px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition ${
+              ownerState.activeReport === id ? 'bg-crimson-600 text-white shadow-xs' : 'bg-white border border-[#e6dddd] text-ink-700 hover:bg-[#faf6f6]'
+            }">${lbl}</button>
+          `).join('')}
+        </div>
+
+        <div class="bg-white rounded-2xl border border-[#ece2e2] shadow-card overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-[#eee5e5] bg-[#faf6f6] flex items-center justify-between">
+            <h3 class="font-bold text-sm text-ink-900">${escHtml(spec.title)}</h3>
+            <span class="text-[11px] font-mono text-ink-500">${spec.rows.length} rows &bull; Page ${curPage}/${totalPages}</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#fcfafa] border-b border-[#eee5e5] text-[10px] uppercase text-ink-500">
+                <tr>${spec.headers.map(h => `<th class="py-2.5 px-4">${escHtml(h)}</th>`).join('')}</tr>
+              </thead>
+              <tbody class="divide-y divide-[#f4ecec]">
+                ${pageRows.length ? pageRows.map(r => `<tr>${r.map(c => `<td class="py-2.5 px-4">${escHtml(c)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${spec.headers.length}" class="py-8 text-center text-ink-400">No records found for this report &amp; filter selection.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+          ${totalPages > 1 ? `
+            <div class="px-5 py-3 border-t border-[#eee5e5] flex items-center justify-end gap-2 text-xs">
+              <button onclick="ownerState.reportPage=Math.max(1, ownerState.reportPage-1); renderOwnerSubpage();" class="px-3 py-1 rounded border border-[#dfd5d5] cursor-pointer">Prev</button>
+              <span>Page ${curPage} of ${totalPages}</span>
+              <button onclick="ownerState.reportPage=Math.min(${totalPages}, ownerState.reportPage+1); renderOwnerSubpage();" class="px-3 py-1 rounded border border-[#dfd5d5] cursor-pointer">Next</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderOwnerSubpage() {
+      const container = document.getElementById('view-owner-subpage');
+      if (!container || !String(state.activeSidebarModule || '').startsWith('owner_')) return;
+
+      if (ownerState.loading && !ownerState.data) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-12 border border-[#ece2e2] text-center text-xs text-ink-500">Loading live Owner Command Center analytics from MongoDB...</div>`;
+        return;
+      }
+      if (ownerState.error) {
+        container.innerHTML = `<div class="bg-rose-50 rounded-2xl p-6 border border-rose-200 text-xs text-rose-800 flex items-center justify-between"><span><strong>Error:</strong> ${escHtml(ownerState.error)}</span><button onclick="loadOwnerAnalytics()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold cursor-pointer">Retry</button></div>`;
+        return;
+      }
+      const d = ownerState.data;
+      if (!d) return;
+
+      const filterBar = renderOwnerFilterBar(d);
+      let body = '';
+      if (state.activeSidebarModule === 'owner_revenue') body = renderOwnerRevenuePage(d);
+      else if (state.activeSidebarModule === 'owner_sales') body = renderOwnerSalesPage(d);
+      else if (state.activeSidebarModule === 'owner_occupancy') body = renderOwnerOccupancyPage(d);
+      else if (state.activeSidebarModule === 'owner_profit') body = renderOwnerProfitPage(d);
+      else if (state.activeSidebarModule === 'owner_alerts') body = renderOwnerAlertsPage(d);
+      else if (state.activeSidebarModule === 'owner_reports') body = renderOwnerReportsPage(d);
+
+      container.innerHTML = filterBar + body;
+      lucide.createIcons();
+    }
+
     window.onload = function () {
       hydrateCommandCenterState();
+      try {
+        if (location.hash.startsWith('#module=')) {
+          const hashMod = decodeURIComponent(location.hash.slice(8));
+          if (hashMod) state.activeSidebarModule = hashMod;
+        }
+      } catch (_) {}
       renderSidebarNav();
+      if (String(state.activeSidebarModule || '').startsWith('owner_')) {
+        switchSidebarModule(state.activeSidebarModule);
+      }
       renderAuditoriumCards();
       renderStatutoryGstLedger();
       renderDistributorSettlements();
@@ -2144,6 +3213,7 @@ table tbody td {
           if (topic === 'bookings_updated' || topic === 'box_office' || topic === 'food_pos' || topic === 'food_order_added') {
             syncCrossWorkspaceRevenue();
             recalculateMasterMetrics();
+            if (String(state.activeSidebarModule || '').startsWith('owner_')) loadOwnerAnalytics();
           }
         });
       }

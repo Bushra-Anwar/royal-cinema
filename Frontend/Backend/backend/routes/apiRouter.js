@@ -24,6 +24,7 @@ const cinemaScreenService = require('../services/cinemaScreenService');
 const otpService = require('../services/otpService');
 const emailService = require('../services/emailService');
 const dcrReportService = require('../services/dcrReportService');
+const ownerAnalyticsService = require('../services/ownerAnalyticsService');
 const rateLimitService = require('../services/rateLimitService');
 const env = require('../config/env');
 
@@ -280,6 +281,7 @@ async function handleApiRequestInner(req, res) {
       pathname.startsWith('/api/support/') ||
       pathname.startsWith('/api/notifications/') ||
       pathname.startsWith('/api/reports/') ||
+      pathname.startsWith('/api/owner/') ||
       pathname === '/api/tickets/validate-entry' ||
       pathname === '/api/audit-logs/list' ||
       pathname.startsWith('/api/v1/');
@@ -1973,6 +1975,23 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  if (pathname === '/api/owner/analytics' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const out = ownerAnalyticsService.buildOwnerAnalytics({
+      companyId,
+      branchId,
+      range: parsedUrl.query.range || 'this_month',
+      dateFrom: parsedUrl.query.dateFrom || '',
+      dateTo: parsedUrl.query.dateTo || '',
+      screen: parsedUrl.query.screen || 'ALL',
+      movie: parsedUrl.query.movie || 'ALL',
+      paymentMethod: parsedUrl.query.paymentMethod || 'ALL'
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+
   // Gate QR Ticket Validation (Atomic Duplicate Prevention)
   if (pathname === '/api/tickets/validate-entry' && method === 'POST') {
     const body = await readBody(req);
@@ -2071,6 +2090,96 @@ async function handleApiRequestInner(req, res) {
       details: { companyId: record.companyId, type: recType }
     });
     sendJson(res, 201, { ok: true, record });
+    return true;
+  }
+
+  if (pathname === '/api/client/erp-records/update' && method === 'POST') {
+    const body = await readBody(req);
+    const recType = String(body.type || '').trim();
+    const companyId = resolveTenantCompanyId(authSession, body.companyId || parsedUrl.query.companyId);
+    const actor = authSession?.name || authSession?.username || 'Manager';
+    const allRecords = ownerAnalyticsService.getErpRecords() || [];
+
+    if (recType === 'expenses') {
+      const recordId = String(body.recordId || '').trim();
+      const idx = allRecords.findIndex(r => r && r.id === recordId && r.type === 'expenses');
+      if (idx === -1) {
+        sendJson(res, 404, { ok: false, error: 'Expense record not found.' });
+        return true;
+      }
+      if (companyId && allRecords[idx].companyId && allRecords[idx].companyId !== companyId) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant expense update blocked.' });
+        return true;
+      }
+      allRecords[idx] = {
+        ...allRecords[idx],
+        payload: { ...(allRecords[idx].payload || {}), ...(body.payload || {}) },
+        updatedBy: actor,
+        updatedAt: new Date().toISOString()
+      };
+      ownerAnalyticsService.saveErpRecords(allRecords);
+      await db.flushWrites();
+      supportRbacService.recordAuditLog({
+        actorName: actor,
+        action: 'ERP_EXPENSES_UPDATED',
+        targetResource: recordId,
+        details: { companyId: allRecords[idx].companyId, category: allRecords[idx].payload?.category }
+      });
+      sendJson(res, 200, { ok: true, record: allRecords[idx] });
+      return true;
+    }
+
+    if (recType === 'alert_actions') {
+      const alertId = String(body.alertId || '').trim();
+      if (!alertId) {
+        sendJson(res, 400, { ok: false, error: 'alertId is required.' });
+        return true;
+      }
+      const existingIdx = allRecords.findIndex(r =>
+        r && r.type === 'alert_actions' &&
+        (r.payload?.alertId === alertId || r.id === alertId) &&
+        (!companyId || !r.companyId || r.companyId === companyId)
+      );
+      const nextPayload = {
+        alertId,
+        status: body.status !== undefined ? String(body.status) : (existingIdx >= 0 ? allRecords[existingIdx].payload?.status : 'Open'),
+        assignedTo: body.assignedTo !== undefined ? String(body.assignedTo) : (existingIdx >= 0 ? allRecords[existingIdx].payload?.assignedTo : ''),
+        isRead: body.isRead !== undefined ? Boolean(body.isRead) : (existingIdx >= 0 ? Boolean(allRecords[existingIdx].payload?.isRead) : true)
+      };
+      let savedRecord;
+      if (existingIdx >= 0) {
+        allRecords[existingIdx] = {
+          ...allRecords[existingIdx],
+          payload: nextPayload,
+          updatedBy: actor,
+          updatedAt: new Date().toISOString()
+        };
+        savedRecord = allRecords[existingIdx];
+      } else {
+        savedRecord = {
+          id: `alt_${Date.now().toString(36)}`,
+          type: 'alert_actions',
+          companyId: companyId || authSession?.companyId || null,
+          branchId: authSession?.branchId || body.branchId || null,
+          payload: nextPayload,
+          createdBy: actor,
+          createdAt: new Date().toISOString()
+        };
+        allRecords.unshift(savedRecord);
+      }
+      ownerAnalyticsService.saveErpRecords(allRecords);
+      await db.flushWrites();
+      supportRbacService.recordAuditLog({
+        actorName: actor,
+        action: 'ERP_ALERT_ACTION_UPDATED',
+        targetResource: alertId,
+        details: nextPayload
+      });
+      sendJson(res, 200, { ok: true, record: savedRecord });
+      return true;
+    }
+
+    sendJson(res, 400, { ok: false, error: 'Unsupported update record type.' });
     return true;
   }
 
