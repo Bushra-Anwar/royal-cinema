@@ -1852,11 +1852,113 @@ table tbody td {
         <iframe title="Royal Cinema customer ticket booking" src="customer-ticket-booking.html" style="display:block;width:100%;height:calc(100vh - 205px);min-height:720px;border:0;background:#fff"></iframe>
       </section>`;
     }
-    // --- MODULE A: BOX OFFICE DESK POS (LIVE SEAT TICKET ISSUANCE) ---
+    // --- MODULE A: BOX OFFICE DESK POS (LIVE SEAT TICKET ISSUANCE + BOOKINGS & REFUNDS) ---
     let selectedPosScreenId = 1;
     let selectedPosSeats = [];
+    let boxOfficeSubTab = 'terminal';
+    let bookingsSearchQ = '';
+
+    function setBoxOfficeSubTab(tab) {
+      boxOfficeSubTab = tab || 'terminal';
+      renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
+    }
+
+    function setBookingsSearch(v) {
+      bookingsSearchQ = String(v || '');
+      renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
+    }
+
+    async function cancelBookingFromPos(bookingId) {
+      if (!bookingId || !confirm(`Cancel booking ${bookingId} and record refund?`)) return;
+      try {
+        const res = await fetch('/api/bookings/cancel', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ bookingId, reason: 'Box Office Counter Cancellation' })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          showToast('Cancel Failed', (data && data.error) || 'Could not cancel booking.', 'crimson');
+          return;
+        }
+        showToast('Booking Cancelled', `Refund recorded for ${bookingId}.`, 'emerald');
+        await hydrateLiveTenantData();
+        renderBoxOfficePosModule(document.getElementById('view-dynamic-module'));
+      } catch (_) {
+        showToast('Network Error', 'Failed to reach cancellation server.', 'crimson');
+      }
+    }
 
     function renderBoxOfficePosModule(container) {
+      const bookings = Array.isArray(state.bookings) ? state.bookings : [];
+      if (boxOfficeSubTab === 'bookings') {
+        const q = bookingsSearchQ.trim().toLowerCase();
+        const filtered = bookings.filter(b =>
+          !q || String(b.id || b.bookingRef || '').toLowerCase().includes(q) ||
+          String(b.movie || '').toLowerCase().includes(q) ||
+          String(b.customerName || '').toLowerCase().includes(q) ||
+          String(b.customerPhone || b.phone || '').toLowerCase().includes(q)
+        );
+        container.innerHTML = `
+          <div class="rc-card p-5 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">COUNTER #01 • BOOKINGS &amp; REFUNDS</div>
+              <h2 class="text-xl font-bold text-[#181412] mt-0.5">Ticket Bookings &amp; Cancellation Desk</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="setBoxOfficeSubTab('terminal')" class="rc-btn-secondary">Seat Booking Terminal</button>
+              <button onclick="setBoxOfficeSubTab('bookings')" class="rc-btn-primary">Bookings &amp; Refunds (${bookings.length})</button>
+            </div>
+          </div>
+
+          <div class="rc-card overflow-hidden">
+            <div class="p-4 border-b border-[#EDE4DC] flex flex-wrap items-center justify-between gap-3">
+              <span class="text-xs font-bold text-[#181412]">All Ticket Bookings</span>
+              <input type="text" value="${bookingsSearchQ.replace(/"/g, '&quot;')}" oninput="setBookingsSearch(this.value)" placeholder="Search booking ID, movie, customer, phone..." class="rc-input w-64" />
+            </div>
+            <div class="overflow-x-auto">
+              <table class="rc-table">
+                <thead>
+                  <tr>
+                    <th>Booking Ref</th>
+                    <th>Movie &amp; Screen</th>
+                    <th>Seats</th>
+                    <th>Customer</th>
+                    <th class="text-right">Amount</th>
+                    <th>Status</th>
+                    <th class="text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filtered.length === 0 ? `<tr><td colspan="7" class="text-center py-8 text-[#786F6A]">No bookings found.</td></tr>` : filtered.slice(0, 40).map(b => {
+                    const bid = b.bookingRef || b.bookingReference || b.id;
+                    const cancelled = String(b.status || '').toUpperCase() === 'CANCELLED';
+                    return `
+                      <tr>
+                        <td class="font-mono font-bold text-xs text-[#181412]">${bid}</td>
+                        <td>
+                          <div class="font-bold text-xs text-[#181412]">${b.movie || '-'}</div>
+                          <div class="text-[11px] text-[#786F6A]">${b.screenName || 'Screen 1'} • ${b.showTime || ''}</div>
+                        </td>
+                        <td class="font-mono text-xs">${Array.isArray(b.seats) ? b.seats.join(', ') : (b.seat || '-')}</td>
+                        <td class="text-xs">${b.customerName || 'Walk-in'}</td>
+                        <td class="text-right font-mono font-bold">${formatINR(b.totalAmount || 0)}</td>
+                        <td><span class="rc-pill ${cancelled ? 'rc-pill-low' : 'rc-pill-ok'}">${b.status || 'CONFIRMED'}</span></td>
+                        <td class="text-right">
+                          ${cancelled ? `<span class="text-[11px] text-[#786F6A]">Refunded</span>` : `<button onclick="cancelBookingFromPos('${b.id || bid}')" class="rc-btn-secondary h-7 px-2.5 text-[11px] text-[#DC2626]">Cancel / Refund</button>`}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
       const scr = state.screens.find(s => s.id === selectedPosScreenId) || state.screens[0];
       const rows = ['A', 'B', 'C', 'D', 'E', 'F'];
       const cols = scr.id === 3 ? 6 : 8;
@@ -1864,16 +1966,18 @@ table tbody td {
       const gstRate = scr.ticketPrice > 100 ? 18 : 12;
 
       container.innerHTML = `
-        <div class="hero-surface rounded-2xl p-6 shadow-card flex flex-wrap items-center justify-between gap-4">
+        <div class="rc-card p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span class="text-[9.5px] font-mono font-bold uppercase tracking-widest text-crimson-600">OPERATIONAL TERMINAL • COUNTER #01</span>
-            <h2 class="font-serif font-bold text-2xl text-ink-900 mt-0.5">Box Office Desk POS — Thermal Ticket Terminal</h2>
-            <p class="text-xs text-ink-500">Select auditorium and seats below. Every ticket sold updates the Owner ERP Box Office &amp; GST ledger immediately.</p>
+            <div class="flex items-center gap-2 mb-1">
+              <button onclick="setBoxOfficeSubTab('terminal')" class="px-2.5 py-1 rounded-lg bg-[#EA580C] text-white text-[10.5px] font-bold">Seat Booking Terminal</button>
+              <button onclick="setBoxOfficeSubTab('bookings')" class="px-2.5 py-1 rounded-lg bg-[#FAF6F2] border border-[#EDE4DC] text-[#3D3530] text-[10.5px] font-bold hover:border-[#EA580C]">Bookings &amp; Refunds (${bookings.length})</button>
+            </div>
+            <h2 class="text-xl font-bold text-[#181412] mt-1">Box Office Desk POS — Thermal Ticket Terminal</h2>
           </div>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             ${state.screens.map(s => `
               <button onclick="selectPosScreen(${s.id})" class="px-3.5 py-2 rounded-xl font-mono text-xs font-bold border transition ${
-                s.id === scr.id ? 'bg-crimson-600 text-white border-crimson-600 shadow-sm' : 'bg-white text-ink-700 border-[#e2d8d8]'
+                s.id === scr.id ? 'bg-[#EA580C] text-white border-[#EA580C] shadow-xs' : 'bg-white text-[#3D3530] border-[#EDE4DC] hover:border-[#EA580C]'
               }">
                 ${s.badge}: ${s.movie}
               </button>
@@ -2556,9 +2660,96 @@ table tbody td {
     let moviesSearchQ = '';
     function setMoviesSearch(v) { moviesSearchQ = String(v || ''); renderMoviesModule(document.getElementById('view-dynamic-module')); }
 
+    function openAddScheduleModal() {
+      const screenOpts = (state.screens || []).map(s => `<option value="${s.backendId || s.badge}">${s.badge}</option>`).join('');
+      document.getElementById('modalSubtitle').textContent = 'MOVIES & SHOWTIME SCHEDULING';
+      document.getElementById('modalTitle').textContent = 'Create New Show Schedule';
+      document.getElementById('modalBody').innerHTML = `
+        <div class="space-y-3 text-xs">
+          <div><label class="font-bold block mb-1">Screen / Auditorium</label><select id="schedScreenIn" class="rc-select w-full">${screenOpts}</select></div>
+          <div><label class="font-bold block mb-1">Movie Title *</label><input id="schedMovieIn" type="text" placeholder="e.g. Pushpa 2" class="rc-input w-full" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="font-bold block mb-1">Language</label><input id="schedLangIn" type="text" value="Hindi" class="rc-input w-full" /></div>
+            <div><label class="font-bold block mb-1">Format</label><input id="schedFmtIn" type="text" value="2D" class="rc-input w-full" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="font-bold block mb-1">Show Date</label><input id="schedDateIn" type="date" value="${new Date().toISOString().slice(0, 10)}" class="rc-input w-full" /></div>
+            <div><label class="font-bold block mb-1">Show Time</label><input id="schedTimeIn" type="text" value="06:15 PM" class="rc-input w-full" /></div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalFooter').innerHTML = `
+        <button onclick="closeModal()" class="rc-btn-secondary">Cancel</button>
+        <button onclick="submitNewSchedule()" class="rc-btn-primary">Save Show Schedule</button>
+      `;
+      openModal();
+    }
+
+    async function submitNewSchedule() {
+      const screenId = document.getElementById('schedScreenIn')?.value || '';
+      const movieTitle = (document.getElementById('schedMovieIn')?.value || '').trim();
+      const language = (document.getElementById('schedLangIn')?.value || 'Hindi').trim();
+      const format = (document.getElementById('schedFmtIn')?.value || '2D').trim();
+      const showDate = document.getElementById('schedDateIn')?.value || new Date().toISOString().slice(0, 10);
+      const showTime = (document.getElementById('schedTimeIn')?.value || '06:15 PM').trim();
+      if (!movieTitle) { alert('Please enter Movie Title.'); return; }
+      try {
+        const res = await fetch('/api/client/schedules', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ screenId, movieTitle, language, format, showDate, showTime })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          showToast('Schedule Error', (data && data.error) || 'Could not save schedule.', 'crimson');
+          return;
+        }
+        closeModal();
+        showToast('Show Scheduled', `${movieTitle} (${showTime}) added to schedule.`, 'emerald');
+        await hydrateLiveTenantData();
+        renderMoviesModule(document.getElementById('view-dynamic-module'));
+      } catch (_) {
+        showToast('Network Error', 'Could not save schedule.', 'crimson');
+      }
+    }
+
+    async function deleteScheduleRow(scheduleId) {
+      if (!scheduleId || !confirm('Remove this show schedule?')) return;
+      try {
+        const res = await fetch('/api/client/schedules/delete', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scheduleId })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          showToast('Schedule Removed', 'Showtime deleted from schedule.', 'emerald');
+          await hydrateLiveTenantData();
+          renderMoviesModule(document.getElementById('view-dynamic-module'));
+        }
+      } catch (_) {}
+    }
+
     function renderMoviesModule(container) {
       const q = moviesSearchQ.trim().toLowerCase();
-      const rows = (state.screens || []).filter(s =>
+      const scheds = Array.isArray(state.schedules) ? state.schedules : [];
+      const rows = (scheds.length > 0 ? scheds.map((sh, i) => ({
+        isSchedule: true,
+        id: sh.id,
+        screenId: i + 1,
+        badge: sh.screenName || sh.screenId || `Screen ${i + 1}`,
+        movie: sh.movieTitle || sh.movie || 'Movie',
+        cert: sh.language || 'Hindi',
+        techSpec: sh.format || '2D',
+        showtime: `${sh.showDate || ''} • ${sh.showTime || ''}`,
+        distributor: sh.distributor || 'Direct',
+        sharePct: sh.sharePct || 50,
+        occupied: 0,
+        capacity: 0,
+        gross: 0
+      })) : (state.screens || []).map(s => ({ ...s, isSchedule: false, screenId: s.id }))).filter(s =>
         !q || String(s.movie || '').toLowerCase().includes(q) || String(s.badge || '').toLowerCase().includes(q) || String(s.distributor || '').toLowerCase().includes(q)
       );
       container.innerHTML = `
@@ -2568,8 +2759,9 @@ table tbody td {
             <h2 class="text-xl font-bold text-[#181412] mt-0.5">Movies, Showtime Schedules &amp; Distributor Splits</h2>
           </div>
           <div class="flex flex-wrap items-center gap-2.5">
-            <input type="text" value="${moviesSearchQ.replace(/"/g, '&quot;')}" oninput="setMoviesSearch(this.value)" placeholder="Search movie, screen, distributor..." class="rc-input w-60" />
-            <a href="/dcr-report.html" target="_blank" class="rc-btn-primary">DCR Report (PDF)</a>
+            <input type="text" value="${moviesSearchQ.replace(/"/g, '&quot;')}" oninput="setMoviesSearch(this.value)" placeholder="Search movie, screen, distributor..." class="rc-input w-56" />
+            <button onclick="openAddScheduleModal()" class="rc-btn-primary">+ Schedule Show</button>
+            <a href="/dcr-report.html" target="_blank" class="rc-btn-secondary">DCR Report (PDF)</a>
           </div>
         </div>
         <div class="rc-card overflow-hidden">
@@ -2581,13 +2773,12 @@ table tbody td {
                   <th>Movie &amp; Format</th>
                   <th>Showtime</th>
                   <th>Distributor &amp; Share</th>
-                  <th>Occupancy</th>
                   <th class="text-right">Show Gross</th>
                   <th class="text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                ${rows.length === 0 ? `<tr><td colspan="7" class="text-center py-8 text-[#786F6A]">No scheduled screens match your filter.</td></tr>` : rows.map(s => `
+                ${rows.length === 0 ? `<tr><td colspan="6" class="text-center py-8 text-[#786F6A]">No scheduled shows yet. Click <strong>+ Schedule Show</strong> to add one.</td></tr>` : rows.map(s => `
                   <tr>
                     <td><span class="rc-pill rc-pill-warn">${s.badge}</span></td>
                     <td>
@@ -2596,10 +2787,10 @@ table tbody td {
                     </td>
                     <td class="text-xs text-[#3D3530]">${s.showtime || 'Scheduled'}</td>
                     <td class="text-xs text-[#3D3530]"><strong>${s.distributor || 'Direct'}</strong> (${s.sharePct || 50}%)</td>
-                    <td class="font-mono text-xs">${s.occupied || 0} / ${s.capacity || 0}</td>
                     <td class="text-right font-mono font-bold text-[#181412] tabular-nums">${formatINR(s.gross || 0)}</td>
-                    <td class="text-right">
-                      <button onclick="openHallSeatMapModal(${s.id})" class="rc-btn-primary h-8 px-3 text-[11px]">Hall Map</button>
+                    <td class="text-right space-x-1.5 whitespace-nowrap">
+                      <button onclick="openHallSeatMapModal(${s.screenId || 1})" class="rc-btn-primary h-8 px-3 text-[11px]">Hall Map</button>
+                      ${s.isSchedule ? `<button onclick="deleteScheduleRow('${s.id}')" class="rc-btn-secondary h-8 px-2.5 text-[11px] text-[#DC2626]">Delete</button>` : ''}
                     </td>
                   </tr>
                 `).join('')}
@@ -3055,7 +3246,7 @@ table tbody td {
 
     async function hydrateLiveTenantData() {
       try {
-        const [meRes, zRes, menuRes, scrRes, schedRes, ebRes, audRes, foRes] = await Promise.all([
+        const [meRes, zRes, menuRes, scrRes, schedRes, ebRes, audRes, foRes, bkRes] = await Promise.all([
           fetch('/api/auth/me', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/client/z-report', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/client/food-menu', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
@@ -3063,7 +3254,8 @@ table tbody td {
           fetch('/api/client/schedules', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/ebills', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/audit-logs/list', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/food-orders', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null)
+          fetch('/api/food-orders', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/bookings', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null)
         ]);
 
         if (meRes && meRes.ok && meRes.user) {
@@ -3161,6 +3353,12 @@ table tbody td {
 
         if (foRes && foRes.ok && Array.isArray(foRes.orders)) {
           state.kdsLiveOrders = foRes.orders;
+        }
+        if (schedRes && schedRes.ok && Array.isArray(schedRes.schedules)) {
+          state.schedules = schedRes.schedules;
+        }
+        if (bkRes && bkRes.ok && Array.isArray(bkRes.bookings)) {
+          state.bookings = bkRes.bookings;
         }
 
         if (ebRes && ebRes.ok && Array.isArray(ebRes.ebills)) {
