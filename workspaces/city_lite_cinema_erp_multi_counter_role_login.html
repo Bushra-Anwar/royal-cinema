@@ -942,7 +942,7 @@ table tbody td {
         { id: 'owner', label: 'Owner ERP', icon: 'shield', badge: null },
         { id: 'manager', label: 'Manager Ops', icon: 'sliders', subItems: ['Operations Overview', 'Screen Controls'] },
         { id: 'boxoffice', label: 'Box Office Desk POS', icon: 'ticket', subItems: ['Counter Dashboard', 'New Ticket Booking', 'Seat Map & Reservations', 'Booking Summary', 'Payment & Checkout', 'Ticket Printing', 'Booking History', 'Cancellation & Refunds', 'Counter Transactions', 'Shift & Cash Closing'] },
-        { id: 'concession', label: 'Concession F&B POS', icon: 'coffee', subItems: ['Counter Pickup POS', 'Audi In-Seat Delivery', 'Full Food POS Portal'] },
+        { id: 'concession', label: 'Concession F&B POS', icon: 'coffee', subItems: ['F&B Dashboard', 'New Food Order', 'Product Categories', 'Product Management', 'Shopping Cart', 'Combos & Offers', 'Payment & Checkout', 'Kitchen Order Management', 'Order History', 'Refunds & Cancellations', 'Inventory & Stock', 'Sales & Reports', 'Cashier & Shift Closing'] },
         { id: 'scanner', label: 'Gate QR Scanner', icon: 'qr-code', badge: 'LIVE' }
       ],
       executive: [
@@ -1833,11 +1833,39 @@ table tbody td {
         boxOfficeSubTab = 'bo_shift';
       } else if (subFilter === 'Audi In-Seat Delivery') {
         fnbOrderMode = 'Audi In-Seat';
-      } else if (subFilter === 'Counter Pickup POS') {
+        fnbSubTab = 'fnb_pos';
+      } else if (subFilter === 'Counter Pickup POS' || subFilter === 'New Food Order') {
         fnbOrderMode = 'Counter Pickup';
+        fnbSubTab = 'fnb_pos';
+      } else if (subFilter === 'F&B Dashboard') {
+        fnbSubTab = 'fnb_dashboard';
+      } else if (subFilter === 'Product Categories') {
+        fnbSubTab = 'fnb_categories';
+      } else if (subFilter === 'Product Management') {
+        fnbSubTab = 'fnb_products';
+      } else if (subFilter === 'Shopping Cart') {
+        fnbSubTab = 'fnb_cart';
+      } else if (subFilter === 'Combos & Offers') {
+        fnbSubTab = 'fnb_combos';
+      } else if (subFilter === 'Payment & Checkout') {
+        fnbSubTab = 'fnb_payment';
+      } else if (subFilter === 'Kitchen Order Management') {
+        fnbSubTab = 'fnb_kds';
+      } else if (subFilter === 'Order History') {
+        fnbSubTab = 'fnb_history';
+      } else if (subFilter === 'Refunds & Cancellations') {
+        fnbSubTab = 'fnb_refunds';
+      } else if (subFilter === 'Inventory & Stock') {
+        fnbSubTab = 'fnb_inventory';
+      } else if (subFilter === 'Sales & Reports') {
+        fnbSubTab = 'fnb_reports';
+      } else if (subFilter === 'Cashier & Shift Closing') {
+        fnbSubTab = 'fnb_shift';
       }
       if (moduleId === 'boxoffice') {
         state.expandedSidebarGroup = 'boxoffice';
+      } else if (moduleId === 'concession') {
+        state.expandedSidebarGroup = 'concession';
       }
       try { sessionStorage.setItem('rc_bo_active_module', moduleId); } catch (_) {}
       syncNavbarModeToggle(moduleId);
@@ -3068,214 +3096,923 @@ table tbody td {
       return 'package';
     }
 
-    function renderConcessionPosModule(container) {
-      const allMenu = Array.isArray(state.fnbMenu) ? state.fnbMenu : [];
-      const cats = ['ALL', ...Array.from(new Set(allMenu.map(i => String(i.category || 'F&B').toUpperCase())))];
-      const q = fnbSearchQuery.trim().toLowerCase();
-      const filtered = allMenu.filter(i => {
-        const matchCat = fnbCategoryFilter === 'ALL' || String(i.category || 'F&B').toUpperCase() === fnbCategoryFilter;
-        const matchQ = !q || String(i.name || '').toLowerCase().includes(q) || String(i.category || '').toLowerCase().includes(q);
-        return matchCat && matchQ;
-      });
+    // --- MODULE B: COMPLETE 13-PAGE CONCESSION F&B POS ---
+    let fnbSubTab = 'fnb_dashboard';
+    const fnbState = {
+      loading: false,
+      error: '',
+      bootstrap: null,
+      sortBy: 'name',
+      customerName: 'Counter Guest',
+      orderNotes: '',
+      amountReceived: '',
+      paymentRef: '',
+      idempotencyKey: '',
+      calcSummary: null,
+      historyQuery: '',
+      historyStatus: 'ALL',
+      refundQuery: '',
+      reportType: 'daily',
+      editingCategory: null,
+      editingProduct: null,
+      editingCombo: null
+    };
 
-      const cartGrossRaw = state.fnbCart.reduce((acc, i) => acc + i.price * i.qty, 0);
-      const cartDiscount = +(cartGrossRaw * (fnbPromoPct / 100)).toFixed(2);
-      const cartGross = +(cartGrossRaw - cartDiscount).toFixed(2);
-      const cartBase = +(cartGross / 1.05).toFixed(2);
-      const cartTax = +(cartGross - cartBase).toFixed(2);
+    const fnbNavItems = [
+      { id: 'fnb_dashboard', label: '1. F&B Dashboard', icon: 'layout-dashboard' },
+      { id: 'fnb_pos', label: '2. New Food Order', icon: 'shopping-bag' },
+      { id: 'fnb_categories', label: '3. Categories', icon: 'tags' },
+      { id: 'fnb_products', label: '4. Products', icon: 'package' },
+      { id: 'fnb_cart', label: '5. Shopping Cart', icon: 'shopping-cart' },
+      { id: 'fnb_combos', label: '6. Combos & Offers', icon: 'sparkles' },
+      { id: 'fnb_payment', label: '7. Payment & Checkout', icon: 'credit-card' },
+      { id: 'fnb_kds', label: '8. Kitchen Orders', icon: 'flame' },
+      { id: 'fnb_history', label: '9. Order History', icon: 'history' },
+      { id: 'fnb_refunds', label: '10. Refunds', icon: 'rotate-ccw' },
+      { id: 'fnb_inventory', label: '11. Inventory & Stock', icon: 'boxes' },
+      { id: 'fnb_reports', label: '12. Sales & Reports', icon: 'bar-chart-3' },
+      { id: 'fnb_shift', label: '13. Shift Closing', icon: 'calculator' }
+    ];
 
-      container.innerHTML = `
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <!-- LEFT 8 COLS: Search + Icon Category Cards + Photo Product Grid -->
-          <div class="lg:col-span-8 space-y-4">
-            <div class="rc-card p-3.5 flex flex-wrap items-center justify-between gap-3">
-              <div class="relative flex-1 min-w-[220px]">
-                <i data-lucide="search" class="w-4 h-4 text-[#786F6A] absolute left-3 top-1/2 -translate-y-1/2"></i>
-                <input type="text" value="${fnbSearchQuery.replace(/"/g, '&quot;')}" oninput="setFnbSearch(this.value)" placeholder="Search food, combos, drinks here..." class="rc-input w-full pl-9" />
-              </div>
-              <div class="flex items-center gap-2.5">
-                <span class="text-xs text-[#786F6A]">Live F&amp;B: <strong class="text-[#EA580C] font-mono">${formatINR(state.fnbRevenue)}</strong></span>
-                <a href="/food-menu" target="_blank" class="rc-btn-secondary h-9 px-3 text-xs">QR Menu &#8599;</a>
-              </div>
-            </div>
+    function fnbEsc(v) {
+      return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
 
-            <!-- Category Icon Cards Row (Photo 3 Style) -->
-            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
-              ${cats.map(cat => {
-                const cnt = cat === 'ALL' ? allMenu.length : allMenu.filter(i => String(i.category || 'F&B').toUpperCase() === cat).length;
-                const active = fnbCategoryFilter === cat;
-                return `
-                  <button onclick="setFnbCategory('${cat}')" class="p-3 rounded-2xl border text-left transition flex flex-col justify-between gap-2 ${active ? 'bg-[#FFF7ED] border-[#EA580C] shadow-xs' : 'bg-white border-[#EDE4DC] hover:border-[#EA580C]'}">
-                    <div class="w-8 h-8 rounded-xl flex items-center justify-center ${active ? 'bg-[#EA580C] text-white' : 'bg-[#FAF6F2] text-[#3D3530]'}">
-                      <i data-lucide="${getFnbCatIcon(cat)}" class="w-4 h-4"></i>
-                    </div>
-                    <div>
-                      <div class="text-xs font-bold text-[#181412] truncate">${cat === 'ALL' ? 'All' : cat.charAt(0) + cat.slice(1).toLowerCase()}</div>
-                      <div class="text-[10px] text-[#786F6A]">${cnt} Items</div>
-                    </div>
-                  </button>
-                `;
-              }).join('')}
-            </div>
+    function setFnbSubTab(tab) {
+      fnbSubTab = tab || 'fnb_dashboard';
+      if (fnbSubTab === 'fnb_cart' || fnbSubTab === 'fnb_payment') {
+        recalcFnbCartBackend();
+      } else {
+        renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+      }
+    }
 
-            <!-- Photo Product Cards Grid -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-              ${filtered.length === 0 ? `
-                <div class="col-span-full rc-card p-8 text-center text-sm text-[#786F6A]">
-                  No food items found. Add items from <strong>Food POS &rarr; Menu Catalog</strong>.
-                </div>
-              ` : filtered.map(item => {
-                const inCart = state.fnbCart.find(c => c.id === item.id);
-                const qty = inCart ? inCart.qty : 0;
-                const stockVal = Number(item.stock ?? 20);
-                const imgSrc = item.image || 'https://images.unsplash.com/photo-1585647347483-22b66260dfff?auto=format&fit=crop&w=600&q=80';
-                return `
-                  <div class="rc-card p-3.5 flex flex-col justify-between gap-3 transition ${qty > 0 ? 'border-[#EA580C] ring-1 ring-[#EA580C]/20' : 'hover:border-[#EA580C]'}">
-                    <div>
-                      <div class="relative h-36 rounded-xl bg-[#FAF6F2] overflow-hidden mb-3">
-                        <img src="${imgSrc}" alt="${item.name}" class="h-full w-full object-cover" onerror="this.src='https://images.unsplash.com/photo-1585647347483-22b66260dfff?auto=format&fit=crop&w=600&q=80'" />
-                        ${item.offerTag ? `<span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#F59E0B] text-white text-[9.5px] font-bold shadow">${item.offerTag}</span>` : ''}
-                        <span class="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-white/90 text-[#181412] text-[10px] font-mono font-bold">${stockVal} left</span>
-                      </div>
-                      <h4 class="font-bold text-sm text-[#181412] leading-snug line-clamp-2">${item.name}</h4>
-                      ${item.subtitle ? `<p class="text-[11px] text-[#786F6A] mt-0.5 truncate">${item.subtitle}</p>` : ''}
-                      <div class="flex items-center justify-between mt-2">
-                        <span class="font-mono font-bold text-base text-[#181412] tabular-nums">${formatINR(item.price)}</span>
-                        <span class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#059669]"><span class="w-2 h-2 rounded-full bg-[#059669]"></span> ${item.category || 'Veg'}</span>
-                      </div>
-                    </div>
+    async function loadFnbBootstrap(silent = false) {
+      if (!silent) {
+        fnbState.loading = true;
+        fnbState.error = '';
+        renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+      }
+      try {
+        const res = await fetch('/api/fnb/bootstrap', { credentials: 'include' });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Failed to load F&B POS data');
+        fnbState.bootstrap = json;
+        if (Array.isArray(json.products)) state.fnbMenu = json.products;
+      } catch (err) {
+        fnbState.error = err.message || 'Unable to connect to F&B backend.';
+      } finally {
+        fnbState.loading = false;
+        renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+      }
+    }
 
-                    ${qty > 0 ? `
-                      <div class="flex items-center justify-between bg-[#FFF7ED] border border-[#FED7AA] rounded-xl p-1">
-                        <button onclick="updateFnbCartQty('${item.id}', -1)" class="w-8 h-8 rounded-lg bg-white text-[#181412] font-bold text-sm border border-[#EDE4DC]">-</button>
-                        <span class="font-mono font-bold text-sm text-[#181412]">${qty}</span>
-                        <button onclick="updateFnbCartQty('${item.id}', 1)" class="w-8 h-8 rounded-lg bg-[#EA580C] text-white font-bold text-sm">+</button>
-                      </div>
-                    ` : `
-                      <button onclick="addFnbToCart('${item.id}')" class="w-full h-9 rounded-xl bg-[#FFF7ED] hover:bg-[#EA580C] text-[#EA580C] hover:text-white border border-[#FED7AA] text-xs font-bold transition">
-                        Add to Order
-                      </button>
-                    `}
-                  </div>
-                `;
-              }).join('')}
-            </div>
+    async function recalcFnbCartBackend() {
+      if (!state.fnbCart.length) {
+        fnbState.calcSummary = null;
+        renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+        return;
+      }
+      try {
+        const res = await fetch('/api/fnb/calculate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ items: state.fnbCart, discountPct: fnbPromoPct })
+        });
+        const json = await res.json();
+        if (res.ok && json.ok) {
+          fnbState.calcSummary = json;
+          if (!fnbState.amountReceived) fnbState.amountReceived = String(json.totalPayable);
+          if (!fnbState.idempotencyKey) fnbState.idempotencyKey = 'FNB-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+        } else if (!json.ok) {
+          showToast('Cart Validation', json.error || 'Stock/price validation issue.', 'crimson');
+        }
+      } catch (_) {}
+      renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+    }
+
+    function addFnbToCart(itemId, variantName = '', isCombo = false) {
+      const boot = fnbState.bootstrap || { products: state.fnbMenu || [], combos: [] };
+      if (isCombo) {
+        const cmb = (boot.combos || []).find(c => c.id === itemId);
+        if (!cmb) return;
+        const ex = state.fnbCart.find(c => c.id === itemId && c.isCombo);
+        if (ex) ex.qty += 1;
+        else state.fnbCart.push({ id: cmb.id, isCombo: true, name: cmb.name, variantName: 'Combo', price: Number(cmb.comboPrice || 0), qty: 1, notes: '' });
+        recalcFnbCartBackend();
+        return;
+      }
+
+      const item = (boot.products || []).find(m => m.id === itemId);
+      if (!item) return;
+
+      if (Array.isArray(item.variants) && item.variants.length > 0 && !variantName) {
+        openModal(`Select Variant • ${item.name}`, `
+          <div class="space-y-2.5 text-xs">
+            <p class="text-[#786F6A]">Choose size / variant before adding to cart:</p>
+            ${item.variants.map(v => `
+              <button onclick="closeModal(); addFnbToCart('${fnbEsc(item.id)}', '${fnbEsc(v.name)}', false)" class="w-full p-3 rounded-xl border border-[#EDE4DC] hover:border-[#EA580C] flex items-center justify-between cursor-pointer">
+                <span class="font-bold text-[#181412]">${fnbEsc(v.name)} ${v.stock !== undefined ? `(Stock: ${v.stock})` : ''}</span>
+                <span class="font-mono font-bold text-[#EA580C]">${formatINR(v.price)}</span>
+              </button>
+            `).join('')}
           </div>
+        `);
+        return;
+      }
 
-          <!-- RIGHT 4 COLS: Sticky Order Tray (Photo 3 Style) -->
-          <div class="lg:col-span-4 rc-card p-5 space-y-4 sticky top-4">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="font-bold text-lg text-[#181412]">Counter Order</h3>
-                <p class="text-[11px] text-[#786F6A]">Concession F&amp;B • 5% GST</p>
-              </div>
-              <div class="flex items-center gap-2">
-                <span class="rc-pill rc-pill-warn">${state.fnbCart.reduce((s, c) => s + c.qty, 0)} Items</span>
-                ${state.fnbCart.length > 0 ? `<button onclick="clearFnbCart()" class="text-[11px] font-bold text-[#DC2626] hover:underline">Clear all</button>` : ''}
-              </div>
-            </div>
+      let price = Number(item.price || 0);
+      let avail = Number(item.stock ?? 0);
+      if (variantName && Array.isArray(item.variants)) {
+        const v = item.variants.find(vx => vx.name === variantName);
+        if (v) {
+          price = Number(v.price ?? price);
+          if (v.stock !== undefined) avail = Number(v.stock);
+        }
+      }
+      const key = `${item.id}::${variantName}`;
+      const existing = state.fnbCart.find(c => `${c.id}::${c.variantName || ''}` === key && !c.isCombo);
+      const nextQty = (existing ? existing.qty : 0) + 1;
+      if (avail < nextQty) {
+        showToast('Out of Stock', `Only ${avail} units available for ${item.name}.`, 'crimson');
+        return;
+      }
+      if (existing) existing.qty = nextQty;
+      else state.fnbCart.push({ id: item.id, isCombo: false, name: item.name, variantName, price, qty: 1, notes: '' });
+      recalcFnbCartBackend();
+    }
 
-            <!-- Delivery Mode Tabs -->
-            <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC]">
-              ${['Counter Pickup', 'Audi In-Seat', 'Takeaway'].map(m => `
-                <button onclick="setFnbOrderMode('${m}')" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition ${fnbOrderMode === m ? 'bg-[#EA580C] text-white shadow-xs' : 'text-[#786F6A] hover:text-[#181412]'}">${m}</button>
-              `).join('')}
-            </div>
+    function changeFnbCartIdxQty(idx, delta) {
+      if (!state.fnbCart[idx]) return;
+      const next = state.fnbCart[idx].qty + delta;
+      if (next <= 0) state.fnbCart.splice(idx, 1);
+      else state.fnbCart[idx].qty = next;
+      recalcFnbCartBackend();
+    }
 
-            <input type="text" value="${fnbCustomerSeat.replace(/"/g, '&quot;')}" oninput="fnbCustomerSeat=this.value" placeholder="${fnbOrderMode === 'Audi In-Seat' ? 'Seat / Audi (e.g. Audi 1 - G12)' : 'Guest Name / Phone (optional)'}" class="rc-input w-full text-xs" />
+    function clearFnbCartConfirm() {
+      if (state.fnbCart.length && confirm('Clear all items from shopping cart?')) {
+        state.fnbCart = [];
+        fnbState.calcSummary = null;
+        renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+      }
+    }
 
-            <!-- Cart Items with Thumbnails -->
-            <div class="space-y-2.5 max-h-60 overflow-y-auto">
-              ${state.fnbCart.length === 0 ? `<p class="text-xs text-[#786F6A] py-8 text-center">Click "Add to Order" on any item to start.</p>` : state.fnbCart.map(c => {
-                const orig = allMenu.find(m => m.id === c.id) || {};
-                const thumb = c.image || orig.image || 'https://images.unsplash.com/photo-1585647347483-22b66260dfff?auto=format&fit=crop&w=200&q=60';
-                return `
-                  <div class="p-2.5 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] flex items-center justify-between gap-2.5 text-xs">
-                    <img src="${thumb}" alt="" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-white" onerror="this.style.display='none'" />
-                    <div class="min-w-0 flex-1">
-                      <div class="font-bold text-[#181412] truncate">${c.name}</div>
-                      <div class="font-mono text-[11px] text-[#786F6A]">${formatINR(c.price)} &times; ${c.qty}</div>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                      <button onclick="updateFnbCartQty('${c.id}', -1)" class="w-6 h-6 rounded bg-white border border-[#EDE4DC] font-bold">-</button>
-                      <span class="font-mono font-bold text-[#181412] w-12 text-right">${formatINR(c.qty * c.price)}</span>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
+    async function checkoutFnbOrder(simulateFailure = false) {
+      if (!state.fnbCart.length) {
+        showToast('Cart Empty', 'Add food or combos before checkout.', 'crimson');
+        return;
+      }
+      if (!fnbState.idempotencyKey) fnbState.idempotencyKey = 'FNB-' + Date.now();
+      try {
+        const res = await fetch('/api/fnb/checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            idempotencyKey: fnbState.idempotencyKey,
+            items: state.fnbCart,
+            discountPct: fnbPromoPct,
+            customerName: fnbState.customerName || 'Counter Guest',
+            seatLabel: fnbOrderMode,
+            orderNotes: fnbState.orderNotes,
+            paymentMethod: fnbPaymentMethod,
+            paymentRef: fnbState.paymentRef || undefined,
+            amountReceived: Number(fnbState.amountReceived || fnbState.calcSummary?.totalPayable || 0),
+            simulateFailure
+          })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) {
+          showToast(simulateFailure ? 'Payment Failed' : 'Checkout Blocked', json.error || 'Unable to process order.', 'crimson');
+          fnbState.idempotencyKey = 'FNB-' + Date.now();
+          await loadFnbBootstrap(true);
+          return;
+        }
+        state.fnbCart = [];
+        fnbState.calcSummary = null;
+        fnbState.idempotencyKey = '';
+        fnbState.orderNotes = '';
+        showToast('Order Confirmed', `Order ${json.order.orderId} (${json.order.kotId}) sent to Kitchen!`, 'emerald');
+        await hydrateLiveTenantData();
+        await loadFnbBootstrap(true);
+        setFnbSubTab('fnb_kds');
+      } catch (err) {
+        showToast('Network Error', err.message, 'crimson');
+      }
+    }
 
-            <div class="p-3.5 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] space-y-1.5 text-xs">
-              <div class="flex justify-between text-[#786F6A]"><span>Sub Total</span><span class="font-mono tabular-nums">${formatINR(cartBase, 2)}</span></div>
-              ${cartDiscount > 0 ? `<div class="flex justify-between text-[#059669]"><span>Discount (${fnbPromoPct}%)</span><span class="font-mono tabular-nums">-${formatINR(cartDiscount, 2)}</span></div>` : ''}
-              <div class="flex justify-between text-[#786F6A]"><span>Tax 5% (CGST+SGST)</span><span class="font-mono tabular-nums">${formatINR(cartTax, 2)}</span></div>
-              <div class="flex justify-between text-base font-bold text-[#181412] pt-2 border-t border-dashed border-[#DFD3C8]">
-                <span>Total Amount</span>
-                <span class="font-mono text-[#EA580C] tabular-nums">${formatINR(cartGross)}</span>
-              </div>
-            </div>
+    async function saveFnbCategoryForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        const res = await fetch('/api/fnb/categories', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            id: fd.get('id') || undefined,
+            name: fd.get('name'),
+            description: fd.get('description'),
+            icon: fd.get('icon'),
+            displayOrder: Number(fd.get('displayOrder') || 1),
+            active: fd.get('active') === 'on'
+          })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Could not save category');
+        fnbState.editingCategory = null;
+        showToast('Category Saved', `${json.category.name} updated.`, 'emerald');
+        await loadFnbBootstrap(true);
+      } catch (err) {
+        showToast('Save Failed', err.message, 'crimson');
+      }
+    }
 
-            <div class="flex items-center gap-2">
-              <input type="number" min="0" max="50" value="${fnbPromoPct || ''}" onchange="setFnbPromoPct(this.value)" placeholder="Promo / Discount %" class="rc-input flex-1 text-xs" />
-              <button type="button" onclick="setFnbPromoPct(document.querySelector('input[placeholder*=Promo]')?.value || 0)" class="rc-btn-secondary h-9 px-3 text-xs">Apply</button>
-            </div>
+    async function deleteFnbCategory(id) {
+      if (!confirm('Delete this category?')) return;
+      try {
+        const res = await fetch('/api/fnb/categories/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ id })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Delete failed');
+        showToast('Category Deleted', 'Category removed.', 'emerald');
+        await loadFnbBootstrap(true);
+      } catch (err) {
+        showToast('Blocked', err.message, 'crimson');
+      }
+    }
 
-            <!-- Payment Mode Icon Buttons -->
-            <div class="grid grid-cols-3 gap-2">
-              ${[['Cash', 'banknote'], ['Card', 'credit-card'], ['UPI', 'qr-code']].map(([m, ic]) => `
-                <button onclick="setFnbPaymentMethod('${m}')" class="py-2.5 px-2 rounded-xl text-[11px] font-bold border flex flex-col items-center gap-1 transition ${fnbPaymentMethod === m ? 'bg-[#FFF7ED] border-[#EA580C] text-[#EA580C]' : 'bg-white border-[#EDE4DC] text-[#786F6A]'}">
-                  <i data-lucide="${ic}" class="w-4 h-4"></i>
-                  <span>${m === 'UPI' ? 'QR Code' : m}</span>
-                </button>
-              `).join('')}
-            </div>
+    async function saveFnbProductForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      let variants = [];
+      const rawVar = String(fd.get('variantsText') || '').trim();
+      if (rawVar) {
+        variants = rawVar.split(',').map(seg => {
+          const [vName, vPrice, vStock] = seg.split(':').map(x => x.trim());
+          return vName ? { name: vName, price: Number(vPrice || fd.get('price') || 0), stock: Number(vStock || fd.get('stock') || 20) } : null;
+        }).filter(Boolean);
+      }
+      let recipe = [];
+      const ingId = String(fd.get('recipeIngredientId') || '').trim();
+      const ingQty = Number(fd.get('recipeQty') || 0);
+      if (ingId && ingQty > 0) recipe.push({ ingredientId: ingId, variantName: 'ALL', qty: ingQty });
 
-            <button onclick="checkoutFnbOrder()" class="rc-btn-primary w-full justify-center h-11 text-sm rounded-xl">
-              Place Order &amp; Bill
-            </button>
+      try {
+        const res = await fetch('/api/fnb/products', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            id: fd.get('id') || undefined,
+            name: fd.get('name'),
+            sku: fd.get('sku'),
+            category: fd.get('category'),
+            description: fd.get('description'),
+            price: Number(fd.get('price') || 0),
+            costPrice: Number(fd.get('costPrice') || 0),
+            stock: Number(fd.get('stock') || 0),
+            taxPct: Number(fd.get('taxPct') || 5),
+            image: fd.get('image'),
+            requiresPrep: fd.get('requiresPrep') === 'on',
+            active: fd.get('active') === 'on',
+            variants,
+            recipe
+          })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Could not save product');
+        fnbState.editingProduct = null;
+        showToast('Product Saved', `${json.item.name} saved to MongoDB.`, 'emerald');
+        await loadFnbBootstrap(true);
+      } catch (err) {
+        showToast('Save Failed', err.message, 'crimson');
+      }
+    }
+
+    async function saveFnbComboForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const p1 = fd.get('prod1'); const q1 = Number(fd.get('qty1') || 1);
+      const p2 = fd.get('prod2'); const q2 = Number(fd.get('qty2') || 1);
+      const items = [];
+      if (p1) items.push({ productId: p1, qty: q1 });
+      if (p2) items.push({ productId: p2, qty: q2 });
+      try {
+        const res = await fetch('/api/fnb/combos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            name: fd.get('name'),
+            comboPrice: Number(fd.get('comboPrice') || 0),
+            startDate: fd.get('startDate'),
+            endDate: fd.get('endDate'),
+            active: true,
+            items
+          })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Combo save failed');
+        showToast('Combo Created', `${json.combo.name} is now live.`, 'emerald');
+        await loadFnbBootstrap(true);
+      } catch (err) {
+        showToast('Combo Error', err.message, 'crimson');
+      }
+    }
+
+    async function advanceFnbKds(orderId, status) {
+      try {
+        const res = await fetch('/api/fnb/kds-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ orderId, status })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'KDS update failed');
+        showToast('Kitchen Updated', `${orderId} -> ${status}`, 'emerald');
+        await loadFnbBootstrap(true);
+      } catch (err) {
+        showToast('KDS Error', err.message, 'crimson');
+      }
+    }
+
+    async function refundFnbOrderAction(orderId, fullAmt) {
+      const amtStr = window.prompt(`Enter refund amount (max ₹${fullAmt}):`, String(fullAmt));
+      if (amtStr === null) return;
+      const reason = window.prompt('Cancellation / Refund reason:', 'Customer request');
+      try {
+        const res = await fetch('/api/fnb/refund', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ orderId, refundAmount: Number(amtStr || fullAmt), reason })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Refund failed');
+        showToast('Refund Processed', `${orderId} refunded (stock not auto-restored per food policy).`, 'emerald');
+        await loadFnbBootstrap(true);
+      } catch (err) {
+        showToast('Refund Blocked', err.message, 'crimson');
+      }
+    }
+
+    async function saveFnbIngredientForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        const res = await fetch('/api/fnb/ingredients', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            name: fd.get('name'),
+            unit: fd.get('unit'),
+            stock: Number(fd.get('stock') || 0),
+            reorderLevel: Number(fd.get('reorderLevel') || 500),
+            costPerUnit: Number(fd.get('costPerUnit') || 0)
+          })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Ingredient save failed');
+        showToast('Ingredient Added', `${json.ingredient.name} saved.`, 'emerald');
+        await loadFnbBootstrap(true);
+      } catch (err) {
+        showToast('Error', err.message, 'crimson');
+      }
+    }
+
+    async function adjustFnbStockPrompt(targetType, targetId, targetName, movementType) {
+      const qtyStr = window.prompt(`${movementType} quantity for ${targetName} (use negative for wastage/deduction):`, movementType === 'WASTAGE' ? '-5' : '25');
+      if (qtyStr === null) return;
+      try {
+        const res = await fetch('/api/fnb/inventory/adjust', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ targetType, targetId, delta: Number(qtyStr || 0), movementType })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Adjustment failed');
+        showToast('Stock Updated', `${targetName} new stock: ${json.newStock}`, 'emerald');
+        await loadFnbBootstrap(true);
+      } catch (err) {
+        showToast('Adjustment Failed', err.message, 'crimson');
+      }
+    }
+
+    async function submitFnbOpenShift(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        const res = await fetch('/api/fnb/shift/open', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ counterName: fd.get('counterName'), openingCash: Number(fd.get('openingCash') || 0) })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Failed to open F&B shift');
+        showToast('F&B Shift Opened', `${json.shift.payload.counterName} active.`, 'emerald');
+        await loadFnbBootstrap(true);
+      } catch (err) {
+        showToast('Shift Error', err.message, 'crimson');
+      }
+    }
+
+    async function submitFnbCloseShift(e, shiftId) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        const res = await fetch('/api/fnb/shift/close', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            shiftId,
+            actualCash: Number(fd.get('actualCash') || 0),
+            handoverTo: fd.get('handoverTo'),
+            notes: fd.get('notes'),
+            managerApproval: Boolean(fd.get('managerApproval'))
+          })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Failed to close F&B shift');
+        showToast('F&B Shift Closed', `Variance: ${formatINR(json.shift.payload.variance, 2)}.`, 'emerald');
+        await loadFnbBootstrap(true);
+      } catch (err) {
+        showToast('Shift Error', err.message, 'crimson');
+      }
+    }
+
+    function openFnbOrderDetailModal(orderId) {
+      const o = (fnbState.bootstrap?.orders || []).find(x => x.orderId === orderId || x.id === orderId);
+      if (!o) return;
+      openModal(`F&B Order Detail • ${o.orderId || o.id}`, `
+        <div class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-3 bg-[#FAF6F2] p-3.5 rounded-xl border border-[#EDE4DC]">
+            <div><span class="text-[#786F6A] block text-[10px] uppercase font-bold">KOT / Pickup</span><strong>${fnbEsc(o.kotId || '-')} / ${fnbEsc(o.pickupCode || '-')}</strong></div>
+            <div><span class="text-[#786F6A] block text-[10px] uppercase font-bold">Kitchen Status</span><strong>${fnbEsc(o.kdsStatus || 'NEW')}</strong></div>
+            <div><span class="text-[#786F6A] block text-[10px] uppercase font-bold">Customer / Seat</span><strong>${fnbEsc(o.customerName)} (${fnbEsc(o.seatLabel || 'Counter')})</strong></div>
+            <div><span class="text-[#786F6A] block text-[10px] uppercase font-bold">Payment</span><strong>${fnbEsc(o.paymentMethod)} • ${formatINR(o.totalAmount || 0, 2)}</strong></div>
+          </div>
+          <div class="border border-[#EDE4DC] rounded-xl overflow-hidden">
+            <table class="rc-table"><thead><tr><th>Item</th><th class="text-right">Qty</th><th class="text-right">Total</th></tr></thead><tbody>
+              ${(o.items || []).map(it => `<tr><td>${fnbEsc(it.name)} ${it.variantName ? '(' + fnbEsc(it.variantName) + ')' : ''}</td><td class="text-right">${it.qty}</td><td class="text-right font-bold">${formatINR(it.lineTotal || (it.unitPrice * it.qty), 2)}</td></tr>`).join('')}
+            </tbody></table>
           </div>
         </div>
+      `);
+    }
 
-        <!-- Bottom Live KDS Orders Strip (Photo 3 Style) -->
-        <div class="rc-card p-3.5 mt-4 flex flex-wrap items-center gap-3">
-          <span class="text-[10.5px] font-mono font-bold uppercase tracking-wider text-[#786F6A] shrink-0">Active Kitchen Queue:</span>
-          ${(!Array.isArray(state.kdsLiveOrders) || state.kdsLiveOrders.length === 0) ? `
-            <span class="text-xs text-[#786F6A]">No active kitchen orders right now.</span>
-          ` : state.kdsLiveOrders.slice(0, 5).map((ko, idx) => `
-            <div class="px-3 py-1.5 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] flex items-center gap-2.5 text-xs">
-              <span class="w-7 h-7 rounded-full bg-[#EA580C] text-white font-bold flex items-center justify-center text-[11px]">T${idx + 1}</span>
-              <div class="leading-tight">
-                <div class="font-bold text-[#181412]">${ko.customerName || ko.kotId || 'Guest'} <span class="rc-pill rc-pill-warn ml-1">${ko.kdsStatus || 'NEW'}</span></div>
-                <div class="text-[10.5px] text-[#786F6A]">${(ko.items || []).length} Items &rarr; Kitchen</div>
-              </div>
+    function renderConcessionPosModule(container) {
+      if (!container) return;
+      if (!fnbState.bootstrap && !fnbState.loading && !fnbState.error) {
+        loadFnbBootstrap();
+        return;
+      }
+      if (fnbState.loading && !fnbState.bootstrap) {
+        container.innerHTML = `<div class="rc-card p-10 text-center text-xs text-[#786F6A]">Loading Concession F&amp;B POS from MongoDB...</div>`;
+        return;
+      }
+      if (fnbState.error && !fnbState.bootstrap) {
+        container.innerHTML = `<div class="rc-card p-6 bg-rose-50 border-rose-200 text-xs text-rose-800 flex items-center justify-between"><span><strong>Error:</strong> ${fnbEsc(fnbState.error)}</span><button onclick="loadFnbBootstrap()" class="rc-btn-primary text-xs">Retry</button></div>`;
+        return;
+      }
+
+      const d = fnbState.bootstrap || { categories: [], products: [], combos: [], orders: [], ingredients: [], stockMovements: [], transactions: [], shifts: [] };
+      const orders = d.orders || [];
+      const products = d.products || [];
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayOrders = orders.filter(o => String(o.createdAt || '').slice(0, 10) === todayStr);
+      const validToday = todayOrders.filter(o => o.status !== 'REFUNDED');
+      const todayRev = validToday.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+      const todayItems = validToday.reduce((s, o) => s + (o.items || []).reduce((x, i) => x + Number(i.qty || 1), 0), 0);
+      const pendingKds = orders.filter(o => ['NEW', 'ACCEPTED', 'PREPARING'].includes(String(o.kdsStatus || '').toUpperCase())).length;
+      const lowStockProds = products.filter(p => Number(p.stock ?? 0) <= Number(p.reorderLevel ?? 10));
+
+      const topNav = `
+        <div class="rc-card p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">ROYAL CINEMA • CONCESSION F&amp;B POS</div>
+              <div class="text-xs text-[#786F6A]">Active Shift: <strong>${d.openShift ? fnbEsc(d.openShift.payload?.counterName + ' (' + d.openShift.payload?.cashier + ')') : 'No Open Shift'}</strong> &bull; Cart: <strong>${state.fnbCart.reduce((s, i) => s + i.qty, 0)} items</strong></div>
             </div>
-          `).join('')}
+            <div class="flex items-center gap-2">
+              <button onclick="loadFnbBootstrap()" class="rc-btn-secondary h-8 px-3 text-xs">Sync</button>
+              <button onclick="setFnbSubTab('fnb_pos')" class="rc-btn-primary h-8 px-3 text-xs">+ New Food Order</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 pt-2 border-t border-[#EDE4DC]">
+            ${fnbNavItems.map(n => `
+              <button onclick="setFnbSubTab('${n.id}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                fnbSubTab === n.id ? 'bg-[#EA580C] text-white shadow-xs' : 'bg-[#FAF6F2] text-[#3D3530] border border-[#EDE4DC] hover:border-[#EA580C]'
+              }">
+                <i data-lucide="${n.icon}" class="w-3.5 h-3.5"></i><span>${n.label}</span>
+              </button>
+            `).join('')}
+          </div>
         </div>
       `;
+
+      let pageHtml = '';
+
+      if (fnbSubTab === 'fnb_dashboard') {
+        const aov = validToday.length ? todayRev / validToday.length : 0;
+        pageHtml = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div onclick="setFnbSubTab('fnb_reports')" class="rc-kpi-card cursor-pointer hover:border-[#EA580C]"><div class="text-[10px] font-bold uppercase text-[#786F6A]">Today's F&amp;B Revenue</div><div class="text-2xl font-bold text-[#181412] mt-1">${formatINR(todayRev)}</div><div class="text-[11px] text-[#EA580C] mt-1">View sales report &rarr;</div></div>
+            <div onclick="setFnbSubTab('fnb_history')" class="rc-kpi-card cursor-pointer hover:border-[#EA580C]"><div class="text-[10px] font-bold uppercase text-[#786F6A]">Orders / Items Today</div><div class="text-2xl font-bold text-[#181412] mt-1">${validToday.length} / ${todayItems}</div><div class="text-[11px] text-[#786F6A] mt-1">Avg Order: ${formatINR(aov)}</div></div>
+            <div onclick="setFnbSubTab('fnb_kds')" class="rc-kpi-card cursor-pointer hover:border-[#EA580C]"><div class="text-[10px] font-bold uppercase text-[#786F6A]">Pending Kitchen Orders</div><div class="text-2xl font-bold text-amber-600 mt-1">${pendingKds}</div><div class="text-[11px] text-[#786F6A] mt-1">Open Kitchen Display &rarr;</div></div>
+            <div onclick="setFnbSubTab('fnb_inventory')" class="rc-kpi-card cursor-pointer hover:border-[#EA580C]"><div class="text-[10px] font-bold uppercase text-[#786F6A]">Low Stock Alerts</div><div class="text-2xl font-bold text-rose-600 mt-1">${lowStockProds.length}</div><div class="text-[11px] text-[#786F6A] mt-1">Manage inventory &rarr;</div></div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="rc-card p-5 space-y-2.5">
+              <h3 class="font-bold text-sm text-[#181412]">Low Stock Products</h3>
+              ${lowStockProds.slice(0, 6).map(p => `<div class="flex justify-between text-xs py-1.5 border-b border-[#EDE4DC]"><span>${fnbEsc(p.name)}</span><strong class="text-rose-600">${p.stock} left</strong></div>`).join('') || `<div class="py-6 text-center text-xs text-[#786F6A]">All product stock levels are healthy.</div>`}
+            </div>
+            <div class="rc-card p-5 space-y-2.5">
+              <h3 class="font-bold text-sm text-[#181412]">Recent F&amp;B Orders</h3>
+              ${orders.slice(0, 6).map(o => `<div onclick="openFnbOrderDetailModal('${fnbEsc(o.orderId || o.id)}')" class="flex justify-between text-xs py-1.5 border-b border-[#EDE4DC] cursor-pointer hover:bg-[#FAF6F2]"><span><strong>${fnbEsc(o.orderId || o.id)}</strong> (${fnbEsc(o.kdsStatus || 'NEW')})</span><strong>${formatINR(o.totalAmount || 0)}</strong></div>`).join('') || `<div class="py-6 text-center text-xs text-[#786F6A]">No food orders yet.</div>`}
+            </div>
+          </div>
+        `;
+      } else if (fnbSubTab === 'fnb_pos') {
+        const cats = ['ALL', ...(d.categories || []).filter(c => c.active !== false).map(c => c.name)];
+        const q = fnbSearchQuery.trim().toLowerCase();
+        const filtered = products.filter(p => p.active !== false && (fnbCategoryFilter === 'ALL' || String(p.category || '').toUpperCase() === fnbCategoryFilter.toUpperCase()) && (!q || p.name.toLowerCase().includes(q)));
+        const cartSub = state.fnbCart.reduce((s, i) => s + i.price * i.qty, 0);
+
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div class="lg:col-span-8 space-y-4">
+              <div class="rc-card p-3.5 flex flex-wrap items-center justify-between gap-2">
+                <input type="text" value="${fnbEsc(fnbSearchQuery)}" oninput="fnbSearchQuery=this.value; renderConcessionPosModule(document.getElementById('view-dynamic-module'))" placeholder="Search food, popcorn, beverages..." class="rc-input flex-1 min-w-[200px]" />
+                <div class="flex flex-wrap gap-1.5">
+                  ${cats.map(c => `<button onclick="fnbCategoryFilter='${fnbEsc(c)}'; renderConcessionPosModule(document.getElementById('view-dynamic-module'))" class="px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${fnbCategoryFilter.toUpperCase() === c.toUpperCase() ? 'bg-[#EA580C] text-white' : 'bg-[#FAF6F2] border border-[#EDE4DC] text-[#3D3530]'}">${fnbEsc(c)}</button>`).join('')}
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                ${filtered.map(p => {
+                  const outOfStock = Number(p.stock ?? 0) <= 0;
+                  return `
+                    <div class="rc-card p-3.5 flex flex-col justify-between gap-2 ${outOfStock ? 'opacity-55' : ''}">
+                      ${p.image ? `<img src="${fnbEsc(p.image)}" alt="${fnbEsc(p.name)}" class="w-full h-24 object-cover rounded-lg border border-[#EDE4DC]" />` : ''}
+                      <div>
+                        <div class="text-[10px] font-bold uppercase text-[#786F6A]">${fnbEsc(p.category)} &bull; Stock: ${p.stock}</div>
+                        <div class="font-bold text-sm text-[#181412] mt-0.5">${fnbEsc(p.name)}</div>
+                        ${Array.isArray(p.variants) && p.variants.length ? `<div class="text-[10px] text-[#EA580C] font-semibold">${p.variants.length} Variants (${p.variants.map(v=>v.name).join('/')})</div>` : ''}
+                      </div>
+                      <div class="flex items-center justify-between pt-1">
+                        <strong class="font-mono text-sm text-[#181412]">${formatINR(p.price)}</strong>
+                        <button ${outOfStock ? 'disabled' : ''} onclick="addFnbToCart('${fnbEsc(p.id)}')" class="rc-btn-primary h-8 px-3 text-xs ${outOfStock ? 'cursor-not-allowed bg-gray-400' : ''}">${outOfStock ? 'Out' : '+ Add'}</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('') || `<div class="col-span-3 rc-card p-8 text-center text-xs text-[#786F6A]">No products found. Add products in "4. Products".</div>`}
+              </div>
+            </div>
+
+            <div class="lg:col-span-4 rc-card p-4 space-y-3 sticky top-20">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-sm text-[#181412]">Current Order Cart</h3>
+                <button onclick="clearFnbCartConfirm()" class="text-[11px] text-rose-600 font-bold cursor-pointer">Clear</button>
+              </div>
+              <div class="space-y-2 max-h-64 overflow-y-auto">
+                ${state.fnbCart.map((it, idx) => `
+                  <div class="p-2.5 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                      <div class="font-bold truncate">${fnbEsc(it.name)}</div>
+                      ${it.variantName ? `<div class="text-[10px] text-[#786F6A]">${fnbEsc(it.variantName)}</div>` : ''}
+                      <div class="font-mono text-[#EA580C]">${formatINR(it.price * it.qty)}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <button onclick="changeFnbCartIdxQty(${idx}, -1)" class="w-6 h-6 rounded bg-white border border-[#EDE4DC] font-bold">-</button>
+                      <span class="w-5 text-center font-bold">${it.qty}</span>
+                      <button onclick="changeFnbCartIdxQty(${idx}, 1)" class="w-6 h-6 rounded bg-white border border-[#EDE4DC] font-bold">+</button>
+                    </div>
+                  </div>
+                `).join('') || `<div class="py-8 text-center text-xs text-[#786F6A]">Cart is empty</div>`}
+              </div>
+              <div class="pt-2 border-t border-[#EDE4DC] text-xs space-y-1">
+                <div class="flex justify-between"><span>Subtotal</span><strong>${formatINR(cartSub, 2)}</strong></div>
+                <button onclick="setFnbSubTab('fnb_payment')" class="rc-btn-primary w-full py-2.5 text-xs mt-2">Proceed to Checkout &rarr;</button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (fnbSubTab === 'fnb_categories') {
+        const ec = fnbState.editingCategory || {};
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-5 rc-card p-5 space-y-3 text-xs">
+              <h3 class="font-bold text-base text-[#181412]">${ec.id ? 'Edit Category' : 'Add Product Category'}</h3>
+              <form onsubmit="saveFnbCategoryForm(event)" class="space-y-3">
+                <input type="hidden" name="id" value="${fnbEsc(ec.id || '')}" />
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Category Name</label><input name="name" required value="${fnbEsc(ec.name || '')}" class="rc-input w-full" placeholder="e.g., Popcorn, Beverages" /></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Description</label><input name="description" value="${fnbEsc(ec.description || '')}" class="rc-input w-full" /></div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Display Order</label><input name="displayOrder" type="number" value="${fnbEsc(ec.displayOrder || 1)}" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Icon</label><input name="icon" value="${fnbEsc(ec.icon || 'utensils')}" class="rc-input w-full" /></div>
+                </div>
+                <label class="flex items-center gap-2"><input name="active" type="checkbox" ${ec.active !== false ? 'checked' : ''} /> <span>Active</span></label>
+                <button type="submit" class="rc-btn-primary w-full py-2.5 text-xs">Save Category</button>
+              </form>
+            </div>
+            <div class="lg:col-span-7 rc-card overflow-hidden">
+              <div class="p-4 border-b border-[#EDE4DC]"><h3 class="font-bold text-sm">Saved Categories (${(d.categories || []).length})</h3></div>
+              <table class="rc-table"><thead><tr><th>Name</th><th>Order</th><th>Status</th><th class="text-right">Action</th></tr></thead><tbody>
+                ${(d.categories || []).map(c => `<tr><td class="text-xs font-bold">${fnbEsc(c.name)}</td><td class="text-xs">${c.displayOrder || 1}</td><td><span class="rc-pill ${c.active !== false ? 'rc-pill-ok' : 'rc-pill-low'}">${c.active !== false ? 'Active' : 'Inactive'}</span></td><td class="text-right space-x-2 text-xs"><button onclick="fnbState.editingCategory=${JSON.stringify(c).replace(/"/g,'&quot;')}; renderConcessionPosModule(document.getElementById('view-dynamic-module'))" class="text-[#EA580C] font-bold cursor-pointer">Edit</button>${!c.autoDerived ? `<button onclick="deleteFnbCategory('${fnbEsc(c.id)}')" class="text-rose-600 font-bold cursor-pointer">Delete</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="4" class="text-center py-6 text-xs text-[#786F6A]">No categories yet.</td></tr>`}
+              </tbody></table>
+            </div>
+          </div>
+        `;
+      } else if (fnbSubTab === 'fnb_products') {
+        const ep = fnbState.editingProduct || {};
+        const varText = Array.isArray(ep.variants) ? ep.variants.map(v => `${v.name}:${v.price}:${v.stock ?? 20}`).join(', ') : '';
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-5 rc-card p-5 space-y-3 text-xs">
+              <h3 class="font-bold text-base text-[#181412]">${ep.id ? 'Edit Product' : 'Add Product'}</h3>
+              <form onsubmit="saveFnbProductForm(event)" class="space-y-2.5">
+                <input type="hidden" name="id" value="${fnbEsc(ep.id || '')}" />
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Product Name</label><input name="name" required value="${fnbEsc(ep.name || '')}" class="rc-input w-full" /></div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">SKU</label><input name="sku" value="${fnbEsc(ep.sku || '')}" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Category</label><input name="category" value="${fnbEsc(ep.category || 'Popcorn')}" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Selling Price (₹)</label><input name="price" type="number" step="0.01" required value="${fnbEsc(ep.price ?? '')}" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Cost Price (₹)</label><input name="costPrice" type="number" step="0.01" value="${fnbEsc(ep.costPrice ?? 0)}" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Stock</label><input name="stock" type="number" required value="${fnbEsc(ep.stock ?? 50)}" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Tax %</label><input name="taxPct" type="number" step="0.1" value="${fnbEsc(ep.taxPct ?? 5)}" class="rc-input w-full" /></div>
+                </div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Variants (Format: Small:120:30, Large:240:20)</label><input name="variantsText" value="${fnbEsc(varText)}" class="rc-input w-full" placeholder="Small:120:30, Medium:180:25, Large:240:20" /></div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Recipe Ingredient</label>
+                    <select name="recipeIngredientId" class="rc-input w-full"><option value="">None</option>${(d.ingredients || []).map(ing => `<option value="${fnbEsc(ing.id)}">${fnbEsc(ing.name)} (${fnbEsc(ing.unit)})</option>`).join('')}</select>
+                  </div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Qty / Sale</label><input name="recipeQty" type="number" step="0.1" value="0" class="rc-input w-full" /></div>
+                </div>
+                <div class="flex gap-4 pt-1"><label class="flex items-center gap-1.5"><input name="requiresPrep" type="checkbox" ${ep.requiresPrep !== false ? 'checked' : ''} /> <span>Send to Kitchen</span></label><label class="flex items-center gap-1.5"><input name="active" type="checkbox" ${ep.active !== false ? 'checked' : ''} /> <span>Active</span></label></div>
+                <button type="submit" class="rc-btn-primary w-full py-2.5 text-xs">Save Product</button>
+              </form>
+            </div>
+            <div class="lg:col-span-7 rc-card overflow-hidden">
+              <div class="p-4 border-b border-[#EDE4DC]"><h3 class="font-bold text-sm">Product Catalogue (${products.length})</h3></div>
+              <div class="overflow-x-auto"><table class="rc-table"><thead><tr><th>Product</th><th>Category</th><th class="text-right">Price</th><th class="text-right">Stock</th><th class="text-right">Action</th></tr></thead><tbody>
+                ${products.map(p => `<tr><td class="text-xs font-bold">${fnbEsc(p.name)}<div class="text-[10px] text-[#786F6A]">${fnbEsc(p.sku)} ${p.variants?.length ? '• ' + p.variants.length + ' variants' : ''}</div></td><td class="text-xs">${fnbEsc(p.category)}</td><td class="text-right font-mono">${formatINR(p.price)}</td><td class="text-right font-bold">${p.stock}</td><td class="text-right"><button onclick="fnbState.editingProduct=${JSON.stringify(p).replace(/"/g,'&quot;')}; renderConcessionPosModule(document.getElementById('view-dynamic-module'))" class="text-xs text-[#EA580C] font-bold cursor-pointer">Edit</button></td></tr>`).join('') || `<tr><td colspan="5" class="text-center py-8 text-xs text-[#786F6A]">No products configured.</td></tr>`}
+              </tbody></table></div>
+            </div>
+          </div>
+        `;
+      } else if (fnbSubTab === 'fnb_cart') {
+        const sm = fnbState.calcSummary;
+        pageHtml = `
+          <div class="rc-card p-6 max-w-3xl mx-auto space-y-4 text-xs">
+            <div class="flex items-center justify-between"><h3 class="font-bold text-lg text-[#181412]">Shopping Cart Review</h3><button onclick="clearFnbCartConfirm()" class="text-rose-600 font-bold cursor-pointer">Clear Cart</button></div>
+            ${!state.fnbCart.length ? `<div class="py-8 text-center text-[#786F6A]">Cart is empty. <button onclick="setFnbSubTab('fnb_pos')" class="text-[#EA580C] font-bold underline cursor-pointer">Add Items</button></div>` : `
+              <table class="rc-table"><thead><tr><th>Item</th><th>Variant / Notes</th><th class="text-right">Qty</th><th class="text-right">Subtotal</th></tr></thead><tbody>
+                ${state.fnbCart.map((it, idx) => `<tr><td class="font-bold">${fnbEsc(it.name)}</td><td><input type="text" value="${fnbEsc(it.notes || '')}" oninput="state.fnbCart[${idx}].notes=this.value" placeholder="Preparation note..." class="rc-input h-7 text-xs w-44" /></td><td class="text-right"><button onclick="changeFnbCartIdxQty(${idx}, -1)" class="px-2 border rounded">-</button> ${it.qty} <button onclick="changeFnbCartIdxQty(${idx}, 1)" class="px-2 border rounded">+</button></td><td class="text-right font-bold">${formatINR(it.price * it.qty, 2)}</td></tr>`).join('')}
+              </tbody></table>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Order Notes</label><input type="text" value="${fnbEsc(fnbState.orderNotes)}" oninput="fnbState.orderNotes=this.value" class="rc-input w-full" placeholder="Special instructions..." /></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Discount % (Cashier max 10%)</label><input type="number" min="0" max="50" value="${fnbPromoPct}" onchange="fnbPromoPct=Number(this.value||0); recalcFnbCartBackend()" class="rc-input w-full" /></div>
+              </div>
+              ${sm ? `<div class="p-4 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] space-y-1">
+                <div class="flex justify-between"><span>Subtotal</span><strong>${formatINR(sm.subtotal, 2)}</strong></div>
+                <div class="flex justify-between"><span>Discount (${sm.discountPct}%)</span><strong class="text-rose-600">-${formatINR(sm.discountAmount, 2)}</strong></div>
+                <div class="flex justify-between"><span>CGST + SGST (${sm.taxPct}%)</span><strong>${formatINR(sm.cgst, 2)} + ${formatINR(sm.sgst, 2)}</strong></div>
+                <div class="flex justify-between text-base font-bold pt-1 border-t border-[#EDE4DC]"><span>Total Payable</span><span class="text-[#EA580C]">${formatINR(sm.totalPayable, 2)}</span></div>
+              </div>` : ''}
+              <button onclick="setFnbSubTab('fnb_payment')" class="rc-btn-primary w-full py-3 text-xs">Proceed to Payment &rarr;</button>
+            `}
+          </div>
+        `;
+      } else if (fnbSubTab === 'fnb_combos') {
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-5 rc-card p-5 space-y-3 text-xs">
+              <h3 class="font-bold text-base text-[#181412]">Create Combo / Meal Deal</h3>
+              <form onsubmit="saveFnbComboForm(event)" class="space-y-3">
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Combo Name</label><input name="name" required class="rc-input w-full" placeholder="e.g., Family Popcorn + 2 Coke Combo" /></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Combo Price (₹)</label><input name="comboPrice" type="number" step="0.01" required class="rc-input w-full" /></div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div class="col-span-2"><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Product 1</label><select name="prod1" required class="rc-input w-full">${products.map(p => `<option value="${fnbEsc(p.id)}">${fnbEsc(p.name)} (₹${p.price})</option>`).join('')}</select></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Qty</label><input name="qty1" type="number" value="1" min="1" class="rc-input w-full" /></div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div class="col-span-2"><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Product 2 (Optional)</label><select name="prod2" class="rc-input w-full"><option value="">None</option>${products.map(p => `<option value="${fnbEsc(p.id)}">${fnbEsc(p.name)} (₹${p.price})</option>`).join('')}</select></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Qty</label><input name="qty2" type="number" value="2" min="1" class="rc-input w-full" /></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Start Date</label><input name="startDate" type="date" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">End Date</label><input name="endDate" type="date" class="rc-input w-full" /></div>
+                </div>
+                <button type="submit" class="rc-btn-primary w-full py-2.5 text-xs">Save Combo</button>
+              </form>
+            </div>
+            <div class="lg:col-span-7 rc-card p-5 space-y-3">
+              <h3 class="font-bold text-sm text-[#181412]">Active Combos (${(d.combos || []).length})</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${(d.combos || []).map(c => `
+                  <div class="p-3.5 rounded-xl border border-[#EDE4DC] bg-[#FAF6F2] flex flex-col justify-between gap-2 text-xs">
+                    <div><div class="font-bold text-sm text-[#181412]">${fnbEsc(c.name)}</div><div class="text-[11px] text-[#786F6A] mt-0.5">${(c.items || []).length} included products</div></div>
+                    <div class="flex items-center justify-between"><strong class="text-[#EA580C] font-mono text-sm">${formatINR(c.comboPrice)}</strong><button onclick="addFnbToCart('${fnbEsc(c.id)}', 'Combo', true)" class="rc-btn-primary h-7 px-3 text-[11px]">Add Combo</button></div>
+                  </div>
+                `).join('') || `<div class="col-span-2 py-8 text-center text-xs text-[#786F6A]">No combos created yet.</div>`}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (fnbSubTab === 'fnb_payment') {
+        const payable = Number(fnbState.calcSummary?.totalPayable || 0);
+        const rec = Number(fnbState.amountReceived || payable);
+        const changeDue = fnbPaymentMethod === 'Cash' ? Math.max(0, rec - payable) : 0;
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 rc-card p-5 space-y-4 text-xs">
+              <h3 class="font-bold text-base text-[#181412]">F&amp;B Payment &amp; Checkout</h3>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                ${['Cash', 'UPI', 'Debit Card', 'Credit Card', 'Gateway', 'Split'].map(pm => `
+                  <button onclick="fnbPaymentMethod='${pm}'; renderConcessionPosModule(document.getElementById('view-dynamic-module'))" class="py-2.5 px-3 rounded-xl border font-bold cursor-pointer ${fnbPaymentMethod === pm ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white border-[#EDE4DC]'}">${pm}</button>
+                `).join('')}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Customer / Guest Name</label><input type="text" value="${fnbEsc(fnbState.customerName)}" oninput="fnbState.customerName=this.value" class="rc-input w-full" /></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Amount Received (₹)</label><input type="number" value="${fnbEsc(fnbState.amountReceived || payable)}" oninput="fnbState.amountReceived=this.value; renderConcessionPosModule(document.getElementById('view-dynamic-module'))" class="rc-input w-full" /></div>
+              </div>
+              <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Payment / UTR Reference</label><input type="text" value="${fnbEsc(fnbState.paymentRef)}" oninput="fnbState.paymentRef=this.value" placeholder="Auto-generated if blank" class="rc-input w-full" /></div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="checkoutFnbOrder(false)" class="rc-btn-primary flex-1 py-3 text-xs">Verify Payment &amp; Place Order (${formatINR(payable, 2)})</button>
+                <button onclick="checkoutFnbOrder(true)" class="rc-btn-secondary py-3 px-4 text-xs text-rose-600">Simulate Failed Payment</button>
+              </div>
+            </div>
+            <div class="lg:col-span-5 rc-card p-5 space-y-2.5 text-xs">
+              <h4 class="font-bold text-sm">Payable Summary</h4>
+              <div class="flex justify-between py-1 border-b border-[#EDE4DC]"><span>Subtotal</span><strong>${formatINR(fnbState.calcSummary?.netSubtotal || 0, 2)}</strong></div>
+              <div class="flex justify-between py-1 border-b border-[#EDE4DC]"><span>CGST + SGST</span><strong>${formatINR((fnbState.calcSummary?.cgst||0)+(fnbState.calcSummary?.sgst||0), 2)}</strong></div>
+              <div class="flex justify-between py-1 border-b border-[#EDE4DC]"><span>Total Payable</span><strong class="text-base text-[#EA580C]">${formatINR(payable, 2)}</strong></div>
+              <div class="flex justify-between py-1"><span>Change Due</span><strong class="text-emerald-700">${formatINR(changeDue, 2)}</strong></div>
+            </div>
+          </div>
+        `;
+      } else if (fnbSubTab === 'fnb_kds') {
+        const kdsOrders = orders.filter(o => o.kdsStatus !== 'CANCELLED' && o.status !== 'REFUNDED');
+        pageHtml = `
+          <div class="rc-card p-5 space-y-4">
+            <div class="flex items-center justify-between"><h3 class="font-bold text-base text-[#181412]">Kitchen Display System (KDS)</h3><span class="text-xs text-[#786F6A]">${kdsOrders.length} active/recent orders</span></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${kdsOrders.slice(0, 18).map(o => `
+                <div class="p-4 rounded-xl border border-[#EDE4DC] bg-[#FAF6F2] space-y-2.5 text-xs">
+                  <div class="flex items-center justify-between"><strong>${fnbEsc(o.kotId || o.orderId)}</strong><span class="rc-pill rc-pill-warn">${fnbEsc(o.kdsStatus || 'NEW')}</span></div>
+                  <div class="text-[11px] text-[#786F6A]">${fnbEsc(o.customerName)} &bull; ${fnbEsc(o.seatLabel || 'Counter')}</div>
+                  <div class="space-y-1 bg-white p-2 rounded-lg border border-[#EDE4DC]">
+                    ${(o.items || []).filter(i => i.requiresPrep !== false).map(i => `<div><strong>${i.qty}x</strong> ${fnbEsc(i.name)} ${i.variantName ? '(' + fnbEsc(i.variantName) + ')' : ''}</div>`).join('') || '<div>Ready Counter Items</div>'}
+                  </div>
+                  ${o.orderNotes ? `<div class="text-[11px] text-rose-700 font-semibold">Note: ${fnbEsc(o.orderNotes)}</div>` : ''}
+                  <div class="flex flex-wrap gap-1.5 pt-1">
+                    ${['ACCEPTED', 'PREPARING', 'READY', 'SERVED'].map(st => `<button onclick="advanceFnbKds('${fnbEsc(o.orderId || o.id)}', '${st}')" class="px-2 py-1 rounded bg-white border border-[#EDE4DC] hover:border-[#EA580C] text-[10px] font-bold cursor-pointer">${st}</button>`).join('')}
+                  </div>
+                </div>
+              `).join('') || `<div class="col-span-3 py-8 text-center text-xs text-[#786F6A]">No kitchen orders in queue.</div>`}
+            </div>
+          </div>
+        `;
+      } else if (fnbSubTab === 'fnb_history') {
+        const q = fnbState.historyQuery.trim().toLowerCase();
+        const filtered = orders.filter(o => !q || String(o.orderId || o.id || '').toLowerCase().includes(q) || String(o.customerName || '').toLowerCase().includes(q));
+        pageHtml = `
+          <div class="rc-card overflow-hidden">
+            <div class="p-4 border-b border-[#EDE4DC] flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-sm text-[#181412]">F&amp;B Order History (${filtered.length})</h3>
+              <input type="text" value="${fnbEsc(fnbState.historyQuery)}" oninput="fnbState.historyQuery=this.value; renderConcessionPosModule(document.getElementById('view-dynamic-module'))" placeholder="Search Order ID, customer..." class="rc-input w-56" />
+            </div>
+            <div class="overflow-x-auto"><table class="rc-table"><thead><tr><th>Order ID</th><th>Date/Time</th><th>Customer</th><th>Items</th><th class="text-right">Total</th><th>Mode</th><th>Kitchen</th><th>Status</th></tr></thead><tbody>
+              ${filtered.slice(0, 50).map(o => `<tr onclick="openFnbOrderDetailModal('${fnbEsc(o.orderId || o.id)}')" class="cursor-pointer"><td class="font-mono font-bold text-xs">${fnbEsc(o.orderId || o.id)}</td><td class="text-xs font-mono">${fnbEsc(new Date(o.createdAt).toLocaleString('en-IN'))}</td><td class="text-xs">${fnbEsc(o.customerName)}</td><td class="text-xs">${(o.items||[]).length} items</td><td class="text-right font-bold">${formatINR(o.totalAmount || 0, 2)}</td><td class="text-xs">${fnbEsc(o.paymentMethod || 'CASH')}</td><td><span class="rc-pill rc-pill-warn">${fnbEsc(o.kdsStatus || 'NEW')}</span></td><td><span class="rc-pill ${o.status==='REFUNDED' ? 'rc-pill-low' : 'rc-pill-ok'}">${fnbEsc(o.status || 'CONFIRMED')}</span></td></tr>`).join('') || `<tr><td colspan="8" class="text-center py-8 text-xs text-[#786F6A]">No F&amp;B orders found.</td></tr>`}
+            </tbody></table></div>
+          </div>
+        `;
+      } else if (fnbSubTab === 'fnb_refunds') {
+        const rq = fnbState.refundQuery.trim().toLowerCase();
+        const filtered = orders.filter(o => !rq || String(o.orderId || o.id || '').toLowerCase().includes(rq));
+        pageHtml = `
+          <div class="rc-card overflow-hidden">
+            <div class="p-4 border-b border-[#EDE4DC] flex flex-wrap items-center justify-between gap-2">
+              <div><h3 class="font-bold text-sm text-[#181412]">F&amp;B Refunds &amp; Cancellations</h3><p class="text-[11px] text-[#786F6A]">Manager authorization required. Prepared/served food is not auto-restored to stock.</p></div>
+              <input type="text" value="${fnbEsc(fnbState.refundQuery)}" oninput="fnbState.refundQuery=this.value; renderConcessionPosModule(document.getElementById('view-dynamic-module'))" placeholder="Search Order ID..." class="rc-input w-56" />
+            </div>
+            <div class="overflow-x-auto"><table class="rc-table"><thead><tr><th>Order ID</th><th>Items</th><th class="text-right">Total</th><th>Status</th><th class="text-right">Action</th></tr></thead><tbody>
+              ${filtered.slice(0, 40).map(o => `<tr><td class="font-mono font-bold text-xs">${fnbEsc(o.orderId || o.id)}</td><td class="text-xs">${(o.items||[]).map(i=>`${i.qty}x ${i.name}`).join(', ')}</td><td class="text-right font-bold">${formatINR(o.totalAmount || 0, 2)}</td><td><span class="rc-pill ${o.status==='REFUNDED' ? 'rc-pill-low' : 'rc-pill-ok'}">${fnbEsc(o.status || 'CONFIRMED')}</span></td><td class="text-right">${o.status === 'REFUNDED' ? `<span class="text-xs text-[#786F6A]">Refunded (${formatINR(o.refundAmount || 0)})</span>` : `<button onclick="refundFnbOrderAction('${fnbEsc(o.orderId || o.id)}', ${Number(o.totalAmount || 0)})" class="rc-btn-secondary h-7 px-2.5 text-[11px] text-rose-600">Process Refund</button>`}</td></tr>`).join('') || `<tr><td colspan="5" class="text-center py-8 text-xs text-[#786F6A]">No orders found.</td></tr>`}
+            </tbody></table></div>
+          </div>
+        `;
+      } else if (fnbSubTab === 'fnb_inventory') {
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-5 rc-card p-5 space-y-3 text-xs">
+              <h3 class="font-bold text-base text-[#181412]">Add Raw Ingredient / Packaging</h3>
+              <form onsubmit="saveFnbIngredientForm(event)" class="space-y-2.5">
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Ingredient Name</label><input name="name" required class="rc-input w-full" placeholder="e.g., Popcorn Kernels, Butter Oil, Large Tub" /></div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Unit</label><input name="unit" value="g" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Stock</label><input name="stock" type="number" value="1000" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Reorder</label><input name="reorderLevel" type="number" value="250" class="rc-input w-full" /></div>
+                </div>
+                <button type="submit" class="rc-btn-primary w-full py-2 text-xs">Save Ingredient</button>
+              </form>
+              <div class="pt-3 border-t border-[#EDE4DC]">
+                <h4 class="font-bold text-xs mb-2">Ingredients (${(d.ingredients || []).length})</h4>
+                ${(d.ingredients || []).map(ing => `<div class="flex items-center justify-between py-1.5 border-b border-[#EDE4DC]"><span>${fnbEsc(ing.name)} (${ing.stock} ${fnbEsc(ing.unit)})</span><div class="space-x-1.5"><button onclick="adjustFnbStockPrompt('INGREDIENT','${fnbEsc(ing.id)}','${fnbEsc(ing.name)}','RECEIVED')" class="text-[#EA580C] font-bold">+Recv</button><button onclick="adjustFnbStockPrompt('INGREDIENT','${fnbEsc(ing.id)}','${fnbEsc(ing.name)}','WASTAGE')" class="text-rose-600 font-bold">Waste</button></div></div>`).join('') || `<div class="text-[#786F6A]">No ingredients added yet.</div>`}
+              </div>
+            </div>
+            <div class="lg:col-span-7 rc-card overflow-hidden">
+              <div class="p-4 border-b border-[#EDE4DC]"><h3 class="font-bold text-sm">Finished Product Stock &amp; Adjustments</h3></div>
+              <div class="overflow-x-auto"><table class="rc-table"><thead><tr><th>Product</th><th class="text-right">Stock</th><th class="text-right">Action</th></tr></thead><tbody>
+                ${products.map(p => `<tr><td class="text-xs font-bold">${fnbEsc(p.name)}</td><td class="text-right font-bold">${p.stock}</td><td class="text-right space-x-2 text-xs"><button onclick="adjustFnbStockPrompt('PRODUCT','${fnbEsc(p.id)}','${fnbEsc(p.name)}','RECEIVED')" class="text-[#EA580C] font-bold cursor-pointer">+Stock In</button><button onclick="adjustFnbStockPrompt('PRODUCT','${fnbEsc(p.id)}','${fnbEsc(p.name)}','WASTAGE')" class="text-rose-600 font-bold cursor-pointer">Wastage</button></td></tr>`).join('')}
+              </tbody></table></div>
+            </div>
+          </div>
+        `;
+      } else if (fnbSubTab === 'fnb_reports') {
+        const prodTotals = {};
+        for (const o of orders.filter(x => x.status !== 'REFUNDED')) {
+          for (const it of (o.items || [])) {
+            if (!prodTotals[it.name]) prodTotals[it.name] = { name: it.name, qty: 0, revenue: 0 };
+            prodTotals[it.name].qty += Number(it.qty || 1);
+            prodTotals[it.name].revenue += Number(it.lineTotal || (it.unitPrice * it.qty) || 0);
+          }
+        }
+        const rows = Object.values(prodTotals).sort((a, b) => b.revenue - a.revenue);
+        pageHtml = `
+          <div class="rc-card overflow-hidden">
+            <div class="p-4 border-b border-[#EDE4DC] flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-sm text-[#181412]">F&amp;B Product Sales Report</h3>
+              <button onclick="exportFnbReportCsv()" class="rc-btn-primary h-8 px-3 text-xs">Export CSV</button>
+            </div>
+            <div class="overflow-x-auto"><table class="rc-table"><thead><tr><th>Product / Combo</th><th class="text-right">Qty Sold</th><th class="text-right">Gross Revenue</th></tr></thead><tbody>
+              ${rows.map(r => `<tr><td class="text-xs font-bold">${fnbEsc(r.name)}</td><td class="text-right">${r.qty}</td><td class="text-right font-bold">${formatINR(r.revenue, 2)}</td></tr>`).join('') || `<tr><td colspan="3" class="text-center py-8 text-xs text-[#786F6A]">No F&amp;B sales recorded yet.</td></tr>`}
+            </tbody></table></div>
+          </div>
+        `;
+      } else if (fnbSubTab === 'fnb_shift') {
+        const openSh = d.openShift;
+        const closed = (d.shifts || []).filter(s => s.payload?.status === 'CLOSED');
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-5 rc-card p-5 space-y-4 text-xs">
+              ${!openSh ? `
+                <h3 class="font-bold text-base text-[#181412]">Open F&amp;B Cashier Shift</h3>
+                <form onsubmit="submitFnbOpenShift(event)" class="space-y-3">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Counter</label><input name="counterName" value="F&B Counter #01" required class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Opening Cash (₹)</label><input name="openingCash" type="number" value="1500" required class="rc-input w-full" /></div>
+                  <button type="submit" class="rc-btn-primary w-full py-2.5 text-xs">Open F&amp;B Shift</button>
+                </form>
+              ` : `
+                <h3 class="font-bold text-base text-[#181412]">Close F&amp;B Shift (${fnbEsc(openSh.payload?.counterName)})</h3>
+                <form onsubmit="submitFnbCloseShift(event, '${fnbEsc(openSh.id)}')" class="space-y-3">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Actual Cash Counted (₹)</label><input name="actualCash" type="number" step="0.01" required class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Handover To</label><input name="handoverTo" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Closing Notes</label><input name="notes" class="rc-input w-full" /></div>
+                  <label class="flex items-center gap-2"><input name="managerApproval" type="checkbox" /> <span>Manager Approval</span></label>
+                  <button type="submit" class="rc-btn-primary w-full py-2.5 text-xs">Close Shift &amp; Reconcile</button>
+                </form>
+              `}
+            </div>
+            <div class="lg:col-span-7 rc-card overflow-hidden">
+              <div class="p-4 border-b border-[#EDE4DC]"><h3 class="font-bold text-sm">F&amp;B Shift Closing History</h3></div>
+              <div class="overflow-x-auto"><table class="rc-table"><thead><tr><th>Counter / Cashier</th><th class="text-right">Total Sales</th><th class="text-right">Expected Cash</th><th class="text-right">Actual</th><th class="text-right">Variance</th></tr></thead><tbody>
+                ${closed.map(s => `<tr><td class="text-xs"><strong>${fnbEsc(s.payload?.counterName)}</strong><div class="text-[11px] text-[#786F6A]">${fnbEsc(s.payload?.cashier)}</div></td><td class="text-right font-bold">${formatINR(s.payload?.totalSales || 0, 2)}</td><td class="text-right">${formatINR(s.payload?.expectedCash || 0, 2)}</td><td class="text-right">${formatINR(s.payload?.actualCash || 0, 2)}</td><td class="text-right font-bold ${(s.payload?.variance||0)<0 ? 'text-rose-600' : 'text-emerald-700'}">${formatINR(s.payload?.variance || 0, 2)}</td></tr>`).join('') || `<tr><td colspan="5" class="text-center py-8 text-xs text-[#786F6A]">No closed F&amp;B shifts yet.</td></tr>`}
+              </tbody></table></div>
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = topNav + pageHtml;
       if (window.lucide) lucide.createIcons();
     }
 
-    function addFnbToCart(itemId) {
-      const item = state.fnbMenu.find(m => m.id === itemId);
-      const existing = state.fnbCart.find(c => c.id === itemId);
-      if (existing) existing.qty += 1;
-      else state.fnbCart.push({ ...item, qty: 1 });
-      renderConcessionPosModule(document.getElementById('view-dynamic-module'));
-    }
-
-    function checkoutFnbOrder() {
-      if (!state.fnbCart.length) {
-        showToast('Tray is Empty', 'Select popcorn, beverages, or combos to bill.', 'crimson');
-        return;
+    function exportFnbReportCsv() {
+      const orders = (fnbState.bootstrap?.orders || []).filter(o => o.status !== 'REFUNDED');
+      const lines = ['OrderID,Date,Customer,Total,PaymentMethod,KitchenStatus'];
+      for (const o of orders) {
+        lines.push([o.orderId || o.id, o.createdAt, o.customerName, o.totalAmount, o.paymentMethod, o.kdsStatus].map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(','));
       }
-      const total = state.fnbCart.reduce((acc, i) => acc + i.price * i.qty, 0);
-      state.fnbRevenue += total;
-      state.drawer2Cash += total;
-      state.tillAuditTotal += total;
-      state.gstSlabs.concessionBase += Math.round(total / 1.05);
-      state.fnbCart = [];
-      showToast('Concession Order Dispensed', `${formatINR(total)} added to Concession F&B Revenue & 5% GST ledger.`, 'emerald');
-      renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'fnb-sales-report.csv';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Export Complete', 'F&B sales CSV downloaded.', 'emerald');
     }
 
     // --- MODULE C: GATE QR SCANNER ---

@@ -26,6 +26,7 @@ const emailService = require('../services/emailService');
 const dcrReportService = require('../services/dcrReportService');
 const ownerAnalyticsService = require('../services/ownerAnalyticsService');
 const boxOfficeService = require('../services/boxOfficeService');
+const fnbPosService = require('../services/fnbPosService');
 const rateLimitService = require('../services/rateLimitService');
 const env = require('../config/env');
 
@@ -264,12 +265,12 @@ async function handleApiRequestInner(req, res) {
     }
 
     const isFoodProviderOrAbove = isManagerOrAbove || role === roleRbacService.ROLES.FOOD_PROVIDER;
-    if ((pathname === '/api/food-orders/counter' || pathname.startsWith('/api/client/food-menu') || pathname === '/api/client/z-report') && !isFoodProviderOrAbove) {
+    if ((pathname === '/api/food-orders/counter' || pathname.startsWith('/api/client/food-menu') || pathname === '/api/client/z-report' || pathname.startsWith('/api/fnb/')) && !isFoodProviderOrAbove) {
       sendJson(res, 403, { ok: false, error: 'Forbidden: Food Staff or Manager privileges required.' });
       return true;
     }
-    if (pathname === '/api/bookings/cancel' && !isManagerOrAbove) {
-      sendJson(res, 403, { ok: false, error: 'Forbidden: Box Office Manager privileges required.' });
+    if ((pathname === '/api/bookings/cancel' || pathname === '/api/fnb/refund') && !isManagerOrAbove) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Manager privileges required.' });
       return true;
     }
 
@@ -2112,6 +2113,165 @@ async function handleApiRequestInner(req, res) {
     const companyId = resolveTenantCompanyId(authSession, body.companyId);
     const branchId = authSession?.branchId || body.branchId || null;
     const out = await boxOfficeService.closeShift({
+      companyId,
+      branchId,
+      shiftId: body.shiftId,
+      actualCash: body.actualCash,
+      handoverTo: body.handoverTo,
+      notes: body.notes,
+      managerApproval: body.managerApproval,
+      actor: authSession
+    });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  // ===== CONCESSION F&B POS ENDPOINTS =====
+  if (pathname === '/api/fnb/bootstrap' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    sendJson(res, 200, fnbPosService.getFnbBootstrap({ companyId, branchId }));
+    return true;
+  }
+
+  if (pathname === '/api/fnb/categories' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await fnbPosService.saveCategory({ companyId, branchId, body, actor: authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/fnb/categories/delete' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const out = await fnbPosService.deleteCategory({ companyId, id: body.id, actor: authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/fnb/products' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await fnbPosService.saveProduct({ companyId, branchId, body, actor: authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/fnb/combos' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await fnbPosService.saveCombo({ companyId, branchId, body, actor: authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/fnb/calculate' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = fnbPosService.calculateFnbCart({
+      companyId,
+      branchId,
+      items: body.items,
+      discountPct: body.discountPct,
+      promoCode: body.promoCode,
+      role: authSession?.role || 'MANAGER'
+    });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/fnb/checkout' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await fnbPosService.checkoutFnbOrder({ companyId, branchId, body, authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/fnb/kds-status' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await fnbPosService.updateKitchenStatus({
+      companyId,
+      branchId,
+      orderId: body.orderId || body.id,
+      nextStatus: body.status,
+      actor: authSession
+    });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/fnb/refund' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await fnbPosService.refundFnbOrder({
+      companyId,
+      branchId,
+      orderId: body.orderId || body.id,
+      refundAmount: body.refundAmount,
+      reason: body.reason,
+      actor: authSession
+    });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/fnb/ingredients' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await fnbPosService.saveIngredient({ companyId, branchId, body, actor: authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/fnb/inventory/adjust' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await fnbPosService.adjustInventory({
+      companyId,
+      branchId,
+      targetType: body.targetType,
+      targetId: body.targetId,
+      delta: body.delta,
+      movementType: body.movementType,
+      notes: body.notes,
+      actor: authSession
+    });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/fnb/shift/open' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await fnbPosService.openFnbShift({
+      companyId,
+      branchId,
+      counterName: body.counterName,
+      openingCash: body.openingCash,
+      actor: authSession
+    });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/fnb/shift/close' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await fnbPosService.closeFnbShift({
       companyId,
       branchId,
       shiftId: body.shiftId,
