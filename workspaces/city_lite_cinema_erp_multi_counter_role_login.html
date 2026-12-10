@@ -940,18 +940,18 @@ table tbody td {
       operational: [
         { id: 'ticketBooking', label: 'Ticket', icon: 'ticket', badge: 'BOOKING' },
         { id: 'owner', label: 'Owner ERP', icon: 'shield', badge: null },
-        { id: 'manager', label: 'Manager Ops', icon: 'sliders', subItems: ['Shift Roster', 'HVAC & Booth', 'PIN Overrides'] },
-        { id: 'boxoffice', label: 'Box Office Desk POS', icon: 'ticket', subItems: ['Screen 1 Booking', 'Screen 2 Booking', 'VIP Recliner Desk'] },
-        { id: 'concession', label: 'Concession F&B POS', icon: 'coffee', subItems: ['Candy Bar Counter 1', 'VIP Butler Express'] },
+        { id: 'manager', label: 'Manager Ops', icon: 'sliders', subItems: ['Operations Overview', 'Screen Controls'] },
+        { id: 'boxoffice', label: 'Box Office Desk POS', icon: 'ticket', subItems: ['Seat Booking Terminal', 'Bookings & Refunds', 'Daily Collection (DCR)'] },
+        { id: 'concession', label: 'Concession F&B POS', icon: 'coffee', subItems: ['Counter Pickup POS', 'Audi In-Seat Delivery', 'Full Food POS Portal'] },
         { id: 'scanner', label: 'Gate QR Scanner', icon: 'qr-code', badge: 'LIVE' }
       ],
       executive: [
-        { id: 'screens', label: 'Screens & Auditoriums', icon: 'tv', subItems: ['Christie 4K Telemetry', 'Dolby Atmos CP950', 'KDM Key Vault'] },
-        { id: 'movies', label: 'Movies & Schedules', icon: 'film', subItems: ['Showtime Matrix', 'Interval Pacing'] },
-        { id: 'inventory', label: 'Store & Inventory', icon: 'package', subItems: ['Stock Ledger', 'Vendor Purchase Orders'] },
-        { id: 'ledger', label: 'Ledger & GST Returns', icon: 'file-text', subItems: ['GSTR-1 Table', 'ITC Reconciliation'] },
-        { id: 'distributors', label: 'Distributor Settlements', icon: 'handshake', subItems: ['YRF Contract', 'PVR INOX Split'] },
-        { id: 'audit', label: 'Audit Security Logs', icon: 'shield-check', subItems: ['SHA-256 Chain', 'Override Alerts'] }
+        { id: 'screens', label: 'Screens & Auditoriums', icon: 'tv', subItems: ['Active Screens', 'Auditorium Status'] },
+        { id: 'movies', label: 'Movies & Schedules', icon: 'film', subItems: ['All Show Schedules', 'Add Show Schedule'] },
+        { id: 'inventory', label: 'Store & Inventory', icon: 'package', subItems: ['All Stock Items', 'Low Stock Alerts', 'Export Stock CSV'] },
+        { id: 'ledger', label: 'Ledger & GST Returns', icon: 'file-text', subItems: ['Transactions & GST', 'Printable DCR (PDF)', 'Export GSTR-1 JSON'] },
+        { id: 'distributors', label: 'Distributor Settlements', icon: 'handshake', subItems: ['Settlement Ledger', 'Printable DCR (PDF)'] },
+        { id: 'audit', label: 'Audit Security Logs', icon: 'shield-check', subItems: ['All Audit Events', 'Export Audit CSV'] }
       ]
     };
 
@@ -1045,6 +1045,9 @@ table tbody td {
 
       renderGroup(sidebarConfig.operational, 'navOperational');
       renderGroup(sidebarConfig.executive, 'navExecutive');
+      if (subFilter === 'Add Show Schedule') {
+        setTimeout(() => openAddScheduleModal(), 40);
+      }
       lucide.createIcons();
     }
 
@@ -1369,6 +1372,9 @@ table tbody td {
           <div class="text-[9px] font-mono text-ink-400 pl-5">${log.hash}</div>
         </div>
       `).join('');
+      if (subFilter === 'Add Show Schedule') {
+        setTimeout(() => openAddScheduleModal(), 40);
+      }
       lucide.createIcons();
     }
 
@@ -1566,6 +1572,9 @@ table tbody td {
         <button onclick="confirmGstrDispatch()" class="px-5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-mono font-bold">TRANSMIT TO GST PORTAL</button>
       `;
       openModal();
+      if (subFilter === 'Add Show Schedule') {
+        setTimeout(() => openAddScheduleModal(), 40);
+      }
       lucide.createIcons();
     }
 
@@ -1765,6 +1774,9 @@ table tbody td {
       const m = document.getElementById('modalOverlay');
       m.classList.remove('hidden');
       m.classList.add('flex');
+      if (subFilter === 'Add Show Schedule') {
+        setTimeout(() => openAddScheduleModal(), 40);
+      }
       lucide.createIcons();
     }
 
@@ -1780,6 +1792,34 @@ table tbody td {
     function openModule(moduleId, subFilter = null) {
       document.body.classList.remove('rc-bo-drawer-open');
       state.activeModule = moduleId;
+      const allMenuItems = [...sidebarConfig.operational, ...sidebarConfig.executive];
+      const clickedItem = allMenuItems.find(i => i.id === moduleId);
+      if (clickedItem && Array.isArray(clickedItem.subItems) && clickedItem.subItems.length > 0) {
+        state.expandedSidebarGroup = moduleId;
+      }
+      if (subFilter === 'Daily Collection (DCR)' || subFilter === 'Printable DCR (PDF)') {
+        window.open('/dcr-report.html', '_blank');
+      } else if (subFilter === 'Full Food POS Portal') {
+        window.open('/workspaces/city_lite_f_b_counter_pos_role_login.html', '_blank');
+      } else if (subFilter === 'Export Stock CSV') {
+        exportInventoryCsv();
+      } else if (subFilter === 'Export GSTR-1 JSON') {
+        downloadGstrJson();
+      } else if (subFilter === 'Export Audit CSV') {
+        exportAuditCsv();
+      } else if (subFilter === 'Low Stock Alerts') {
+        invFilterMode = 'LOW';
+      } else if (subFilter === 'All Stock Items') {
+        invFilterMode = 'ALL';
+      } else if (subFilter === 'Bookings & Refunds') {
+        boxOfficeSubTab = 'bookings';
+      } else if (subFilter === 'Seat Booking Terminal') {
+        boxOfficeSubTab = 'terminal';
+      } else if (subFilter === 'Audi In-Seat Delivery') {
+        fnbOrderMode = 'Audi In-Seat';
+      } else if (subFilter === 'Counter Pickup POS') {
+        fnbOrderMode = 'Counter Pickup';
+      }
       try { sessionStorage.setItem('rc_bo_active_module', moduleId); } catch (_) {}
       syncNavbarModeToggle(moduleId);
       renderSidebar();
@@ -1843,6 +1883,9 @@ table tbody td {
         case 'audit':
           renderAuditModule(dynamicView, subFilter);
           break;
+      }
+      if (subFilter === 'Add Show Schedule') {
+        setTimeout(() => openAddScheduleModal(), 40);
       }
       lucide.createIcons();
     }
