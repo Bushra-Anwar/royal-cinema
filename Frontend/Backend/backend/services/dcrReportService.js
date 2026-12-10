@@ -34,8 +34,7 @@ function formatDcrDate(isoDate) {
 
 function getCinemaWeekBounds(isoDate) {
   const dt = new Date(`${isoDate}T00:00:00Z`);
-  const jsDay = dt.getUTCDay(); // 0=Sun..6=Sat
-  // Cinema week runs Friday (5) -> Thursday (4)
+  const jsDay = dt.getUTCDay();
   const offsetFromFri = (jsDay - 5 + 7) % 7;
   const fri = new Date(dt);
   fri.setUTCDate(dt.getUTCDate() - offsetFromFri);
@@ -58,7 +57,7 @@ function classifyShowSlot(showTimeStr) {
   if (s.includes('MATINEE') || s.includes('12:') || s.includes('11:') || s.includes('10:')) return DEFAULT_SHOW_SLOTS[0];
   if (s.includes('1ST') || s.includes('15:') || s.includes('03:') || s.includes('3:') || s.includes('2:')) return DEFAULT_SHOW_SLOTS[1];
   if (s.includes('2ND') || s.includes('18:') || s.includes('06:') || s.includes('6:') || s.includes('5:')) return DEFAULT_SHOW_SLOTS[2];
-  if (s.includes('3RD') || s.includes('21:') || s.includes('22:') || s.includes('09:') || s.includes('9:') || s.includes('10:')) return DEFAULT_SHOW_SLOTS[3];
+  if (s.includes('3RD') || s.includes('21:') || s.includes('22:') || s.includes('09:') || s.includes('9:')) return DEFAULT_SHOW_SLOTS[3];
   return DEFAULT_SHOW_SLOTS[3];
 }
 
@@ -70,6 +69,40 @@ function computeGstSplit(gross, explicitBase, explicitCgst, explicitSgst, ratePe
   const nett = round2(gross / (1 + gstRate));
   const halfTax = round2((gross - nett) / 2);
   return { nett, cgst: halfTax, sgst: round2(gross - nett - halfTax) };
+}
+
+function getScreenHousefullNet(screenObj) {
+  if (!screenObj) return 0;
+  const seats = screenObj.layout && Array.isArray(screenObj.layout.seats) ? screenObj.layout.seats : [];
+  if (seats.length > 0) {
+    const grossSum = seats.reduce((s, st) => s + Number(st.price || 0), 0);
+    return round2(grossSum / 1.18);
+  }
+  const cap = Number(screenObj.totalCapacity || screenObj.totalSeats || screenObj.capacity || 0);
+  if (cap <= 0) return 0;
+  const prices = screenObj.layout && screenObj.layout.categoryPrices ? Object.values(screenObj.layout.categoryPrices).map(Number).filter(n => n > 0) : [];
+  const avgPrice = prices.length ? prices.reduce((a, b) => a + b, 0) / prices.length : 0;
+  return avgPrice > 0 ? round2((cap * avgPrice) / 1.18) : 0;
+}
+
+function getScreenBaseClasses(screenObj) {
+  const map = new Map();
+  const seats = screenObj && screenObj.layout && Array.isArray(screenObj.layout.seats) ? screenObj.layout.seats : [];
+  for (const st of seats) {
+    const cls = String(st.category || st.className || '').trim();
+    const pr = Number(st.price || 0);
+    if (cls && !map.has(cls)) {
+      map.set(cls, { className: cls, rate: pr, sold: 0, nett: 0, cgst: 0, sgst: 0, gross: 0, serviceCharge: 0 });
+    }
+  }
+  if (map.size === 0 && screenObj && screenObj.layout && screenObj.layout.categoryPrices) {
+    for (const [cls, pr] of Object.entries(screenObj.layout.categoryPrices)) {
+      if (Number(pr) > 0) {
+        map.set(cls, { className: cls, rate: Number(pr), sold: 0, nett: 0, cgst: 0, sgst: 0, gross: 0, serviceCharge: 0 });
+      }
+    }
+  }
+  return map;
 }
 
 function buildDistributorCollectionReport(params = {}) {
@@ -123,22 +156,43 @@ function buildDistributorCollectionReport(params = {}) {
         : allTenantBookings);
 
   const matchingSchedule = schedules.find(s => String(s.movieTitle || s.movie || '').toLowerCase() === selectedMovie.toLowerCase()) || schedules[0] || {};
-  const distributorName = distributorOverride || matchingSchedule.distributor || 'Direct / Studio Distributor';
+  const distributorName = distributorOverride || matchingSchedule.distributor || '-';
 
-  const screenList = screenFilter === 'ALL'
-    ? (screens.length > 0 ? screens.map(s => s.name || `Screen ${s.screenNumber || 1}`) : ['Screen 1'])
-    : [screenFilter];
+  // Build real screen list from cinema_screens -> branch.screens -> fallback Screen 1
+  const branchScreenNames = Array.isArray(branch.screens) ? branch.screens : [];
+  const resolvedScreens = screens.length > 0
+    ? screens
+    : (branchScreenNames.length > 0
+        ? branchScreenNames.map((nm, i) => ({ name: nm, screenNumber: i + 1 }))
+        : [{ name: 'Screen 1', screenNumber: 1 }]);
+
+  const activeScreens = screenFilter === 'ALL'
+    ? resolvedScreens
+    : resolvedScreens.filter(s => (s.name || `Screen ${s.screenNumber || 1}`) === screenFilter);
+  const screenEntries = activeScreens.length > 0 ? activeScreens : [{ name: screenFilter === 'ALL' ? 'Screen 1' : screenFilter, screenNumber: 1 }];
+
+  // Use real showtimes from movie schedules if available for this movie/branch
+  const scheduleSlots = [];
+  const seenSlotTimes = new Set();
+  schedules
+    .filter(sc => !movieFilter || String(sc.movieTitle || sc.movie || '').toLowerCase() === selectedMovie.toLowerCase())
+    .forEach((sc, idx) => {
+      const tm = String(sc.showTime || sc.time || '').trim();
+      if (tm && !seenSlotTimes.has(tm)) {
+        seenSlotTimes.add(tm);
+        const cls = classifyShowSlot(tm);
+        scheduleSlots.push({ key: `${cls.key}_${idx}`, matchKey: cls.key, label: sc.showLabel || cls.label, time: tm });
+      }
+    });
+  const showSlots = scheduleSlots.length > 0
+    ? scheduleSlots
+    : DEFAULT_SHOW_SLOTS.map(s => ({ ...s, matchKey: s.key }));
 
   const { days: weekDays, weekDayNum, dayName } = getCinemaWeekBounds(targetDate);
   const weekStartIso = weekDays[0].iso;
-
   const bookingDateOf = (b) => String(b.showDate || b.date || b.createdAt || '').slice(0, 10);
 
-  // Compute housefull net per screen from configured screens or default 150 seats @ 80
-  const housefullPerShow = screens.reduce((sum, sc) => {
-    const cap = Number(sc.totalSeats || sc.capacity || 0);
-    return sum + (cap > 0 ? cap * 80 : 12000);
-  }, 0) || 12000;
+  const housefullPerShow = screenEntries.reduce((sum, sc) => sum + getScreenHousefullNet(sc), 0);
 
   let todayAdmits = 0;
   let todayNett = 0;
@@ -157,25 +211,30 @@ function buildDistributorCollectionReport(params = {}) {
   let runningTicketNo = 1001;
   const shows = [];
 
-  for (const scrName of screenList) {
-    for (const slot of DEFAULT_SHOW_SLOTS) {
+  for (const scrObj of screenEntries) {
+    const scrName = scrObj.name || `Screen ${scrObj.screenNumber || 1}`;
+    for (const slot of showSlots) {
       const slotBookings = filteredBookings.filter(b => {
         if (bookingDateOf(b) !== targetDate) return false;
         const bScreen = b.screenName || b.screenId || 'Screen 1';
-        if (screenList.length > 1 && bScreen !== scrName) return false;
-        return classifyShowSlot(b.showTime || b.slot || '').key === slot.key;
+        if (screenEntries.length > 1 && bScreen !== scrName) return false;
+        const bTime = String(b.showTime || b.slot || '').trim();
+        if (scheduleSlots.length > 0 && bTime) {
+          return bTime.toLowerCase() === slot.time.toLowerCase() || classifyShowSlot(bTime).key === slot.matchKey;
+        }
+        return classifyShowSlot(bTime).key === slot.matchKey;
       });
 
-      const classMap = new Map([
-        ['Gold', { className: 'Gold', rate: 80, sold: 0, nett: 0, cgst: 0, sgst: 0, gross: 0, serviceCharge: 0 }],
-        ['Silver', { className: 'Silver', rate: 80, sold: 0, nett: 0, cgst: 0, sgst: 0, gross: 0, serviceCharge: 0 }]
-      ]);
+      const classMap = getScreenBaseClasses(scrObj);
+      if (classMap.size === 0 && slotBookings.length === 0) {
+        classMap.set('Standard', { className: 'Standard', rate: 0, sold: 0, nett: 0, cgst: 0, sgst: 0, gross: 0, serviceCharge: 0 });
+      }
 
       for (const b of slotBookings) {
         const seatsCount = Array.isArray(b.seats) && b.seats.length > 0 ? b.seats.length : 1;
         const gross = Number(b.totalAmount || 0);
-        const rate = seatsCount > 0 ? round2(gross / seatsCount) : 80;
-        const clsName = String(b.seatClass || b.category || 'Gold').trim() || 'Gold';
+        const rate = seatsCount > 0 ? round2(gross / seatsCount) : 0;
+        const clsName = String(b.seatClass || b.category || 'Standard').trim() || 'Standard';
         const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), rate);
         const svc = round2(b.serviceCharge || b.convenienceFee || 0);
 
@@ -183,7 +242,7 @@ function buildDistributorCollectionReport(params = {}) {
           classMap.set(clsName, { className: clsName, rate, sold: 0, nett: 0, cgst: 0, sgst: 0, gross: 0, serviceCharge: 0 });
         }
         const entry = classMap.get(clsName);
-        entry.rate = rate || entry.rate;
+        if (rate > 0) entry.rate = rate;
         entry.sold += seatsCount;
         entry.nett = round2(entry.nett + split.nett);
         entry.cgst = round2(entry.cgst + split.cgst);
@@ -252,13 +311,12 @@ function buildDistributorCollectionReport(params = {}) {
     }
   }
 
-  // Previous days in current cinema week (before targetDate)
   for (const b of filteredBookings) {
     const bd = bookingDateOf(b);
     if (bd >= weekStartIso && bd < targetDate) {
       const seatsCount = Array.isArray(b.seats) && b.seats.length > 0 ? b.seats.length : 1;
       const gross = Number(b.totalAmount || 0);
-      const rate = seatsCount > 0 ? round2(gross / seatsCount) : 80;
+      const rate = seatsCount > 0 ? round2(gross / seatsCount) : 0;
       const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), rate);
       const svc = round2(b.serviceCharge || b.convenienceFee || 0);
       prevAdmits += seatsCount;
@@ -279,7 +337,6 @@ function buildDistributorCollectionReport(params = {}) {
     serviceCharge: round2(todayServiceCharge + prevServiceCharge)
   };
 
-  // Days Breakdown (Fri - Thu)
   let weekShowsTotal = 0;
   let weekAdmitsTotal = 0;
   let weekHousefullTotal = 0;
@@ -294,12 +351,12 @@ function buildDistributorCollectionReport(params = {}) {
     for (const b of dayBookings) {
       const seatsCount = Array.isArray(b.seats) && b.seats.length > 0 ? b.seats.length : 1;
       const gross = Number(b.totalAmount || 0);
-      const rate = seatsCount > 0 ? round2(gross / seatsCount) : 80;
+      const rate = seatsCount > 0 ? round2(gross / seatsCount) : 0;
       const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), rate);
       admits += seatsCount;
       net = round2(net + split.nett);
     }
-    const hfNet = showsCount > 0 ? round2(showsCount * housefullPerShow) : 0;
+    const hfNet = (showsCount > 0 && housefullPerShow > 0) ? round2(showsCount * housefullPerShow) : 0;
     const pct = hfNet > 0 ? round2((net / hfNet) * 100) : 0;
 
     weekShowsTotal += showsCount;
@@ -345,9 +402,13 @@ function buildDistributorCollectionReport(params = {}) {
     ok: true,
     report: {
       header: {
-        cinemaName: branch.name || company.name || 'Royal Cinema',
-        address: [branch.address, branch.city, branch.state, branch.pincode ? `Pincode: ${branch.pincode}` : ''].filter(Boolean).join(', ') || `${branch.city || ''}, ${branch.state || ''}`.replace(/^,\s*|,\s*$/g, ''),
-        phone: branch.phone || company.phone || '',
+        companyId: company.id || '',
+        companyName: company.name || '',
+        branchId: branch.id || '',
+        branchName: branch.name || '',
+        cinemaName: branch.name || company.name || 'Cinema',
+        address: [branch.address || company.address, branch.city || company.city, branch.state || company.state, (branch.pincode || company.pincode) ? `Pincode: ${branch.pincode || company.pincode}` : ''].filter(Boolean).join(', '),
+        phone: branch.phone || company.phone || company.mobile || '',
         gstin: branch.gstin || company.gstin || '',
         screenLabel: screenFilter === 'ALL' ? 'All Screen' : screenFilter,
         movieName: selectedMovie,
@@ -404,7 +465,7 @@ function buildDistributorCollectionReport(params = {}) {
     },
     availableFilters: {
       branches: branches.map(b => ({ id: b.id, name: b.name })),
-      screens: screens.map(s => s.name || `Screen ${s.screenNumber || 1}`),
+      screens: resolvedScreens.map(s => s.name || `Screen ${s.screenNumber || 1}`),
       movies: availableMovies
     }
   };

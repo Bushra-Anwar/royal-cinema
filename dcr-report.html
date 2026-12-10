@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Distributor Collection Report (DCR) — Royal Cinema ERP</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -248,7 +249,7 @@
   <div class="toolbar no-print">
     <div class="tb-field">
       <label for="fBranch">Branch</label>
-      <select id="fBranch"></select>
+      <select id="fBranch" onchange="onBranchChange()"></select>
     </div>
     <div class="tb-field">
       <label for="fScreen">Screen</label>
@@ -284,7 +285,8 @@
       <input id="fMsTax" type="number" step="0.01" min="0" value="0">
     </div>
     <button type="button" class="tb-btn primary" onclick="loadDcrReport()">Generate Report</button>
-    <button type="button" class="tb-btn dark" onclick="window.print()">Print / Save PDF</button>
+    <button type="button" class="tb-btn dark" id="downloadPdfBtn" onclick="downloadDcrPdf()">Download PDF</button>
+    <button type="button" class="tb-btn" onclick="window.print()">Print</button>
     <button type="button" class="tb-btn" onclick="exportDcrCsv()">Export CSV</button>
   </div>
 
@@ -327,6 +329,38 @@
         renderDcrSheet(data.report);
       } catch (_) {
         sheet.innerHTML = '<div class="status-msg">Network error loading Distributor Collection Report.</div>';
+      }
+    }
+
+    function onBranchChange() {
+      const sSel = document.getElementById('fScreen');
+      if (sSel) sSel.innerHTML = '<option value="ALL">All Screen</option>';
+      loadDcrReport();
+    }
+
+    async function downloadDcrPdf() {
+      const sheet = document.getElementById('dcrSheet');
+      if (!lastReportData || !sheet) return;
+      if (typeof window.html2pdf !== 'function') {
+        window.print();
+        return;
+      }
+      const btn = document.getElementById('downloadPdfBtn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Generating PDF...'; }
+      try {
+        const safeName = String(lastReportData.header.cinemaName || 'Cinema').replace(/[^A-Za-z0-9_-]+/g, '_');
+        const dt = lastReportData.header.date || new Date().toISOString().slice(0, 10);
+        await window.html2pdf().set({
+          margin: 5,
+          filename: `DCR_${safeName}_${dt}.pdf`,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        }).from(sheet).save();
+      } catch (_) {
+        window.print();
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Download PDF'; }
       }
     }
 
