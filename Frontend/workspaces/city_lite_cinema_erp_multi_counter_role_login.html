@@ -295,12 +295,12 @@ table tbody td {
       <div class="p-4 overflow-y-auto">
         <!-- Brand Logo Header -->
         <div class="flex items-center gap-3 pb-4 mb-3 border-b border-[#f0eaea]">
-          <div class="w-9 h-9 rounded-lg bg-crimson-600 flex items-center justify-center text-white font-serif font-bold text-sm shadow-sm tracking-tighter shrink-0">
-            <span class="border border-white/40 px-1 py-0.5 rounded text-[11px] leading-none">CL</span>
+          <div id="sidebarBrandShort" class="w-9 h-9 rounded-lg bg-crimson-600 flex items-center justify-center text-white font-serif font-bold text-sm shadow-sm tracking-tighter shrink-0">
+            <span class="border border-white/40 px-1 py-0.5 rounded text-[11px] leading-none">RC</span>
           </div>
-          <div class="leading-tight">
-            <h1 class="font-serif font-bold text-[16px] tracking-wide text-ink-900">CITY LITE</h1>
-            <p class="text-[8.5px] font-mono uppercase tracking-[0.14em] text-ink-400 mt-0.5">CINEMA PALANPUR • ERP</p>
+          <div class="leading-tight min-w-0">
+            <h1 id="sidebarBrandName" class="font-serif font-bold text-[15px] tracking-wide text-ink-900 truncate cinema-brand-title">ROYAL CINEMA</h1>
+            <p id="sidebarBrandSub" class="text-[8.5px] font-mono uppercase tracking-[0.12em] text-ink-400 mt-0.5 truncate">MULTI-COUNTER • ERP</p>
           </div>
         </div>
 
@@ -347,12 +347,12 @@ table tbody td {
           <button id="boMobileMenuBtn" type="button" onclick="document.body.classList.toggle('rc-bo-drawer-open')" class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-white border border-[#EDE4DC] text-ink-900 hover:border-crimson-500 transition" aria-label="Open menu"><i data-lucide="menu" class="w-4 h-4"></i></button>
           <button onclick="openModule('screens')" class="bo-header-telemetry inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-[#e6dede] shadow-sm text-[10px] font-mono uppercase tracking-wider text-ink-700 hover:border-crimson-500 transition">
             <span class="w-2 h-2 rounded-full bg-crimson-600 live-dot"></span>
-            <span>SERVER SYNC ACTIVE (RAID-10)</span>
+            <span>CLOUD SYNC ACTIVE</span>
           </button>
 
           <button onclick="openModule('boxoffice')" class="bo-header-telemetry inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-[#e6dede] shadow-sm text-[10px] font-mono uppercase tracking-wider text-ink-700 hover:border-crimson-500 transition">
             <i data-lucide="printer" class="w-3 h-3 text-ink-500"></i>
-            <span>3/3 POS THERMAL ONLINE</span>
+            <span>80MM THERMAL READY</span>
           </button>
         </div>
 
@@ -409,17 +409,17 @@ table tbody td {
               <!-- Left Title & Status Pills -->
               <div class="space-y-2.5 max-w-xl">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-[#eadcdc] text-[9.5px] font-mono font-semibold uppercase tracking-wider text-crimson-700">
+                  <span id="heroScreensBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-[#eadcdc] text-[9.5px] font-mono font-semibold uppercase tracking-wider text-crimson-700 whitespace-nowrap">
                     <span class="w-1.5 h-1.5 rounded-full bg-crimson-600 live-dot"></span>
-                    ALL 3 AUDIS ONLINE
+                    LIVE BRANCH SCREENS
                   </span>
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-[#e8e2e2] text-[9.5px] font-mono uppercase tracking-wider text-ink-500">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-[#e8e2e2] text-[9.5px] font-mono uppercase tracking-wider text-ink-500 whitespace-nowrap">
                     <i data-lucide="refresh-cw" class="w-2.5 h-2.5 text-ink-400"></i>
-                    DCR LEDGER SYNC: LIVE
+                    CLOUD LEDGER SYNC: LIVE
                   </span>
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-[#eadcdc] text-[9.5px] font-mono uppercase tracking-wider text-crimson-700">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-[#eadcdc] text-[9.5px] font-mono uppercase tracking-wider text-crimson-700 whitespace-nowrap">
                     <i data-lucide="sun" class="w-2.5 h-2.5 text-crimson-600"></i>
-                    AUTOMATED DAY CLOSING READY
+                    EOD DAY CLOSING READY
                   </span>
                 </div>
 
@@ -427,9 +427,8 @@ table tbody td {
                   Cinema Owner Command<br class="hidden sm:inline" /> Center
                 </h2>
 
-                <p class="text-xs sm:text-[13px] text-ink-500 leading-relaxed">
-                  Flagship Palanpur • Multi-Screen Theatrical ERP • Dual GST &amp; Live<br class="hidden sm:inline" />
-                  Distributor Settlement Ledger
+                <p id="heroBranchSubtitle" class="text-xs sm:text-[13px] text-ink-500 leading-relaxed">
+                  Multi-Screen Theatrical ERP • Dual GST &amp; Live Distributor Collection Ledger
                 </p>
               </div>
 
@@ -569,8 +568,8 @@ table tbody td {
                 <div class="text-[9px] font-mono font-bold uppercase tracking-[0.16em] text-crimson-600">REAL-TIME HALL TELEMETRY</div>
                 <h3 class="font-serif font-bold text-xl text-ink-900">Multi-Auditorium Operations Dispatcher</h3>
               </div>
-              <div class="text-[10px] font-mono uppercase tracking-widest text-ink-500">
-                3 / 3 SCREENS ACTIVE • PALANPUR SITE
+              <div id="screensActiveHeader" class="text-[10px] font-mono uppercase tracking-widest text-ink-500">
+                ACTIVE BRANCH SCREENS
               </div>
             </div>
 
@@ -588,7 +587,7 @@ table tbody td {
               <div>
                 <div class="text-[9px] font-mono font-bold uppercase tracking-[0.15em] text-crimson-600 mb-0.5">COMPLIANCE ENGINE</div>
                 <h3 class="font-serif font-bold text-xl text-ink-900">Statutory Dual GST Calculation</h3>
-                <p class="text-[11px] text-ink-500 font-mono mt-0.5">Municipal Cinema Tax (C&amp;S) Act • GSTIN: 24AAAPC2209H1ZV</p>
+                <p id="gstinDisplayLine" class="text-[11px] text-ink-500 font-mono mt-0.5">Statutory Cinema GST • SAC 999632</p>
 
                 <div class="mt-3 mb-4">
                   <button onclick="downloadGstrJson()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#faf7f7] hover:bg-crimson-50 border border-[#e6dddd] text-[10px] font-mono font-semibold text-ink-700 uppercase tracking-wider transition">
@@ -625,7 +624,7 @@ table tbody td {
                   </div>
                   <div>
                     <div class="text-[9px] font-mono uppercase tracking-wider text-ink-400">TOTAL DAY TAX LIABILITY</div>
-                    <div class="font-serif font-bold text-xl text-ink-900 tabular-nums" id="totalGstLiabilityDisplay">₹24,974.00</div>
+                    <div class="font-serif font-bold text-xl text-ink-900 tabular-nums" id="totalGstLiabilityDisplay">₹0.00</div>
                   </div>
                 </div>
                 <div class="text-right">
@@ -686,11 +685,11 @@ table tbody td {
               <!-- Total Payable & Settle CTA -->
               <div class="mt-5 pt-4 border-t border-[#eee6e6] flex items-center justify-between gap-3">
                 <div>
-                  <div class="text-[9px] font-mono uppercase tracking-wider text-ink-400">TOTAL PAYABLE<br/>ACCRUED</div>
-                  <div class="font-serif font-bold text-xl text-ink-900 tabular-nums mt-0.5" id="totalDistributorPayable">₹54,575</div>
+                  <div class="text-[9px] font-mono uppercase tracking-wider text-ink-400 whitespace-nowrap">TOTAL PAYABLE ACCRUED</div>
+                  <div class="font-serif font-bold text-xl text-ink-900 tabular-nums mt-0.5" id="totalDistributorPayable">₹0</div>
                 </div>
-                <button id="btnSettleLedger" onclick="settleDistributorLedger()" class="px-4 py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white font-mono text-[10px] font-bold uppercase tracking-wider shadow-crimson-btn transition">
-                  SETTLE &amp; ISSUE<br/>CREDIT
+                <button id="btnSettleLedger" onclick="settleDistributorLedger()" class="px-4 py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white font-mono text-[10px] font-bold uppercase tracking-wider shadow-crimson-btn transition whitespace-nowrap shrink-0">
+                  SETTLE &amp; ISSUE CREDIT
                 </button>
               </div>
             </div>
@@ -703,69 +702,69 @@ table tbody td {
             <!-- COL 1: Concession Stock Warnings -->
             <div class="bg-white rounded-2xl p-5 border border-[#ece4e4] shadow-card flex flex-col justify-between">
               <div>
-                <div class="flex items-start justify-between gap-2 mb-4">
+                <div class="flex items-center justify-between gap-2 mb-4">
                   <div class="flex items-center gap-2">
-                    <i data-lucide="package-Check" class="w-4 h-4 text-crimson-600"></i>
-                    <h4 class="font-serif font-bold text-base text-ink-900 leading-snug">Concession Stock<br/>Warnings</h4>
+                    <i data-lucide="package-check" class="w-4 h-4 text-crimson-600 shrink-0"></i>
+                    <h4 class="font-serif font-bold text-base text-ink-900 leading-snug">Concession Stock Warnings</h4>
                   </div>
-                  <span id="stockAlertBadge" class="px-2 py-0.5 rounded bg-crimson-50 border border-crimson-100 text-crimson-700 font-mono text-[9px] font-bold uppercase tracking-wider">
-                    LIVE<br/>ALERT
+                  <span id="stockAlertBadge" class="px-2.5 py-1 rounded bg-crimson-50 border border-crimson-100 text-crimson-700 font-mono text-[9px] font-bold uppercase tracking-wider whitespace-nowrap shrink-0">
+                    LIVE STOCK
                   </span>
                 </div>
 
                 <div class="space-y-2.5" id="stockWarningsList">
-                  <!-- Rendered dynamically from inventory state -->
+                  <!-- Rendered dynamically from live /api/client/food-menu -->
                 </div>
               </div>
 
-              <button onclick="triggerVendorPoRestock()" class="mt-4 w-full py-2.5 rounded-xl bg-[#f3efef] hover:bg-crimson-50 hover:text-crimson-700 text-ink-700 font-mono text-[9.5px] font-bold uppercase tracking-wider border border-[#e5dddd] transition">
-                DISPATCH PALANPUR VENDOR PO
+              <button onclick="openModule('inventory')" class="mt-4 w-full py-2.5 rounded-xl bg-[#f3efef] hover:bg-crimson-50 hover:text-crimson-700 text-ink-700 font-mono text-[9.5px] font-bold uppercase tracking-wider border border-[#e5dddd] transition">
+                OPEN FOOD INVENTORY &amp; RESTOCK
               </button>
             </div>
 
             <!-- COL 2: Cash Drawers EOD Status -->
             <div class="bg-white rounded-2xl p-5 border border-[#ece4e4] shadow-card flex flex-col justify-between">
               <div>
-                <div class="flex items-start justify-between gap-2 mb-4">
+                <div class="flex items-center justify-between gap-2 mb-4">
                   <div class="flex items-center gap-2">
-                    <i data-lucide="calculator" class="w-4 h-4 text-ink-700"></i>
-                    <h4 class="font-serif font-bold text-base text-ink-900 leading-snug">Cash Drawers EOD<br/>Status</h4>
+                    <i data-lucide="calculator" class="w-4 h-4 text-ink-700 shrink-0"></i>
+                    <h4 class="font-serif font-bold text-base text-ink-900 leading-snug">Cash Drawers EOD Status</h4>
                   </div>
-                  <span class="text-[9.5px] font-mono text-ink-400 text-right">DESK #01 •<br/>#02</span>
+                  <span class="text-[9.5px] font-mono text-ink-400 whitespace-nowrap shrink-0">DESK #01 • #02</span>
                 </div>
 
                 <div class="space-y-3">
                   <div class="p-3.5 rounded-xl bg-[#faf7f7] border border-[#eee6e6]">
                     <div class="flex items-start justify-between">
                       <div>
-                        <div class="font-bold text-xs text-ink-900">Counter 1 • Box Office</div>
-                        <div class="text-[10.5px] text-ink-500 mt-0.5">Operator: Rajesh S. (ID: 042)</div>
+                        <div class="font-bold text-xs text-ink-900">Counter 1 • Cash Collection</div>
+                        <div class="text-[10.5px] text-ink-500 mt-0.5" id="cashier1Name">Operator: Active Shift</div>
                       </div>
                       <div class="text-right">
-                        <div class="font-mono font-bold text-xs text-ink-900 tabular-nums" id="drawer1Amt">₹48,250</div>
-                        <div class="text-[9.5px] font-mono text-crimson-600">+₹50 Surplus</div>
+                        <div class="font-mono font-bold text-xs text-ink-900 tabular-nums" id="drawer1Amt">₹0</div>
+                        <div class="text-[9.5px] font-mono text-emerald-700" id="drawer1Var">Live Cash Till</div>
                       </div>
                     </div>
                     <div class="flex items-center justify-between mt-2.5 pt-2 border-t border-[#ece4e4] text-[9.5px] font-mono text-ink-400">
-                      <span>Closing Time: 22:30 IST</span>
-                      <span class="px-1.5 py-0.5 rounded bg-white border border-[#e5dddd] text-ink-700">Matched</span>
+                      <span>EOD Close: 23:59 IST</span>
+                      <span id="drawer1Status" class="px-1.5 py-0.5 rounded bg-white border border-[#e5dddd] text-ink-700">Open</span>
                     </div>
                   </div>
 
                   <div class="p-3.5 rounded-xl bg-[#faf7f7] border border-[#eee6e6]">
                     <div class="flex items-start justify-between">
                       <div>
-                        <div class="font-bold text-xs text-ink-900">Counter 2 • Candy Bar</div>
-                        <div class="text-[10.5px] text-ink-500 mt-0.5">Operator: Bhavna P. (ID: 019)</div>
+                        <div class="font-bold text-xs text-ink-900">Counter 2 • UPI / Card / Online</div>
+                        <div class="text-[10.5px] text-ink-500 mt-0.5" id="cashier2Name">Digital &amp; F&amp;B Settlement</div>
                       </div>
                       <div class="text-right">
-                        <div class="font-mono font-bold text-xs text-ink-900 tabular-nums" id="drawer2Amt">₹35,950</div>
-                        <div class="text-[9.5px] font-mono text-ink-400">Exact Zero Variance</div>
+                        <div class="font-mono font-bold text-xs text-ink-900 tabular-nums" id="drawer2Amt">₹0</div>
+                        <div class="text-[9.5px] font-mono text-ink-500" id="drawer2Var">Direct Bank Sync</div>
                       </div>
                     </div>
                     <div class="flex items-center justify-between mt-2.5 pt-2 border-t border-[#ece4e4] text-[9.5px] font-mono text-ink-400">
-                      <span>Closing Time: 23:00 IST</span>
-                      <span class="px-1.5 py-0.5 rounded bg-white border border-[#e5dddd] text-ink-700">Submitted</span>
+                      <span>EOD Close: 23:59 IST</span>
+                      <span id="drawer2Status" class="px-1.5 py-0.5 rounded bg-white border border-[#e5dddd] text-ink-700">Synced</span>
                     </div>
                   </div>
                 </div>
@@ -805,18 +804,18 @@ table tbody td {
 
           </section>
 
-          <!-- BOTTOM LASER PROJECTION TELEMETRY BANNER (EXACT MATCH) -->
+          <!-- BOTTOM EOD & BRANCH OPERATIONS BANNER -->
           <section class="footer-laser-banner rounded-2xl p-6 shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-5 relative overflow-hidden">
             <div class="space-y-1.5 max-w-xl">
               <div class="flex items-center gap-2 text-[9.5px] font-mono uppercase tracking-[0.15em] text-ink-500">
                 <span class="w-2 h-2 rounded-full bg-crimson-600 live-dot"></span>
-                <span>CITY LITE CINEMA • PALANPUR ARCHITECTURE</span>
+                <span id="footerArchLabel">ROYAL CINEMA ERP • BRANCH OPERATIONS</span>
               </div>
-              <h3 class="font-serif font-bold text-2xl text-ink-900">
-                Direct Laser Projection • Soundstage 7.1 Rig
+              <h3 id="footerArchTitle" class="font-serif font-bold text-2xl text-ink-900">
+                End-of-Day Register &amp; Multi-Screen Control
               </h3>
               <p class="text-xs text-ink-500 leading-relaxed">
-                Real-time KDM licensing keys confirmed across Christie 4K and Barco digital systems. Automated Day-Closing schedule primed for 23:59:59 IST.
+                Live ticket, F&amp;B and GST reconciliation synced to your branch ledger. Automated Day-Closing schedule primed for 23:59:59 IST.
               </p>
             </div>
 
@@ -953,36 +952,8 @@ table tbody td {
         }
       ],
 
-      // Concession Inventory Warnings (Exact match to screenshot)
-      stockItems: [
-        {
-          id: 'PCK-409',
-          name: 'Caramel Popcorn Kernels',
-          sub: 'Batch SKU PCK-409',
-          qtyText: '4.2 kg left',
-          status: 'CRITICAL LOW',
-          critical: true,
-          unitPrice: 240
-        },
-        {
-          id: 'BIB-18L',
-          name: 'Fountain Cola Syrup 18L',
-          sub: 'Post-mix BIB Tank',
-          qtyText: '1 can left',
-          status: 'RESTOCK',
-          critical: false,
-          unitPrice: 1850
-        },
-        {
-          id: 'FLV-09',
-          name: 'Flavacol Seasoning Salt',
-          sub: 'Theatre Butter Salt',
-          qtyText: '2 pouches',
-          status: '3-DAY BUFFER',
-          critical: false,
-          unitPrice: 420
-        }
-      ],
+      // Concession Inventory Warnings (Populated from live /api/client/food-menu)
+      stockItems: [],
 
       // Concession POS Menu Items
       fnbMenu: [
@@ -1129,9 +1100,9 @@ table tbody td {
     // ---------------------------------------------------------------------------
     function updateOwnerDashboardKPIs() {
       // Total Admissions & Occupancy across all 3 screens
-      const totalOccupied = state.screens.reduce((acc, s) => acc + s.occupied, 0);
-      const totalCapacity = state.screens.reduce((acc, s) => acc + s.capacity, 0);
-      const occPct = ((totalOccupied / totalCapacity) * 100).toFixed(1);
+      const totalOccupied = state.screens.reduce((acc, s) => acc + (Number(s.occupied) || 0), 0);
+      const totalCapacity = state.screens.reduce((acc, s) => acc + (Number(s.capacity) || 0), 0);
+      const occPct = totalCapacity > 0 ? ((totalOccupied / totalCapacity) * 100).toFixed(1) : '0.0';
 
       document.getElementById('kpiBoxOffice').textContent = formatINR(state.grossBoxOffice);
       document.getElementById('kpiFnbRevenue').textContent = formatINR(state.fnbRevenue);
@@ -1166,7 +1137,9 @@ table tbody td {
       if (!grid) return;
 
       grid.innerHTML = state.screens.map(scr => {
-        const pct = ((scr.occupied / scr.capacity) * 100).toFixed(1);
+        const cap = Number(scr.capacity) || 0;
+        const occ = Number(scr.occupied) || 0;
+        const pct = cap > 0 ? ((occ / cap) * 100).toFixed(1) : '0.0';
         const isGreen = scr.barColor === 'emerald';
         const dotClass = isGreen ? 'bg-[#168a45]' : 'bg-crimson-600';
         const textSpecClass = isGreen ? 'text-ink-600' : 'text-crimson-700';
@@ -1275,26 +1248,42 @@ table tbody td {
     }
 
     function renderDistributorCard() {
-      const yrfShare = Math.round(state.screens[0].gross * 0.50);
-      const pvrShare = Math.round(state.screens[2].gross * 0.425);
-      const gujShare = Math.round(state.screens[1].gross * 0.475);
+      const s0 = state.screens[0] || { gross: 0, distributor: 'Screen 1 Distributor', sharePct: 50, movie: 'Show 1' };
+      const s1 = state.screens[1] || { gross: 0, distributor: 'Screen 2 Distributor', sharePct: 47.5, movie: 'Show 2' };
+      const s2 = state.screens[2] || { gross: 0, distributor: 'Screen 3 Distributor', sharePct: 42.5, movie: 'Show 3' };
+      const yrfShare = Math.round((Number(s0.gross) || 0) * ((Number(s0.sharePct) || 50) / 100));
+      const pvrShare = Math.round((Number(s2.gross) || 0) * ((Number(s2.sharePct) || 42.5) / 100));
+      const gujShare = Math.round((Number(s1.gross) || 0) * ((Number(s1.sharePct) || 47.5) / 100));
       const totalPayable = yrfShare + pvrShare + gujShare;
 
-      document.getElementById('distYrfAmt').textContent = formatINR(yrfShare);
-      document.getElementById('distPvrAmt').textContent = formatINR(pvrShare);
-      document.getElementById('distGujAmt').textContent = formatINR(gujShare);
-      document.getElementById('totalDistributorPayable').textContent = state.distributorsSettled ? '₹0 (SETTLED)' : formatINR(totalPayable);
+      const el1 = document.getElementById('distYrfAmt');
+      const el2 = document.getElementById('distPvrAmt');
+      const el3 = document.getElementById('distGujAmt');
+      const elTot = document.getElementById('totalDistributorPayable');
+      if (el1) el1.textContent = formatINR(yrfShare);
+      if (el2) el2.textContent = formatINR(pvrShare);
+      if (el3) el3.textContent = formatINR(gujShare);
+      if (elTot) elTot.textContent = state.distributorsSettled ? '₹0 (SETTLED)' : formatINR(totalPayable);
     }
 
     function renderStockWarningsCard() {
       const container = document.getElementById('stockWarningsList');
       if (!container) return;
 
-      container.innerHTML = state.stockItems.map(item => `
+      if (!Array.isArray(state.stockItems) || state.stockItems.length === 0) {
+        container.innerHTML = `
+          <div class="p-4 rounded-xl bg-[#faf7f7] border border-[#eee6e6] text-center text-xs text-ink-500">
+            All concession stock levels are healthy. No low-stock warnings.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = state.stockItems.slice(0, 3).map(item => `
         <div class="p-3 rounded-xl bg-[#faf7f7] border border-[#eee6e6] flex items-center justify-between gap-2">
-          <div>
-            <div class="font-bold text-xs text-ink-900 leading-snug">${item.name}</div>
-            <div class="text-[10px] text-ink-400 mt-0.5">${item.sub}</div>
+          <div class="min-w-0">
+            <div class="font-bold text-xs text-ink-900 leading-snug truncate">${item.name}</div>
+            <div class="text-[10px] text-ink-400 mt-0.5 truncate">${item.sub}</div>
           </div>
           <div class="text-right shrink-0">
             <div class="font-mono font-bold text-xs ${item.critical ? 'text-crimson-600' : 'text-ink-900'}">${item.qtyText}</div>
@@ -1308,14 +1297,23 @@ table tbody td {
       const container = document.getElementById('ownerAuditTrailList');
       if (!container) return;
 
+      if (!Array.isArray(state.auditLogs) || state.auditLogs.length === 0) {
+        container.innerHTML = `
+          <div class="p-4 rounded-xl bg-[#faf7f7] border border-[#eee6e6] text-center text-xs text-ink-500">
+            No recent security or POS events logged yet.
+          </div>
+        `;
+        return;
+      }
+
       container.innerHTML = state.auditLogs.slice(0, 3).map(log => `
         <div class="p-3 rounded-xl bg-[#faf7f7] border border-[#eee6e6] space-y-1">
           <div class="flex items-start justify-between gap-2">
             <div class="flex items-center gap-1.5 font-bold text-xs text-ink-900">
-              <i data-lucide="${log.icon}" class="w-3.5 h-3.5 text-crimson-600 shrink-0"></i>
+              <i data-lucide="${log.icon || 'shield-check'}" class="w-3.5 h-3.5 text-crimson-600 shrink-0"></i>
               <span>${log.title}</span>
             </div>
-            <span class="text-[9.5px] font-mono text-ink-400">${log.time}</span>
+            <span class="text-[9.5px] font-mono text-ink-400 shrink-0">${log.time}</span>
           </div>
           <p class="text-[10.5px] text-ink-600 pl-5">${log.detail}</p>
           <div class="text-[9px] font-mono text-ink-400 pl-5">${log.hash}</div>
@@ -2550,10 +2548,79 @@ table tbody td {
       } catch (_) {}
     }
 
+    async function hydrateLiveTenantData() {
+      try {
+        const [meRes, zRes, menuRes, scrRes] = await Promise.all([
+          fetch('/api/auth/me', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/client/z-report', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/client/food-menu', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/cinema-screens', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null)
+        ]);
+
+        if (meRes && meRes.ok && meRes.user) {
+          const u = meRes.user;
+          const comp = u.companyName || 'Royal Cinema';
+          const shortCode = comp.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'RC';
+          const shortEl = document.querySelector('#sidebarBrandShort span');
+          const nameEl = document.getElementById('sidebarBrandName');
+          const subEl = document.getElementById('sidebarBrandSub');
+          const heroSubEl = document.getElementById('heroBranchSubtitle');
+          const footerLblEl = document.getElementById('footerArchLabel');
+          const c1El = document.getElementById('cashier1Name');
+          if (shortEl) shortEl.textContent = shortCode;
+          if (nameEl) nameEl.textContent = comp.toUpperCase();
+          if (subEl) subEl.textContent = `${u.role || 'ERP'} • LIVE CLOUD`;
+          if (heroSubEl) heroSubEl.textContent = `${comp} • Multi-Screen Theatrical ERP • Dual GST & Live Distributor Collection Ledger`;
+          if (footerLblEl) footerLblEl.textContent = `${comp.toUpperCase()} • BRANCH OPERATIONS`;
+          if (c1El) c1El.textContent = `Operator: ${u.name || u.username || 'Active Shift'}`;
+          document.title = `${comp} — Cinema ERP Command Center`;
+        }
+
+        if (zRes && zRes.ok && zRes.report) {
+          const rep = zRes.report;
+          const modes = rep.byPaymentMode || {};
+          state.grossBoxOffice = Number(rep.ticketRevenue || 0);
+          state.fnbRevenue = Number(rep.foodRevenue || 0);
+          state.drawer1Cash = Number(modes.Cash || 0);
+          state.drawer2Cash = Number(modes.UPI || 0) + Number(modes.Card || 0) + Number(modes.Online || 0);
+          state.tillAuditTotal = Number(rep.netRevenue || 0);
+          const d1Var = document.getElementById('drawer1Var');
+          const d2Var = document.getElementById('drawer2Var');
+          if (d1Var) d1Var.textContent = `${rep.ticketBookingsCount || 0} Tickets`;
+          if (d2Var) d2Var.textContent = `${rep.foodOrdersCount || 0} Food Orders`;
+        }
+
+        if (menuRes && menuRes.ok && Array.isArray(menuRes.products)) {
+          const lowItems = menuRes.products.filter(p => Number(p.stock || 0) <= 5);
+          state.stockItems = lowItems.map(p => ({
+            id: p.id,
+            name: p.name,
+            sub: `${p.category || 'F&B'} · ₹${p.price || 0}`,
+            qtyText: `${Number(p.stock || 0)} left`,
+            status: Number(p.stock || 0) <= 2 ? 'CRITICAL LOW' : 'LOW STOCK',
+            critical: Number(p.stock || 0) <= 2,
+            unitPrice: Number(p.price || 0)
+          }));
+          const badgeEl = document.getElementById('stockAlertBadge');
+          if (badgeEl) badgeEl.textContent = lowItems.length > 0 ? `${lowItems.length} LOW STOCK` : 'ALL HEALTHY';
+        }
+
+        if (scrRes && scrRes.ok && Array.isArray(scrRes.screens) && scrRes.screens.length > 0) {
+          const hdrEl = document.getElementById('screensActiveHeader');
+          const badgeEl = document.getElementById('heroScreensBadge');
+          if (hdrEl) hdrEl.textContent = `${scrRes.screens.length} / ${scrRes.screens.length} SCREENS ACTIVE`;
+          if (badgeEl) badgeEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-crimson-600 live-dot"></span> ${scrRes.screens.length} LIVE SCREENS`;
+        }
+
+        updateOwnerDashboardKPIs();
+      } catch (_) {}
+    }
+
     window.onload = function () {
       hydrateBoxOfficeState();
       renderSidebar();
       updateOwnerDashboardKPIs();
+      hydrateLiveTenantData();
       startLiveClock();
       lucide.createIcons();
       if (window.RoyalDemoSync) {
