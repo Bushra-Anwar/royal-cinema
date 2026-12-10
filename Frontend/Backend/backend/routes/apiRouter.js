@@ -280,6 +280,7 @@ async function handleApiRequestInner(req, res) {
       pathname.startsWith('/api/support/') ||
       pathname.startsWith('/api/notifications/') ||
       pathname.startsWith('/api/reports/') ||
+      pathname === '/api/tickets/validate-entry' ||
       pathname === '/api/audit-logs/list' ||
       pathname.startsWith('/api/v1/');
 
@@ -1969,6 +1970,107 @@ async function handleApiRequestInner(req, res) {
       msTax: parsedUrl.query.msTax || '0'
     });
     sendJson(res, 200, out);
+    return true;
+  }
+
+  // Gate QR Ticket Validation (Atomic Duplicate Prevention)
+  if (pathname === '/api/tickets/validate-entry' && method === 'POST') {
+    const body = await readBody(req);
+    const code = String(body.ticketCode || body.bookingId || body.pnr || '').trim();
+    const gateName = String(body.gateName || 'Main Gate #1').trim();
+    if (!code) {
+      sendJson(res, 400, { ok: false, error: 'Ticket code or Booking ID is required.' });
+      return true;
+    }
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const bookings = db.getBookings ? (db.getBookings() || []) : [];
+    const idx = bookings.findIndex(b => {
+      const m = String(b.id || '').toLowerCase() === code.toLowerCase() ||
+        String(b.bookingRef || '').toLowerCase() === code.toLowerCase() ||
+        String(b.bookingReference || '').toLowerCase() === code.toLowerCase();
+      if (!m) return false;
+      if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER && companyId && b.companyId && b.companyId !== companyId) return false;
+      return true;
+    });
+    if (idx === -1) {
+      sendJson(res, 404, { ok: false, status: 'INVALID', error: `No valid ticket found for "${code}".` });
+      return true;
+    }
+    const bk = bookings[idx];
+    if (String(bk.status || '').toUpperCase() === 'CANCELLED') {
+      sendJson(res, 400, { ok: false, status: 'CANCELLED', error: `Ticket ${code} was cancelled/refunded.` });
+      return true;
+    }
+    if (bk.gateCheckedIn) {
+      sendJson(res, 409, {
+        ok: false,
+        duplicate: true,
+        status: 'DUPLICATE',
+        error: `Ticket ${code} was already scanned at ${bk.gateName || 'Gate'} (${bk.gateCheckedInAt || ''}).`,
+        booking: bk
+      });
+      return true;
+    }
+    const now = new Date().toISOString();
+    bk.gateCheckedIn = true;
+    bk.gateCheckedInAt = now;
+    bk.gateName = gateName;
+    bookings[idx] = bk;
+    if (db.saveBookings) db.saveBookings(bookings);
+    await db.flushWrites();
+    supportRbacService.recordAuditLog({
+      actorName: authSession?.name || authSession?.username || 'Gate Operator',
+      action: 'GATE_ENTRY_VERIFIED',
+      targetResource: bk.bookingRef || bk.id,
+      details: { companyId: bk.companyId || companyId, gateName, movie: bk.movie, seats: bk.seats }
+    });
+    sendJson(res, 200, { ok: true, status: 'VALID', booking: bk });
+    return true;
+  }
+
+  // Tenant-Scoped ERP Operational Records (Suppliers, Purchase Orders, Expenses, Day Closings)
+  if (pathname === '/api/client/erp-records' && (method === 'GET' || method === 'POST')) {
+    const allowedTypes = new Set(['suppliers', 'purchase_orders', 'expenses', 'day_closings']);
+    const dataPath = require('node:path').join(require('../config/paths').getDataDir(), 'erp_records.json');
+    const allRecords = db.readJson(dataPath) || [];
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+
+    if (method === 'GET') {
+      const recType = String(parsedUrl.query.type || '').trim();
+      const filtered = allRecords.filter(r => {
+        if (recType && r.type !== recType) return false;
+        if (companyId && r.companyId && r.companyId !== companyId) return false;
+        return true;
+      });
+      sendJson(res, 200, { ok: true, records: filtered });
+      return true;
+    }
+
+    const body = await readBody(req);
+    const recType = String(body.type || '').trim();
+    if (!allowedTypes.has(recType)) {
+      sendJson(res, 400, { ok: false, error: 'Unsupported record type.' });
+      return true;
+    }
+    const record = {
+      id: `${recType.slice(0, 3)}_${Date.now().toString(36)}`,
+      type: recType,
+      companyId: companyId || authSession?.companyId || null,
+      branchId: authSession?.branchId || body.branchId || null,
+      payload: body.payload || body,
+      createdBy: authSession?.name || authSession?.username || 'Manager',
+      createdAt: new Date().toISOString()
+    };
+    allRecords.unshift(record);
+    db.writeJson(dataPath, allRecords);
+    await db.flushWrites();
+    supportRbacService.recordAuditLog({
+      actorName: record.createdBy,
+      action: `ERP_${recType.toUpperCase()}_CREATED`,
+      targetResource: record.id,
+      details: { companyId: record.companyId, type: recType }
+    });
+    sendJson(res, 201, { ok: true, record });
     return true;
   }
 

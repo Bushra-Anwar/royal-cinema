@@ -2409,6 +2409,18 @@ table tbody td {
       renderConcessionPosModule(document.getElementById('view-dynamic-module'));
     }
 
+    let fnbPromoPct = 0;
+
+    function setFnbPromoPct(v) {
+      fnbPromoPct = Math.max(0, Math.min(50, Number(v) || 0));
+      renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+    }
+
+    function clearFnbCart() {
+      state.fnbCart = [];
+      renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+    }
+
     function getFnbCatIcon(cat) {
       const c = String(cat || '').toUpperCase();
       if (c === 'ALL') return 'layout-grid';
@@ -2431,7 +2443,9 @@ table tbody td {
         return matchCat && matchQ;
       });
 
-      const cartGross = state.fnbCart.reduce((acc, i) => acc + i.price * i.qty, 0);
+      const cartGrossRaw = state.fnbCart.reduce((acc, i) => acc + i.price * i.qty, 0);
+      const cartDiscount = +(cartGrossRaw * (fnbPromoPct / 100)).toFixed(2);
+      const cartGross = +(cartGrossRaw - cartDiscount).toFixed(2);
       const cartBase = +(cartGross / 1.05).toFixed(2);
       const cartTax = +(cartGross - cartBase).toFixed(2);
 
@@ -2520,7 +2534,10 @@ table tbody td {
                 <h3 class="font-bold text-lg text-[#181412]">Counter Order</h3>
                 <p class="text-[11px] text-[#786F6A]">Concession F&amp;B • 5% GST</p>
               </div>
-              <span class="rc-pill rc-pill-warn">${state.fnbCart.reduce((s, c) => s + c.qty, 0)} Items</span>
+              <div class="flex items-center gap-2">
+                <span class="rc-pill rc-pill-warn">${state.fnbCart.reduce((s, c) => s + c.qty, 0)} Items</span>
+                ${state.fnbCart.length > 0 ? `<button onclick="clearFnbCart()" class="text-[11px] font-bold text-[#DC2626] hover:underline">Clear all</button>` : ''}
+              </div>
             </div>
 
             <!-- Delivery Mode Tabs -->
@@ -2555,11 +2572,17 @@ table tbody td {
 
             <div class="p-3.5 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] space-y-1.5 text-xs">
               <div class="flex justify-between text-[#786F6A]"><span>Sub Total</span><span class="font-mono tabular-nums">${formatINR(cartBase, 2)}</span></div>
+              ${cartDiscount > 0 ? `<div class="flex justify-between text-[#059669]"><span>Discount (${fnbPromoPct}%)</span><span class="font-mono tabular-nums">-${formatINR(cartDiscount, 2)}</span></div>` : ''}
               <div class="flex justify-between text-[#786F6A]"><span>Tax 5% (CGST+SGST)</span><span class="font-mono tabular-nums">${formatINR(cartTax, 2)}</span></div>
               <div class="flex justify-between text-base font-bold text-[#181412] pt-2 border-t border-dashed border-[#DFD3C8]">
                 <span>Total Amount</span>
                 <span class="font-mono text-[#EA580C] tabular-nums">${formatINR(cartGross)}</span>
               </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <input type="number" min="0" max="50" value="${fnbPromoPct || ''}" onchange="setFnbPromoPct(this.value)" placeholder="Promo / Discount %" class="rc-input flex-1 text-xs" />
+              <button type="button" onclick="setFnbPromoPct(document.querySelector('input[placeholder*=Promo]')?.value || 0)" class="rc-btn-secondary h-9 px-3 text-xs">Apply</button>
             </div>
 
             <!-- Payment Mode Icon Buttons -->
@@ -2621,50 +2644,112 @@ table tbody td {
     }
 
     // --- MODULE C: GATE QR SCANNER ---
+    let lastGateScanResult = null;
+
+    async function validateGateTicketEntry() {
+      const code = (document.getElementById('gateTicketInput')?.value || '').trim();
+      const gateName = document.getElementById('gateNameSelect')?.value || 'Main Gate #1';
+      if (!code) { showToast('Missing Ticket Code', 'Enter or scan a Booking Ref / Ticket ID.', 'crimson'); return; }
+      try {
+        const res = await fetch('/api/tickets/validate-entry', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ticketCode: code, gateName })
+        });
+        const data = await res.json();
+        lastGateScanResult = data;
+        if (res.ok && data.ok && data.booking) {
+          const bk = data.booking;
+          state.qrScans.unshift({
+            pnr: bk.bookingRef || bk.id,
+            movie: bk.movie || 'Show',
+            seats: Array.isArray(bk.seats) ? bk.seats.join(', ') : (bk.seat || '-'),
+            audi: `${bk.screenName || 'Screen 1'} • ${gateName}`,
+            time: new Date().toTimeString().slice(0, 8),
+            status: 'VALID'
+          });
+          showToast('Gate Entry Allowed', `${bk.bookingRef || bk.id} verified cleanly.`, 'emerald');
+        } else {
+          state.qrScans.unshift({
+            pnr: code,
+            movie: (data.booking && data.booking.movie) || 'Unknown',
+            seats: (data.booking && Array.isArray(data.booking.seats)) ? data.booking.seats.join(', ') : '-',
+            audi: gateName,
+            time: new Date().toTimeString().slice(0, 8),
+            status: data.status || 'INVALID'
+          });
+          showToast('Entry Rejected', (data && data.error) || 'Invalid or duplicate ticket.', 'crimson');
+        }
+        renderQrScannerModule(document.getElementById('view-dynamic-module'));
+      } catch (_) {
+        showToast('Network Error', 'Failed to validate ticket.', 'crimson');
+      }
+    }
+
     function renderQrScannerModule(container) {
+      const scans = Array.isArray(state.qrScans) ? state.qrScans : [];
+      const validCnt = scans.filter(s => s.status === 'VALID').length;
+      const rejCnt = scans.length - validCnt;
       container.innerHTML = `
-        <div class="hero-surface rounded-2xl p-6 shadow-card flex flex-wrap items-center justify-between gap-4">
+        <div class="rc-card p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span class="text-[9.5px] font-mono font-bold uppercase tracking-widest text-crimson-600">FOYER TURNSTILE TELEMETRY</span>
-            <h2 class="font-serif font-bold text-2xl text-ink-900 mt-0.5">Optical Gate QR &amp; E-Ticket Validator</h2>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">GATE ENTRY VALIDATOR</div>
+            <h2 class="text-xl font-bold text-[#181412] mt-0.5">QR &amp; Ticket Entry Verification</h2>
           </div>
-          <button onclick="simulateLiveQrScan()" class="px-5 py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white font-mono text-xs font-bold uppercase shadow-crimson-btn transition">
-            SIMULATE NEW PATRON QR SCAN
-          </button>
+          <div class="flex items-center gap-3 text-xs font-mono">
+            <span class="rc-pill rc-pill-ok">Verified: ${validCnt}</span>
+            <span class="rc-pill rc-pill-low">Rejected/Dup: ${rejCnt}</span>
+          </div>
         </div>
 
-        <div class="bg-white rounded-2xl p-6 border border-[#ece4e4] shadow-card space-y-4">
-          <h3 class="font-serif font-bold text-lg text-ink-900">Recent Gate Turnstile Scans</h3>
-          <div class="space-y-2.5">
-            ${state.qrScans.map(s => `
-              <div class="p-4 rounded-xl bg-[#faf7f7] border border-[#eee4e4] flex items-center justify-between">
-                <div>
-                  <div class="font-mono font-bold text-xs text-ink-900">${s.pnr} • ${s.movie}</div>
-                  <div class="text-xs text-ink-500 mt-0.5">${s.audi} • Seats: <strong>${s.seats}</strong></div>
-                </div>
-                <div class="text-right font-mono">
-                  <span class="px-2.5 py-1 rounded text-[10px] font-bold ${s.status === 'VALID' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-crimson-50 text-crimson-700 border border-crimson-200'}">${s.status}</span>
-                  <div class="text-[10px] text-ink-400 mt-1">${s.time} IST</div>
-                </div>
-              </div>
-            `).join('')}
+        <div class="rc-card p-5 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div class="md:col-span-6">
+              <label class="text-xs font-bold text-[#3D3530] block mb-1">Scan QR or Enter Booking Ref / Ticket ID</label>
+              <input id="gateTicketInput" type="text" placeholder="e.g. BK-88412 or Booking ID" class="rc-input w-full" onkeydown="if(event.key==='Enter') validateGateTicketEntry()" />
+            </div>
+            <div class="md:col-span-3">
+              <label class="text-xs font-bold text-[#3D3530] block mb-1">Gate / Scanner</label>
+              <select id="gateNameSelect" class="rc-select w-full">
+                <option value="Main Gate #1">Main Gate #1</option>
+                <option value="VIP Gate #2">VIP Gate #2</option>
+                <option value="Balcony Gate #3">Balcony Gate #3</option>
+              </select>
+            </div>
+            <div class="md:col-span-3">
+              <button onclick="validateGateTicketEntry()" class="rc-btn-primary w-full justify-center">Validate &amp; Allow Entry</button>
+            </div>
+          </div>
+          ${lastGateScanResult ? `
+            <div class="p-3.5 rounded-xl border text-xs font-semibold ${lastGateScanResult.ok ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]' : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'}">
+              ${lastGateScanResult.ok
+                ? `&#10003; ENTRY GRANTED — ${lastGateScanResult.booking.bookingRef || lastGateScanResult.booking.id} (${lastGateScanResult.booking.movie || ''}, Seats: ${(lastGateScanResult.booking.seats || []).join(', ')})`
+                : `&#10007; ENTRY BLOCKED (${lastGateScanResult.status || 'ERROR'}) — ${lastGateScanResult.error}`}
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="rc-card overflow-hidden">
+          <div class="p-4 border-b border-[#EDE4DC]"><h3 class="font-bold text-sm text-[#181412]">Gate Scan History</h3></div>
+          <div class="overflow-x-auto">
+            <table class="rc-table">
+              <thead><tr><th>Time (IST)</th><th>Ticket / Booking</th><th>Movie</th><th>Seats &amp; Gate</th><th>Status</th></tr></thead>
+              <tbody>
+                ${scans.length === 0 ? `<tr><td colspan="5" class="text-center py-8 text-[#786F6A]">No gate scans yet. Enter a Booking Ref above to validate entry.</td></tr>` : scans.map(s => `
+                  <tr>
+                    <td class="font-mono text-xs">${s.time}</td>
+                    <td class="font-mono font-bold text-xs">${s.pnr}</td>
+                    <td class="text-xs">${s.movie}</td>
+                    <td class="text-xs">${s.seats} • ${s.audi}</td>
+                    <td><span class="rc-pill ${s.status === 'VALID' ? 'rc-pill-ok' : 'rc-pill-low'}">${s.status}</span></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
           </div>
         </div>
       `;
-    }
-
-    function simulateLiveQrScan() {
-      const pnr = 'CL-' + Math.floor(10000 + Math.random() * 89999) + '-S1';
-      state.qrScans.unshift({
-        pnr,
-        movie: 'Stree 2',
-        seats: 'D08, D09',
-        audi: 'Screen 1',
-        time: new Date().toTimeString().slice(0, 8),
-        status: 'VALID'
-      });
-      showToast('Gate Turnstile Admitted', `Ticket ${pnr} verified for Screen 1 (Stree 2).`, 'emerald');
-      renderQrScannerModule(document.getElementById('view-dynamic-module'));
     }
 
     // --- MODULE D: MANAGER OPS, SCREENS, MOVIES, INVENTORY, LEDGER, DISTRIBUTORS, AUDIT ---
@@ -2862,10 +2947,76 @@ table tbody td {
       a.click();
     }
 
+    async function saveErpRecord(type, payload) {
+      try {
+        const res = await fetch('/api/client/erp-records', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type, payload })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          showToast('Save Failed', (data && data.error) || 'Could not save record.', 'crimson');
+          return false;
+        }
+        if (!Array.isArray(state.erpRecords)) state.erpRecords = [];
+        state.erpRecords.unshift(data.record);
+        closeModal();
+        showToast('Saved to Database', `${type.replace('_', ' ')} recorded successfully.`, 'emerald');
+        openModule(state.activeModule);
+        return true;
+      } catch (_) {
+        showToast('Network Error', 'Failed to reach server.', 'crimson');
+        return false;
+      }
+    }
+
+    function openAddPurchaseOrderModal() {
+      document.getElementById('modalSubtitle').textContent = 'STOREHOUSE PROCUREMENT';
+      document.getElementById('modalTitle').textContent = 'Create Supplier Purchase Order (PO)';
+      document.getElementById('modalBody').innerHTML = `
+        <div class="space-y-3 text-xs">
+          <div><label class="font-bold block mb-1">Supplier Name *</label><input id="poSupIn" type="text" placeholder="e.g. Gujarat Agro Concessions" class="rc-input w-full" /></div>
+          <div><label class="font-bold block mb-1">Item / Material *</label><input id="poItemIn" type="text" placeholder="e.g. Popcorn Kernels 25kg" class="rc-input w-full" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="font-bold block mb-1">Quantity</label><input id="poQtyIn" type="number" min="1" value="10" class="rc-input w-full" /></div>
+            <div><label class="font-bold block mb-1">Total Amount (₹)</label><input id="poAmtIn" type="number" min="0" value="2500" class="rc-input w-full" /></div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalFooter').innerHTML = `
+        <button onclick="closeModal()" class="rc-btn-secondary">Cancel</button>
+        <button onclick="saveErpRecord('purchase_orders', { supplier: document.getElementById('poSupIn').value.trim(), item: document.getElementById('poItemIn').value.trim(), qty: Number(document.getElementById('poQtyIn').value||1), amount: Number(document.getElementById('poAmtIn').value||0), status: 'ISSUED' })" class="rc-btn-primary">Create PO</button>
+      `;
+      openModal();
+    }
+
+    function openRecordExpenseModal() {
+      document.getElementById('modalSubtitle').textContent = 'ACCOUNTS & LEDGER';
+      document.getElementById('modalTitle').textContent = 'Record Cinema Expense';
+      document.getElementById('modalBody').innerHTML = `
+        <div class="space-y-3 text-xs">
+          <div><label class="font-bold block mb-1">Expense Category</label><select id="expCatIn" class="rc-select w-full"><option value="Electricity & Utility">Electricity & Utility</option><option value="Housekeeping & Staff">Housekeeping & Staff</option><option value="Projector Maintenance">Projector Maintenance</option><option value="Misc Operational">Misc Operational</option></select></div>
+          <div><label class="font-bold block mb-1">Description *</label><input id="expDescIn" type="text" placeholder="e.g. Generator Diesel Refill" class="rc-input w-full" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="font-bold block mb-1">Amount (₹)</label><input id="expAmtIn" type="number" min="0" value="500" class="rc-input w-full" /></div>
+            <div><label class="font-bold block mb-1">Payment Mode</label><select id="expModeIn" class="rc-select w-full"><option value="Cash">Cash</option><option value="UPI">UPI</option><option value="Bank">Bank Transfer</option></select></div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalFooter').innerHTML = `
+        <button onclick="closeModal()" class="rc-btn-secondary">Cancel</button>
+        <button onclick="saveErpRecord('expenses', { category: document.getElementById('expCatIn').value, description: document.getElementById('expDescIn').value.trim(), amount: Number(document.getElementById('expAmtIn').value||0), paymentMode: document.getElementById('expModeIn').value })" class="rc-btn-primary">Save Expense</button>
+      `;
+      openModal();
+    }
+
     function renderInventoryModule(container) {
       const catalog = Array.isArray(state.fnbMenu) ? state.fnbMenu : [];
       const lowCount = catalog.filter(p => Number(p.stock ?? 0) <= 5).length;
       const totalVal = catalog.reduce((s, p) => s + (Number(p.stock ?? 0) * Number(p.price || 0)), 0);
+      const posList = (state.erpRecords || []).filter(r => r.type === 'purchase_orders');
       const q = invSearchQ.trim().toLowerCase();
       const rows = catalog.filter(p => {
         const st = Number(p.stock ?? 0);
@@ -2884,7 +3035,7 @@ table tbody td {
           </div>
           <div class="flex flex-wrap items-center gap-2.5">
             <button onclick="exportInventoryCsv()" class="rc-btn-secondary">Export CSV</button>
-            <button onclick="triggerVendorPoRestock(); renderInventoryModule(document.getElementById('view-dynamic-module'));" class="rc-btn-primary">Dispatch Restock PO</button>
+            <button onclick="openAddPurchaseOrderModal()" class="rc-btn-primary">+ Create Purchase Order</button>
           </div>
         </div>
 
@@ -2966,6 +3117,15 @@ table tbody td {
                 `;
               }).join('')}
             </div>
+            <div class="pt-3 border-t border-[#EDE4DC] space-y-2">
+              <div class="flex items-center justify-between text-xs font-bold text-[#181412]"><span>Recent Purchase Orders</span><span class="rc-pill rc-pill-warn">${posList.length}</span></div>
+              ${posList.length === 0 ? `<p class="text-[11px] text-[#786F6A]">No POs created yet.</p>` : posList.slice(0, 4).map(po => `
+                <div class="p-2.5 rounded-lg bg-[#FAF6F2] border border-[#EDE4DC] text-[11px] flex justify-between">
+                  <div><strong>${po.payload?.item || 'PO'}</strong><div class="text-[#786F6A]">${po.payload?.supplier || ''}</div></div>
+                  <strong class="font-mono">${formatINR(po.payload?.amount || 0)}</strong>
+                </div>
+              `).join('')}
+            </div>
           </div>
         </div>
       `;
@@ -2976,6 +3136,8 @@ table tbody td {
 
     function renderLedgerGstModule(container) {
       const ebills = Array.isArray(state.ebills) ? state.ebills : [];
+      const expensesList = (state.erpRecords || []).filter(r => r.type === 'expenses');
+      const expensesTotal = expensesList.reduce((s, e) => s + Number(e.payload?.amount || 0), 0);
       const q = ledgerSearchQ.trim().toLowerCase();
       const filtered = ebills.filter(b =>
         !q || String(b.invoiceNumber || b.billNumber || '').toLowerCase().includes(q) || String(b.customerName || '').toLowerCase().includes(q)
@@ -2993,6 +3155,7 @@ table tbody td {
             <h2 class="text-xl font-bold text-[#181412] mt-0.5">Ledger, Transactions &amp; GST Returns</h2>
           </div>
           <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="openRecordExpenseModal()" class="rc-btn-secondary">+ Record Expense</button>
             <a href="/dcr-report.html" target="_blank" class="rc-btn-secondary">Open DCR Report (PDF)</a>
             <button onclick="downloadGstrJson()" class="rc-btn-primary">Download GSTR-1 JSON</button>
           </div>
@@ -3254,24 +3417,9 @@ table tbody td {
       if (!window.RoyalDemoSync || typeof state === 'undefined') return;
       const saved = window.RoyalDemoSync.load(window.RoyalDemoSync.KEYS.BOX_OFFICE, null);
       if (saved && typeof saved === 'object') {
-        if (typeof saved.grossBoxOffice === 'number') state.grossBoxOffice = saved.grossBoxOffice;
-        if (typeof saved.fnbRevenue === 'number') state.fnbRevenue = saved.fnbRevenue;
-        if (typeof saved.drawer1Cash === 'number') state.drawer1Cash = saved.drawer1Cash;
-        if (typeof saved.tillAuditTotal === 'number') state.tillAuditTotal = saved.tillAuditTotal;
         if (typeof saved.safeLocked === 'boolean') state.safeLocked = saved.safeLocked;
         if (typeof saved.supervisorSignoff === 'boolean') state.supervisorSignoff = saved.supervisorSignoff;
         if (typeof saved.distributorSettled === 'boolean') state.distributorSettled = saved.distributorSettled;
-        if (saved.gstSlabs && typeof saved.gstSlabs === 'object') state.gstSlabs = saved.gstSlabs;
-        if (Array.isArray(saved.inventory)) state.inventory = saved.inventory;
-        if (Array.isArray(saved.fnbMenu)) state.fnbMenu = saved.fnbMenu;
-        if (Array.isArray(saved.auditLogs)) state.auditLogs = saved.auditLogs;
-        if (Array.isArray(saved.qrScans)) state.qrScans = saved.qrScans;
-        if (Array.isArray(saved.screens) && saved.screens.length) {
-          state.screens = saved.screens.map(scr => ({
-            ...scr,
-            bookedSeats: new Set(Array.isArray(scr.bookedSeats) ? scr.bookedSeats : [])
-          }));
-        }
       }
       // Merge seat occupancy from Customer Kiosk bookings
       try {
@@ -3289,7 +3437,7 @@ table tbody td {
 
     async function hydrateLiveTenantData() {
       try {
-        const [meRes, zRes, menuRes, scrRes, schedRes, ebRes, audRes, foRes, bkRes] = await Promise.all([
+        const [meRes, zRes, menuRes, scrRes, schedRes, ebRes, audRes, foRes, bkRes, erpRes] = await Promise.all([
           fetch('/api/auth/me', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/client/z-report', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/client/food-menu', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
@@ -3298,7 +3446,8 @@ table tbody td {
           fetch('/api/ebills', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/audit-logs/list', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/food-orders', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/bookings', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null)
+          fetch('/api/bookings', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/client/erp-records', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null)
         ]);
 
         if (meRes && meRes.ok && meRes.user) {
@@ -3402,6 +3551,9 @@ table tbody td {
         }
         if (bkRes && bkRes.ok && Array.isArray(bkRes.bookings)) {
           state.bookings = bkRes.bookings;
+        }
+        if (erpRes && erpRes.ok && Array.isArray(erpRes.records)) {
+          state.erpRecords = erpRes.records;
         }
 
         if (ebRes && ebRes.ok && Array.isArray(ebRes.ebills)) {
