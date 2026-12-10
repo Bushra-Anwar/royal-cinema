@@ -1,0 +1,225 @@
+/* Royal Cinema ERP — Unified SaaS Design System (Warm Cream, White & Rich Orange) */
+:root {
+  --rc-bg-app: #FAF6F2;
+  --rc-bg-surface: #FFFFFF;
+  --rc-bg-subtle: #F8F4EF;
+  --rc-border: #EDE4DC;
+  --rc-border-strong: #DFD3C8;
+  --rc-ink-900: #181412;
+  --rc-ink-700: #3D3530;
+  --rc-ink-500: #786F6A;
+  --rc-ink-400: #A39A94;
+  --rc-orange: #EA580C;
+  --rc-orange-hover: #C2410C;
+  --rc-amber: #F59E0B;
+  --rc-orange-soft: #FFF7ED;
+  --rc-orange-border: #FED7AA;
+  --rc-success: #059669;
+  --rc-success-soft: #ECFDF5;
+  --rc-danger: #DC2626;
+  --rc-danger-soft: #FEF2F2;
+}
+
+.rc-card {
+  background: var(--rc-bg-surface);
+  border: 1px solid var(--rc-border);
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(24, 20, 18, 0.04);
+}
+
+.rc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rc-kpi-card {
+  background: var(--rc-bg-surface);
+  border: 1px solid var(--rc-border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rc-kpi-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rc-kpi-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--rc-orange-soft);
+  border: 1px solid var(--rc-orange-border);
+  color: var(--rc-orange);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rc-seg-bar {
+  height: 12px;
+  border-radius: 6px;
+  background: #F3ECE5;
+  overflow: hidden;
+  position: relative;
+}
+
+.rc-seg-fill {
+  height: 100%;
+  border-radius: 6px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--rc-orange) 0px,
+    var(--rc-orange) 4px,
+    rgba(255, 255, 255, 0.35) 4px,
+    rgba(255, 255, 255, 0.35) 6px
+  );
+  transition: width 0.35s ease;
+}
+
+.rc-seg-fill.amber {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--rc-amber) 0px,
+    var(--rc-amber) 4px,
+    rgba(255, 255, 255, 0.35) 4px,
+    rgba(255, 255, 255, 0.35) 6px
+  );
+}
+
+.rc-seg-fill.emerald {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--rc-success) 0px,
+    var(--rc-success) 4px,
+    rgba(255, 255, 255, 0.35) 4px,
+    rgba(255, 255, 255, 0.35) 6px
+  );
+}
+
+.rc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.rc-table th {
+  padding: 10px 14px;
+  background: var(--rc-bg-subtle);
+  color: var(--rc-ink-500);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--rc-border);
+  white-space: nowrap;
+}
+
+.rc-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid #F4ECE4;
+  color: var(--rc-ink-700);
+  vertical-align: middle;
+}
+
+.rc-table tr:hover td {
+  background: #FFFBF7;
+}
+
+.rc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rc-pill-ok {
+  background: var(--rc-success-soft);
+  color: #047857;
+  border: 1px solid #A7F3D0;
+}
+
+.rc-pill-low {
+  background: var(--rc-danger-soft);
+  color: #B91C1C;
+  border: 1px solid #FECACA;
+}
+
+.rc-pill-warn {
+  background: var(--rc-orange-soft);
+  color: #C2410C;
+  border: 1px solid var(--rc-orange-border);
+}
+
+.rc-input, .rc-select {
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--rc-border-strong);
+  background: #FFFFFF;
+  color: var(--rc-ink-900);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.rc-input:focus, .rc-select:focus {
+  border-color: var(--rc-orange);
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.12);
+}
+
+.rc-btn-primary {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: none;
+  background: var(--rc-orange);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.rc-btn-primary:hover {
+  background: var(--rc-orange-hover);
+}
+
+.rc-btn-secondary {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--rc-border-strong);
+  background: #FFFFFF;
+  color: var(--rc-ink-700);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.rc-btn-secondary:hover {
+  border-color: var(--rc-orange);
+  color: var(--rc-orange);
+  background: var(--rc-orange-soft);
+}

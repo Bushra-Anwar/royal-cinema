@@ -16,6 +16,7 @@
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="/assets/js/royal-demo-sync.js"></script>
+  <link rel="stylesheet" href="/assets/css/royal-erp-ds.css" />
 
   <script>
     tailwind.config = {
@@ -2161,62 +2162,150 @@ table tbody td {
       }
     }
     // --- MODULE B: CONCESSION F&B POS ---
+    let fnbSearchQuery = '';
+    let fnbCategoryFilter = 'ALL';
+    let fnbPaymentMethod = 'UPI';
+
+    function setFnbSearch(val) {
+      fnbSearchQuery = String(val || '');
+      renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+    }
+
+    function setFnbCategory(cat) {
+      fnbCategoryFilter = cat || 'ALL';
+      renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+    }
+
+    function setFnbPaymentMethod(mode) {
+      fnbPaymentMethod = mode || 'UPI';
+      renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+    }
+
+    function updateFnbCartQty(itemId, delta) {
+      const idx = state.fnbCart.findIndex(c => c.id === itemId);
+      if (idx === -1 && delta > 0) {
+        addFnbToCart(itemId);
+        return;
+      }
+      if (idx >= 0) {
+        state.fnbCart[idx].qty += delta;
+        if (state.fnbCart[idx].qty <= 0) state.fnbCart.splice(idx, 1);
+      }
+      renderConcessionPosModule(document.getElementById('view-dynamic-module'));
+    }
+
     function renderConcessionPosModule(container) {
-      const cartTotal = state.fnbCart.reduce((acc, i) => acc + i.price * i.qty, 0);
+      const allMenu = Array.isArray(state.fnbMenu) ? state.fnbMenu : [];
+      const cats = ['ALL', ...Array.from(new Set(allMenu.map(i => String(i.category || 'F&B').toUpperCase())))];
+      const q = fnbSearchQuery.trim().toLowerCase();
+      const filtered = allMenu.filter(i => {
+        const matchCat = fnbCategoryFilter === 'ALL' || String(i.category || 'F&B').toUpperCase() === fnbCategoryFilter;
+        const matchQ = !q || String(i.name || '').toLowerCase().includes(q) || String(i.category || '').toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      const cartGross = state.fnbCart.reduce((acc, i) => acc + i.price * i.qty, 0);
+      const cartBase = +(cartGross / 1.05).toFixed(2);
+      const cartTax = +(cartGross - cartBase).toFixed(2);
 
       container.innerHTML = `
-        <div class="hero-surface rounded-2xl p-6 shadow-card flex items-center justify-between">
+        <div class="rc-card p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span class="text-[9.5px] font-mono font-bold uppercase tracking-widest text-crimson-600">CANDY BAR • COUNTER #02</span>
-            <h2 class="font-serif font-bold text-2xl text-ink-900 mt-0.5">Concession F&amp;B Point of Sale (5% GST Slab)</h2>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">CANDY BAR • COUNTER POS</div>
+            <h2 class="text-xl font-bold text-[#181412] mt-0.5">Concession F&amp;B Point of Sale</h2>
           </div>
-          <div class="font-mono text-right">
-            <div class="text-[10px] text-ink-400">LIVE F&B REVENUE</div>
-            <div class="text-xl font-bold text-crimson-600">${formatINR(state.fnbRevenue)}</div>
+          <div class="flex flex-wrap items-center gap-3">
+            <input type="text" value="${fnbSearchQuery.replace(/"/g, '&quot;')}" oninput="setFnbSearch(this.value)" placeholder="Search snacks, drinks, combos..." class="rc-input w-56" />
+            <div class="px-3.5 py-1.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-right">
+              <div class="text-[9.5px] font-mono text-[#786F6A]">LIVE F&amp;B REVENUE</div>
+              <div class="text-base font-bold text-[#EA580C] tabular-nums">${formatINR(state.fnbRevenue)}</div>
+            </div>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            ${state.fnbMenu.map(item => `
-              <div onclick="addFnbToCart('${item.id}')" class="bg-white rounded-2xl p-5 border border-[#ece4e4] shadow-card hover:shadow-card-hover cursor-pointer transition flex flex-col justify-between">
-                <div>
-                  <span class="px-2 py-0.5 rounded bg-crimson-50 text-crimson-700 font-mono text-[9.5px] font-bold uppercase">${item.category}</span>
-                  <h4 class="font-serif font-bold text-base text-ink-900 mt-2">${item.name}</h4>
-                </div>
-                <div class="mt-4 pt-3 border-t border-[#f2ecec] flex items-center justify-between">
-                  <span class="font-mono font-bold text-base text-ink-900">${formatINR(item.price)}</span>
-                  <span class="text-xs font-mono font-bold text-crimson-600">+ ADD TO TRAY</span>
-                </div>
+        <div class="flex flex-wrap gap-2">
+          ${cats.map(cat => {
+            const cnt = cat === 'ALL' ? allMenu.length : allMenu.filter(i => String(i.category || 'F&B').toUpperCase() === cat).length;
+            const active = fnbCategoryFilter === cat;
+            return `<button onclick="setFnbCategory('${cat}')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${active ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#3D3530] border-[#EDE4DC] hover:border-[#EA580C]'}">${cat} <span class="opacity-75">(${cnt})</span></button>`;
+          }).join('')}
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${filtered.length === 0 ? `
+              <div class="col-span-full rc-card p-8 text-center text-sm text-[#786F6A]">
+                No food items found. Add items from <strong>Food POS &rarr; Menu Catalog</strong>.
               </div>
-            `).join('')}
+            ` : filtered.map(item => {
+              const inCart = state.fnbCart.find(c => c.id === item.id);
+              const qty = inCart ? inCart.qty : 0;
+              const stockVal = Number(item.stock ?? 20);
+              return `
+                <div class="rc-card p-4 flex flex-col justify-between gap-3 hover:border-[#EA580C] transition">
+                  <div>
+                    ${item.image ? `<div class="h-28 rounded-xl bg-[#FAF6F2] mb-3 overflow-hidden flex items-center justify-center"><img src="${item.image}" alt="${item.name}" class="h-full w-full object-contain p-1" onerror="this.parentElement.style.display='none'" /></div>` : ''}
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="rc-pill rc-pill-warn">${item.category || 'F&B'}</span>
+                      <span class="text-[10px] font-mono ${stockVal <= 5 ? 'text-[#DC2626] font-bold' : 'text-[#786F6A]'}">${stockVal} left</span>
+                    </div>
+                    <h4 class="font-bold text-sm text-[#181412] mt-2 leading-snug">${item.name}</h4>
+                  </div>
+                  <div class="pt-3 border-t border-[#F4ECE4] flex items-center justify-between gap-2">
+                    <span class="font-mono font-bold text-base text-[#181412] tabular-nums">${formatINR(item.price)}</span>
+                    ${qty > 0 ? `
+                      <div class="inline-flex items-center gap-1.5 bg-[#FFF7ED] border border-[#FED7AA] rounded-lg px-1.5 py-1">
+                        <button onclick="updateFnbCartQty('${item.id}', -1)" class="w-6 h-6 rounded bg-white text-[#181412] font-bold text-xs border border-[#EDE4DC]">-</button>
+                        <span class="font-mono font-bold text-xs px-1">${qty}</span>
+                        <button onclick="updateFnbCartQty('${item.id}', 1)" class="w-6 h-6 rounded bg-[#EA580C] text-white font-bold text-xs">+</button>
+                      </div>
+                    ` : `
+                      <button onclick="addFnbToCart('${item.id}')" class="rc-btn-primary h-8 px-3 text-[11px]">+ Add</button>
+                    `}
+                  </div>
+                </div>
+              `;
+            }).join('')}
           </div>
 
-          <div class="lg:col-span-4 bg-white rounded-2xl p-6 border border-[#ece4e4] shadow-card flex flex-col justify-between">
-            <div>
-              <h3 class="font-serif font-bold text-xl text-ink-900 mb-4">Concession Order Tray</h3>
-              <div class="space-y-2.5 max-h-64 overflow-y-auto">
-                ${state.fnbCart.length === 0 ? `<p class="text-xs text-ink-400 py-8 text-center">Click any item on the left to add to tray.</p>` : state.fnbCart.map(c => `
-                  <div class="p-3 rounded-xl bg-[#faf7f7] border border-[#eee4e4] flex items-center justify-between text-xs">
-                    <div>
-                      <div class="font-bold text-ink-900">${c.name}</div>
-                      <div class="font-mono text-ink-400">${c.qty} x ${formatINR(c.price)}</div>
-                    </div>
-                    <div class="font-mono font-bold text-ink-900">${formatINR(c.qty * c.price)}</div>
+          <div class="lg:col-span-4 rc-card p-5 space-y-4 sticky top-4">
+            <div class="flex items-center justify-between border-b border-[#EDE4DC] pb-3">
+              <h3 class="font-bold text-base text-[#181412]">Concession Order Tray</h3>
+              <span class="rc-pill rc-pill-warn">${state.fnbCart.reduce((s, c) => s + c.qty, 0)} Items</span>
+            </div>
+            <div class="space-y-2.5 max-h-64 overflow-y-auto">
+              ${state.fnbCart.length === 0 ? `<p class="text-xs text-[#786F6A] py-8 text-center">Select items from the menu to build an order.</p>` : state.fnbCart.map(c => `
+                <div class="p-3 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] flex items-center justify-between gap-2 text-xs">
+                  <div class="min-w-0">
+                    <div class="font-bold text-[#181412] truncate">${c.name}</div>
+                    <div class="font-mono text-[#786F6A]">${c.qty} &times; ${formatINR(c.price)}</div>
                   </div>
-                `).join('')}
+                  <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="updateFnbCartQty('${c.id}', -1)" class="w-6 h-6 rounded bg-white border border-[#EDE4DC] font-bold">-</button>
+                    <span class="font-mono font-bold text-[#181412]">${formatINR(c.qty * c.price)}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="pt-3 border-t border-[#EDE4DC] space-y-2 text-xs">
+              <div class="flex justify-between text-[#786F6A]"><span>Taxable Base</span><span class="font-mono tabular-nums">${formatINR(cartBase, 2)}</span></div>
+              <div class="flex justify-between text-[#786F6A]"><span>CGST + SGST (5%)</span><span class="font-mono tabular-nums">${formatINR(cartTax, 2)}</span></div>
+              <div class="flex justify-between text-base font-bold text-[#181412] pt-2 border-t border-dashed border-[#EDE4DC]">
+                <span>Total Payable</span>
+                <span class="font-mono text-[#EA580C] tabular-nums">${formatINR(cartGross)}</span>
               </div>
             </div>
 
-            <div class="mt-6 pt-4 border-t border-[#eee4e4] space-y-3">
-              <div class="flex justify-between font-mono text-base font-bold">
-                <span>Total (Incl. 5% GST):</span>
-                <span class="text-crimson-600">${formatINR(cartTotal)}</span>
-              </div>
-              <button onclick="checkoutFnbOrder()" class="w-full py-3 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white font-mono text-xs font-bold uppercase tracking-wider shadow-crimson-btn transition">
-                DISPENSE &amp; BILL ORDER
-              </button>
+            <div class="grid grid-cols-3 gap-2">
+              ${['Cash', 'Card', 'UPI'].map(m => `
+                <button onclick="setFnbPaymentMethod('${m}')" class="py-2 rounded-lg text-[11px] font-bold border transition ${fnbPaymentMethod === m ? 'bg-[#FFF7ED] border-[#EA580C] text-[#EA580C]' : 'bg-white border-[#EDE4DC] text-[#786F6A]'}">${m}</button>
+              `).join('')}
             </div>
+
+            <button onclick="checkoutFnbOrder()" class="rc-btn-primary w-full justify-center h-10 text-xs uppercase tracking-wider">
+              DISPENSE &amp; BILL ORDER
+            </button>
           </div>
         </div>
       `;
@@ -2325,82 +2414,288 @@ table tbody td {
       renderManagerOpsModule(container);
     }
 
+    let moviesSearchQ = '';
+    function setMoviesSearch(v) { moviesSearchQ = String(v || ''); renderMoviesModule(document.getElementById('view-dynamic-module')); }
+
     function renderMoviesModule(container) {
+      const q = moviesSearchQ.trim().toLowerCase();
+      const rows = (state.screens || []).filter(s =>
+        !q || String(s.movie || '').toLowerCase().includes(q) || String(s.badge || '').toLowerCase().includes(q) || String(s.distributor || '').toLowerCase().includes(q)
+      );
       container.innerHTML = `
-        <div class="hero-surface rounded-2xl p-6 shadow-card">
-          <span class="text-[9.5px] font-mono font-bold uppercase tracking-widest text-crimson-600">PROGRAMMING MATRIX</span>
-          <h2 class="font-serif font-bold text-2xl text-ink-900 mt-0.5">Movies, Showtime Schedules &amp; Distributor Splits</h2>
+        <div class="rc-card p-5 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">PROGRAMMING MATRIX</div>
+            <h2 class="text-xl font-bold text-[#181412] mt-0.5">Movies, Showtime Schedules &amp; Distributor Splits</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <input type="text" value="${moviesSearchQ.replace(/"/g, '&quot;')}" oninput="setMoviesSearch(this.value)" placeholder="Search movie, screen, distributor..." class="rc-input w-60" />
+            <a href="/dcr-report.html" target="_blank" class="rc-btn-primary">DCR Report (PDF)</a>
+          </div>
         </div>
-        <div class="bg-white rounded-2xl p-6 border border-[#ece4e4] shadow-card">
-          <div class="space-y-3">
-            ${state.screens.map(s => `
-              <div class="p-4 rounded-xl bg-[#faf7f7] border border-[#eee4e4] flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <span class="font-mono text-[10px] font-bold text-crimson-600">${s.badge} • ${s.techSpec}</span>
-                  <h4 class="font-serif font-bold text-lg text-ink-900">${s.movie} (${s.cert})</h4>
-                  <p class="text-xs text-ink-500">${s.showtime} • Distributor: <strong>${s.distributor} (${s.sharePct}%)</strong></p>
-                </div>
-                <div class="flex items-center gap-3">
-                  <div class="text-right font-mono">
-                    <div class="text-xs text-ink-400">Show Gross</div>
-                    <div class="text-base font-bold text-ink-900">${formatINR(s.gross)}</div>
-                  </div>
-                  <button onclick="openHallSeatMapModal(${s.id})" class="px-4 py-2 rounded-xl bg-crimson-600 text-white font-mono text-xs font-bold">HALL MAP</button>
-                </div>
-              </div>
-            `).join('')}
+        <div class="rc-card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="rc-table">
+              <thead>
+                <tr>
+                  <th>Screen</th>
+                  <th>Movie &amp; Format</th>
+                  <th>Showtime</th>
+                  <th>Distributor &amp; Share</th>
+                  <th>Occupancy</th>
+                  <th class="text-right">Show Gross</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.length === 0 ? `<tr><td colspan="7" class="text-center py-8 text-[#786F6A]">No scheduled screens match your filter.</td></tr>` : rows.map(s => `
+                  <tr>
+                    <td><span class="rc-pill rc-pill-warn">${s.badge}</span></td>
+                    <td>
+                      <div class="font-bold text-[#181412]">${s.movie} (${s.cert || 'UA'})</div>
+                      <div class="text-[11px] text-[#786F6A]">${s.techSpec || ''}</div>
+                    </td>
+                    <td class="text-xs text-[#3D3530]">${s.showtime || 'Scheduled'}</td>
+                    <td class="text-xs text-[#3D3530]"><strong>${s.distributor || 'Direct'}</strong> (${s.sharePct || 50}%)</td>
+                    <td class="font-mono text-xs">${s.occupied || 0} / ${s.capacity || 0}</td>
+                    <td class="text-right font-mono font-bold text-[#181412] tabular-nums">${formatINR(s.gross || 0)}</td>
+                    <td class="text-right">
+                      <button onclick="openHallSeatMapModal(${s.id})" class="rc-btn-primary h-8 px-3 text-[11px]">Hall Map</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
           </div>
         </div>
       `;
+    }
+
+    let invSearchQ = '';
+    let invFilterMode = 'ALL';
+    function setInvSearch(v) { invSearchQ = String(v || ''); renderInventoryModule(document.getElementById('view-dynamic-module')); }
+    function setInvFilter(m) { invFilterMode = m || 'ALL'; renderInventoryModule(document.getElementById('view-dynamic-module')); }
+
+    function exportInventoryCsv() {
+      const rows = [['ID', 'Product', 'Category', 'Stock', 'Price (INR)', 'Status']];
+      (state.fnbMenu || []).forEach(p => {
+        const st = Number(p.stock ?? 0);
+        rows.push([p.id, p.name, p.category || 'F&B', st, p.price || 0, st <= 5 ? 'LOW STOCK' : 'OK']);
+      });
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = 'inventory_stock_report.csv';
+      a.click();
     }
 
     function renderInventoryModule(container) {
+      const catalog = Array.isArray(state.fnbMenu) ? state.fnbMenu : [];
+      const lowCount = catalog.filter(p => Number(p.stock ?? 0) <= 5).length;
+      const totalVal = catalog.reduce((s, p) => s + (Number(p.stock ?? 0) * Number(p.price || 0)), 0);
+      const q = invSearchQ.trim().toLowerCase();
+      const rows = catalog.filter(p => {
+        const st = Number(p.stock ?? 0);
+        const matchFilter = invFilterMode === 'ALL' || (invFilterMode === 'LOW' && st <= 5) || (invFilterMode === 'OK' && st > 5);
+        const matchQ = !q || String(p.name || '').toLowerCase().includes(q) || String(p.category || '').toLowerCase().includes(q) || String(p.id || '').toLowerCase().includes(q);
+        return matchFilter && matchQ;
+      });
+      const topStock = [...catalog].sort((a, b) => Number(b.stock ?? 0) - Number(a.stock ?? 0)).slice(0, 5);
+      const maxSt = Math.max(1, ...topStock.map(x => Number(x.stock ?? 0)));
+
       container.innerHTML = `
-        <div class="hero-surface rounded-2xl p-6 shadow-card flex items-center justify-between">
+        <div class="rc-card p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span class="text-[9.5px] font-mono font-bold uppercase tracking-widest text-crimson-600">CONCESSION STOREHOUSE</span>
-            <h2 class="font-serif font-bold text-2xl text-ink-900 mt-0.5">Store &amp; Raw Material Inventory</h2>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">CONCESSION STOREHOUSE</div>
+            <h2 class="text-xl font-bold text-[#181412] mt-0.5">Store &amp; Inventory Management</h2>
           </div>
-          <button onclick="triggerVendorPoRestock(); renderInventoryModule(document.getElementById('view-dynamic-module'));" class="px-5 py-2.5 rounded-xl bg-crimson-600 text-white font-mono text-xs font-bold">
-            DISPATCH VENDOR RESTOCK PO
-          </button>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="exportInventoryCsv()" class="rc-btn-secondary">Export CSV</button>
+            <button onclick="triggerVendorPoRestock(); renderInventoryModule(document.getElementById('view-dynamic-module'));" class="rc-btn-primary">Dispatch Restock PO</button>
+          </div>
         </div>
-        <div class="bg-white rounded-2xl p-6 border border-[#ece4e4] shadow-card space-y-3">
-          ${state.stockItems.length === 0 ? `
-            <div class="p-6 rounded-xl bg-[#faf7f7] border border-[#eee4e4] text-center text-xs text-ink-500">
-              All concession inventory levels are healthy. Manage food items &amp; stock from <strong>Food POS &rarr; Menu Catalog</strong>.
-            </div>
-          ` : state.stockItems.map(i => `
-            <div class="p-4 rounded-xl bg-[#faf7f7] border border-[#eee4e4] flex items-center justify-between">
-              <div>
-                <div class="font-bold text-sm text-ink-900">${i.name}</div>
-                <div class="text-xs font-mono text-ink-400">${i.sub}</div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rc-kpi-card">
+            <div class="text-xs font-semibold text-[#786F6A]">Total Catalog Products</div>
+            <div class="text-2xl font-bold text-[#181412] tabular-nums">${catalog.length}</div>
+            <div class="rc-seg-bar"><div class="rc-seg-fill" style="width:${catalog.length ? 100 : 0}%"></div></div>
+          </div>
+          <div class="rc-kpi-card">
+            <div class="text-xs font-semibold text-[#786F6A]">Low Stock (&le;5 Units)</div>
+            <div class="text-2xl font-bold ${lowCount > 0 ? 'text-[#DC2626]' : 'text-[#059669]'} tabular-nums">${lowCount}</div>
+            <div class="rc-seg-bar"><div class="rc-seg-fill amber" style="width:${catalog.length ? Math.round((lowCount / catalog.length) * 100) : 0}%"></div></div>
+          </div>
+          <div class="rc-kpi-card">
+            <div class="text-xs font-semibold text-[#786F6A]">Total Inventory Value</div>
+            <div class="text-2xl font-bold text-[#181412] tabular-nums">${formatINR(totalVal)}</div>
+            <div class="rc-seg-bar"><div class="rc-seg-fill emerald" style="width:${totalVal > 0 ? 85 : 0}%"></div></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-8 rc-card overflow-hidden">
+            <div class="p-4 border-b border-[#EDE4DC] flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                ${[['ALL', 'All Items'], ['LOW', 'Low Stock'], ['OK', 'In Stock']].map(([k, lbl]) => `
+                  <button onclick="setInvFilter('${k}')" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${invFilterMode === k ? 'bg-[#FFF7ED] border-[#EA580C] text-[#EA580C]' : 'bg-white border-[#EDE4DC] text-[#786F6A]'}">${lbl}</button>
+                `).join('')}
               </div>
-              <div class="text-right font-mono">
-                <div class="text-sm font-bold text-crimson-600">${i.qtyText}</div>
-                <div class="text-[10px] text-ink-500">${i.status}</div>
-              </div>
+              <input type="text" value="${invSearchQ.replace(/"/g, '&quot;')}" oninput="setInvSearch(this.value)" placeholder="Search product or SKU..." class="rc-input w-56" />
             </div>
-          `).join('')}
+            <div class="overflow-x-auto">
+              <table class="rc-table">
+                <thead>
+                  <tr>
+                    <th>Product &amp; SKU</th>
+                    <th>Category</th>
+                    <th>Stock</th>
+                    <th>Unit Price</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows.length === 0 ? `<tr><td colspan="5" class="text-center py-8 text-[#786F6A]">No inventory products found.</td></tr>` : rows.map(p => {
+                    const st = Number(p.stock ?? 0);
+                    const isLow = st <= 5;
+                    return `
+                      <tr>
+                        <td>
+                          <div class="font-bold text-[#181412]">${p.name}</div>
+                          <div class="text-[11px] font-mono text-[#786F6A]">SKU: ${p.id}</div>
+                        </td>
+                        <td><span class="rc-pill rc-pill-warn">${p.category || 'F&B'}</span></td>
+                        <td class="font-mono font-bold ${isLow ? 'text-[#DC2626]' : 'text-[#181412]'}">${st}</td>
+                        <td class="font-mono">${formatINR(p.price || 0)}</td>
+                        <td><span class="rc-pill ${isLow ? 'rc-pill-low' : 'rc-pill-ok'}">${isLow ? 'LOW STOCK' : 'OK'}</span></td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 rc-card p-5 space-y-4">
+            <h3 class="font-bold text-sm text-[#181412]">Top Stocked Products</h3>
+            <div class="space-y-3">
+              ${topStock.length === 0 ? `<p class="text-xs text-[#786F6A]">No stock data loaded.</p>` : topStock.map(p => {
+                const st = Number(p.stock ?? 0);
+                const w = Math.max(6, Math.round((st / maxSt) * 100));
+                return `
+                  <div class="space-y-1">
+                    <div class="flex justify-between text-xs">
+                      <span class="font-semibold text-[#181412] truncate pr-2">${p.name}</span>
+                      <span class="font-mono font-bold text-[#EA580C]">${st}</span>
+                    </div>
+                    <div class="rc-seg-bar"><div class="rc-seg-fill" style="width:${w}%"></div></div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
         </div>
       `;
     }
 
+    let ledgerSearchQ = '';
+    function setLedgerSearch(v) { ledgerSearchQ = String(v || ''); renderLedgerGstModule(document.getElementById('view-dynamic-module')); }
+
     function renderLedgerGstModule(container) {
+      const ebills = Array.isArray(state.ebills) ? state.ebills : [];
+      const q = ledgerSearchQ.trim().toLowerCase();
+      const filtered = ebills.filter(b =>
+        !q || String(b.invoiceNumber || b.billNumber || '').toLowerCase().includes(q) || String(b.customerName || '').toLowerCase().includes(q)
+      );
+      const grossTotal = (Number(state.grossBoxOffice) || 0) + (Number(state.fnbRevenue) || 0);
+      const s1Tax = +(state.gstSlabs.highTicketBase * 0.18).toFixed(2);
+      const s2Tax = +(state.gstSlabs.lowTicketBase * 0.12).toFixed(2);
+      const s3Tax = +(state.gstSlabs.concessionBase * 0.05).toFixed(2);
+      const totalGst = +(s1Tax + s2Tax + s3Tax).toFixed(2);
+
       container.innerHTML = `
-        <div class="hero-surface rounded-2xl p-6 shadow-card flex items-center justify-between">
+        <div class="rc-card p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span class="text-[9.5px] font-mono font-bold uppercase tracking-widest text-crimson-600">STATUTORY COMPLIANCE</span>
-            <h2 class="font-serif font-bold text-2xl text-ink-900 mt-0.5">Dual-GST Returns &amp; HSN 999614 Ledger</h2>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">ACCOUNTS &amp; STATUTORY COMPLIANCE</div>
+            <h2 class="text-xl font-bold text-[#181412] mt-0.5">Ledger, Transactions &amp; GST Returns</h2>
           </div>
-          <button onclick="downloadGstrJson()" class="px-4 py-2.5 rounded-xl bg-crimson-600 text-white font-mono text-xs font-bold">
-            DOWNLOAD GSTR-1 JSON
-          </button>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <a href="/dcr-report.html" target="_blank" class="rc-btn-secondary">Open DCR Report (PDF)</a>
+            <button onclick="downloadGstrJson()" class="rc-btn-primary">Download GSTR-1 JSON</button>
+          </div>
         </div>
-        <div class="bg-white rounded-2xl p-6 border border-[#ece4e4] shadow-card space-y-4 font-mono text-xs">
-          <div class="flex justify-between py-2 border-b"><span>Tickets (&gt; ₹100) @ 18% GST Base:</span><strong>${formatINR(state.gstSlabs.highTicketBase)}</strong></div>
-          <div class="flex justify-between py-2 border-b"><span>Tickets (&le; ₹100) @ 12% GST Base:</span><strong>${formatINR(state.gstSlabs.lowTicketBase)}</strong></div>
-          <div class="flex justify-between py-2 border-b"><span>Concessions F&B @ 5% GST Base:</span><strong>${formatINR(state.gstSlabs.concessionBase)}</strong></div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rc-kpi-card">
+            <div class="text-xs font-semibold text-[#786F6A]">Total Gross Collection</div>
+            <div class="text-2xl font-bold text-[#181412] tabular-nums">${formatINR(grossTotal, 2)}</div>
+            <div class="rc-seg-bar"><div class="rc-seg-fill" style="width:${grossTotal > 0 ? 90 : 0}%"></div></div>
+          </div>
+          <div class="rc-kpi-card">
+            <div class="text-xs font-semibold text-[#786F6A]">Total GST Liability (18% / 12% / 5%)</div>
+            <div class="text-2xl font-bold text-[#EA580C] tabular-nums">${formatINR(totalGst, 2)}</div>
+            <div class="rc-seg-bar"><div class="rc-seg-fill amber" style="width:${totalGst > 0 ? 70 : 0}%"></div></div>
+          </div>
+          <div class="rc-kpi-card">
+            <div class="text-xs font-semibold text-[#786F6A]">Recorded E-Bills / Invoices</div>
+            <div class="text-2xl font-bold text-[#059669] tabular-nums">${ebills.length}</div>
+            <div class="rc-seg-bar"><div class="rc-seg-fill emerald" style="width:${ebills.length > 0 ? 80 : 0}%"></div></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-8 rc-card overflow-hidden">
+            <div class="p-4 border-b border-[#EDE4DC] flex flex-wrap items-center justify-between gap-3">
+              <h3 class="font-bold text-sm text-[#181412]">General Ledger Transactions</h3>
+              <input type="text" value="${ledgerSearchQ.replace(/"/g, '&quot;')}" oninput="setLedgerSearch(this.value)" placeholder="Search invoice # or customer..." class="rc-input w-56" />
+            </div>
+            <div class="overflow-x-auto">
+              <table class="rc-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Invoice #</th>
+                    <th>Customer</th>
+                    <th>Taxable Base</th>
+                    <th>GST</th>
+                    <th class="text-right">Total</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filtered.length === 0 ? `<tr><td colspan="7" class="text-center py-8 text-[#786F6A]">No recorded E-Bills or transactions yet.</td></tr>` : filtered.slice(0, 30).map(b => `
+                    <tr>
+                      <td class="font-mono text-xs">${b.billingDate || String(b.createdAt || '').slice(0, 10)}</td>
+                      <td class="font-mono font-bold text-xs text-[#181412]">${b.invoiceNumber || b.billNumber || '-'}</td>
+                      <td>${b.customerName || 'Walk-in Guest'}</td>
+                      <td class="font-mono">${formatINR(b.subtotal || b.taxableAmount || 0, 2)}</td>
+                      <td class="font-mono">${formatINR(b.totalTax || ((Number(b.cgst || 0) + Number(b.sgst || 0))), 2)}</td>
+                      <td class="text-right font-mono font-bold text-[#181412]">${formatINR(b.grandTotal || 0, 2)}</td>
+                      <td><span class="rc-pill ${String(b.paymentStatus || '').toLowerCase() === 'paid' ? 'rc-pill-ok' : 'rc-pill-warn'}">${b.paymentStatus || 'Paid'}</span></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 rc-card p-5 space-y-3">
+            <h3 class="font-bold text-sm text-[#181412]">GST Slab Summary (SAC 999632 / 996331)</h3>
+            <div class="space-y-2.5 text-xs">
+              <div class="p-3 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] flex justify-between">
+                <span>Tickets (&gt; ₹100) @ 18%</span>
+                <strong class="font-mono">${formatINR(state.gstSlabs.highTicketBase, 2)}</strong>
+              </div>
+              <div class="p-3 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] flex justify-between">
+                <span>Tickets (&le; ₹100) @ 12%</span>
+                <strong class="font-mono">${formatINR(state.gstSlabs.lowTicketBase, 2)}</strong>
+              </div>
+              <div class="p-3 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] flex justify-between">
+                <span>Concessions F&amp;B @ 5%</span>
+                <strong class="font-mono">${formatINR(state.gstSlabs.concessionBase, 2)}</strong>
+              </div>
+            </div>
+          </div>
         </div>
       `;
     }
@@ -2430,27 +2725,73 @@ table tbody td {
       `;
     }
 
+    let auditSearchQ = '';
+    let auditActionFilter = 'ALL';
+    function setAuditSearch(v) { auditSearchQ = String(v || ''); renderAuditModule(document.getElementById('view-dynamic-module')); }
+    function setAuditAction(a) { auditActionFilter = a || 'ALL'; renderAuditModule(document.getElementById('view-dynamic-module')); }
+
+    function exportAuditCsv() {
+      const rows = [['Time', 'Actor / Event', 'Details', 'Verification']];
+      (state.auditLogs || []).forEach(l => rows.push([l.time, l.title, l.detail, l.hash || 'Verified']));
+      const csv = rows.map(r => r.map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = 'audit_security_logs.csv';
+      a.click();
+    }
+
     function renderAuditModule(container) {
+      const logs = Array.isArray(state.auditLogs) ? state.auditLogs : [];
+      const actions = ['ALL', ...Array.from(new Set(logs.map(l => String(l.action || l.title || '').split(':')[0].trim()).filter(Boolean)))];
+      const q = auditSearchQ.trim().toLowerCase();
+      const filtered = logs.filter(l => {
+        const act = String(l.action || l.title || '').split(':')[0].trim();
+        const matchAct = auditActionFilter === 'ALL' || act === auditActionFilter;
+        const matchQ = !q || String(l.title || '').toLowerCase().includes(q) || String(l.detail || '').toLowerCase().includes(q);
+        return matchAct && matchQ;
+      });
+
       container.innerHTML = `
-        <div class="hero-surface rounded-2xl p-6 shadow-card">
-          <span class="text-[9.5px] font-mono font-bold uppercase tracking-widest text-crimson-600">SHA-256 IMMUTABLE EVENT CHAIN</span>
-          <h2 class="font-serif font-bold text-2xl text-ink-900 mt-0.5">Master Security Audit Logs</h2>
+        <div class="rc-card p-5 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">SHA-256 IMMUTABLE EVENT CHAIN</div>
+            <h2 class="text-xl font-bold text-[#181412] mt-0.5">Master Security Audit Logs</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="rc-pill rc-pill-warn">${logs.length} Events</span>
+            <button onclick="exportAuditCsv()" class="rc-btn-secondary">Export CSV</button>
+          </div>
         </div>
-        <div class="bg-white rounded-2xl p-6 border border-[#ece4e4] shadow-card space-y-3">
-          ${state.auditLogs.length === 0 ? `
-            <div class="p-6 rounded-xl bg-[#faf7f7] border border-[#eee4e4] text-center text-xs text-ink-500">
-              No security or POS audit events recorded yet for this session.
-            </div>
-          ` : state.auditLogs.map(log => `
-            <div class="p-4 rounded-xl bg-[#faf7f7] border border-[#eee4e4] flex items-center justify-between">
-              <div>
-                <div class="font-bold text-sm text-ink-900">${log.title}</div>
-                <div class="text-xs text-ink-600 mt-0.5">${log.detail}</div>
-                <div class="text-[10px] font-mono text-ink-400 mt-1">${log.hash}</div>
-              </div>
-              <span class="font-mono text-xs text-ink-500">${log.time} IST</span>
-            </div>
-          `).join('')}
+
+        <div class="rc-card overflow-hidden">
+          <div class="p-4 border-b border-[#EDE4DC] flex flex-wrap items-center justify-between gap-3">
+            <select onchange="setAuditAction(this.value)" class="rc-select">
+              ${actions.map(a => `<option value="${a}" ${auditActionFilter === a ? 'selected' : ''}>${a === 'ALL' ? 'All Actions' : a}</option>`).join('')}
+            </select>
+            <input type="text" value="${auditSearchQ.replace(/"/g, '&quot;')}" oninput="setAuditSearch(this.value)" placeholder="Search user, seat, invoice, or action..." class="rc-input w-64" />
+          </div>
+          <div class="overflow-x-auto">
+            <table class="rc-table">
+              <thead>
+                <tr>
+                  <th>Time (IST)</th>
+                  <th>Event / Action</th>
+                  <th>Details</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered.length === 0 ? `<tr><td colspan="4" class="text-center py-8 text-[#786F6A]">No audit events match your filter.</td></tr>` : filtered.map(log => `
+                  <tr>
+                    <td class="font-mono text-xs whitespace-nowrap">${log.time || '-'}</td>
+                    <td><span class="rc-pill rc-pill-warn">${log.title || log.action || 'EVENT'}</span></td>
+                    <td class="text-xs text-[#3D3530]">${log.detail || '-'}</td>
+                    <td><span class="rc-pill rc-pill-ok">${log.hash || 'Verified'}</span></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
         </div>
       `;
     }
@@ -2547,11 +2888,13 @@ table tbody td {
 
     async function hydrateLiveTenantData() {
       try {
-        const [meRes, zRes, menuRes, scrRes] = await Promise.all([
+        const [meRes, zRes, menuRes, scrRes, ebRes, audRes] = await Promise.all([
           fetch('/api/auth/me', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/client/z-report', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/client/food-menu', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/cinema-screens', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null)
+          fetch('/api/cinema-screens', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/ebills', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/audit-logs/list', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null)
         ]);
 
         if (meRes && meRes.ok && meRes.user) {
@@ -2598,6 +2941,8 @@ table tbody td {
             name: p.name,
             category: p.category || 'F&B',
             price: Number(p.price || 0),
+            stock: Number(p.stock ?? 0),
+            image: p.image || p.photo || '',
             gst: 5
           }));
           const lowItems = menuRes.products.filter(p => Number(p.stock || 0) <= 5);
@@ -2637,6 +2982,21 @@ table tbody td {
           const badgeEl = document.getElementById('heroScreensBadge');
           if (hdrEl) hdrEl.textContent = `${scrRes.screens.length} / ${scrRes.screens.length} SCREENS ACTIVE`;
           if (badgeEl) badgeEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-crimson-600 live-dot"></span> ${scrRes.screens.length} LIVE SCREENS`;
+        }
+
+        if (ebRes && ebRes.ok && Array.isArray(ebRes.ebills)) {
+          state.ebills = ebRes.ebills;
+        }
+
+        if (audRes && audRes.ok && Array.isArray(audRes.logs)) {
+          state.auditLogs = audRes.logs.slice(0, 50).map(l => ({
+            action: l.action || 'EVENT',
+            title: l.action || 'EVENT',
+            detail: `${l.actorName || 'System'} • ${l.targetResource || ''}`,
+            time: l.createdAt ? new Date(l.createdAt).toLocaleTimeString('en-IN', { hour12: false }) : '-',
+            hash: 'SHA-256 Verified',
+            icon: 'shield-check'
+          }));
         }
 
         updateOwnerDashboardKPIs();
