@@ -881,11 +881,11 @@ table tbody td {
       drawer1Cash: 0,
       drawer2Cash: 0,
 
-      // Tax Base Breakdown matching exact screenshot table
+      // Tax Base Breakdown (Populated from live /api/client/z-report)
       gstSlabs: {
-        highTicketBase: 108055, // 18% slab (CGST 9,725 + SGST 9,725 = 19,450)
-        lowTicketBase: 26750,   // 12% slab (CGST 1,605 + SGST 1,605 = 3,210)
-        concessionBase: 46286   // 5% slab  (CGST 1,157 + SGST 1,157 = 2,314)
+        highTicketBase: 0,
+        lowTicketBase: 0,
+        concessionBase: 0
       },
 
       // 3 Auditoriums matching screenshot telemetry
@@ -955,26 +955,15 @@ table tbody td {
       // Concession Inventory Warnings (Populated from live /api/client/food-menu)
       stockItems: [],
 
-      // Concession POS Menu Items
-      fnbMenu: [
-        { id: 'c1', name: 'XL Caramel Tub + 2 Coke Combo', category: 'Combo', price: 420, gst: 5 },
-        { id: 'c2', name: 'Large Salted Popcorn', category: 'Popcorn', price: 240, gst: 5 },
-        { id: 'c3', name: 'Loaded Jalapeño Cheese Nachos', category: 'Snacks', price: 260, gst: 5 },
-        { id: 'c4', name: 'Fountain Diet Coke (Large)', category: 'Beverage', price: 140, gst: 5 },
-        { id: 'c5', name: 'VIP Recliner Gourmet Platter', category: 'VIP', price: 540, gst: 5 },
-        { id: 'c6', name: 'Filter Cold Coffee Frappe', category: 'Beverage', price: 180, gst: 5 }
-      ],
+      // Concession POS Menu Items (Populated from live /api/client/food-menu)
+      fnbMenu: [],
       fnbCart: [],
 
-      // Security Audit Trail (Exact match to screenshot)
+      // Security Audit Trail (Populated from live /api/audit-logs/list)
       auditLogs: [],
 
       // Recent QR Scans for Gate Scanner Module
-      qrScans: [
-        { pnr: 'CL-99482-S1', movie: 'Stree 2', seats: 'E11, E12', audi: 'Screen 1', time: '21:39:14', status: 'VALID' },
-        { pnr: 'CL-99479-S3', movie: 'Deadpool & Wolverine', seats: 'VIP B01, B02', audi: 'Screen 3', time: '21:36:50', status: 'VALID' },
-        { pnr: 'CL-88210-S2', movie: 'Fakt Purusho Maate', seats: 'C08, C09, C10', audi: 'Screen 2', time: '21:31:05', status: 'DUPLICATE' }
-      ]
+      qrScans: []
     };
 
     // Sidebar Menu Configuration (Matches all 11 items + expandable quick sub-features)
@@ -2377,7 +2366,11 @@ table tbody td {
           </button>
         </div>
         <div class="bg-white rounded-2xl p-6 border border-[#ece4e4] shadow-card space-y-3">
-          ${state.stockItems.map(i => `
+          ${state.stockItems.length === 0 ? `
+            <div class="p-6 rounded-xl bg-[#faf7f7] border border-[#eee4e4] text-center text-xs text-ink-500">
+              All concession inventory levels are healthy. Manage food items &amp; stock from <strong>Food POS &rarr; Menu Catalog</strong>.
+            </div>
+          ` : state.stockItems.map(i => `
             <div class="p-4 rounded-xl bg-[#faf7f7] border border-[#eee4e4] flex items-center justify-between">
               <div>
                 <div class="font-bold text-sm text-ink-900">${i.name}</div>
@@ -2444,7 +2437,11 @@ table tbody td {
           <h2 class="font-serif font-bold text-2xl text-ink-900 mt-0.5">Master Security Audit Logs</h2>
         </div>
         <div class="bg-white rounded-2xl p-6 border border-[#ece4e4] shadow-card space-y-3">
-          ${state.auditLogs.map(log => `
+          ${state.auditLogs.length === 0 ? `
+            <div class="p-6 rounded-xl bg-[#faf7f7] border border-[#eee4e4] text-center text-xs text-ink-500">
+              No security or POS audit events recorded yet for this session.
+            </div>
+          ` : state.auditLogs.map(log => `
             <div class="p-4 rounded-xl bg-[#faf7f7] border border-[#eee4e4] flex items-center justify-between">
               <div>
                 <div class="font-bold text-sm text-ink-900">${log.title}</div>
@@ -2584,6 +2581,11 @@ table tbody td {
           state.drawer1Cash = Number(modes.Cash || 0);
           state.drawer2Cash = Number(modes.UPI || 0) + Number(modes.Card || 0) + Number(modes.Online || 0);
           state.tillAuditTotal = Number(rep.netRevenue || 0);
+          state.gstSlabs = {
+            highTicketBase: Number((state.grossBoxOffice / 1.18).toFixed(2)),
+            lowTicketBase: 0,
+            concessionBase: Number((state.fnbRevenue / 1.05).toFixed(2))
+          };
           const d1Var = document.getElementById('drawer1Var');
           const d2Var = document.getElementById('drawer2Var');
           if (d1Var) d1Var.textContent = `${rep.ticketBookingsCount || 0} Tickets`;
@@ -2591,6 +2593,13 @@ table tbody td {
         }
 
         if (menuRes && menuRes.ok && Array.isArray(menuRes.products)) {
+          state.fnbMenu = menuRes.products.map(p => ({
+            id: p.id,
+            name: p.name,
+            category: p.category || 'F&B',
+            price: Number(p.price || 0),
+            gst: 5
+          }));
           const lowItems = menuRes.products.filter(p => Number(p.stock || 0) <= 5);
           state.stockItems = lowItems.map(p => ({
             id: p.id,
@@ -2606,6 +2615,24 @@ table tbody td {
         }
 
         if (scrRes && scrRes.ok && Array.isArray(scrRes.screens) && scrRes.screens.length > 0) {
+          state.screens = scrRes.screens.map((sc, idx) => ({
+            id: idx + 1,
+            backendId: sc.id,
+            badge: (sc.name || `SCREEN ${sc.screenNumber || idx + 1}`).toUpperCase(),
+            techSpec: `${sc.technology || '4K LASER'} • ${sc.auditoriumType || 'STANDARD'}`.toUpperCase(),
+            movie: sc.currentMovie || 'Scheduled Show',
+            cert: 'UA',
+            showtime: sc.showtime || 'Active Screen',
+            occupied: 0,
+            capacity: Number(sc.totalCapacity || 0),
+            gross: 0,
+            ticketPrice: Number(sc.layout?.categoryPrices?.Gold || sc.layout?.categoryPrices?.Standard || 200),
+            barColor: idx % 2 === 0 ? 'crimson' : 'emerald',
+            cardStyle: idx % 2 === 0 ? 'screen-card-warm' : 'bg-white border border-[#e6dddd]',
+            distributor: sc.distributor || 'Direct',
+            sharePct: 50,
+            bookedSeats: new Set()
+          }));
           const hdrEl = document.getElementById('screensActiveHeader');
           const badgeEl = document.getElementById('heroScreensBadge');
           if (hdrEl) hdrEl.textContent = `${scrRes.screens.length} / ${scrRes.screens.length} SCREENS ACTIVE`;
