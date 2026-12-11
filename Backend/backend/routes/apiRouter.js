@@ -27,6 +27,7 @@ const dcrReportService = require('../services/dcrReportService');
 const ownerAnalyticsService = require('../services/ownerAnalyticsService');
 const boxOfficeService = require('../services/boxOfficeService');
 const fnbPosService = require('../services/fnbPosService');
+const moviesScheduleService = require('../services/moviesScheduleService');
 const rateLimitService = require('../services/rateLimitService');
 const env = require('../config/env');
 
@@ -285,6 +286,7 @@ async function handleApiRequestInner(req, res) {
       pathname.startsWith('/api/reports/') ||
       pathname.startsWith('/api/owner/') ||
       pathname.startsWith('/api/boxoffice/') ||
+      pathname.startsWith('/api/movies-erp/') ||
       pathname === '/api/tickets/validate-entry' ||
       pathname === '/api/audit-logs/list' ||
       pathname.startsWith('/api/v1/');
@@ -2279,6 +2281,108 @@ async function handleApiRequestInner(req, res) {
       handoverTo: body.handoverTo,
       notes: body.notes,
       managerApproval: body.managerApproval,
+      actor: authSession
+    });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  // ===== MOVIES & SCHEDULES ERP ENDPOINTS =====
+  if (pathname === '/api/movies-erp/bootstrap' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    sendJson(res, 200, moviesScheduleService.getMoviesBootstrap({ companyId, branchId }));
+    return true;
+  }
+
+  if (pathname === '/api/movies-erp/movies' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await moviesScheduleService.saveMovie({ companyId, branchId, body, actor: authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/movies-erp/distributors' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await moviesScheduleService.saveDistributor({ companyId, branchId, body, actor: authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/movies-erp/agreements' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await moviesScheduleService.saveAgreement({ companyId, branchId, body, actor: authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/movies-erp/pricing' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await moviesScheduleService.savePricingPlan({ companyId, branchId, body, actor: authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/movies-erp/allocations' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await moviesScheduleService.saveScreenAllocation({ companyId, branchId, body, actor: authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/movies-erp/shows' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await moviesScheduleService.saveShowSchedule({ companyId, branchId, body, actor: authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/movies-erp/shows/status' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const out = await moviesScheduleService.updateShowStatus({ companyId, scheduleId: body.scheduleId || body.id, nextStatus: body.status, actor: authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/movies-erp/settlements/generate' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const out = await moviesScheduleService.generateSettlement({
+      companyId,
+      branchId,
+      movieTitle: body.movieTitle,
+      distributorId: body.distributorId,
+      periodFrom: body.periodFrom,
+      periodTo: body.periodTo,
+      actor: authSession
+    });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/movies-erp/settlements/pay' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const out = await moviesScheduleService.recordSettlementPayment({
+      companyId,
+      settlementId: body.settlementId,
+      amountPaid: body.amountPaid,
+      paymentRef: body.paymentRef,
+      paymentMode: body.paymentMode,
       actor: authSession
     });
     sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);

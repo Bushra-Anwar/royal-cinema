@@ -1,0 +1,656 @@
+const path = require('node:path');
+const crypto = require('node:crypto');
+const db = require('../database/db');
+const { getDataDir } = require('../config/paths');
+const supportRbacService = require('./supportRbacService');
+
+function round2(n) {
+  return Number((Number(n) || 0).toFixed(2));
+}
+
+function getErpRecordsPath() {
+  return path.join(getDataDir(), 'erp_records.json');
+}
+
+function getErpRecords() {
+  return db.readJson(getErpRecordsPath()) || [];
+}
+
+function saveErpRecords(records) {
+  db.writeJson(getErpRecordsPath(), Array.isArray(records) ? records : []);
+}
+
+function belongsToTenant(rec, companyId, branchId) {
+  if (!rec || typeof rec !== 'object') return false;
+  if (companyId && rec.companyId && rec.companyId !== companyId) return false;
+  if (branchId && rec.branchId && rec.branchId !== branchId) return false;
+  return true;
+}
+
+function parseTimeMinutes(timeStr) {
+  const m = String(timeStr || '12:00').trim().match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if (!m) return 720;
+  let hh = parseInt(m[1], 10);
+  const mm = parseInt(m[2], 10);
+  const ap = (m[3] || '').toUpperCase();
+  if (ap === 'PM' && hh < 12) hh += 12;
+  if (ap === 'AM' && hh === 12) hh = 0;
+  return hh * 60 + mm;
+}
+
+function formatMinutesToTime(mins) {
+  const total = ((mins % 1440) + 1440) % 1440;
+  const hh = String(Math.floor(total / 60)).padStart(2, '0');
+  const mm = String(total % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+function detectScheduleConflicts({ companyId, branchId, movies, agreements, screens, schedules }) {
+  const conflicts = [];
+  const activeShows = (schedules || []).filter(s => String(s.status || '').toUpperCase() !== 'CANCELLED');
+  const movieDurMap = new Map((movies || []).map(m => [String(m.title || '').toLowerCase(), Number(m.durationMinutes || 140)]));
+  const screenMap = new Map((screens || []).map(s => [s.id, s]));
+
+  // 1. Maintenance & Agreement expiry checks
+  for (const sh of activeShows) {
+    const scr = screenMap.get(sh.screenId);
+    if (scr && String(scr.status || '').toUpperCase() === 'MAINTENANCE') {
+      conflicts.push({
+        id: `cnf_maint_${sh.id}`,
+        severity: 'Critical',
+        type: 'SCREEN_MAINTENANCE',
+        movie: sh.movieTitle,
+        screen: scr.name || sh.screenId,
+        date: sh.showDate,
+        time: sh.showTime,
+        scheduleId: sh.id,
+        reason: `Screen "${scr.name}" is marked under MAINTENANCE.`
+      });
+    }
+    const agr = (agreements || []).find(a =>
+      String(a.movieTitle || '').toLowerCase() === String(sh.movieTitle || '').toLowerCase()
+    );
+    if (agr && agr.endDate && sh.showDate && sh.showDate > agr.endDate) {
+      conflicts.push({
+        id: `cnf_rights_${sh.id}`,
+        severity: 'High',
+        type: 'RIGHTS_EXPIRED',
+        movie: sh.movieTitle,
+        screen: scr?.name || sh.screenId,
+        date: sh.showDate,
+        time: sh.showTime,
+        scheduleId: sh.id,
+        reason: `Screening rights expired on ${agr.endDate} (Show scheduled on ${sh.showDate}).`
+      });
+    }
+  }
+
+  // 2. Overlap & turnaround buffer checks per screen + date
+  const byScreenDate = new Map();
+  for (const sh of activeShows) {
+    const key = `${sh.screenId}::${sh.showDate}`;
+    if (!byScreenDate.has(key)) byScreenDate.set(key, []);
+    byScreenDate.get(key).push(sh);
+  }
+
+  for (const [, list] of byScreenDate.entries()) {
+    list.sort((a, b) => parseTimeMinutes(a.showTime) - parseTimeMinutes(b.showTime));
+    for (let i = 0; i < list.length - 1; i++) {
+      const cur = list[i];
+      const nxt = list[i + 1];
+      const curStart = parseTimeMinutes(cur.showTime);
+      const curDur = Number(cur.durationMinutes || movieDurMap.get(String(cur.movieTitle || '').toLowerCase()) || 140);
+      const buf = Number(cur.bufferMinutes ?? 20);
+      const curEndWithBuf = curStart + curDur + buf;
+      const nxtStart = parseTimeMinutes(nxt.showTime);
+      const scr = screenMap.get(cur.screenId);
+
+      if (nxtStart < curStart + curDur) {
+        conflicts.push({
+          id: `cnf_ovl_${cur.id}_${nxt.id}`,
+          severity: 'Critical',
+          type: 'SHOW_OVERLAP',
+          movie: `${cur.movieTitle} vs ${nxt.movieTitle}`,
+          screen: scr?.name || cur.screenId,
+          date: cur.showDate,
+          time: `${cur.showTime} / ${nxt.showTime}`,
+          scheduleId: nxt.id,
+          reason: `Overlapping showtimes on ${scr?.name || cur.screenId} (${cur.showTime} ends ${formatMinutesToTime(curStart + curDur)}, next starts ${nxt.showTime}).`
+        });
+      } else if (nxtStart < curEndWithBuf) {
+        conflicts.push({
+          id: `cnf_buf_${cur.id}_${nxt.id}`,
+          severity: 'Warning',
+          type: 'INSUFFICIENT_BUFFER',
+          movie: `${cur.movieTitle} -> ${nxt.movieTitle}`,
+          screen: scr?.name || cur.screenId,
+          date: cur.showDate,
+          time: `${cur.showTime} / ${nxt.showTime}`,
+          scheduleId: nxt.id,
+          reason: `Turnaround buffer below ${buf} mins (${nxtStart - (curStart + curDur)} mins gap).`
+        });
+      }
+    }
+  }
+
+  return conflicts;
+}
+
+function getMoviesBootstrap({ companyId, branchId }) {
+  const screens = (db.getCinemaScreens ? (db.getCinemaScreens() || []) : []).filter(s => belongsToTenant(s, companyId, branchId));
+  const schedules = (db.getMovieSchedules ? (db.getMovieSchedules() || []) : []).filter(s => belongsToTenant(s, companyId, branchId));
+  const bookings = (db.getBookings ? (db.getBookings() || []) : []).filter(b => belongsToTenant(b, companyId, branchId));
+  const erp = getErpRecords().filter(r => belongsToTenant(r, companyId, branchId));
+
+  let movies = erp.filter(r => r.type === 'movies_catalog').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
+  // Auto-include any movie titles from existing schedules that aren't in movies_catalog yet
+  const titleSet = new Set(movies.map(m => String(m.title || '').toLowerCase()));
+  for (const sc of schedules) {
+    const t = String(sc.movieTitle || sc.movie || '').trim();
+    if (!t || titleSet.has(t.toLowerCase())) continue;
+    titleSet.add(t.toLowerCase());
+    movies.push({
+      id: 'mv_auto_' + t.toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+      title: t,
+      language: sc.language || 'Hindi',
+      genre: 'Feature Film',
+      certification: 'UA',
+      durationMinutes: Number(sc.durationMinutes || 140),
+      formats: [sc.format || '2D'],
+      status: 'RUNNING',
+      autoDerived: true
+    });
+  }
+
+  const distributors = erp.filter(r => r.type === 'distributors').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
+  const agreements = erp.filter(r => r.type === 'movie_agreements').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
+  const pricingPlans = erp.filter(r => r.type === 'pricing_plans').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
+  const allocations = erp.filter(r => r.type === 'screen_allocations').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
+  const settlements = erp.filter(r => r.type === 'distributor_settlements').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
+
+  // Performance metrics from real bookings
+  const perfByMovie = {};
+  for (const b of bookings) {
+    const mv = String(b.movieTitle || b.movie || 'Unknown').trim();
+    if (!perfByMovie[mv]) perfByMovie[mv] = { movie: mv, bookings: 0, ticketsSold: 0, gross: 0, refunds: 0, net: 0 };
+    const st = String(b.status || '').toUpperCase();
+    const amt = Number(b.totalAmount || b.amount || 0);
+    const tix = Array.isArray(b.seats) ? b.seats.length : 1;
+    if (st === 'CANCELLED') {
+      perfByMovie[mv].refunds += Number(b.refundAmount || amt);
+    } else {
+      perfByMovie[mv].bookings += 1;
+      perfByMovie[mv].ticketsSold += tix;
+      perfByMovie[mv].gross += amt;
+    }
+    perfByMovie[mv].net = round2(perfByMovie[mv].gross - perfByMovie[mv].refunds);
+  }
+
+  const conflicts = detectScheduleConflicts({ companyId, branchId, movies, agreements, screens, schedules });
+
+  return {
+    ok: true,
+    movies,
+    screens,
+    schedules,
+    allocations,
+    distributors,
+    agreements,
+    pricingPlans,
+    settlements,
+    conflicts,
+    performance: Object.values(perfByMovie),
+    generatedAt: new Date().toISOString()
+  };
+}
+
+async function saveMovie({ companyId, branchId, body = {}, actor }) {
+  const title = String(body.title || '').trim();
+  if (!title) return { ok: false, statusCode: 400, error: 'Movie title is required.' };
+  const erp = getErpRecords();
+  const actorName = actor?.name || actor?.username || 'Manager';
+
+  if (!body.id) {
+    const dup = erp.find(r => r.type === 'movies_catalog' && belongsToTenant(r, companyId, null) && String(r.payload?.title || '').toLowerCase() === title.toLowerCase());
+    if (dup) return { ok: false, statusCode: 409, error: `Movie "${title}" already exists in the library.` };
+  }
+
+  const payload = {
+    title,
+    synopsis: String(body.synopsis || '').trim(),
+    durationMinutes: Math.max(30, Number(body.durationMinutes || 140)),
+    releaseDate: String(body.releaseDate || '').trim(),
+    language: String(body.language || 'Hindi').trim(),
+    audioLanguages: String(body.audioLanguages || body.language || 'Hindi').trim(),
+    genre: String(body.genre || 'Drama').trim(),
+    certification: String(body.certification || 'UA').trim(),
+    country: String(body.country || 'India').trim(),
+    productionCompany: String(body.productionCompany || '').trim(),
+    director: String(body.director || '').trim(),
+    cast: String(body.cast || '').trim(),
+    subtitles: Boolean(body.subtitles),
+    formats: Array.isArray(body.formats) ? body.formats : String(body.formats || '2D').split(',').map(x => x.trim()).filter(Boolean),
+    posterUrl: String(body.posterUrl || '').trim(),
+    bannerUrl: String(body.bannerUrl || '').trim(),
+    distributorId: body.distributorId || null,
+    status: String(body.status || 'PUBLISHED').toUpperCase()
+  };
+
+  let saved;
+  if (body.id && !String(body.id).startsWith('mv_auto_')) {
+    const idx = erp.findIndex(r => r.id === body.id && r.type === 'movies_catalog');
+    if (idx === -1) return { ok: false, statusCode: 404, error: 'Movie not found.' };
+    erp[idx].payload = { ...erp[idx].payload, ...payload };
+    erp[idx].updatedAt = new Date().toISOString();
+    saved = erp[idx];
+  } else {
+    saved = {
+      id: 'mov_' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'),
+      type: 'movies_catalog',
+      companyId: companyId || null,
+      branchId: branchId || null,
+      createdBy: actorName,
+      createdAt: new Date().toISOString(),
+      payload
+    };
+    erp.unshift(saved);
+  }
+  saveErpRecords(erp);
+  await db.flushWrites();
+  supportRbacService.recordAuditLog({ actorName, action: body.id ? 'MOVIE_UPDATED' : 'MOVIE_CREATED', targetResource: saved.id, details: { title } });
+  return { ok: true, movie: { id: saved.id, ...saved.payload } };
+}
+
+async function saveDistributor({ companyId, branchId, body = {}, actor }) {
+  const companyName = String(body.companyName || '').trim();
+  if (!companyName) return { ok: false, statusCode: 400, error: 'Distributor company name is required.' };
+  const erp = getErpRecords();
+  const payload = {
+    companyName,
+    contactPerson: String(body.contactPerson || '').trim(),
+    address: String(body.address || '').trim(),
+    phone: String(body.phone || '').trim(),
+    email: String(body.email || '').trim(),
+    gstin: String(body.gstin || '').trim(),
+    bankAccount: String(body.bankAccount || '').trim(),
+    active: body.active !== false
+  };
+  let saved;
+  if (body.id) {
+    const idx = erp.findIndex(r => r.id === body.id && r.type === 'distributors');
+    if (idx === -1) return { ok: false, statusCode: 404, error: 'Distributor not found.' };
+    erp[idx].payload = { ...erp[idx].payload, ...payload };
+    saved = erp[idx];
+  } else {
+    saved = {
+      id: 'dst_' + Date.now().toString(36),
+      type: 'distributors',
+      companyId: companyId || null,
+      branchId: branchId || null,
+      createdBy: actor?.name || 'Manager',
+      createdAt: new Date().toISOString(),
+      payload
+    };
+    erp.unshift(saved);
+  }
+  saveErpRecords(erp);
+  await db.flushWrites();
+  supportRbacService.recordAuditLog({ actorName: actor?.name || 'Manager', action: 'DISTRIBUTOR_SAVED', targetResource: saved.id, details: { companyName } });
+  return { ok: true, distributor: { id: saved.id, ...saved.payload } };
+}
+
+async function saveAgreement({ companyId, branchId, body = {}, actor }) {
+  const movieTitle = String(body.movieTitle || '').trim();
+  const distributorId = String(body.distributorId || '').trim();
+  if (!movieTitle || !distributorId) return { ok: false, statusCode: 400, error: 'Movie and distributor are required for an agreement.' };
+  const erp = getErpRecords();
+  const dist = erp.find(r => r.id === distributorId && r.type === 'distributors');
+  const distShare = Math.max(0, Math.min(100, Number(body.distributorSharePct ?? 50)));
+  const payload = {
+    movieTitle,
+    distributorId,
+    distributorName: dist?.payload?.companyName || String(body.distributorName || 'Distributor'),
+    reference: String(body.reference || ('AGR-' + Date.now().toString().slice(-6))).trim(),
+    startDate: String(body.startDate || '').trim(),
+    endDate: String(body.endDate || '').trim(),
+    allowedFormats: String(body.allowedFormats || '2D, 3D').trim(),
+    model: String(body.model || 'REVENUE_SHARE').toUpperCase(),
+    distributorSharePct: distShare,
+    cinemaSharePct: round2(100 - distShare),
+    minimumGuarantee: Math.max(0, Number(body.minimumGuarantee || 0)),
+    fixedRental: Math.max(0, Number(body.fixedRental || 0)),
+    deductionsPct: Math.max(0, Number(body.deductionsPct || 0)),
+    settlementFrequency: String(body.settlementFrequency || 'Weekly').trim(),
+    status: String(body.status || 'ACTIVE').toUpperCase()
+  };
+  let saved;
+  if (body.id) {
+    const idx = erp.findIndex(r => r.id === body.id && r.type === 'movie_agreements');
+    if (idx === -1) return { ok: false, statusCode: 404, error: 'Agreement not found.' };
+    erp[idx].payload = { ...erp[idx].payload, ...payload };
+    saved = erp[idx];
+  } else {
+    saved = {
+      id: 'agr_' + Date.now().toString(36),
+      type: 'movie_agreements',
+      companyId: companyId || null,
+      branchId: branchId || null,
+      createdBy: actor?.name || 'Manager',
+      createdAt: new Date().toISOString(),
+      payload
+    };
+    erp.unshift(saved);
+  }
+  saveErpRecords(erp);
+  await db.flushWrites();
+  supportRbacService.recordAuditLog({ actorName: actor?.name || 'Manager', action: 'MOVIE_AGREEMENT_SAVED', targetResource: saved.id, details: payload });
+  return { ok: true, agreement: { id: saved.id, ...saved.payload } };
+}
+
+async function savePricingPlan({ companyId, branchId, body = {}, actor }) {
+  const name = String(body.name || '').trim();
+  if (!name) return { ok: false, statusCode: 400, error: 'Pricing plan name is required.' };
+  const erp = getErpRecords();
+  const payload = {
+    name,
+    regularPrice: Math.max(0, Number(body.regularPrice || 150)),
+    premiumPrice: Math.max(0, Number(body.premiumPrice || 220)),
+    reclinerPrice: Math.max(0, Number(body.reclinerPrice || 350)),
+    weekdayPrice: Math.max(0, Number(body.weekdayPrice || 150)),
+    weekendPrice: Math.max(0, Number(body.weekendPrice || 200)),
+    morningPrice: Math.max(0, Number(body.morningPrice || 120)),
+    eveningPrice: Math.max(0, Number(body.eveningPrice || 190)),
+    bookingFee: Math.max(0, Number(body.bookingFee || 0)),
+    validityFrom: String(body.validityFrom || '').trim(),
+    validityTo: String(body.validityTo || '').trim()
+  };
+  let saved;
+  if (body.id) {
+    const idx = erp.findIndex(r => r.id === body.id && r.type === 'pricing_plans');
+    if (idx === -1) return { ok: false, statusCode: 404, error: 'Pricing plan not found.' };
+    erp[idx].payload = { ...erp[idx].payload, ...payload };
+    saved = erp[idx];
+  } else {
+    saved = {
+      id: 'prc_' + Date.now().toString(36),
+      type: 'pricing_plans',
+      companyId: companyId || null,
+      branchId: branchId || null,
+      createdBy: actor?.name || 'Manager',
+      createdAt: new Date().toISOString(),
+      payload
+    };
+    erp.unshift(saved);
+  }
+  saveErpRecords(erp);
+  await db.flushWrites();
+  supportRbacService.recordAuditLog({ actorName: actor?.name || 'Manager', action: 'PRICING_PLAN_SAVED', targetResource: saved.id, details: payload });
+  return { ok: true, pricingPlan: { id: saved.id, ...saved.payload } };
+}
+
+async function saveScreenAllocation({ companyId, branchId, body = {}, actor }) {
+  const screenId = String(body.screenId || '').trim();
+  const movieTitle = String(body.movieTitle || '').trim();
+  if (!screenId || !movieTitle) return { ok: false, statusCode: 400, error: 'Screen and movie are required.' };
+  const erp = getErpRecords();
+  const payload = {
+    screenId,
+    movieTitle,
+    fromDate: String(body.fromDate || '').trim(),
+    toDate: String(body.toDate || '').trim(),
+    bufferMinutes: Math.max(5, Number(body.bufferMinutes || 20)),
+    formats: String(body.formats || '2D').trim()
+  };
+  const saved = {
+    id: 'alc_' + Date.now().toString(36),
+    type: 'screen_allocations',
+    companyId: companyId || null,
+    branchId: branchId || null,
+    createdBy: actor?.name || 'Manager',
+    createdAt: new Date().toISOString(),
+    payload
+  };
+  erp.unshift(saved);
+  saveErpRecords(erp);
+  await db.flushWrites();
+  return { ok: true, allocation: { id: saved.id, ...saved.payload } };
+}
+
+async function saveShowSchedule({ companyId, branchId, body = {}, actor }) {
+  const screenId = String(body.screenId || '').trim();
+  const movieTitle = String(body.movieTitle || '').trim();
+  const showDate = String(body.showDate || '').trim();
+  const showTime = String(body.showTime || '').trim();
+  if (!screenId || !movieTitle || !showDate || !showTime) {
+    return { ok: false, statusCode: 400, error: 'Screen, movie, date, and start time are required.' };
+  }
+
+  const screens = (db.getCinemaScreens ? (db.getCinemaScreens() || []) : []).filter(s => belongsToTenant(s, companyId, branchId));
+  const screen = screens.find(s => s.id === screenId);
+  if (!screen) return { ok: false, statusCode: 404, error: 'Selected screen not found.' };
+  if (String(screen.status || '').toUpperCase() === 'MAINTENANCE') {
+    return { ok: false, statusCode: 409, error: `Screen "${screen.name}" is currently under MAINTENANCE.` };
+  }
+
+  const erp = getErpRecords().filter(r => belongsToTenant(r, companyId, branchId));
+  const movies = erp.filter(r => r.type === 'movies_catalog').map(r => r.payload);
+  const mvMeta = movies.find(m => String(m.title || '').toLowerCase() === movieTitle.toLowerCase());
+  const durationMinutes = Number(body.durationMinutes || mvMeta?.durationMinutes || 140);
+  const bufferMinutes = Number(body.bufferMinutes ?? 20);
+  const status = String(body.status || 'PUBLISHED').toUpperCase();
+
+  // Check screening rights validity if publishing
+  const agreements = erp.filter(r => r.type === 'movie_agreements').map(r => r.payload);
+  const agr = agreements.find(a => String(a.movieTitle || '').toLowerCase() === movieTitle.toLowerCase());
+  if (status !== 'DRAFT' && agr && agr.endDate && showDate > agr.endDate) {
+    return { ok: false, statusCode: 409, error: `Screening rights for "${movieTitle}" expired on ${agr.endDate}. Cannot publish show on ${showDate}.` };
+  }
+
+  const schedules = db.getMovieSchedules ? (db.getMovieSchedules() || []) : [];
+
+  // Protect confirmed bookings on existing show edit
+  if (body.id) {
+    const existing = schedules.find(s => s.id === body.id);
+    if (!existing) return { ok: false, statusCode: 404, error: 'Show schedule not found.' };
+    const bookings = (db.getBookings ? (db.getBookings() || []) : []).filter(b =>
+      String(b.status || '').toUpperCase() !== 'CANCELLED' &&
+      (b.showId === existing.id || (String(b.movieTitle || b.movie || '').toLowerCase() === String(existing.movieTitle || '').toLowerCase() && (b.showTime || b.showtime) === existing.showTime))
+    );
+    if (bookings.length > 0 && !body.forceReschedule && (existing.showTime !== showTime || existing.showDate !== showDate || existing.screenId !== screenId)) {
+      return { ok: false, statusCode: 409, error: `Show has ${bookings.length} confirmed booking(s). Explicit reschedule confirmation is required.` };
+    }
+  }
+
+  // Overlap & buffer validation against other shows on same screen + date
+  const newStart = parseTimeMinutes(showTime);
+  const newEndWithBuf = newStart + durationMinutes + bufferMinutes;
+  for (const other of schedules) {
+    if (body.id && other.id === body.id) continue;
+    if (other.screenId !== screenId || other.showDate !== showDate) continue;
+    if (String(other.status || '').toUpperCase() === 'CANCELLED') continue;
+    const oStart = parseTimeMinutes(other.showTime);
+    const oDur = Number(other.durationMinutes || 140);
+    const oBuf = Number(other.bufferMinutes ?? 20);
+    const oEndWithBuf = oStart + oDur + oBuf;
+    if (newStart < oEndWithBuf && oStart < newEndWithBuf) {
+      return {
+        ok: false,
+        statusCode: 409,
+        error: `Schedule conflict with "${other.movieTitle}" (${other.showTime} + ${oDur}m + ${oBuf}m buffer) on ${screen.name}.`
+      };
+    }
+  }
+
+  const expectedEndTime = formatMinutesToTime(newStart + durationMinutes);
+  const actorName = actor?.name || actor?.username || 'Manager';
+  let saved;
+  if (body.id) {
+    const idx = schedules.findIndex(s => s.id === body.id);
+    schedules[idx] = {
+      ...schedules[idx],
+      screenId,
+      screenName: screen.name,
+      movieTitle,
+      language: String(body.language || schedules[idx].language || 'Hindi').trim(),
+      format: String(body.format || schedules[idx].format || '2D').trim(),
+      showDate,
+      showTime,
+      expectedEndTime,
+      durationMinutes,
+      bufferMinutes,
+      pricingPlanId: body.pricingPlanId || schedules[idx].pricingPlanId || null,
+      status,
+      updatedAt: new Date().toISOString()
+    };
+    saved = schedules[idx];
+  } else {
+    saved = {
+      id: 'sch_' + crypto.randomBytes(6).toString('hex'),
+      companyId: screen.companyId,
+      branchId: screen.branchId,
+      screenId,
+      screenName: screen.name,
+      movieTitle,
+      language: String(body.language || 'Hindi').trim(),
+      format: String(body.format || '2D').trim(),
+      showDate,
+      showTime,
+      expectedEndTime,
+      durationMinutes,
+      bufferMinutes,
+      pricingPlanId: body.pricingPlanId || null,
+      status,
+      createdBy: actorName,
+      createdAt: new Date().toISOString()
+    };
+    schedules.unshift(saved);
+  }
+  db.saveMovieSchedules(schedules);
+  await db.flushWrites();
+  supportRbacService.recordAuditLog({ actorName, action: body.id ? 'SHOW_UPDATED' : 'SHOW_CREATED', targetResource: saved.id, details: { movieTitle, screenName: screen.name, showDate, showTime, status } });
+  return { ok: true, schedule: saved };
+}
+
+async function updateShowStatus({ companyId, scheduleId, nextStatus, actor }) {
+  const schedules = db.getMovieSchedules ? (db.getMovieSchedules() || []) : [];
+  const idx = schedules.findIndex(s => s.id === scheduleId && (!companyId || s.companyId === companyId));
+  if (idx === -1) return { ok: false, statusCode: 404, error: 'Show not found.' };
+  schedules[idx].status = String(nextStatus || 'PUBLISHED').toUpperCase();
+  schedules[idx].updatedAt = new Date().toISOString();
+  db.saveMovieSchedules(schedules);
+  await db.flushWrites();
+  supportRbacService.recordAuditLog({ actorName: actor?.name || 'Manager', action: 'SHOW_STATUS_UPDATED', targetResource: scheduleId, details: { status: schedules[idx].status } });
+  return { ok: true, schedule: schedules[idx] };
+}
+
+async function generateSettlement({ companyId, branchId, movieTitle, distributorId, periodFrom, periodTo, actor }) {
+  const erp = getErpRecords();
+  const agr = erp.find(r => r.type === 'movie_agreements' && belongsToTenant(r, companyId, branchId) && String(r.payload?.movieTitle || '').toLowerCase() === String(movieTitle || '').toLowerCase() && (!distributorId || r.payload?.distributorId === distributorId));
+  if (!agr) return { ok: false, statusCode: 404, error: `No active distributor agreement found for "${movieTitle}". Create an agreement first.` };
+
+  const dup = erp.find(r => r.type === 'distributor_settlements' && belongsToTenant(r, companyId, branchId) && r.payload?.movieTitle === movieTitle && r.payload?.periodFrom === periodFrom && r.payload?.periodTo === periodTo);
+  if (dup) return { ok: false, statusCode: 409, error: 'Settlement already generated for this movie and period.' };
+
+  const bookings = (db.getBookings ? (db.getBookings() || []) : []).filter(b =>
+    belongsToTenant(b, companyId, branchId) &&
+    String(b.movieTitle || b.movie || '').toLowerCase() === String(movieTitle || '').toLowerCase()
+  );
+
+  let grossSales = 0; let discounts = 0; let refunds = 0; let taxes = 0;
+  for (const b of bookings) {
+    const dt = String(b.showDate || b.confirmedAt || b.createdAt || '').slice(0, 10);
+    if (periodFrom && dt < periodFrom) continue;
+    if (periodTo && dt > periodTo) continue;
+    const amt = Number(b.totalAmount || b.amount || 0);
+    if (String(b.status || '').toUpperCase() === 'CANCELLED') {
+      refunds += Number(b.refundAmount || amt);
+    } else {
+      grossSales += amt;
+      discounts += Number(b.discountAmount || 0);
+      taxes += Number(b.taxAmount || 0);
+    }
+  }
+
+  const netCollection = Math.max(0, round2(grossSales - refunds - taxes));
+  const deductions = round2((netCollection * Number(agr.payload.deductionsPct || 0)) / 100);
+  const settlementBase = Math.max(0, round2(netCollection - deductions));
+
+  let distributorPayable = 0;
+  const model = String(agr.payload.model || 'REVENUE_SHARE').toUpperCase();
+  if (model === 'FIXED_RENTAL') {
+    distributorPayable = round2(agr.payload.fixedRental || 0);
+  } else if (model === 'MINIMUM_GUARANTEE') {
+    const pctShare = round2((settlementBase * Number(agr.payload.distributorSharePct || 50)) / 100);
+    distributorPayable = Math.max(pctShare, round2(agr.payload.minimumGuarantee || 0));
+  } else {
+    distributorPayable = round2((settlementBase * Number(agr.payload.distributorSharePct || 50)) / 100);
+  }
+
+  const record = {
+    id: 'stl_' + Date.now().toString(36),
+    type: 'distributor_settlements',
+    companyId: companyId || null,
+    branchId: branchId || null,
+    createdBy: actor?.name || 'Manager',
+    createdAt: new Date().toISOString(),
+    payload: {
+      movieTitle,
+      distributorId: agr.payload.distributorId,
+      distributorName: agr.payload.distributorName,
+      agreementRef: agr.payload.reference,
+      model,
+      periodFrom: periodFrom || 'All',
+      periodTo: periodTo || 'All',
+      grossSales: round2(grossSales),
+      discounts: round2(discounts),
+      refunds: round2(refunds),
+      taxes: round2(taxes),
+      deductions,
+      settlementBase,
+      distributorPayable,
+      amountPaid: 0,
+      outstanding: distributorPayable,
+      status: 'PENDING_APPROVAL'
+    }
+  };
+  erp.unshift(record);
+  saveErpRecords(erp);
+  await db.flushWrites();
+  supportRbacService.recordAuditLog({ actorName: actor?.name || 'Manager', action: 'DISTRIBUTOR_SETTLEMENT_GENERATED', targetResource: record.id, details: record.payload });
+  return { ok: true, settlement: { id: record.id, ...record.payload } };
+}
+
+async function recordSettlementPayment({ companyId, settlementId, amountPaid, paymentRef, paymentMode, actor }) {
+  const erp = getErpRecords();
+  const idx = erp.findIndex(r => r.id === settlementId && r.type === 'distributor_settlements' && (!companyId || !r.companyId || r.companyId === companyId));
+  if (idx === -1) return { ok: false, statusCode: 404, error: 'Settlement not found.' };
+  const s = erp[idx].payload;
+  const pay = round2(amountPaid || s.outstanding || 0);
+  if (pay <= 0 || pay > s.outstanding + 0.01) {
+    return { ok: false, statusCode: 400, error: `Invalid payment amount. Outstanding balance: ₹${s.outstanding}` };
+  }
+  s.amountPaid = round2(Number(s.amountPaid || 0) + pay);
+  s.outstanding = Math.max(0, round2(Number(s.distributorPayable || 0) - s.amountPaid));
+  s.status = s.outstanding === 0 ? 'PAID' : 'PARTIAL_PAID';
+  s.paymentRef = String(paymentRef || ('UTR-' + Date.now().toString().slice(-6))).trim();
+  s.paymentMode = String(paymentMode || 'RTGS/NEFT').trim();
+  s.paidAt = new Date().toISOString();
+  saveErpRecords(erp);
+  await db.flushWrites();
+  supportRbacService.recordAuditLog({ actorName: actor?.name || 'Manager', action: 'DISTRIBUTOR_SETTLEMENT_PAID', targetResource: settlementId, details: { pay, paymentRef: s.paymentRef } });
+  return { ok: true, settlement: { id: erp[idx].id, ...s } };
+}
+
+module.exports = {
+  getMoviesBootstrap,
+  saveMovie,
+  saveDistributor,
+  saveAgreement,
+  savePricingPlan,
+  saveScreenAllocation,
+  saveShowSchedule,
+  updateShowStatus,
+  generateSettlement,
+  recordSettlementPayment,
+  detectScheduleConflicts
+};

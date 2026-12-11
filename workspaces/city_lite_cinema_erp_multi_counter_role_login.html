@@ -947,7 +947,7 @@ table tbody td {
       ],
       executive: [
         { id: 'screens', label: 'Screens & Auditoriums', icon: 'tv', subItems: ['Active Screens', 'Auditorium Status'] },
-        { id: 'movies', label: 'Movies & Schedules', icon: 'film', subItems: ['All Show Schedules', 'Add Show Schedule'] },
+        { id: 'movies', label: 'Movies & Schedules', icon: 'film', subItems: ['Movies Dashboard', 'Movie Library', 'Add New Movie', 'Movie Details', 'Screen Allocation', 'Show Management', 'Show Calendar', 'Show Conflict Management', 'Ticket Pricing', 'Distributor Management', 'Movie Rights & Agreements', 'Distributor Settlements', 'Movie Performance'] },
         { id: 'inventory', label: 'Store & Inventory', icon: 'package', subItems: ['All Stock Items', 'Low Stock Alerts', 'Export Stock CSV'] },
         { id: 'ledger', label: 'Ledger & GST Returns', icon: 'file-text', subItems: ['Transactions & GST', 'Printable DCR (PDF)', 'Export GSTR-1 JSON'] },
         { id: 'distributors', label: 'Distributor Settlements', icon: 'handshake', subItems: ['Settlement Ledger', 'Printable DCR (PDF)'] },
@@ -1861,11 +1861,39 @@ table tbody td {
         fnbSubTab = 'fnb_reports';
       } else if (subFilter === 'Cashier & Shift Closing') {
         fnbSubTab = 'fnb_shift';
+      } else if (subFilter === 'Movies Dashboard') {
+        mvSubTab = 'mv_dashboard';
+      } else if (subFilter === 'Movie Library') {
+        mvSubTab = 'mv_library';
+      } else if (subFilter === 'Add New Movie') {
+        mvSubTab = 'mv_add';
+      } else if (subFilter === 'Movie Details') {
+        mvSubTab = 'mv_details';
+      } else if (subFilter === 'Screen Allocation') {
+        mvSubTab = 'mv_allocation';
+      } else if (subFilter === 'Show Management' || subFilter === 'All Show Schedules') {
+        mvSubTab = 'mv_shows';
+      } else if (subFilter === 'Show Calendar') {
+        mvSubTab = 'mv_calendar';
+      } else if (subFilter === 'Show Conflict Management') {
+        mvSubTab = 'mv_conflicts';
+      } else if (subFilter === 'Ticket Pricing') {
+        mvSubTab = 'mv_pricing';
+      } else if (subFilter === 'Distributor Management') {
+        mvSubTab = 'mv_distributors';
+      } else if (subFilter === 'Movie Rights & Agreements') {
+        mvSubTab = 'mv_agreements';
+      } else if (subFilter === 'Distributor Settlements') {
+        mvSubTab = 'mv_settlements';
+      } else if (subFilter === 'Movie Performance') {
+        mvSubTab = 'mv_performance';
       }
       if (moduleId === 'boxoffice') {
         state.expandedSidebarGroup = 'boxoffice';
       } else if (moduleId === 'concession') {
         state.expandedSidebarGroup = 'concession';
+      } else if (moduleId === 'movies') {
+        state.expandedSidebarGroup = 'movies';
       }
       try { sessionStorage.setItem('rc_bo_active_module', moduleId); } catch (_) {}
       syncNavbarModeToggle(moduleId);
@@ -4232,73 +4260,594 @@ table tbody td {
       } catch (_) {}
     }
 
+    // --- MODULE G: COMPLETE 13-PAGE MOVIES & SCHEDULES ---
+    let mvSubTab = 'mv_dashboard';
+    const mvState = {
+      loading: false,
+      error: '',
+      bootstrap: null,
+      selectedMovieTitle: '',
+      detailTab: 'overview',
+      calView: 'daily',
+      calDate: new Date().toISOString().slice(0, 10),
+      calScreen: 'ALL',
+      libQuery: '',
+      libStatus: 'ALL',
+      editingMovie: null,
+      editingShow: null
+    };
+
+    const mvNavItems = [
+      { id: 'mv_dashboard', label: '1. Dashboard', icon: 'layout-dashboard' },
+      { id: 'mv_library', label: '2. Movie Library', icon: 'library' },
+      { id: 'mv_add', label: '3. Add Movie', icon: 'plus-circle' },
+      { id: 'mv_details', label: '4. Movie Details', icon: 'info' },
+      { id: 'mv_allocation', label: '5. Screen Allocation', icon: 'tv' },
+      { id: 'mv_shows', label: '6. Show Management', icon: 'clock' },
+      { id: 'mv_calendar', label: '7. Show Calendar', icon: 'calendar' },
+      { id: 'mv_conflicts', label: '8. Conflicts', icon: 'alert-triangle' },
+      { id: 'mv_pricing', label: '9. Ticket Pricing', icon: 'tag' },
+      { id: 'mv_distributors', label: '10. Distributors', icon: 'building-2' },
+      { id: 'mv_agreements', label: '11. Agreements', icon: 'file-check' },
+      { id: 'mv_settlements', label: '12. Settlements', icon: 'handshake' },
+      { id: 'mv_performance', label: '13. Performance', icon: 'bar-chart-3' }
+    ];
+
+    function mvEsc(v) {
+      return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function setMvSubTab(tab) {
+      mvSubTab = tab || 'mv_dashboard';
+      renderMoviesModule(document.getElementById('view-dynamic-module'));
+    }
+
+    async function loadMvBootstrap(silent = false) {
+      if (!silent) {
+        mvState.loading = true;
+        mvState.error = '';
+        renderMoviesModule(document.getElementById('view-dynamic-module'));
+      }
+      try {
+        const res = await fetch('/api/movies-erp/bootstrap', { credentials: 'include' });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Failed to load Movies & Schedules data');
+        mvState.bootstrap = json;
+        if (Array.isArray(json.schedules)) state.schedules = json.schedules;
+        if (!mvState.selectedMovieTitle && json.movies?.length) {
+          mvState.selectedMovieTitle = json.movies[0].title;
+        }
+      } catch (err) {
+        mvState.error = err.message || 'Unable to connect to Movies ERP API.';
+      } finally {
+        mvState.loading = false;
+        renderMoviesModule(document.getElementById('view-dynamic-module'));
+      }
+    }
+
+    async function submitMvForm(endpoint, bodyObj, successTitle, nextTab = '') {
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(bodyObj)
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) {
+          showToast('Validation / Action Blocked', json.error || 'Operation failed.', 'crimson');
+          return null;
+        }
+        showToast(successTitle, 'Saved to MongoDB & synchronized across booking channels.', 'emerald');
+        await hydrateLiveTenantData();
+        await loadMvBootstrap(true);
+        if (nextTab) setMvSubTab(nextTab);
+        return json;
+      } catch (err) {
+        showToast('Network Error', err.message, 'crimson');
+        return null;
+      }
+    }
+
+    async function saveMvMovieForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await submitMvForm('/api/movies-erp/movies', {
+        id: fd.get('id') || undefined,
+        title: fd.get('title'),
+        language: fd.get('language'),
+        audioLanguages: fd.get('audioLanguages'),
+        genre: fd.get('genre'),
+        durationMinutes: Number(fd.get('durationMinutes') || 140),
+        certification: fd.get('certification'),
+        releaseDate: fd.get('releaseDate'),
+        director: fd.get('director'),
+        cast: fd.get('cast'),
+        productionCompany: fd.get('productionCompany'),
+        formats: fd.get('formats'),
+        posterUrl: fd.get('posterUrl'),
+        synopsis: fd.get('synopsis'),
+        subtitles: fd.get('subtitles') === 'on',
+        status: fd.get('status')
+      }, 'Movie Saved', 'mv_library');
+      mvState.editingMovie = null;
+    }
+
+    async function saveMvShowForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await submitMvForm('/api/movies-erp/shows', {
+        id: fd.get('id') || undefined,
+        movieTitle: fd.get('movieTitle'),
+        screenId: fd.get('screenId'),
+        showDate: fd.get('showDate'),
+        showTime: fd.get('showTime'),
+        durationMinutes: Number(fd.get('durationMinutes') || 140),
+        bufferMinutes: Number(fd.get('bufferMinutes') || 20),
+        language: fd.get('language'),
+        format: fd.get('format'),
+        pricingPlanId: fd.get('pricingPlanId') || null,
+        status: fd.get('status'),
+        forceReschedule: fd.get('forceReschedule') === 'on'
+      }, 'Show Scheduled', 'mv_shows');
+      mvState.editingShow = null;
+    }
+
+    async function saveMvAllocationForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await submitMvForm('/api/movies-erp/allocations', {
+        screenId: fd.get('screenId'),
+        movieTitle: fd.get('movieTitle'),
+        fromDate: fd.get('fromDate'),
+        toDate: fd.get('toDate'),
+        bufferMinutes: Number(fd.get('bufferMinutes') || 20),
+        formats: fd.get('formats')
+      }, 'Screen Allocated');
+    }
+
+    async function saveMvPricingForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await submitMvForm('/api/movies-erp/pricing', {
+        name: fd.get('name'),
+        regularPrice: Number(fd.get('regularPrice') || 150),
+        premiumPrice: Number(fd.get('premiumPrice') || 220),
+        reclinerPrice: Number(fd.get('reclinerPrice') || 350),
+        weekdayPrice: Number(fd.get('weekdayPrice') || 150),
+        weekendPrice: Number(fd.get('weekendPrice') || 200),
+        morningPrice: Number(fd.get('morningPrice') || 120),
+        eveningPrice: Number(fd.get('eveningPrice') || 190),
+        bookingFee: Number(fd.get('bookingFee') || 0)
+      }, 'Pricing Plan Saved');
+    }
+
+    async function saveMvDistributorForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await submitMvForm('/api/movies-erp/distributors', {
+        companyName: fd.get('companyName'),
+        contactPerson: fd.get('contactPerson'),
+        phone: fd.get('phone'),
+        email: fd.get('email'),
+        gstin: fd.get('gstin'),
+        address: fd.get('address'),
+        bankAccount: fd.get('bankAccount')
+      }, 'Distributor Saved');
+    }
+
+    async function saveMvAgreementForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await submitMvForm('/api/movies-erp/agreements', {
+        movieTitle: fd.get('movieTitle'),
+        distributorId: fd.get('distributorId'),
+        reference: fd.get('reference'),
+        startDate: fd.get('startDate'),
+        endDate: fd.get('endDate'),
+        model: fd.get('model'),
+        distributorSharePct: Number(fd.get('distributorSharePct') || 50),
+        minimumGuarantee: Number(fd.get('minimumGuarantee') || 0),
+        fixedRental: Number(fd.get('fixedRental') || 0),
+        deductionsPct: Number(fd.get('deductionsPct') || 0),
+        settlementFrequency: fd.get('settlementFrequency')
+      }, 'Agreement Saved');
+    }
+
+    async function generateMvSettlementForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await submitMvForm('/api/movies-erp/settlements/generate', {
+        movieTitle: fd.get('movieTitle'),
+        distributorId: fd.get('distributorId') || undefined,
+        periodFrom: fd.get('periodFrom'),
+        periodTo: fd.get('periodTo')
+      }, 'Settlement Statement Generated');
+    }
+
+    async function payMvSettlementPrompt(settlementId, outstanding) {
+      const amtStr = window.prompt(`Enter payment amount (Outstanding: ₹${outstanding}):`, String(outstanding));
+      if (amtStr === null) return;
+      const utr = window.prompt('Enter UTR / Cheque Reference:', 'UTR' + Date.now().toString().slice(-6));
+      await submitMvForm('/api/movies-erp/settlements/pay', {
+        settlementId,
+        amountPaid: Number(amtStr || outstanding),
+        paymentRef: utr || undefined,
+        paymentMode: 'RTGS/NEFT'
+      }, 'Settlement Payment Recorded');
+    }
+
     function renderMoviesModule(container) {
-      const q = moviesSearchQ.trim().toLowerCase();
-      const scheds = Array.isArray(state.schedules) ? state.schedules : [];
-      const rows = (scheds.length > 0 ? scheds.map((sh, i) => ({
-        isSchedule: true,
-        id: sh.id,
-        screenId: i + 1,
-        badge: sh.screenName || sh.screenId || `Screen ${i + 1}`,
-        movie: sh.movieTitle || sh.movie || 'Movie',
-        cert: sh.language || 'Hindi',
-        techSpec: sh.format || '2D',
-        showtime: `${sh.showDate || ''} • ${sh.showTime || ''}`,
-        distributor: sh.distributor || 'Direct',
-        sharePct: sh.sharePct || 50,
-        occupied: 0,
-        capacity: 0,
-        gross: 0
-      })) : (state.screens || []).map(s => ({ ...s, isSchedule: false, screenId: s.id }))).filter(s =>
-        !q || String(s.movie || '').toLowerCase().includes(q) || String(s.badge || '').toLowerCase().includes(q) || String(s.distributor || '').toLowerCase().includes(q)
-      );
-      container.innerHTML = `
-        <div class="rc-card p-5 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">PROGRAMMING MATRIX</div>
-            <h2 class="text-xl font-bold text-[#181412] mt-0.5">Movies, Showtime Schedules &amp; Distributor Splits</h2>
+      if (!container) return;
+      if (!mvState.bootstrap && !mvState.loading && !mvState.error) {
+        loadMvBootstrap();
+        return;
+      }
+      if (mvState.loading && !mvState.bootstrap) {
+        container.innerHTML = `<div class="rc-card p-10 text-center text-xs text-[#786F6A]">Loading Movies &amp; Schedules ERP...</div>`;
+        return;
+      }
+      if (mvState.error && !mvState.bootstrap) {
+        container.innerHTML = `<div class="rc-card p-6 bg-rose-50 border-rose-200 text-xs text-rose-800 flex items-center justify-between"><span><strong>Error:</strong> ${mvEsc(mvState.error)}</span><button onclick="loadMvBootstrap()" class="rc-btn-primary text-xs">Retry</button></div>`;
+        return;
+      }
+
+      const d = mvState.bootstrap || { movies: [], screens: [], schedules: [], allocations: [], distributors: [], agreements: [], pricingPlans: [], settlements: [], conflicts: [], performance: [] };
+      const movies = d.movies || [];
+      const schedules = d.schedules || [];
+      const screens = d.screens || [];
+      const conflicts = d.conflicts || [];
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayShows = schedules.filter(s => s.showDate === todayStr && String(s.status).toUpperCase() !== 'CANCELLED');
+      const totalGross = (d.performance || []).reduce((s, p) => s + Number(p.net || 0), 0);
+
+      const topNav = `
+        <div class="rc-card p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">ROYAL CINEMA • MOVIES &amp; SCHEDULES ERP</div>
+              <div class="text-xs text-[#786F6A]">${movies.length} Movies &bull; ${schedules.length} Shows &bull; ${conflicts.length} Conflicts</div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="loadMvBootstrap()" class="rc-btn-secondary h-8 px-3 text-xs">Sync</button>
+              <a href="/dcr-report.html" target="_blank" class="rc-btn-secondary h-8 px-3 text-xs">Official DCR PDF</a>
+              <button onclick="mvState.editingMovie=null; setMvSubTab('mv_add')" class="rc-btn-primary h-8 px-3 text-xs">+ Add Movie</button>
+            </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2.5">
-            <input type="text" value="${moviesSearchQ.replace(/"/g, '&quot;')}" oninput="setMoviesSearch(this.value)" placeholder="Search movie, screen, distributor..." class="rc-input w-56" />
-            <button onclick="openAddScheduleModal()" class="rc-btn-primary">+ Schedule Show</button>
-            <a href="/dcr-report.html" target="_blank" class="rc-btn-secondary">DCR Report (PDF)</a>
-          </div>
-        </div>
-        <div class="rc-card overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="rc-table">
-              <thead>
-                <tr>
-                  <th>Screen</th>
-                  <th>Movie &amp; Format</th>
-                  <th>Showtime</th>
-                  <th>Distributor &amp; Share</th>
-                  <th class="text-right">Show Gross</th>
-                  <th class="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${rows.length === 0 ? `<tr><td colspan="6" class="text-center py-8 text-[#786F6A]">No scheduled shows yet. Click <strong>+ Schedule Show</strong> to add one.</td></tr>` : rows.map(s => `
-                  <tr>
-                    <td><span class="rc-pill rc-pill-warn">${s.badge}</span></td>
-                    <td>
-                      <div class="font-bold text-[#181412]">${s.movie} (${s.cert || 'UA'})</div>
-                      <div class="text-[11px] text-[#786F6A]">${s.techSpec || ''}</div>
-                    </td>
-                    <td class="text-xs text-[#3D3530]">${s.showtime || 'Scheduled'}</td>
-                    <td class="text-xs text-[#3D3530]"><strong>${s.distributor || 'Direct'}</strong> (${s.sharePct || 50}%)</td>
-                    <td class="text-right font-mono font-bold text-[#181412] tabular-nums">${formatINR(s.gross || 0)}</td>
-                    <td class="text-right space-x-1.5 whitespace-nowrap">
-                      <button onclick="openHallSeatMapModal(${s.screenId || 1})" class="rc-btn-primary h-8 px-3 text-[11px]">Hall Map</button>
-                      ${s.isSchedule ? `<button onclick="deleteScheduleRow('${s.id}')" class="rc-btn-secondary h-8 px-2.5 text-[11px] text-[#DC2626]">Delete</button>` : ''}
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
+          <div class="flex flex-wrap gap-1.5 pt-2 border-t border-[#EDE4DC]">
+            ${mvNavItems.map(n => `
+              <button onclick="setMvSubTab('${n.id}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                mvSubTab === n.id ? 'bg-[#EA580C] text-white shadow-xs' : 'bg-[#FAF6F2] text-[#3D3530] border border-[#EDE4DC] hover:border-[#EA580C]'
+              }">
+                <i data-lucide="${n.icon}" class="w-3.5 h-3.5"></i><span>${n.label}</span>
+                ${n.id === 'mv_conflicts' && conflicts.length ? `<span class="px-1.5 rounded-full bg-rose-600 text-white text-[9px]">${conflicts.length}</span>` : ''}
+              </button>
+            `).join('')}
           </div>
         </div>
       `;
+
+      let pageHtml = '';
+
+      if (mvSubTab === 'mv_dashboard') {
+        const running = movies.filter(m => ['RUNNING', 'PUBLISHED'].includes(String(m.status).toUpperCase())).length;
+        const upcoming = movies.filter(m => String(m.status).toUpperCase() === 'UPCOMING').length;
+        pageHtml = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div onclick="setMvSubTab('mv_library')" class="rc-kpi-card cursor-pointer hover:border-[#EA580C]"><div class="text-[10px] font-bold uppercase text-[#786F6A]">Total / Running Movies</div><div class="text-2xl font-bold mt-1">${movies.length} / ${running}</div><div class="text-[11px] text-[#786F6A] mt-1">${upcoming} upcoming releases</div></div>
+            <div onclick="setMvSubTab('mv_shows')" class="rc-kpi-card cursor-pointer hover:border-[#EA580C]"><div class="text-[10px] font-bold uppercase text-[#786F6A]">Today's Shows</div><div class="text-2xl font-bold mt-1">${todayShows.length}</div><div class="text-[11px] text-[#EA580C] mt-1">${screens.length} screens configured</div></div>
+            <div onclick="setMvSubTab('mv_conflicts')" class="rc-kpi-card cursor-pointer hover:border-[#EA580C]"><div class="text-[10px] font-bold uppercase text-[#786F6A]">Schedule Conflicts</div><div class="text-2xl font-bold ${conflicts.length ? 'text-rose-600' : 'text-emerald-700'} mt-1">${conflicts.length}</div><div class="text-[11px] text-[#786F6A] mt-1">Click to resolve</div></div>
+            <div onclick="setMvSubTab('mv_performance')" class="rc-kpi-card cursor-pointer hover:border-[#EA580C]"><div class="text-[10px] font-bold uppercase text-[#786F6A]">Net Box Office</div><div class="text-2xl font-bold mt-1">${formatINR(totalGross)}</div><div class="text-[11px] text-[#EA580C] mt-1">View performance &rarr;</div></div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="rc-card p-5 space-y-2.5">
+              <h3 class="font-bold text-sm text-[#181412]">Movie-Wise Box Office Collection</h3>
+              ${(d.performance || []).map(p => `<div onclick="mvState.selectedMovieTitle='${mvEsc(p.movie)}'; setMvSubTab('mv_details')" class="flex justify-between text-xs py-1.5 border-b border-[#EDE4DC] cursor-pointer hover:bg-[#FAF6F2]"><span><strong>${mvEsc(p.movie)}</strong> (${p.ticketsSold} tix)</span><strong class="text-[#EA580C]">${formatINR(p.net)}</strong></div>`).join('') || `<div class="py-6 text-center text-xs text-[#786F6A]">No ticket collections yet.</div>`}
+            </div>
+            <div class="rc-card p-5 space-y-2.5">
+              <h3 class="font-bold text-sm text-[#181412]">Active Screening Agreements</h3>
+              ${(d.agreements || []).map(a => `<div onclick="setMvSubTab('mv_agreements')" class="flex justify-between text-xs py-1.5 border-b border-[#EDE4DC] cursor-pointer"><span><strong>${mvEsc(a.movieTitle)}</strong> (${mvEsc(a.distributorName)})</span><span>Ends: ${mvEsc(a.endDate || 'Open')}</span></div>`).join('') || `<div class="py-6 text-center text-xs text-[#786F6A]">No distributor agreements configured.</div>`}
+            </div>
+          </div>
+        `;
+      } else if (mvSubTab === 'mv_library') {
+        const q = mvState.libQuery.trim().toLowerCase();
+        const filtered = movies.filter(m => (!q || m.title.toLowerCase().includes(q) || String(m.genre || '').toLowerCase().includes(q)) && (mvState.libStatus === 'ALL' || String(m.status).toUpperCase() === mvState.libStatus));
+        pageHtml = `
+          <div class="rc-card p-4 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-base text-[#181412]">Movie Library (${filtered.length})</h3>
+              <div class="flex flex-wrap gap-2">
+                <input type="text" value="${mvEsc(mvState.libQuery)}" oninput="mvState.libQuery=this.value; renderMoviesModule(document.getElementById('view-dynamic-module'))" placeholder="Search title, genre..." class="rc-input w-52" />
+                <select onchange="mvState.libStatus=this.value; renderMoviesModule(document.getElementById('view-dynamic-module'))" class="rc-input">
+                  <option value="ALL">All Status</option><option value="RUNNING">Running</option><option value="PUBLISHED">Published</option><option value="UPCOMING">Upcoming</option><option value="DRAFT">Draft</option><option value="ARCHIVED">Archived</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${filtered.map(m => `
+                <div class="p-4 rounded-xl border border-[#EDE4DC] bg-[#FAF6F2] flex flex-col justify-between gap-3 text-xs">
+                  <div>
+                    <div class="flex justify-between items-start gap-2"><strong class="text-sm text-[#181412]">${mvEsc(m.title)}</strong><span class="rc-pill rc-pill-warn">${mvEsc(m.status || 'PUBLISHED')}</span></div>
+                    <div class="text-[11px] text-[#786F6A] mt-1">${mvEsc(m.language)} &bull; ${mvEsc(m.certification || 'UA')} &bull; ${m.durationMinutes || 140} min</div>
+                    <div class="text-[11px] text-[#786F6A]">${mvEsc(m.genre || 'Drama')} &bull; ${(m.formats || ['2D']).join(', ')}</div>
+                  </div>
+                  <div class="flex gap-2">
+                    <button onclick="mvState.selectedMovieTitle='${mvEsc(m.title)}'; setMvSubTab('mv_details')" class="rc-btn-primary h-7 px-3 text-[11px] flex-1">Details</button>
+                    <button onclick="mvState.editingMovie=${JSON.stringify(m).replace(/"/g,'&quot;')}; setMvSubTab('mv_add')" class="rc-btn-secondary h-7 px-3 text-[11px]">Edit</button>
+                  </div>
+                </div>
+              `).join('') || `<div class="col-span-3 py-8 text-center text-xs text-[#786F6A]">No movies in library. Click "+ Add Movie" to register one.</div>`}
+            </div>
+          </div>
+        `;
+      } else if (mvSubTab === 'mv_add') {
+        const em = mvState.editingMovie || {};
+        pageHtml = `
+          <div class="rc-card p-6 max-w-3xl mx-auto space-y-4 text-xs">
+            <h3 class="font-bold text-lg text-[#181412]">${em.id ? `Edit Movie: ${mvEsc(em.title)}` : 'Register New Movie'}</h3>
+            <form onsubmit="saveMvMovieForm(event)" class="space-y-3">
+              <input type="hidden" name="id" value="${mvEsc(em.id || '')}" />
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Movie Title</label><input name="title" required value="${mvEsc(em.title || '')}" class="rc-input w-full" /></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Primary Language</label><input name="language" value="${mvEsc(em.language || 'Hindi')}" class="rc-input w-full" /></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Genre</label><input name="genre" value="${mvEsc(em.genre || 'Action / Drama')}" class="rc-input w-full" /></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Duration (Minutes)</label><input name="durationMinutes" type="number" min="30" value="${mvEsc(em.durationMinutes || 140)}" class="rc-input w-full" /></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Certification</label><select name="certification" class="rc-input w-full">${['U','UA','A','S'].map(c=>`<option value="${c}" ${em.certification===c?'selected':''}>${c}</option>`).join('')}</select></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Release Date</label><input name="releaseDate" type="date" value="${mvEsc(em.releaseDate || '')}" class="rc-input w-full" /></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Director</label><input name="director" value="${mvEsc(em.director || '')}" class="rc-input w-full" /></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Formats (comma-separated)</label><input name="formats" value="${mvEsc(Array.isArray(em.formats) ? em.formats.join(', ') : (em.formats || '2D, 3D, Atmos'))}" class="rc-input w-full" /></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Status</label><select name="status" class="rc-input w-full">${['DRAFT','PUBLISHED','RUNNING','UPCOMING','COMPLETED','ARCHIVED'].map(s=>`<option value="${s}" ${(em.status||'PUBLISHED')===s?'selected':''}>${s}</option>`).join('')}</select></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Poster URL</label><input name="posterUrl" value="${mvEsc(em.posterUrl || '')}" class="rc-input w-full" /></div>
+              </div>
+              <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Cast</label><input name="cast" value="${mvEsc(em.cast || '')}" class="rc-input w-full" /></div>
+              <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Synopsis</label><textarea name="synopsis" rows="2" class="rc-input w-full">${mvEsc(em.synopsis || '')}</textarea></div>
+              <label class="flex items-center gap-2"><input name="subtitles" type="checkbox" ${em.subtitles ? 'checked' : ''} /> <span>Subtitles Available</span></label>
+              <button type="submit" class="rc-btn-primary w-full py-2.5 text-xs">Save Movie to Library</button>
+            </form>
+          </div>
+        `;
+      } else if (mvSubTab === 'mv_details') {
+        const mv = movies.find(m => m.title === mvState.selectedMovieTitle) || movies[0];
+        const mvShows = mv ? schedules.filter(s => s.movieTitle === mv.title) : [];
+        const mvAgr = mv ? (d.agreements || []).filter(a => a.movieTitle === mv.title) : [];
+        const mvPerf = mv ? (d.performance || []).find(p => p.movie === mv.title) : null;
+        pageHtml = `
+          <div class="rc-card p-5 space-y-4 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-3">
+                <select onchange="mvState.selectedMovieTitle=this.value; renderMoviesModule(document.getElementById('view-dynamic-module'))" class="rc-input font-bold">
+                  ${movies.map(m => `<option value="${mvEsc(m.title)}" ${mv?.title===m.title?'selected':''}>${mvEsc(m.title)}</option>`).join('')}
+                </select>
+                <span class="rc-pill rc-pill-ok">${mvEsc(mv?.status || 'PUBLISHED')}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${['overview','cast','rights','shows','performance'].map(t => `<button onclick="mvState.detailTab='${t}'; renderMoviesModule(document.getElementById('view-dynamic-module'))" class="px-2.5 py-1 rounded-lg font-bold capitalize cursor-pointer ${mvState.detailTab===t?'bg-[#EA580C] text-white':'bg-[#FAF6F2] border border-[#EDE4DC]'}">${t}</button>`).join('')}
+              </div>
+            </div>
+            ${!mv ? `<div class="py-8 text-center text-[#786F6A]">No movie selected.</div>` : `
+              <div class="p-4 rounded-xl bg-[#FAF6F2] border border-[#EDE4DC] space-y-2">
+                ${mvState.detailTab === 'overview' ? `<div><strong>${mvEsc(mv.title)}</strong> (${mvEsc(mv.certification)}) &bull; ${mv.durationMinutes || 140} min &bull; ${mvEsc(mv.language)}</div><p class="text-[#786F6A]">${mvEsc(mv.synopsis || 'No synopsis entered.')}</p>` : ''}
+                ${mvState.detailTab === 'cast' ? `<div><strong>Director:</strong> ${mvEsc(mv.director || '—')}</div><div><strong>Cast:</strong> ${mvEsc(mv.cast || '—')}</div>` : ''}
+                ${mvState.detailTab === 'rights' ? `${mvAgr.map(a => `<div>Agreement <strong>${mvEsc(a.reference)}</strong> with ${mvEsc(a.distributorName)} (${mvEsc(a.model)} ${a.distributorSharePct}%) • Valid ${mvEsc(a.startDate)} to ${mvEsc(a.endDate)}</div>`).join('') || 'No agreements linked.'}` : ''}
+                ${mvState.detailTab === 'shows' ? `${mvShows.map(s => `<div class="flex justify-between py-1 border-b border-[#EDE4DC]"><span>${mvEsc(s.screenName || s.screenId)} • ${mvEsc(s.showDate)} ${mvEsc(s.showTime)}</span><button onclick="openModule('boxoffice', 'Seat Map & Reservations')" class="text-[#EA580C] font-bold">Open in Box Office &rarr;</button></div>`).join('') || 'No shows scheduled.'}` : ''}
+                ${mvState.detailTab === 'performance' ? `<div>Tickets Sold: <strong>${mvPerf?.ticketsSold || 0}</strong> &bull; Net Collection: <strong>${formatINR(mvPerf?.net || 0)}</strong></div>` : ''}
+              </div>
+            `}
+          </div>
+        `;
+      } else if (mvSubTab === 'mv_allocation') {
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
+            <div class="lg:col-span-5 rc-card p-5 space-y-3">
+              <h3 class="font-bold text-base text-[#181412]">Allocate Movie to Screen</h3>
+              <form onsubmit="saveMvAllocationForm(event)" class="space-y-3">
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Screen</label><select name="screenId" required class="rc-input w-full">${screens.map(s=>`<option value="${mvEsc(s.id)}">${mvEsc(s.name)} (${s.totalCapacity} seats)</option>`).join('')}</select></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Movie</label><select name="movieTitle" required class="rc-input w-full">${movies.map(m=>`<option value="${mvEsc(m.title)}">${mvEsc(m.title)}</option>`).join('')}</select></div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">From Date</label><input name="fromDate" type="date" value="${todayStr}" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">To Date</label><input name="toDate" type="date" value="${todayStr}" class="rc-input w-full" /></div>
+                </div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Turnaround Buffer (mins)</label><input name="bufferMinutes" type="number" value="20" class="rc-input w-full" /></div>
+                <button type="submit" class="rc-btn-primary w-full py-2.5 text-xs">Save Screen Allocation</button>
+              </form>
+            </div>
+            <div class="lg:col-span-7 rc-card overflow-hidden">
+              <div class="p-4 border-b border-[#EDE4DC]"><h3 class="font-bold text-sm">Active Screen Allocations</h3></div>
+              <table class="rc-table"><thead><tr><th>Screen</th><th>Movie</th><th>Dates</th><th>Buffer</th></tr></thead><tbody>
+                ${(d.allocations || []).map(a => { const sc = screens.find(x=>x.id===a.screenId); return `<tr><td class="font-bold">${mvEsc(sc?.name || a.screenId)}</td><td>${mvEsc(a.movieTitle)}</td><td class="font-mono">${mvEsc(a.fromDate)} &rarr; ${mvEsc(a.toDate)}</td><td>${a.bufferMinutes}m</td></tr>`; }).join('') || `<tr><td colspan="4" class="text-center py-6 text-[#786F6A]">No allocations recorded yet.</td></tr>`}
+              </tbody></table>
+            </div>
+          </div>
+        `;
+      } else if (mvSubTab === 'mv_shows') {
+        const es = mvState.editingShow || {};
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
+            <div class="lg:col-span-4 rc-card p-5 space-y-3">
+              <h3 class="font-bold text-base text-[#181412]">${es.id ? 'Edit / Reschedule Show' : 'Create & Publish Show'}</h3>
+              <form onsubmit="saveMvShowForm(event)" class="space-y-2.5">
+                <input type="hidden" name="id" value="${mvEsc(es.id || '')}" />
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Movie</label><select name="movieTitle" required class="rc-input w-full">${movies.map(m=>`<option value="${mvEsc(m.title)}" ${es.movieTitle===m.title?'selected':''}>${mvEsc(m.title)}</option>`).join('')}</select></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Screen</label><select name="screenId" required class="rc-input w-full">${screens.map(s=>`<option value="${mvEsc(s.id)}" ${es.screenId===s.id?'selected':''}>${mvEsc(s.name)}</option>`).join('')}</select></div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Date</label><input name="showDate" type="date" required value="${mvEsc(es.showDate || todayStr)}" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Start Time</label><input name="showTime" type="time" required value="${mvEsc(es.showTime || '18:30')}" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Duration (m)</label><input name="durationMinutes" type="number" value="${mvEsc(es.durationMinutes || 140)}" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Buffer (m)</label><input name="bufferMinutes" type="number" value="${mvEsc(es.bufferMinutes ?? 20)}" class="rc-input w-full" /></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Pricing Plan</label><select name="pricingPlanId" class="rc-input w-full"><option value="">Default Screen Rate</option>${(d.pricingPlans||[]).map(p=>`<option value="${mvEsc(p.id)}" ${es.pricingPlanId===p.id?'selected':''}>${mvEsc(p.name)}</option>`).join('')}</select></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Status</label><select name="status" class="rc-input w-full">${['DRAFT','SCHEDULED','PUBLISHED','BOOKING_OPEN','BOOKING_CLOSED','CANCELLED'].map(st=>`<option value="${st}" ${(es.status||'PUBLISHED')===st?'selected':''}>${st}</option>`).join('')}</select></div>
+                </div>
+                ${es.id ? `<label class="flex items-center gap-2 text-rose-700"><input name="forceReschedule" type="checkbox" /> <span>Confirm reschedule if bookings exist</span></label>` : ''}
+                <button type="submit" class="rc-btn-primary w-full py-2.5 text-xs">Validate &amp; Save Show</button>
+              </form>
+            </div>
+            <div class="lg:col-span-8 rc-card overflow-hidden">
+              <div class="p-4 border-b border-[#EDE4DC]"><h3 class="font-bold text-sm">Scheduled Shows (${schedules.length})</h3></div>
+              <div class="overflow-x-auto"><table class="rc-table"><thead><tr><th>Movie</th><th>Screen</th><th>Date &amp; Time</th><th>Status</th><th class="text-right">Actions</th></tr></thead><tbody>
+                ${schedules.map(s => `<tr><td class="font-bold">${mvEsc(s.movieTitle)}</td><td>${mvEsc(s.screenName || s.screenId)}</td><td class="font-mono">${mvEsc(s.showDate)} ${mvEsc(s.showTime)}</td><td><span class="rc-pill rc-pill-warn">${mvEsc(s.status || 'ACTIVE')}</span></td><td class="text-right space-x-1.5 whitespace-nowrap"><button onclick="mvState.editingShow=${JSON.stringify(s).replace(/"/g,'&quot;')}; renderMoviesModule(document.getElementById('view-dynamic-module'))" class="text-[#EA580C] font-bold cursor-pointer">Edit</button><button onclick="submitMvForm('/api/movies-erp/shows/status', { scheduleId:'${mvEsc(s.id)}', status:'CANCELLED' }, 'Show Cancelled')" class="text-rose-600 font-bold cursor-pointer">Cancel</button></td></tr>`).join('') || `<tr><td colspan="5" class="text-center py-8 text-[#786F6A]">No shows scheduled.</td></tr>`}
+              </tbody></table></div>
+            </div>
+          </div>
+        `;
+      } else if (mvSubTab === 'mv_calendar') {
+        const dayShows = schedules.filter(s => (!mvState.calDate || s.showDate === mvState.calDate) && (mvState.calScreen === 'ALL' || s.screenId === mvState.calScreen));
+        pageHtml = `
+          <div class="rc-card p-5 space-y-4 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-base text-[#181412]">Screen-Wise Show Calendar</h3>
+              <div class="flex flex-wrap gap-2">
+                <input type="date" value="${mvEsc(mvState.calDate)}" onchange="mvState.calDate=this.value; renderMoviesModule(document.getElementById('view-dynamic-module'))" class="rc-input" />
+                <select onchange="mvState.calScreen=this.value; renderMoviesModule(document.getElementById('view-dynamic-module'))" class="rc-input"><option value="ALL">All Screens</option>${screens.map(s=>`<option value="${mvEsc(s.id)}" ${mvState.calScreen===s.id?'selected':''}>${mvEsc(s.name)}</option>`).join('')}</select>
+                <button onclick="setMvSubTab('mv_shows')" class="rc-btn-primary h-8 px-3 text-xs">+ Empty Slot / New Show</button>
+              </div>
+            </div>
+            <div class="space-y-3">
+              ${screens.map(sc => {
+                const scShows = dayShows.filter(x => x.screenId === sc.id);
+                return `
+                  <div class="p-3.5 rounded-xl border border-[#EDE4DC] bg-[#FAF6F2]">
+                    <div class="font-bold text-sm text-[#181412] mb-2">${mvEsc(sc.name)} (${sc.totalCapacity} seats)</div>
+                    <div class="flex flex-wrap gap-2">
+                      ${scShows.map(sh => `<div onclick="mvState.editingShow=${JSON.stringify(sh).replace(/"/g,'&quot;')}; setMvSubTab('mv_shows')" class="px-3 py-2 rounded-lg bg-white border border-[#EA580C]/40 hover:border-[#EA580C] cursor-pointer"><div class="font-bold">${mvEsc(sh.showTime)} — ${mvEsc(sh.movieTitle)}</div><div class="text-[10px] text-[#786F6A]">${mvEsc(sh.status || 'PUBLISHED')}</div></div>`).join('') || `<span class="text-[#786F6A]">No shows scheduled for ${mvEsc(mvState.calDate)}.</span>`}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      } else if (mvSubTab === 'mv_conflicts') {
+        pageHtml = `
+          <div class="rc-card p-5 space-y-3 text-xs">
+            <h3 class="font-bold text-base text-[#181412]">Show Conflict Management (${conflicts.length})</h3>
+            ${conflicts.length ? conflicts.map(c => `
+              <div class="p-4 rounded-xl border border-rose-300 bg-rose-50 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div class="font-bold text-rose-800">[${mvEsc(c.severity)}] ${mvEsc(c.type)} — ${mvEsc(c.movie)}</div>
+                  <div class="text-rose-700 mt-0.5">${mvEsc(c.screen)} &bull; ${mvEsc(c.date)} ${mvEsc(c.time)} &bull; ${mvEsc(c.reason)}</div>
+                </div>
+                <button onclick="setMvSubTab('mv_shows')" class="rc-btn-primary h-8 px-3 text-xs">Reschedule / Resolve</button>
+              </div>
+            `).join('') : `<div class="py-10 text-center text-emerald-700 font-bold">No scheduling overlaps, buffer violations, maintenance blocks, or rights conflicts detected!</div>`}
+          </div>
+        `;
+      } else if (mvSubTab === 'mv_pricing') {
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
+            <div class="lg:col-span-5 rc-card p-5 space-y-3">
+              <h3 class="font-bold text-base text-[#181412]">Create Ticket Pricing Plan</h3>
+              <form onsubmit="saveMvPricingForm(event)" class="space-y-2.5">
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Plan Name</label><input name="name" required class="rc-input w-full" placeholder="e.g., Blockbuster Weekend" /></div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Regular (₹)</label><input name="regularPrice" type="number" value="150" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Premium (₹)</label><input name="premiumPrice" type="number" value="220" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Recliner (₹)</label><input name="reclinerPrice" type="number" value="350" class="rc-input w-full" /></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Weekday (₹)</label><input name="weekdayPrice" type="number" value="150" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Weekend (₹)</label><input name="weekendPrice" type="number" value="220" class="rc-input w-full" /></div>
+                </div>
+                <button type="submit" class="rc-btn-primary w-full py-2.5 text-xs">Save Pricing Plan</button>
+              </form>
+            </div>
+            <div class="lg:col-span-7 rc-card overflow-hidden">
+              <div class="p-4 border-b border-[#EDE4DC]"><h3 class="font-bold text-sm">Configured Pricing Plans (${(d.pricingPlans||[]).length})</h3></div>
+              <table class="rc-table"><thead><tr><th>Plan</th><th class="text-right">Regular</th><th class="text-right">Premium</th><th class="text-right">Recliner</th></tr></thead><tbody>
+                ${(d.pricingPlans||[]).map(p => `<tr><td class="font-bold">${mvEsc(p.name)}</td><td class="text-right">${formatINR(p.regularPrice)}</td><td class="text-right">${formatINR(p.premiumPrice)}</td><td class="text-right">${formatINR(p.reclinerPrice)}</td></tr>`).join('') || `<tr><td colspan="4" class="text-center py-6 text-[#786F6A]">No pricing plans configured yet.</td></tr>`}
+              </tbody></table>
+            </div>
+          </div>
+        `;
+      } else if (mvSubTab === 'mv_distributors') {
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
+            <div class="lg:col-span-5 rc-card p-5 space-y-3">
+              <h3 class="font-bold text-base text-[#181412]">Add Distributor Profile</h3>
+              <form onsubmit="saveMvDistributorForm(event)" class="space-y-2.5">
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Company Name</label><input name="companyName" required class="rc-input w-full" placeholder="e.g., Yash Raj Films" /></div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Contact Person</label><input name="contactPerson" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Phone</label><input name="phone" class="rc-input w-full" /></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Email</label><input name="email" type="email" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">GSTIN</label><input name="gstin" class="rc-input w-full" /></div>
+                </div>
+                <button type="submit" class="rc-btn-primary w-full py-2.5 text-xs">Save Distributor</button>
+              </form>
+            </div>
+            <div class="lg:col-span-7 rc-card overflow-hidden">
+              <div class="p-4 border-b border-[#EDE4DC]"><h3 class="font-bold text-sm">Distributors (${(d.distributors||[]).length})</h3></div>
+              <table class="rc-table"><thead><tr><th>Company</th><th>Contact</th><th>GSTIN</th><th>Status</th></tr></thead><tbody>
+                ${(d.distributors||[]).map(x => `<tr><td class="font-bold">${mvEsc(x.companyName)}</td><td>${mvEsc(x.contactPerson)} (${mvEsc(x.phone)})</td><td class="font-mono">${mvEsc(x.gstin || '—')}</td><td><span class="rc-pill rc-pill-ok">${x.active!==false?'Active':'Inactive'}</span></td></tr>`).join('') || `<tr><td colspan="4" class="text-center py-6 text-[#786F6A]">No distributors registered yet.</td></tr>`}
+              </tbody></table>
+            </div>
+          </div>
+        `;
+      } else if (mvSubTab === 'mv_agreements') {
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
+            <div class="lg:col-span-5 rc-card p-5 space-y-3">
+              <h3 class="font-bold text-base text-[#181412]">Create Screening Agreement</h3>
+              <form onsubmit="saveMvAgreementForm(event)" class="space-y-2.5">
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Movie</label><select name="movieTitle" required class="rc-input w-full">${movies.map(m=>`<option value="${mvEsc(m.title)}">${mvEsc(m.title)}</option>`).join('')}</select></div>
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Distributor</label><select name="distributorId" required class="rc-input w-full">${(d.distributors||[]).map(x=>`<option value="${mvEsc(x.id)}">${mvEsc(x.companyName)}</option>`).join('')}</select></div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Start Date</label><input name="startDate" type="date" value="${todayStr}" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">End Date</label><input name="endDate" type="date" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Model</label><select name="model" class="rc-input w-full"><option value="REVENUE_SHARE">Revenue Share</option><option value="MINIMUM_GUARANTEE">Minimum Guarantee</option><option value="FIXED_RENTAL">Fixed Rental</option></select></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Dist. Share %</label><input name="distributorSharePct" type="number" value="50" class="rc-input w-full" /></div>
+                </div>
+                <button type="submit" class="rc-btn-primary w-full py-2.5 text-xs">Save Agreement</button>
+              </form>
+            </div>
+            <div class="lg:col-span-7 rc-card overflow-hidden">
+              <div class="p-4 border-b border-[#EDE4DC]"><h3 class="font-bold text-sm">Movie Rights &amp; Agreements</h3></div>
+              <table class="rc-table"><thead><tr><th>Ref</th><th>Movie</th><th>Distributor</th><th>Model</th><th>Validity</th></tr></thead><tbody>
+                ${(d.agreements||[]).map(a => `<tr><td class="font-mono font-bold">${mvEsc(a.reference)}</td><td class="font-bold">${mvEsc(a.movieTitle)}</td><td>${mvEsc(a.distributorName)}</td><td>${mvEsc(a.model)} (${a.distributorSharePct}%)</td><td class="font-mono">${mvEsc(a.startDate)} &rarr; ${mvEsc(a.endDate || 'Open')}</td></tr>`).join('') || `<tr><td colspan="5" class="text-center py-6 text-[#786F6A]">No agreements recorded yet.</td></tr>`}
+              </tbody></table>
+            </div>
+          </div>
+        `;
+      } else if (mvSubTab === 'mv_settlements') {
+        pageHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
+            <div class="lg:col-span-4 rc-card p-5 space-y-3">
+              <h3 class="font-bold text-base text-[#181412]">Generate Settlement</h3>
+              <form onsubmit="generateMvSettlementForm(event)" class="space-y-2.5">
+                <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">Movie</label><select name="movieTitle" required class="rc-input w-full">${movies.map(m=>`<option value="${mvEsc(m.title)}">${mvEsc(m.title)}</option>`).join('')}</select></div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">From</label><input name="periodFrom" type="date" class="rc-input w-full" /></div>
+                  <div><label class="block text-[10px] font-bold uppercase text-[#786F6A] mb-1">To</label><input name="periodTo" type="date" class="rc-input w-full" /></div>
+                </div>
+                <button type="submit" class="rc-btn-primary w-full py-2.5 text-xs">Calculate Settlement</button>
+              </form>
+            </div>
+            <div class="lg:col-span-8 rc-card overflow-hidden">
+              <div class="p-4 border-b border-[#EDE4DC]"><h3 class="font-bold text-sm">Distributor Settlements (${(d.settlements||[]).length})</h3></div>
+              <div class="overflow-x-auto"><table class="rc-table"><thead><tr><th>Movie / Distributor</th><th class="text-right">Net Base</th><th class="text-right">Payable</th><th class="text-right">Outstanding</th><th>Status</th><th class="text-right">Action</th></tr></thead><tbody>
+                ${(d.settlements||[]).map(s => `<tr><td><strong>${mvEsc(s.movieTitle)}</strong><div class="text-[10px] text-[#786F6A]">${mvEsc(s.distributorName)} (${mvEsc(s.model)})</div></td><td class="text-right">${formatINR(s.settlementBase, 2)}</td><td class="text-right font-bold">${formatINR(s.distributorPayable, 2)}</td><td class="text-right text-rose-600 font-bold">${formatINR(s.outstanding, 2)}</td><td><span class="rc-pill ${s.status==='PAID'?'rc-pill-ok':'rc-pill-warn'}">${mvEsc(s.status)}</span></td><td class="text-right">${s.outstanding > 0 ? `<button onclick="payMvSettlementPrompt('${mvEsc(s.id)}', ${s.outstanding})" class="rc-btn-primary h-7 px-2.5 text-[11px]">Record Payment</button>` : 'Settled'}</td></tr>`).join('') || `<tr><td colspan="6" class="text-center py-8 text-[#786F6A]">No settlements generated yet.</td></tr>`}
+              </tbody></table></div>
+            </div>
+          </div>
+        `;
+      } else if (mvSubTab === 'mv_performance') {
+        pageHtml = `
+          <div class="rc-card overflow-hidden text-xs">
+            <div class="p-4 border-b border-[#EDE4DC]"><h3 class="font-bold text-sm text-[#181412]">Movie Performance Analytics</h3></div>
+            <div class="overflow-x-auto"><table class="rc-table"><thead><tr><th>Movie</th><th class="text-right">Bookings</th><th class="text-right">Tickets Sold</th><th class="text-right">Gross</th><th class="text-right">Refunds</th><th class="text-right">Net Collection</th></tr></thead><tbody>
+              ${(d.performance||[]).map(p => `<tr onclick="mvState.selectedMovieTitle='${mvEsc(p.movie)}'; setMvSubTab('mv_details')" class="cursor-pointer"><td class="font-bold">${mvEsc(p.movie)}</td><td class="text-right">${p.bookings}</td><td class="text-right">${p.ticketsSold}</td><td class="text-right">${formatINR(p.gross, 2)}</td><td class="text-right text-rose-600">${formatINR(p.refunds, 2)}</td><td class="text-right font-bold text-[#EA580C]">${formatINR(p.net, 2)}</td></tr>`).join('') || `<tr><td colspan="6" class="text-center py-8 text-[#786F6A]">No movie performance records yet.</td></tr>`}
+            </tbody></table></div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = topNav + pageHtml;
+      if (window.lucide) lucide.createIcons();
     }
 
     let invSearchQ = '';
