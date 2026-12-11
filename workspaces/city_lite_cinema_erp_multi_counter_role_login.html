@@ -1959,8 +1959,15 @@ table tbody td {
     }
 
     function renderCustomerTicketBookingModule(container) {
+      let hashPart = '';
+      try {
+        if (window.cityLiteSession && Object.keys(window.cityLiteSession).length > 0) {
+          hashPart = '#cl-session=' + encodeURIComponent(JSON.stringify(window.cityLiteSession));
+        }
+      } catch (_) {}
+      const targetSrc = 'customer-ticket-booking.html' + (window.location.search || '') + hashPart;
       container.innerHTML = `<section class="bg-white rounded-2xl border border-[#e8dfdf] shadow-card overflow-hidden">
-        <iframe title="Royal Cinema customer ticket booking" src="customer-ticket-booking.html" style="display:block;width:100%;height:calc(100vh - 205px);min-height:720px;border:0;background:#fff"></iframe>
+        <iframe title="Royal Cinema Customer Kiosk" src="${targetSrc}" style="display:block;width:100%;height:calc(100vh - 150px);min-height:760px;border:0;background:#fff"></iframe>
       </section>`;
     }
     // --- MODULE A: COMPLETE 10-PAGE BOX OFFICE DESK POS ---
