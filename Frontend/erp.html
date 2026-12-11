@@ -3400,7 +3400,6 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   const WORKSPACES = {
     food: { title: 'Food Counter POS', file: 'city_lite_f_b_counter_pos_role_login.html', role: 'COUNTER_STAFF' },
     ticket: { title: 'Box Office Ticketing', file: 'city_lite_cinema_erp_multi_counter_role_login.html', role: 'SUPER_ADMIN' },
-    manager: { title: 'Command Center & Ledger', file: 'city_lite_cinema_erp_command_center_role_login.html', role: 'BRANCH_MANAGER' },
     booking: { title: '📱 Customer Booking App', file: 'customer-ticket-booking.html', role: 'CUSTOMER' }
   };
 
@@ -3784,7 +3783,6 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       { id: 'overview', icon: 'credit-card', label: 'Subscription' },
       { id: 'food', icon: 'utensils', label: 'Food POS' },
       { id: 'ticket', icon: 'ticket', label: 'Box Office' },
-      { id: 'manager', icon: 'layout-dashboard', label: 'Command Center' },
       { id: 'booking', icon: 'smartphone', label: 'Customer Kiosk' }
     ];
 
@@ -3843,6 +3841,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   };
 
   function selectTab(tabKey) {
+    if (tabKey === 'manager') tabKey = 'overview';
     try { localStorage.setItem('royal_active_tab', tabKey); } catch (_) {}
     document.querySelectorAll('#workspaceNav .tab-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tab === tabKey);
@@ -3851,7 +3850,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     $('adminMasterPanel').classList.add('hidden');
     $('workspaceFrameContainer').classList.add('hidden');
 
-    const titleMap = { overview: 'Subscription & Billing', food: 'Food Counter POS', ticket: 'Box Office Ticketing', manager: 'Command Center', booking: 'Customer Kiosk' };
+    const titleMap = { overview: 'Subscription & Billing', food: 'Food Counter POS', ticket: 'Box Office Ticketing', booking: 'Customer Kiosk' };
     const tt = document.getElementById('topbarWorkspaceTitle');
     if (tt) tt.textContent = titleMap[tabKey] || 'Workspace';
     if (typeof window.toggleMobileSidebar === 'function') window.toggleMobileSidebar(false);

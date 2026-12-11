@@ -69,7 +69,7 @@
     },
     {
       "source": "/manager",
-      "destination": "/workspaces/city_lite_cinema_erp_command_center_role_login"
+      "destination": "/erp"
     },
     {
       "source": "/counter",
