@@ -1,0 +1,19 @@
+{
+  "name": "Royal Cinema ERP — Desktop App",
+  "short_name": "Royal Cinema",
+  "description": "Royal Cinema Cloud ERP & Customer Kiosk Desktop Application",
+  "start_url": "/erp.html?desktop=1",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#ea580c",
+  "background_color": "#fbf8f2",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

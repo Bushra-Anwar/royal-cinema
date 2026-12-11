@@ -3,6 +3,8 @@
 <head>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="alternate icon" href="/favicon.ico">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#ea580c">
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -2379,6 +2381,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       <div class="user-info" style="gap:8px;display:flex;align-items:center;flex-shrink:0;">
         <button class="header-action-btn" id="branchSelectorBtn" onclick="openBranchSelectorModal()" title="Switch Cinema Branch">
           <i data-lucide="building-2" style="width:14px;height:14px;"></i> <span id="currentBranchDisplay">Ahmedabad</span> <i data-lucide="chevron-down" style="width:13px;height:13px;"></i>
+        </button>
+        <button class="header-action-btn" id="btnInstallDesktopApp" onclick="installDesktopApp()" title="Download & Install Desktop App">
+          <i data-lucide="download" style="width:14px;height:14px;"></i> <span>Desktop App</span>
         </button>
         <button class="header-action-btn" id="supportModalBtn" onclick="openSupportModal()" title="Raise Ticket or Call Request">
           <i data-lucide="headset" style="width:14px;height:14px;"></i> <span>Support</span>
@@ -5081,6 +5086,35 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           card.style.opacity = '1';
         }, 260);
       }, 4200);
+    })();
+  </script>
+  <script>
+    (function () {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+      let deferredInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+      });
+      window.installDesktopApp = async function () {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          try { await deferredInstallPrompt.userChoice; } catch (_) {}
+          deferredInstallPrompt = null;
+          return;
+        }
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+        if (isStandalone) {
+          if (typeof showToast === 'function') showToast('Royal Cinema Desktop App is already installed & running!');
+          return;
+        }
+        alert('To install Royal Cinema Desktop App:\n\n1. Click the Install (Monitor/Download) icon in your browser address bar, OR\n2. Open Browser Menu (⋮) → "Install Royal Cinema ERP".\n\nOnce installed, it opens directly on the Customer Kiosk view!');
+      };
+      if (new URLSearchParams(window.location.search).get('desktop') === '1') {
+        try { localStorage.setItem('royal_active_tab', 'booking'); } catch (_) {}
+      }
     })();
   </script>
   <script src="/assets/js/royal-responsive.js" defer></script>
