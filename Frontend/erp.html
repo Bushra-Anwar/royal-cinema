@@ -201,15 +201,16 @@ button, input, select { font: inherit; }
   gap: 12px;
   position: relative;
   z-index: 2;
-  margin-top: 40px;
-  margin-bottom: 26px;
+  margin-top: 24px;
+  margin-bottom: 18px;
+  perspective: 950px;
 }
 
 .cinema-feature-card {
   background: rgba(14, 24, 42, 0.68);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.24);
   border-radius: 12px;
   padding: 14px 6px 12px 6px;
   display: flex;
@@ -218,7 +219,42 @@ button, input, select { font: inherit; }
   justify-content: center;
   text-align: center;
   gap: 8px;
-  transition: transform 0.2s, background 0.2s;
+  transform-style: preserve-3d;
+  animation: rc3dCardFloat 5.5s ease-in-out infinite;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s, box-shadow 0.3s;
+}
+.cinema-feature-card:nth-child(2) { animation-delay: 0.8s; }
+.cinema-feature-card:nth-child(3) { animation-delay: 1.6s; }
+.cinema-feature-card:hover {
+  transform: perspective(900px) rotateX(8deg) rotateY(-8deg) translateY(-6px) scale(1.04);
+  border-color: rgba(251, 191, 36, 0.72);
+  box-shadow: 0 14px 28px -8px rgba(245, 158, 11, 0.35);
+}
+
+@keyframes rc3dCardFloat {
+  0%, 100% { transform: perspective(900px) translateY(0px) rotateX(0deg) rotateY(0deg); }
+  50% { transform: perspective(900px) translateY(-5px) rotateX(4deg) rotateY(-3deg); }
+}
+
+.rc-3d-promo-stage {
+  position: relative;
+  z-index: 2;
+  perspective: 1000px;
+  margin-bottom: 14px;
+}
+.rc-3d-promo-card {
+  background: linear-gradient(135deg, rgba(234, 88, 12, 0.22), rgba(245, 158, 11, 0.12));
+  border: 1px solid rgba(251, 191, 36, 0.38);
+  border-radius: 14px;
+  padding: 12px 14px;
+  color: #fff7ed;
+  transform-style: preserve-3d;
+  animation: rc3dBannerPulse 6s ease-in-out infinite;
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.45);
+}
+@keyframes rc3dBannerPulse {
+  0%, 100% { transform: rotateX(2deg) rotateY(-2deg) translateZ(0px); }
+  50% { transform: rotateX(-2deg) rotateY(3deg) translateZ(8px); }
 }
 .cinema-feature-card:hover {
   transform: translateY(-2px);
@@ -2064,24 +2100,36 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         <div class="gold-bar-accent"></div>
       </div>
 
-      <!-- 3 Feature Cards (Modules Row) -->
+      <!-- 3 Feature Cards (Modules Row - Showcase Only, No Login Redirect) -->
       <div class="cinema-features-row">
         <!-- Card 1: Ticket Booking -->
-        <div class="cinema-feature-card" onclick="handleFeatureCardClick('booking')" style="cursor:pointer;" title="Click to fill Box Office POS credentials">
+        <div class="cinema-feature-card">
           <i data-lucide="ticket" class="feature-icon-lucide"></i>
           <span class="feature-card-label">Ticket<br>Booking</span>
         </div>
 
         <!-- Card 2: Food & Beverage -->
-        <div class="cinema-feature-card" onclick="handleFeatureCardClick('food')" style="cursor:pointer;" title="Click to fill Food Staff credentials">
+        <div class="cinema-feature-card">
           <i data-lucide="utensils" class="feature-icon-lucide"></i>
           <span class="feature-card-label">Food &amp;<br>Beverage</span>
         </div>
 
         <!-- Card 3: Reports & Analytics -->
-        <div class="cinema-feature-card" onclick="handleFeatureCardClick('manager')" style="cursor:pointer;" title="Click to fill Cinema Manager credentials">
+        <div class="cinema-feature-card">
           <i data-lucide="bar-chart-3" class="feature-icon-lucide"></i>
           <span class="feature-card-label">Reports &amp;<br>Analytics</span>
+        </div>
+      </div>
+
+      <!-- 3D Motion Website Advertisement Showcase -->
+      <div class="rc-3d-promo-stage">
+        <div class="rc-3d-promo-card" id="rc3dPromoCard">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <span style="font-size:9.5px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#fbbf24;" id="rc3dPromoBadge">ROYAL CINEMA CLOUD OS</span>
+            <span style="font-size:9px;padding:2px 7px;border-radius:999px;background:rgba(251,191,36,0.18);color:#fde68a;font-weight:700;">LIVE 3D</span>
+          </div>
+          <div style="font-size:13px;font-weight:700;line-height:1.35;" id="rc3dPromoTitle">All-in-One Multiplex Ticketing, F&amp;B &amp; GST Suite</div>
+          <div style="font-size:11px;color:rgba(255,247,237,0.78);margin-top:3px;" id="rc3dPromoSub">Real-time seat sync, instant UPI QR billing &amp; cloud E-Tickets.</div>
         </div>
       </div>
 
@@ -2252,12 +2300,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           </button>
         </div>
 
-        <!-- Staff Access Autofill Pills (Quick 1-click test for user/dev) -->
+        <!-- Staff Access Autofill Pills (SaaS Owner only) -->
         <div class="staff-autofill-bar">
           <span class="staff-autofill-title">STAFF AUTOFILL:</span>
           <button type="button" class="staff-autofill-pill" onclick="quickFillRole('superadmin', 'Royal@Super2026', 'SaaS Owner')">SaaS Owner</button>
-          <button type="button" class="staff-autofill-pill" onclick="quickFillRole('admin@royalcinema.in', 'Admin@12345', 'Manager')">Manager</button>
-          <button type="button" class="staff-autofill-pill" onclick="quickFillRole('foodstaff', 'User@12345', 'Food Provider')">Food Provider</button>
         </div>
       </div>
     </section>
@@ -4888,6 +4934,34 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 <!-- TOAST NOTIFICATION CONTAINER -->
 <div id="toastNotification" style="position:fixed;bottom:28px;right:28px;z-index:9999;background:#0e2942;color:#ffffff;padding:12px 20px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.25);font-size:13px;font-weight:700;display:none;align-items:center;gap:10px;border:1px solid rgba(255,255,255,0.15);transition:opacity 0.2s;"></div>
 
+  <script>
+    (function () {
+      const slides = [
+        { badge: 'ROYAL CINEMA CLOUD OS', title: 'All-in-One Multiplex Ticketing, F&B & GST Suite', sub: 'Real-time seat sync, instant UPI QR billing & cloud E-Tickets.' },
+        { badge: 'SELF-SERVICE KIOSK', title: 'Zero-Queue QR Food Menu & Instant Seat Booking', sub: 'Customers order snacks from their seat & receive instant digital passes.' },
+        { badge: 'ENTERPRISE ANALYTICS', title: 'Multi-Branch Cloud ERP & Automated DCR Reports', sub: 'Distributor shares, cash closing & GST-ready statements in one click.' }
+      ];
+      let idx = 0;
+      setInterval(() => {
+        const card = document.getElementById('rc3dPromoCard');
+        const b = document.getElementById('rc3dPromoBadge');
+        const t = document.getElementById('rc3dPromoTitle');
+        const s = document.getElementById('rc3dPromoSub');
+        if (!card || !b || !t || !s) return;
+        idx = (idx + 1) % slides.length;
+        card.style.transition = 'transform 0.45s ease, opacity 0.3s ease';
+        card.style.transform = 'rotateX(18deg) scale(0.96)';
+        card.style.opacity = '0.35';
+        setTimeout(() => {
+          b.textContent = slides[idx].badge;
+          t.textContent = slides[idx].title;
+          s.textContent = slides[idx].sub;
+          card.style.transform = 'rotateX(0deg) scale(1)';
+          card.style.opacity = '1';
+        }, 260);
+      }, 4200);
+    })();
+  </script>
   <script src="/assets/js/royal-responsive.js" defer></script>
 </body>
 </html>
