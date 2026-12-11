@@ -2407,7 +2407,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
               You are the service provider. Below are all the cinema clients &amp; shops who have taken subscriptions from you.
             </p>
           </div>
-          <div style="display:flex;gap:10px">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="add-btn" style="background:#fff;color:#0e2439;border:1px solid #cbd5e1;" onclick="changeSaasOwnerAccessCode()">
+              <i data-lucide="key-round" class="tab-icon-lucide"></i> Set Access Code
+            </button>
             <a href="subscription-plans.html" target="_blank" class="add-btn" style="background:#fff3e0;color:#b45309;border:1px solid #fed7aa;text-decoration:none">
               <i data-lucide="external-link" class="tab-icon-lucide"></i> Open Client Subscription Page
             </a>
@@ -3794,7 +3797,11 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       if (saasBtn) saasBtn.classList.remove('hidden');
       renderAdminNav();
       const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
-      selectTab(savedTab && (savedTab === 'overview' || WORKSPACES[savedTab]) ? savedTab : 'overview');
+      const isGateUnlocked = (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
+      const initialTab = (savedTab && WORKSPACES[savedTab] && (isGateUnlocked || !['overview', 'ticket', 'clientPortal'].includes(savedTab)))
+        ? savedTab
+        : (isGateUnlocked && savedTab === 'overview' ? 'overview' : 'booking');
+      selectTab(initialTab);
       document.getElementById('superAdminConsole').classList.remove('hidden');
       if (window.lucide) setTimeout(() => lucide.createIcons(), 20);
       loadSuperAdminClients();
@@ -3809,7 +3816,11 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       if (saasBtn) saasBtn.classList.remove('hidden');
       renderAdminNav();
       const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
-      selectTab(savedTab && (savedTab === 'overview' || WORKSPACES[savedTab]) ? savedTab : 'overview');
+      const isGateUnlocked = (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
+      const initialTab = (savedTab && WORKSPACES[savedTab] && (isGateUnlocked || !['overview', 'ticket', 'clientPortal'].includes(savedTab)))
+        ? savedTab
+        : (isGateUnlocked && savedTab === 'overview' ? 'overview' : 'booking');
+      selectTab(initialTab);
       document.getElementById('superAdminConsole').classList.add('hidden');
       if (window.lucide) setTimeout(() => lucide.createIcons(), 20);
       loadSubscription();
@@ -3884,8 +3895,94 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     bd.classList.toggle('open', open);
   };
 
+  const OWNER_CODE_PROTECTED_TABS = new Set(['overview', 'ticket', 'clientPortal']);
+  let _pendingProtectedTab = null;
+
+  function openOwnerAccessCodeModal(targetTab) {
+    _pendingProtectedTab = targetTab;
+    const modal = document.getElementById('ownerAccessCodeModal');
+    const inp = document.getElementById('ownerAccessCodeInput');
+    const err = document.getElementById('ownerAccessCodeError');
+    if (err) err.textContent = '';
+    if (inp) inp.value = '';
+    if (modal) {
+      modal.classList.remove('hidden');
+      setTimeout(() => inp && inp.focus(), 60);
+    }
+  }
+
+  function closeOwnerAccessCodeModal() {
+    _pendingProtectedTab = null;
+    const modal = document.getElementById('ownerAccessCodeModal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  async function submitOwnerAccessCode(e) {
+    if (e) e.preventDefault();
+    const inp = document.getElementById('ownerAccessCodeInput');
+    const err = document.getElementById('ownerAccessCodeError');
+    const code = (inp ? inp.value : '').trim();
+    if (!code) {
+      if (err) err.textContent = 'Please enter the SaaS Owner Access Code.';
+      return;
+    }
+    try {
+      const savedToken = localStorage.getItem('royal_erp_token') || '';
+      const hdrs = { 'Content-Type': 'application/json' };
+      if (savedToken) hdrs['Authorization'] = 'Bearer ' + savedToken;
+      const res = await fetch('/api/saas/access-code/verify', {
+        method: 'POST',
+        credentials: 'include',
+        headers: hdrs,
+        body: JSON.stringify({ code })
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        if (err) err.textContent = json.error || 'Invalid Access Code. Only SaaS Owner has this code.';
+        return;
+      }
+      try { sessionStorage.setItem('rc_saas_gate_unlocked', '1'); } catch (_) {}
+      const target = _pendingProtectedTab || 'overview';
+      closeOwnerAccessCodeModal();
+      selectTab(target);
+    } catch (_) {
+      if (err) err.textContent = 'Unable to verify code. Check connection.';
+    }
+  }
+
+  async function changeSaasOwnerAccessCode() {
+    const nextCode = window.prompt('Enter new SaaS Owner Access Code (min 4 characters):');
+    if (!nextCode || nextCode.trim().length < 4) return;
+    try {
+      const savedToken = localStorage.getItem('royal_erp_token') || '';
+      const hdrs = { 'Content-Type': 'application/json' };
+      if (savedToken) hdrs['Authorization'] = 'Bearer ' + savedToken;
+      const res = await fetch('/api/saas/access-code/update', {
+        method: 'POST',
+        credentials: 'include',
+        headers: hdrs,
+        body: JSON.stringify({ newCode: nextCode.trim() })
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        showToast(json.error || 'Could not update Access Code.');
+        return;
+      }
+      showToast('SaaS Owner Access Code updated successfully!');
+    } catch (_) {
+      showToast('Network error updating Access Code.');
+    }
+  }
+
   function selectTab(tabKey) {
     if (tabKey === 'manager') tabKey = 'overview';
+    if (OWNER_CODE_PROTECTED_TABS.has(tabKey)) {
+      const unlocked = (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
+      if (!unlocked) {
+        openOwnerAccessCodeModal(tabKey);
+        return;
+      }
+    }
     try { localStorage.setItem('royal_active_tab', tabKey); } catch (_) {}
     document.querySelectorAll('#workspaceNav .tab-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tab === tabKey);
@@ -4926,6 +5023,30 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       <div class="modal-actions">
         <button type="button" class="modal-cancel" onclick="closeDemoModal()">Cancel</button>
         <button type="submit" class="add-btn" style="background:#0e2942;color:#ffffff;border:none;border-radius:10px;padding:0 20px;height:42px;font-weight:700;cursor:pointer;">Book 15-Min Live Demo &rarr;</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- SAAS OWNER ACCESS CODE MODAL -->
+<div id="ownerAccessCodeModal" class="modal-overlay hidden" onclick="if(event.target===this)closeOwnerAccessCodeModal()">
+  <div class="modal-card" style="max-width:420px;padding:24px;border-radius:18px;background:#fff;box-shadow:0 24px 60px rgba(0,0,0,0.28);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <div>
+        <div style="font-size:10px;font-weight:800;letter-spacing:1.4px;color:#ea580c;text-transform:uppercase;">SAAS OWNER SECURITY GATE</div>
+        <h3 style="margin:4px 0 0;font-size:18px;font-weight:800;color:#181412;">Enter Access Code</h3>
+      </div>
+      <button type="button" onclick="closeOwnerAccessCodeModal()" style="border:none;background:#f4efef;width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer;">&times;</button>
+    </div>
+    <p style="font-size:12px;color:#62584e;line-height:1.5;margin-bottom:14px;">
+      This workspace (Subscription, Box Office, E-Bill &amp; Client Portal) is restricted to the <strong>SaaS Owner</strong>. Enter your secret access code to continue.
+    </p>
+    <form onsubmit="submitOwnerAccessCode(event)" style="display:grid;gap:10px;">
+      <input id="ownerAccessCodeInput" type="password" autocomplete="off" placeholder="Enter SaaS Owner Access Code" style="width:100%;height:44px;padding:0 14px;border-radius:10px;border:1.5px solid #e2d8d8;background:#faf6f2;font-size:13px;" required />
+      <div id="ownerAccessCodeError" style="font-size:11.5px;color:#dc2626;font-weight:700;min-height:16px;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" onclick="closeOwnerAccessCodeModal()" style="padding:10px 16px;border-radius:10px;border:1px solid #e2d8d8;background:#fff;font-size:12px;font-weight:700;cursor:pointer;">Cancel</button>
+        <button type="submit" style="padding:10px 18px;border-radius:10px;border:none;background:#ea580c;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">Unlock &amp; Open &rarr;</button>
       </div>
     </form>
   </div>

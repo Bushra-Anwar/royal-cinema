@@ -255,6 +255,7 @@ async function handleApiRequestInner(req, res) {
       pathname === '/api/saas/analytics' ||
       pathname === '/api/saas-staff/list' ||
       pathname === '/api/saas/clients/features' ||
+      pathname === '/api/saas/access-code/update' ||
       pathname === '/api/saas/website/publish' ||
       pathname === '/api/sales/demo-request/status' ||
       pathname === '/api/workflows/subscription/expiry-sweep' ||
@@ -1668,6 +1669,67 @@ async function handleApiRequestInner(req, res) {
     const body = await readBody(req);
     const result = saasBusinessService.updateCompanyFeatures(body.companyId, body.features);
     sendJson(res, result.ok ? 200 : 400, result);
+    return true;
+  }
+
+  // 42i. SaaS Owner Workspace Access Code Verification & Update
+  if (pathname === '/api/saas/access-code/verify' && method === 'POST') {
+    const body = await readBody(req);
+    const submitted = String(body.code || '').trim();
+    if (!submitted) {
+      sendJson(res, 400, { ok: false, error: 'Please enter the SaaS Owner Access Code.' });
+      return true;
+    }
+    const cryptoMod = require('node:crypto');
+    const dataPath = require('node:path').join(require('../config/paths').getDataDir(), 'erp_records.json');
+    const allRecords = db.readJson(dataPath) || [];
+    const customRec = allRecords.find(r => r && r.type === 'saas_access_code');
+    const expectedHash = customRec?.payload?.codeHash || cryptoMod.createHash('sha256').update(String(process.env.SAAS_OWNER_ACCESS_CODE || 'ROYAL2026')).digest('hex');
+    const submittedHash = cryptoMod.createHash('sha256').update(submitted).digest('hex');
+    if (submittedHash !== expectedHash) {
+      supportRbacService.recordAuditLog({
+        actorName: authSession?.name || authSession?.username || 'User',
+        action: 'SAAS_ACCESS_CODE_FAILED',
+        targetResource: 'workspace_gate',
+        details: { role: authSession?.role }
+      });
+      sendJson(res, 403, { ok: false, error: 'Invalid SaaS Owner Access Code.' });
+      return true;
+    }
+    sendJson(res, 200, { ok: true });
+    return true;
+  }
+
+  if (pathname === '/api/saas/access-code/update' && method === 'POST') {
+    const body = await readBody(req);
+    const nextCode = String(body.newCode || '').trim();
+    if (nextCode.length < 4) {
+      sendJson(res, 400, { ok: false, error: 'Access code must be at least 4 characters.' });
+      return true;
+    }
+    const cryptoMod = require('node:crypto');
+    const dataPath = require('node:path').join(require('../config/paths').getDataDir(), 'erp_records.json');
+    const allRecords = db.readJson(dataPath) || [];
+    const codeHash = cryptoMod.createHash('sha256').update(nextCode).digest('hex');
+    const idx = allRecords.findIndex(r => r && r.type === 'saas_access_code');
+    const rec = {
+      id: 'sac_master',
+      type: 'saas_access_code',
+      companyId: null,
+      payload: { codeHash, updatedBy: authSession?.name || 'SaaS Owner', updatedAt: new Date().toISOString() },
+      createdAt: new Date().toISOString()
+    };
+    if (idx >= 0) allRecords[idx] = rec;
+    else allRecords.unshift(rec);
+    db.writeJson(dataPath, allRecords);
+    if (db.flushWrites) await db.flushWrites();
+    supportRbacService.recordAuditLog({
+      actorName: authSession?.name || 'SaaS Owner',
+      action: 'SAAS_ACCESS_CODE_UPDATED',
+      targetResource: 'workspace_gate',
+      details: { updatedAt: rec.payload.updatedAt }
+    });
+    sendJson(res, 200, { ok: true });
     return true;
   }
 
