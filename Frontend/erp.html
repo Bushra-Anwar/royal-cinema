@@ -3916,10 +3916,13 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     }
   }
 
-  function closeOwnerAccessCodeModal() {
+  function closeOwnerAccessCodeModal(redirectToKiosk = true) {
     _pendingProtectedTab = null;
     const modal = document.getElementById('ownerAccessCodeModal');
     if (modal) modal.classList.add('hidden');
+    if (redirectToKiosk) {
+      selectTab('booking');
+    }
   }
 
   async function submitOwnerAccessCode(e) {
@@ -3948,7 +3951,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       }
       try { sessionStorage.setItem('rc_saas_gate_unlocked', '1'); } catch (_) {}
       const target = _pendingProtectedTab || 'overview';
-      closeOwnerAccessCodeModal();
+      closeOwnerAccessCodeModal(false);
       selectTab(target);
     } catch (_) {
       if (err) err.textContent = 'Unable to verify code. Check connection.';
