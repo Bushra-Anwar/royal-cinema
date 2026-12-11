@@ -3902,6 +3902,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
   const OWNER_CODE_PROTECTED_TABS = new Set(['overview', 'ticket', 'clientPortal']);
   let _pendingProtectedTab = null;
+  let _saasGateUnlocked = (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
 
   function openOwnerAccessCodeModal(targetTab) {
     _pendingProtectedTab = targetTab;
@@ -3949,6 +3950,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         if (err) err.textContent = json.error || 'Invalid Access Code. Only SaaS Owner has this code.';
         return;
       }
+      _saasGateUnlocked = true;
       try { sessionStorage.setItem('rc_saas_gate_unlocked', '1'); } catch (_) {}
       const target = _pendingProtectedTab || 'overview';
       closeOwnerAccessCodeModal(false);
@@ -3985,7 +3987,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   function selectTab(tabKey) {
     if (tabKey === 'manager') tabKey = 'overview';
     if (OWNER_CODE_PROTECTED_TABS.has(tabKey)) {
-      const unlocked = (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
+      const unlocked = _saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
       if (!unlocked) {
         openOwnerAccessCodeModal(tabKey);
         return;
@@ -4081,6 +4083,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   // --- Logout ---
   function doAppLogout() {
     currentUser = null;
+    _saasGateUnlocked = false;
     try {
       fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
       localStorage.removeItem('royal_erp_token');

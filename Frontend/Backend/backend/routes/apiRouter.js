@@ -96,6 +96,7 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/pos/receipt-token' ||
     pathname === '/api/pos/receipt-verify' ||
     pathname === '/api/pos/ebill-dispatch' ||
+    pathname === '/api/saas/access-code/verify' ||
     pathname.startsWith('/api/support/attachment/') ||
     pathname === '/api/health/storage' ||
     pathname.startsWith('/api/workflows/razorpay/')
