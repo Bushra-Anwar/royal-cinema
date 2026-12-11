@@ -5068,6 +5068,26 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   </div>
 </div>
 
+<!-- DESKTOP APP UPDATE AVAILABLE MODAL -->
+<div id="rcDesktopUpdateModal" class="modal-overlay hidden" style="z-index:10050;">
+  <div class="modal-card" style="max-width:420px;padding:24px;border-radius:18px;background:#fff;box-shadow:0 24px 60px rgba(0,0,0,0.28);">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+      <div style="width:36px;height:36px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#ea580c;display:grid;place-items:center;font-size:18px;">&#8635;</div>
+      <div>
+        <div style="font-size:10px;font-weight:800;letter-spacing:1.2px;color:#ea580c;text-transform:uppercase;">NEW UPDATE AVAILABLE</div>
+        <h3 style="margin:2px 0 0;font-size:17px;font-weight:800;color:#181412;">Royal Cinema Update Ready</h3>
+      </div>
+    </div>
+    <p id="rcDesktopUpdateDesc" style="font-size:12.5px;color:#62584e;line-height:1.5;margin-bottom:16px;">
+      New features and improvements have been published to the website. Update now to get the latest version, or skip for later.
+    </p>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button type="button" onclick="dismissDesktopUpdate()" style="padding:10px 16px;border-radius:10px;border:1px solid #e2d8d8;background:#fff;font-size:12px;font-weight:700;cursor:pointer;">Not Now</button>
+      <button type="button" onclick="applyDesktopUpdate()" style="padding:10px 18px;border-radius:10px;border:none;background:#ea580c;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">Update Now &rarr;</button>
+    </div>
+  </div>
+</div>
+
 <!-- TOAST NOTIFICATION CONTAINER -->
 <div id="toastNotification" style="position:fixed;bottom:28px;right:28px;z-index:9999;background:#0e2942;color:#ffffff;padding:12px 20px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.25);font-size:13px;font-weight:700;display:none;align-items:center;gap:10px;border:1px solid rgba(255,255,255,0.15);transition:opacity 0.2s;"></div>
 
@@ -5101,9 +5121,82 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   </script>
   <script>
     (function () {
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      let pendingSwWorker = null;
+      let latestServerVersion = '';
+
+      function showUpdatePopup(ver, notes) {
+        if (!ver) return;
+        try {
+          if (sessionStorage.getItem('rc_update_dismissed_' + ver) === '1') return;
+        } catch (_) {}
+        latestServerVersion = ver;
+        const desc = document.getElementById('rcDesktopUpdateDesc');
+        if (desc && notes) desc.textContent = notes + ' (Version: ' + ver + ')';
+        const modal = document.getElementById('rcDesktopUpdateModal');
+        if (modal) modal.classList.remove('hidden');
       }
+
+      window.dismissDesktopUpdate = function () {
+        if (latestServerVersion) {
+          try { sessionStorage.setItem('rc_update_dismissed_' + latestServerVersion, '1'); } catch (_) {}
+        }
+        const modal = document.getElementById('rcDesktopUpdateModal');
+        if (modal) modal.classList.add('hidden');
+      };
+
+      window.applyDesktopUpdate = async function () {
+        if (latestServerVersion) {
+          try { localStorage.setItem('rc_app_version', latestServerVersion); } catch (_) {}
+        }
+        try {
+          if (pendingSwWorker) pendingSwWorker.postMessage({ type: 'SKIP_WAITING' });
+          if (window.caches) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(k => caches.delete(k)));
+          }
+        } catch (_) {}
+        window.location.reload();
+      };
+
+      async function checkAppVersion() {
+        try {
+          const res = await fetch('/api/app/version', { cache: 'no-store' });
+          const json = await res.json().catch(() => null);
+          if (!res.ok || !json || !json.ok || !json.version) return;
+          const saved = localStorage.getItem('rc_app_version');
+          if (!saved) {
+            localStorage.setItem('rc_app_version', json.version);
+            return;
+          }
+          if (saved !== json.version) {
+            showUpdatePopup(json.version, json.notes);
+          }
+        } catch (_) {}
+      }
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').then((reg) => {
+          if (reg.waiting) {
+            pendingSwWorker = reg.waiting;
+            showUpdatePopup('latest', 'A new desktop update is ready to install.');
+          }
+          reg.addEventListener('updatefound', () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', () => {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                pendingSwWorker = nw;
+                showUpdatePopup('latest', 'A new desktop update is ready to install.');
+              }
+            });
+          });
+          setInterval(() => { reg.update().catch(() => {}); }, 60000);
+        }).catch(() => {});
+      }
+
+      setTimeout(checkAppVersion, 3000);
+      setInterval(checkAppVersion, 60000);
+
       let deferredInstallPrompt = null;
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();

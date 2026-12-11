@@ -1,5 +1,11 @@
-self.addEventListener('install', (event) => {
-  self.skipWaiting();
+self.addEventListener('install', () => {
+  // Wait for user confirmation ("Update Now") before activating new worker when an older one is active
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {

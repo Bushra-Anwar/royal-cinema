@@ -99,6 +99,7 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/saas/access-code/verify' ||
     pathname.startsWith('/api/support/attachment/') ||
     pathname === '/api/health/storage' ||
+    pathname === '/api/app/version' ||
     pathname.startsWith('/api/workflows/razorpay/')
   ) {
     return true;
@@ -1674,6 +1675,16 @@ async function handleApiRequestInner(req, res) {
   }
 
   // 42i. SaaS Owner Workspace Access Code Verification & Update
+  if (pathname === '/api/app/version' && method === 'GET') {
+    const ver = process.env.VERCEL_GIT_COMMIT_SHA || process.env.RAILWAY_GIT_COMMIT_SHA || 'rc-erp-v0.3.1';
+    sendJson(res, 200, {
+      ok: true,
+      version: String(ver).slice(0, 12),
+      notes: 'New website & Kiosk updates are available.'
+    });
+    return true;
+  }
+
   if (pathname === '/api/saas/access-code/verify' && method === 'POST') {
     const body = await readBody(req);
     const submitted = String(body.code || '').trim();
