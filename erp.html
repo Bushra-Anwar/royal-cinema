@@ -2375,7 +2375,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           <i data-lucide="panel-left-open" style="width:16px;height:16px;"></i>
         </button>
         <span class="topbar-ws-title" id="topbarWorkspaceTitle">Subscription &amp; Billing</span>
-        <span class="role-badge admin hidden" id="headerRoleBadge"><i data-lucide="shield-check" class="tab-icon-lucide"></i> CINEMA GENERAL MANAGER</span>
+        <span class="role-badge admin hidden" id="headerRoleBadge" style="display:none !important;"></span>
       </div>
 
       <div class="user-info" style="gap:8px;display:flex;align-items:center;flex-shrink:0;">
@@ -3796,8 +3796,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
     // Role 1: SERVICE PROVIDER (SaaS Business Owner)
     if (currentUser.role === 'superadmin' || currentUser.isSuperAdmin || userRole === 'service_provider') {
-      badge.innerHTML = '<i data-lucide="crown" class="tab-icon-lucide"></i> SERVICE PROVIDER';
-      badge.className = 'role-badge admin hidden';
+      if (badge) { badge.innerHTML = ''; badge.className = 'role-badge admin hidden'; badge.style.display = 'none'; }
       const saasBtn = $('headerSaasConsoleBtn');
       if (saasBtn) saasBtn.classList.remove('hidden');
       renderAdminNav();
@@ -3815,8 +3814,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     } 
     // Role 2: UNIFIED CINEMA MANAGER (Combining Admin + Super Admin operational + Manager)
     else {
-      badge.innerHTML = '<i data-lucide="shield-check" class="tab-icon-lucide"></i> CINEMA GENERAL MANAGER';
-      badge.className = 'role-badge admin hidden';
+      if (badge) { badge.innerHTML = ''; badge.className = 'role-badge admin hidden'; badge.style.display = 'none'; }
       const saasBtn = $('headerSaasConsoleBtn');
       if (saasBtn) saasBtn.classList.remove('hidden');
       renderAdminNav();
