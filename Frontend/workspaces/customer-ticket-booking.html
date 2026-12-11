@@ -4097,13 +4097,7 @@
     }
 
     function getSavedBookings() {
-      if (Array.isArray(_liveBookingsCache)) return _liveBookingsCache;
-      try {
-        const bookings = JSON.parse(localStorage.getItem('royalCinemaBookings') || '[]');
-        return Array.isArray(bookings)
-          ? bookings.filter(b => b && Array.isArray(b.seatCodes) && b.seatCodes.length > 0)
-          : [];
-      } catch (e) { return []; }
+      return Array.isArray(_liveBookingsCache) ? _liveBookingsCache : [];
     }
 
     function bookingHasFood(booking) {
