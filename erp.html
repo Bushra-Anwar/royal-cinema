@@ -2347,7 +2347,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       <div>
         <div class="sb-group-label sb-hide">Platform &amp; Portals</div>
         <div style="display:flex;flex-direction:column;gap:4px;">
-          <a href="super-admin-portal.html" id="headerSaasConsoleBtn" class="sb-link hidden" title="Open SaaS Owner Console">
+          <a href="super-admin-portal.html" id="headerSaasConsoleBtn" class="sb-link" title="Open SaaS Owner Console">
             <i data-lucide="crown" class="tab-icon-lucide"></i> <span class="sb-hide">SaaS Console</span>
           </a>
           <a href="saas-website.html" target="_blank" class="sb-link" title="Open Public SaaS Website">
@@ -3806,7 +3806,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       badge.innerHTML = '<i data-lucide="shield-check" class="tab-icon-lucide"></i> CINEMA GENERAL MANAGER';
       badge.className = 'role-badge admin';
       const saasBtn = $('headerSaasConsoleBtn');
-      if (saasBtn) saasBtn.classList.add('hidden');
+      if (saasBtn) saasBtn.classList.remove('hidden');
       renderAdminNav();
       const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
       selectTab(savedTab && (savedTab === 'overview' || WORKSPACES[savedTab]) ? savedTab : 'overview');
