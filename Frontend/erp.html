@@ -3984,6 +3984,11 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     }
   }
 
+  window.openOwnerAccessCodeModal = openOwnerAccessCodeModal;
+  window.closeOwnerAccessCodeModal = closeOwnerAccessCodeModal;
+  window.submitOwnerAccessCode = submitOwnerAccessCode;
+  window.changeSaasOwnerAccessCode = changeSaasOwnerAccessCode;
+
   function selectTab(tabKey) {
     if (tabKey === 'manager') tabKey = 'overview';
     if (OWNER_CODE_PROTECTED_TABS.has(tabKey)) {
