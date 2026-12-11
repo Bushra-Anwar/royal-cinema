@@ -2304,12 +2304,6 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           <a href="super-admin-portal.html" id="headerSaasConsoleBtn" class="sb-link hidden" title="Open SaaS Owner Console">
             <i data-lucide="crown" class="tab-icon-lucide"></i> <span class="sb-hide">SaaS Console</span>
           </a>
-          <a href="client-portal.html" target="_blank" class="sb-link" title="Open Client Portal & E-Bills">
-            <i data-lucide="receipt" class="tab-icon-lucide"></i> <span class="sb-hide">E-Bill &amp; Client Portal</span>
-          </a>
-          <a href="food-menu.html" target="_blank" class="sb-link" title="Open Customer QR Food Menu">
-            <i data-lucide="utensils" class="tab-icon-lucide"></i> <span class="sb-hide">Food Menu (QR)</span>
-          </a>
           <a href="saas-website.html" target="_blank" class="sb-link" title="Open Public SaaS Website">
             <i data-lucide="globe" class="tab-icon-lucide"></i> <span class="sb-hide">Public Website</span>
           </a>
@@ -3781,12 +3775,24 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     nav.innerHTML = '';
     const tabs = [
       { id: 'overview', icon: 'credit-card', label: 'Subscription' },
+      { id: 'booking', icon: 'smartphone', label: 'Customer Kiosk' },
       { id: 'food', icon: 'utensils', label: 'Food POS' },
+      { href: 'food-menu.html', icon: 'utensils-crossed', label: 'Food Menu' },
       { id: 'ticket', icon: 'ticket', label: 'Box Office' },
-      { id: 'booking', icon: 'smartphone', label: 'Customer Kiosk' }
+      { href: 'client-portal.html', icon: 'receipt', label: 'E-Bill & Client Portal' }
     ];
 
     tabs.forEach(t => {
+      if (t.href) {
+        const link = document.createElement('a');
+        link.className = 'tab-btn';
+        link.href = t.href;
+        link.target = '_blank';
+        link.style.textDecoration = 'none';
+        link.innerHTML = '<i data-lucide="' + t.icon + '" class="tab-icon-lucide"></i> <span>' + t.label + '</span>';
+        nav.appendChild(link);
+        return;
+      }
       const btn = document.createElement('button');
       btn.className = 'tab-btn';
       btn.dataset.tab = t.id;
