@@ -314,7 +314,7 @@ table tbody td {
         </div>
 
         <!-- Section 2: EXECUTIVE MANAGEMENT -->
-        <div>
+        <div id="sidebarExecutiveSection" class="hidden">
           <div class="px-2.5 mb-2 flex items-center justify-between">
             <span class="text-[9px] font-mono font-semibold uppercase tracking-[0.14em] text-ink-400">EXECUTIVE MANAGEMENT</span>
           </div>
@@ -837,7 +837,7 @@ table tbody td {
     // 1. MASTER REAL-TIME APPLICATION STATE
     // ---------------------------------------------------------------------------
     const state = {
-      activeModule: 'owner',
+      activeModule: 'ticketBooking',
       expandedSidebarGroup: null,
       supervisorVerified: true,
       safeLocked: false,
@@ -935,24 +935,12 @@ table tbody td {
       qrScans: []
     };
 
-    // Sidebar Menu Configuration (Matches all 11 items + expandable quick sub-features)
+    // Sidebar Menu Configuration (Ticket only — ready for custom items)
     const sidebarConfig = {
       operational: [
-        { id: 'ticketBooking', label: 'Ticket', icon: 'ticket', badge: 'BOOKING' },
-        { id: 'owner', label: 'Owner ERP', icon: 'shield', badge: null },
-        { id: 'manager', label: 'Manager Ops', icon: 'sliders', subItems: ['Operations Overview', 'Screen Controls'] },
-        { id: 'boxoffice', label: 'Box Office Desk POS', icon: 'ticket', subItems: ['Counter Dashboard', 'New Ticket Booking', 'Seat Map & Reservations', 'Booking Summary', 'Payment & Checkout', 'Ticket Printing', 'Booking History', 'Cancellation & Refunds', 'Counter Transactions', 'Shift & Cash Closing'] },
-        { id: 'concession', label: 'Concession F&B POS', icon: 'coffee', subItems: ['F&B Dashboard', 'New Food Order', 'Product Categories', 'Product Management', 'Shopping Cart', 'Combos & Offers', 'Payment & Checkout', 'Kitchen Order Management', 'Order History', 'Refunds & Cancellations', 'Inventory & Stock', 'Sales & Reports', 'Cashier & Shift Closing'] },
-        { id: 'scanner', label: 'Gate QR Scanner', icon: 'qr-code', badge: 'LIVE' }
+        { id: 'ticketBooking', label: 'Ticket', icon: 'ticket', badge: 'BOOKING' }
       ],
-      executive: [
-        { id: 'screens', label: 'Screens & Auditoriums', icon: 'tv', subItems: ['Active Screens', 'Auditorium Status'] },
-        { id: 'movies', label: 'Movies & Schedules', icon: 'film', subItems: ['Movies Dashboard', 'Movie Library', 'Add New Movie', 'Movie Details', 'Screen Allocation', 'Show Management', 'Show Calendar', 'Show Conflict Management', 'Ticket Pricing', 'Distributor Management', 'Movie Rights & Agreements', 'Distributor Settlements', 'Movie Performance'] },
-        { id: 'inventory', label: 'Store & Inventory', icon: 'package', subItems: ['All Stock Items', 'Low Stock Alerts', 'Export Stock CSV'] },
-        { id: 'ledger', label: 'Ledger & GST Returns', icon: 'file-text', subItems: ['Transactions & GST', 'Printable DCR (PDF)', 'Export GSTR-1 JSON'] },
-        { id: 'distributors', label: 'Distributor Settlements', icon: 'handshake', subItems: ['Settlement Ledger', 'Printable DCR (PDF)'] },
-        { id: 'audit', label: 'Audit Security Logs', icon: 'shield-check', subItems: ['All Audit Events', 'Export Audit CSV'] }
-      ]
+      executive: []
     };
 
     // ---------------------------------------------------------------------------
@@ -1045,6 +1033,11 @@ table tbody td {
 
       renderGroup(sidebarConfig.operational, 'navOperational');
       renderGroup(sidebarConfig.executive, 'navExecutive');
+      const execSec = document.getElementById('sidebarExecutiveSection');
+      if (execSec) {
+        if (sidebarConfig.executive.length === 0) execSec.classList.add('hidden');
+        else execSec.classList.remove('hidden');
+      }
       if (subFilter === 'Add Show Schedule') {
         setTimeout(() => openAddScheduleModal(), 40);
       }
@@ -5506,8 +5499,12 @@ table tbody td {
       lucide.createIcons();
       try {
         const savedMod = sessionStorage.getItem('rc_bo_active_module');
-        if (savedMod && savedMod !== 'owner') openModule(savedMod);
-      } catch (_) {}
+        const allowedMods = new Set([...sidebarConfig.operational, ...sidebarConfig.executive].map(i => i.id));
+        if (savedMod && allowedMods.has(savedMod)) openModule(savedMod);
+        else openModule('ticketBooking');
+      } catch (_) {
+        openModule('ticketBooking');
+      }
       if (window.RoyalDemoSync) {
         window.RoyalDemoSync.onSync((topic) => {
           if (topic === 'bookings_updated') {
