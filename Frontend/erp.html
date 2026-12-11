@@ -3393,7 +3393,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   // --- Workspaces ---
   const WORKSPACES = {
     food: { title: 'Food Counter POS', file: 'city_lite_f_b_counter_pos_role_login.html', role: 'COUNTER_STAFF' },
+    foodMenu: { title: 'Food Menu (QR)', file: 'food-menu.html', role: 'COUNTER_STAFF', rootLevel: true },
     ticket: { title: 'Box Office Ticketing', file: 'city_lite_cinema_erp_multi_counter_role_login.html', role: 'SUPER_ADMIN' },
+    clientPortal: { title: 'E-Bill & Client Portal', file: 'client-portal.html', role: 'SUPER_ADMIN', rootLevel: true },
     booking: { title: '📱 Customer Booking App', file: 'customer-ticket-booking.html', role: 'CUSTOMER' }
   };
 
@@ -3777,22 +3779,12 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       { id: 'overview', icon: 'credit-card', label: 'Subscription' },
       { id: 'booking', icon: 'smartphone', label: 'Customer Kiosk' },
       { id: 'food', icon: 'utensils', label: 'Food POS' },
-      { href: 'food-menu.html', icon: 'utensils-crossed', label: 'Food Menu' },
+      { id: 'foodMenu', icon: 'utensils-crossed', label: 'Food Menu' },
       { id: 'ticket', icon: 'ticket', label: 'Box Office' },
-      { href: 'client-portal.html', icon: 'receipt', label: 'E-Bill & Client Portal' }
+      { id: 'clientPortal', icon: 'receipt', label: 'E-Bill & Client Portal' }
     ];
 
     tabs.forEach(t => {
-      if (t.href) {
-        const link = document.createElement('a');
-        link.className = 'tab-btn';
-        link.href = t.href;
-        link.target = '_blank';
-        link.style.textDecoration = 'none';
-        link.innerHTML = '<i data-lucide="' + t.icon + '" class="tab-icon-lucide"></i> <span>' + t.label + '</span>';
-        nav.appendChild(link);
-        return;
-      }
       const btn = document.createElement('button');
       btn.className = 'tab-btn';
       btn.dataset.tab = t.id;
@@ -3856,7 +3848,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     $('adminMasterPanel').classList.add('hidden');
     $('workspaceFrameContainer').classList.add('hidden');
 
-    const titleMap = { overview: 'Subscription & Billing', food: 'Food Counter POS', ticket: 'Box Office Ticketing', booking: 'Customer Kiosk' };
+    const titleMap = { overview: 'Subscription & Billing', food: 'Food Counter POS', foodMenu: 'Food Menu (QR)', ticket: 'Box Office Ticketing', clientPortal: 'E-Bill & Client Portal', booking: 'Customer Kiosk' };
     const tt = document.getElementById('topbarWorkspaceTitle');
     if (tt) tt.textContent = titleMap[tabKey] || 'Workspace';
     if (typeof window.toggleMobileSidebar === 'function') window.toggleMobileSidebar(false);
@@ -3898,7 +3890,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       plan: cleanPlan,
       company: company
     });
-    $('activeWorkspaceFrame').src = `workspaces/${ws.file}?${params.toString()}#cl-session=${encodeURIComponent(JSON.stringify(session))}`;
+    const prefix = ws.rootLevel ? '' : 'workspaces/';
+    $('activeWorkspaceFrame').src = `${prefix}${ws.file}?${params.toString()}#cl-session=${encodeURIComponent(JSON.stringify(session))}`;
   }
 
   // Restore authenticated session across page reloads without flashing login screen
