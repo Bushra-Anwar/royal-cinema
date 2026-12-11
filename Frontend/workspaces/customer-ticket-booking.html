@@ -3991,7 +3991,7 @@
       return Array.from(foodOrder.values()).reduce((sum, item) => sum + item.price * item.quantity, 0);
     }
 
-    function openFoodOrdering() { toast('Food ordering is kept on the separate customer website and Food Counter.'); }
+    function openFoodOrdering() { orderFoodForBooking(''); }
 
     function renderFoodMenu() {
       const cats = ['All items', ...new Set(FOOD_MENU.map(item => item.category))];
@@ -4031,7 +4031,16 @@
 
     function backFromFood() { showScreen(foodOrderBookingReference ? 'screen-bookings' : 'screen-seats'); }
 
-    function orderFoodForBooking() { toast('Food ordering is not part of this ERP ticket-only screen.'); }
+    function orderFoodForBooking(bookingRef) {
+      try {
+        if (window.parent && window.parent !== window && typeof window.parent.selectTab === 'function') {
+          window.parent.selectTab('foodMenu');
+          return;
+        }
+      } catch (_) {}
+      const qs = bookingRef ? ('?bookingRef=' + encodeURIComponent(bookingRef)) : '';
+      window.location.href = '../food-menu.html' + qs;
+    }
 
     function continueFoodToPayment() {
       if (!foodOrderBookingReference) { goToPaymentScreen(); return; }
@@ -4051,9 +4060,50 @@
       showScreen('screen-bookings');
     }
 
+    let _liveBookingsCache = null;
+    let _liveBookingsFetching = false;
+
+    async function refreshLiveCustomerBookings() {
+      if (_liveBookingsFetching) return;
+      _liveBookingsFetching = true;
+      try {
+        const res = await fetch('/api/bookings', { credentials: 'include' });
+        const json = await res.json();
+        if (res.ok && json && Array.isArray(json.bookings)) {
+          const userEmail = (currentUser && (currentUser.email || currentUser.username) || '').toLowerCase();
+          _liveBookingsCache = json.bookings
+            .filter(b => {
+              if (!b || typeof b !== 'object') return false;
+              const seats = Array.isArray(b.seats) ? b.seats : (Array.isArray(b.seatCodes) ? b.seatCodes : (b.seat ? String(b.seat).split(',').map(s => s.trim()).filter(Boolean) : []));
+              if (!seats.length) return false;
+              if (userEmail && b.customerEmail && String(b.customerEmail).toLowerCase() !== userEmail && !['SERVICE_PROVIDER', 'ADMIN', 'SUPER_ADMIN', 'BRANCH_MANAGER'].includes(String(currentUser?.role || '').toUpperCase())) {
+                return false;
+              }
+              return true;
+            })
+            .map(b => ({
+              ...b,
+              bookingReference: b.bookingReference || b.bookingRef || b.id,
+              movieTitle: b.movieTitle || b.movie || 'Movie',
+              showtime: b.showtime || b.showTime || '—',
+              showDate: b.showDate || (b.confirmedAt ? String(b.confirmedAt).slice(0, 10) : '—'),
+              seatCodes: Array.isArray(b.seats) ? b.seats : (Array.isArray(b.seatCodes) ? b.seatCodes : String(b.seat || '').split(',').map(s => s.trim()).filter(Boolean)),
+              status: String(b.status || 'upcoming').toLowerCase() === 'cancelled' ? 'cancelled' : 'upcoming'
+            }));
+          renderMyBookings();
+        }
+      } catch (_) {}
+      finally { _liveBookingsFetching = false; }
+    }
+
     function getSavedBookings() {
-      try { const bookings = JSON.parse(localStorage.getItem('royalCinemaBookings') || '[]'); return Array.isArray(bookings) ? bookings : []; }
-      catch (e) { return []; }
+      if (Array.isArray(_liveBookingsCache)) return _liveBookingsCache;
+      try {
+        const bookings = JSON.parse(localStorage.getItem('royalCinemaBookings') || '[]');
+        return Array.isArray(bookings)
+          ? bookings.filter(b => b && Array.isArray(b.seatCodes) && b.seatCodes.length > 0)
+          : [];
+      } catch (e) { return []; }
     }
 
     function bookingHasFood(booking) {
@@ -4073,6 +4123,9 @@
     }
 
     function renderMyBookings() {
+      if (_liveBookingsCache === null && !_liveBookingsFetching) {
+        refreshLiveCustomerBookings();
+      }
       const all = getSavedBookings();
       const upcoming = all.filter(booking => (booking.status || 'upcoming') === 'upcoming').length;
       document.getElementById('bookingCountUpcoming').textContent = upcoming;
@@ -4086,7 +4139,8 @@
       });
       const list = document.getElementById('myBookingsList');
       list.innerHTML = filtered.length ? filtered.map(booking => {
-        const movie = MOVIES.find(item => item.id === booking.movieId) || MOVIES[0];
+        const movie = MOVIES.find(item => item.id === booking.movieId || String(item.title || '').toLowerCase() === String(booking.movieTitle || '').toLowerCase()) || { id: booking.movieId || 'mov_custom', title: booking.movieTitle || 'Movie', poster: MOVIES[0]?.poster || '' };
+        const displayTitle = booking.movieTitle || movie.title || 'Movie';
         const ref = encodeURIComponent(booking.bookingReference || '');
         const foodItems = Array.isArray(booking.foodItems) ? booking.foodItems : [];
         const hasFood = bookingHasFood(booking);
@@ -4105,7 +4159,7 @@
           : (statusVal === 'completed'
             ? `<button class="header-btn" style="border-color:#f59e0b; color:#f59e0b;" type="button" onclick="openRateModal(decodeURIComponent('${ref}'))">★ Rate &amp; Review</button>`
             : '');
-        return `<article class="rc-booking-card"><div class="rc-booking-poster" style="background-image:url('${movie.poster}')"></div><div class="rc-booking-body"><div class="rc-booking-top"><div><span class="rc-booking-pill">${statusVal.toUpperCase()} · ${booking.bookingReference || 'BOOKING'}</span><h2>${movie.title}</h2><small>${booking.branchName || activeBranch.name} · ${booking.screenName || activeScreen.name}</small></div><strong>₹${grandTotal.toFixed(2)}</strong></div><div class="rc-booking-meta"><span>▦ ${booking.showDate || 'Show date saved'}</span><span>◷ ${booking.showtime || 'Show time saved'}</span><span>Seats: ${(booking.seatCodes || []).join(', ') || '—'}</span></div>${foodBillRow}<div class="rc-booking-bottom"><button class="header-btn primary" type="button" onclick="viewSavedBooking(decodeURIComponent('${ref}'))">View ticket</button>${statusBtnHtml}<button class="header-btn" type="button" onclick="orderFoodForBooking(decodeURIComponent('${ref}'))">${hasFood ? 'Order more food' : 'Order food'}</button><button class="header-btn" type="button" onclick="selectMovieForDetail('${movie.id}')">Book again</button><small>${booking.paymentMethod || 'Payment'}${booking.createdAt ? ` · ${new Date(booking.createdAt).toLocaleDateString()}` : ''}</small></div></div></article>`;
+        return `<article class="rc-booking-card"><div class="rc-booking-poster" style="background-image:url('${movie.poster}')"></div><div class="rc-booking-body"><div class="rc-booking-top"><div><span class="rc-booking-pill">${statusVal.toUpperCase()} · ${booking.bookingReference || 'BOOKING'}</span><h2>${displayTitle}</h2><small>${booking.branchName || activeBranch.name} · ${booking.screenName || activeScreen.name}</small></div><strong>₹${grandTotal.toFixed(2)}</strong></div><div class="rc-booking-meta"><span>▦ ${booking.showDate || '—'}</span><span>◷ ${booking.showtime || '—'}</span><span>Seats: ${(booking.seatCodes || booking.seats || []).join(', ') || '—'}</span></div>${foodBillRow}<div class="rc-booking-bottom"><button class="header-btn primary" type="button" onclick="viewSavedBooking(decodeURIComponent('${ref}'))">View ticket</button>${statusBtnHtml}<button class="header-btn" type="button" onclick="orderFoodForBooking(decodeURIComponent('${ref}'))">${hasFood ? 'Order more food' : 'Order food'}</button><button class="header-btn" type="button" onclick="selectMovieForDetail('${movie.id}')">Book again</button><small>${booking.paymentMethod || 'Payment'}${booking.createdAt ? ` · ${new Date(booking.createdAt).toLocaleDateString()}` : ''}</small></div></div></article>`;
       }).join('') : `<div class="rc-booking-empty">${query ? 'No bookings match that search.' : 'No bookings yet. Book your first movie!'}<br><button class="header-btn primary" style="margin-top:14px" onclick="showScreen('screen-movies')">Explore movies</button></div>`;
       const aside = document.getElementById('bookingFoodAside');
       const relatedBooking = filtered[0] || all[0];
