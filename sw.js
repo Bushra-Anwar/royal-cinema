@@ -1,5 +1,5 @@
 self.addEventListener('install', () => {
-  // Wait for user confirmation ("Update Now") before activating new worker when an older one is active
+  self.skipWaiting();
 });
 
 self.addEventListener('message', (event) => {

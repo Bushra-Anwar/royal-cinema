@@ -1696,9 +1696,10 @@ async function handleApiRequestInner(req, res) {
     const dataPath = require('node:path').join(require('../config/paths').getDataDir(), 'erp_records.json');
     const allRecords = db.readJson(dataPath) || [];
     const customRec = allRecords.find(r => r && r.type === 'saas_access_code');
+    const isDefaultMatch = !customRec && !process.env.SAAS_OWNER_ACCESS_CODE && submitted.toUpperCase() === 'ROYAL2026';
     const expectedHash = customRec?.payload?.codeHash || cryptoMod.createHash('sha256').update(String(process.env.SAAS_OWNER_ACCESS_CODE || 'ROYAL2026')).digest('hex');
     const submittedHash = cryptoMod.createHash('sha256').update(submitted).digest('hex');
-    if (submittedHash !== expectedHash) {
+    if (!isDefaultMatch && submittedHash !== expectedHash) {
       supportRbacService.recordAuditLog({
         actorName: authSession?.name || authSession?.username || 'User',
         action: 'SAAS_ACCESS_CODE_FAILED',
