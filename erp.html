@@ -3774,6 +3774,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   };
 
   function openAppShell() {
+    const wasAlreadyOpen = !$('appShell').classList.contains('hidden');
     $('authView').classList.add('hidden');
     $('appShell').classList.remove('hidden');
 
@@ -3803,11 +3804,11 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       if (saasBtn) saasBtn.classList.remove('hidden');
       renderAdminNav();
       const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
-      const isGateUnlocked = (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
+      const isGateUnlocked = _saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
       const initialTab = (savedTab && WORKSPACES[savedTab] && (isGateUnlocked || !['overview', 'ticket', 'clientPortal'].includes(savedTab)))
         ? savedTab
         : (isGateUnlocked && savedTab === 'overview' ? 'overview' : 'booking');
-      selectTab(initialTab);
+      if (!wasAlreadyOpen) selectTab(initialTab);
       document.getElementById('superAdminConsole').classList.remove('hidden');
       if (window.lucide) setTimeout(() => lucide.createIcons(), 20);
       loadSuperAdminClients();
@@ -3821,11 +3822,11 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       if (saasBtn) saasBtn.classList.remove('hidden');
       renderAdminNav();
       const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
-      const isGateUnlocked = (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
+      const isGateUnlocked = _saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
       const initialTab = (savedTab && WORKSPACES[savedTab] && (isGateUnlocked || !['overview', 'ticket', 'clientPortal'].includes(savedTab)))
         ? savedTab
         : (isGateUnlocked && savedTab === 'overview' ? 'overview' : 'booking');
-      selectTab(initialTab);
+      if (!wasAlreadyOpen) selectTab(initialTab);
       document.getElementById('superAdminConsole').classList.add('hidden');
       if (window.lucide) setTimeout(() => lucide.createIcons(), 20);
       loadSubscription();
@@ -3930,11 +3931,14 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     if (e) e.preventDefault();
     const inp = document.getElementById('ownerAccessCodeInput');
     const err = document.getElementById('ownerAccessCodeError');
+    const btn = e?.target?.querySelector('button[type="submit"]');
     const code = (inp ? inp.value : '').trim();
     if (!code) {
       if (err) err.textContent = 'Please enter the SaaS Owner Access Code.';
       return;
     }
+    const target = _pendingProtectedTab || 'overview';
+    if (btn) { btn.disabled = true; btn.textContent = 'Verifying...'; }
     try {
       const savedToken = localStorage.getItem('royal_erp_token') || '';
       const hdrs = { 'Content-Type': 'application/json' };
@@ -3951,12 +3955,16 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         return;
       }
       _saasGateUnlocked = true;
-      try { sessionStorage.setItem('rc_saas_gate_unlocked', '1'); } catch (_) {}
-      const target = _pendingProtectedTab || 'overview';
+      try {
+        sessionStorage.setItem('rc_saas_gate_unlocked', '1');
+        localStorage.setItem('royal_active_tab', target);
+      } catch (_) {}
       closeOwnerAccessCodeModal(false);
       selectTab(target);
     } catch (_) {
       if (err) err.textContent = 'Unable to verify code. Check connection.';
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = 'Unlock &amp; Open &rarr;'; }
     }
   }
 
