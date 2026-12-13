@@ -3803,8 +3803,15 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     const badge = $('headerRoleBadge');
     badge.className = 'role-badge ' + (currentUser.role || 'admin');
 
-    // Role Separation: Food Provider & Customer redirect directly to dedicated interfaces
+    function isSaasOwnerUser(user) {
+      if (!user) return false;
+      const r = String(user.role || '').trim().toUpperCase();
+      return user.isSuperAdmin === true || r === 'SERVICE_PROVIDER' || r === 'SAAS_OWNER' || r === 'SUPERADMIN' || r === 'SUPER_ADMIN';
+    }
+
+    // Role Separation: Food Provider, Customer, Cashier, and Unsubscribed Business Users
     const userRole = (currentUser.role || '').toLowerCase();
+    const isSaasOwnerPre = isSaasOwnerUser(currentUser);
     if (userRole === 'food' || userRole === 'foodstaff' || userRole === 'food_provider') {
       window.location.href = 'workspaces/city_lite_f_b_counter_pos_role_login.html';
       return;
@@ -3813,10 +3820,29 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       window.location.href = 'workspaces/customer-ticket-booking.html';
       return;
     }
+    if (!isSaasOwnerPre && (userRole === 'business_user' || currentUser.requiresSubscription || (!currentUser.companyId && String(currentUser.subscription?.status || '').toUpperCase() === 'UNSUBSCRIBED'))) {
+      window.location.href = '/saas-website.html';
+      return;
+    }
+    if (!isSaasOwnerPre && (userRole === 'cashier' || userRole === 'ticket' || userRole === 'ticket_staff' || userRole === 'box_office')) {
+      const platformSec = document.getElementById('platformPortalsSection');
+      if (platformSec) { platformSec.classList.add('hidden'); platformSec.style.display = 'none'; }
+      const saasBtn = $('headerSaasConsoleBtn');
+      if (saasBtn) saasBtn.classList.add('hidden');
+      renderStaffNav('ticket');
+      if (!wasAlreadyOpen) selectTab('ticket');
+      document.getElementById('superAdminConsole').classList.add('hidden');
+      if (window.lucide) setTimeout(() => lucide.createIcons(), 20);
+      return;
+    }
 
-    // Role 1: SERVICE PROVIDER (SaaS Business Owner)
-    if (currentUser.role === 'superadmin' || currentUser.isSuperAdmin || userRole === 'service_provider') {
+    const platformSection = document.getElementById('platformPortalsSection');
+    const isSaasOwner = isSaasOwnerUser(currentUser);
+
+    // Role 1: SERVICE PROVIDER (SaaS Business Owner) — Complete Workspace + Platform & Portals Access
+    if (isSaasOwner) {
       if (badge) { badge.innerHTML = ''; badge.className = 'role-badge admin hidden'; badge.style.display = 'none'; }
+      if (platformSection) { platformSection.classList.remove('hidden'); platformSection.style.display = ''; }
       const saasBtn = $('headerSaasConsoleBtn');
       if (saasBtn) saasBtn.classList.remove('hidden');
       renderAdminNav();
@@ -3832,15 +3858,16 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       loadSubscription();
       loadStaffUsers();
     } 
-    // Role 2: UNIFIED CINEMA MANAGER (Combining Admin + Super Admin operational + Manager)
+    // Role 2: NORMAL REGISTERED / LOGGED-IN USERS & BRANCH MANAGERS — 5 Workspaces Only (Platform & Portals Hidden)
     else {
       if (badge) { badge.innerHTML = ''; badge.className = 'role-badge admin hidden'; badge.style.display = 'none'; }
+      if (platformSection) { platformSection.classList.add('hidden'); platformSection.style.display = 'none'; }
       const saasBtn = $('headerSaasConsoleBtn');
-      if (saasBtn) saasBtn.classList.remove('hidden');
+      if (saasBtn) saasBtn.classList.add('hidden');
       renderAdminNav();
       const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
       const isGateUnlocked = _saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
-      const initialTab = (savedTab && (savedTab === 'overview' || WORKSPACES[savedTab]) && (isGateUnlocked || !['ticket', 'clientPortal'].includes(savedTab)))
+      const initialTab = (savedTab && savedTab !== 'overview' && WORKSPACES[savedTab] && (isGateUnlocked || !['ticket', 'clientPortal'].includes(savedTab)))
         ? savedTab
         : 'booking';
       if (!wasAlreadyOpen) selectTab(initialTab);
@@ -4023,7 +4050,13 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   window.changeSaasOwnerAccessCode = changeSaasOwnerAccessCode;
 
   function selectTab(tabKey) {
-    if (tabKey === 'manager') tabKey = 'overview';
+    if (tabKey === 'manager' || tabKey === 'subscription') tabKey = 'overview';
+    const rUpper = String(currentUser?.role || '').trim().toUpperCase();
+    const isSaasOwner = Boolean(currentUser && (currentUser.isSuperAdmin === true || rUpper === 'SERVICE_PROVIDER' || rUpper === 'SAAS_OWNER' || rUpper === 'SUPERADMIN' || rUpper === 'SUPER_ADMIN'));
+    if (tabKey === 'overview' && !isSaasOwner) {
+      if (typeof showToast === 'function') showToast('Access Denied: Subscription & Platform settings are restricted to SaaS Owner.');
+      tabKey = 'booking';
+    }
     if (OWNER_CODE_PROTECTED_TABS.has(tabKey)) {
       const unlocked = _saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
       if (!unlocked) {

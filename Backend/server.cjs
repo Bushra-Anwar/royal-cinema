@@ -89,6 +89,11 @@ const server = http.createServer(async (req, res) => {
     normalizedLower === '/food' || normalizedLower === '/f&b' || normalizedLower === '/concessions' || normalizedLower === '/kitchen'
   ) {
     safePath = '/workspaces/city_lite_f_b_counter_pos_role_login.html';
+  } else if (
+    normalizedLower === '/legal' || normalizedLower === 'legal' ||
+    normalizedLower === '/legal-centre' || normalizedLower === 'legal-centre'
+  ) {
+    safePath = '/legal-centre.html';
   } else if (normalizedLower === '/favicon.ico') {
     safePath = '/favicon.svg';
   } else if (normalizedLower === '/robots.txt') {
@@ -110,12 +115,16 @@ const server = http.createServer(async (req, res) => {
     }
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    const isMediaAsset = ['.png', '.jpg', '.jpeg', '.svg', '.ico', '.woff2', '.woff', '.ttf', '.glb'].includes(ext);
 
     res.writeHead(200, {
       'Content-Type': contentType,
-      'Cache-Control': 'no-cache, no-store, must-revalidate',
-      'Pragma': 'no-cache',
-      'Expires': '0'
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'SAMEORIGIN',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Cache-Control': isMediaAsset ? 'public, max-age=3600' : 'no-cache, no-store, must-revalidate',
+      'Pragma': isMediaAsset ? 'public' : 'no-cache',
+      'Expires': isMediaAsset ? '3600' : '0'
     });
 
     const stream = fs.createReadStream(filePath);

@@ -29,6 +29,7 @@ const boxOfficeService = require('../services/boxOfficeService');
 const fnbPosService = require('../services/fnbPosService');
 const moviesScheduleService = require('../services/moviesScheduleService');
 const rateLimitService = require('../services/rateLimitService');
+const legalService = require('../services/legalService');
 const env = require('../config/env');
 
 function resolveAuthenticatedSession(req) {
@@ -101,7 +102,14 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/saas/access-code/verify' ||
     pathname.startsWith('/api/support/attachment/') ||
     pathname === '/api/health/storage' ||
+    pathname === '/api/health' ||
     pathname === '/api/app/version' ||
+    pathname === '/api/legal/documents' ||
+    pathname === '/api/legal/document' ||
+    pathname === '/api/legal/settings' ||
+    pathname === '/api/legal/compliance' ||
+    pathname === '/api/legal/grievance' ||
+    pathname === '/api/legal/my-grievances' ||
     pathname.startsWith('/api/workflows/razorpay/')
   ) {
     return true;
@@ -169,13 +177,22 @@ function resolveCorsOrigin(req) {
 
 function sendJsonImmediate(res, statusCode, data) {
   const allowOrigin = resolveCorsOrigin(res.req);
-  res.writeHead(statusCode, {
+  const isHttps = res.req?.headers?.['x-forwarded-proto'] === 'https';
+  const headers = {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Credentials': 'true',
     'Access-Control-Allow-Headers': 'Content-Type, X-User-Role, Authorization',
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS'
-  });
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Cache-Control': 'no-store, no-cache, must-revalidate, private'
+  };
+  if (isHttps) {
+    headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
+  }
+  res.writeHead(statusCode, headers);
   res.end(JSON.stringify(data));
 }
 
@@ -188,6 +205,7 @@ function sendJson(res, statusCode, data) {
 }
 
 async function handleApiRequest(req, res) {
+  const startedAt = Date.now();
   res.req = req;
   res.__deferFlush = true;
   await db.initStorage();
@@ -199,6 +217,18 @@ async function handleApiRequest(req, res) {
       const { statusCode, data } = res.__deferredPayload;
       res.__deferredPayload = null;
       sendJsonImmediate(res, statusCode, data);
+      const durationMs = Date.now() - startedAt;
+      if (durationMs > 500 || statusCode >= 500) {
+        console.warn(JSON.stringify({
+          level: statusCode >= 500 ? 'error' : 'warn',
+          type: 'api_perf',
+          method: req.method,
+          path: (req.url || '').split('?')[0],
+          statusCode,
+          durationMs,
+          ts: new Date().toISOString()
+        }));
+      }
     }
   }
 }
@@ -261,8 +291,12 @@ async function handleApiRequestInner(req, res) {
       pathname === '/api/saas/clients/features' ||
       pathname === '/api/saas/access-code/update' ||
       pathname === '/api/saas/website/publish' ||
+      pathname === '/api/subscription/update' ||
+      pathname === '/api/subscription/activate-trial' ||
+      pathname === '/api/subscription/cancel' ||
       pathname === '/api/sales/demo-request/status' ||
       pathname === '/api/workflows/subscription/expiry-sweep' ||
+      pathname.startsWith('/api/legal/admin/') ||
       (method !== 'GET' && (pathname === '/api/saas/website/content' || pathname === '/api/saas/advertisements'));
 
     if (serviceProviderOnly && !isServiceProvider) {
@@ -271,8 +305,51 @@ async function handleApiRequestInner(req, res) {
     }
 
     const isFoodProviderOrAbove = isManagerOrAbove || role === roleRbacService.ROLES.FOOD_PROVIDER;
+    const isCashierOrAbove = isManagerOrAbove || role === roleRbacService.ROLES.CASHIER;
+    const isBusinessPending = role === roleRbacService.ROLES.BUSINESS_USER;
+
+    // Live DB Tenant & Subscription Enforcement (never trust stale JWT claims for ERP access)
+    const erpOperationalPrefix =
+      pathname.startsWith('/api/subscription') ||
+      pathname.startsWith('/api/user/') ||
+      pathname.startsWith('/api/ebills') ||
+      pathname.startsWith('/api/client/') ||
+      pathname.startsWith('/api/reports/') ||
+      pathname.startsWith('/api/owner/') ||
+      pathname.startsWith('/api/boxoffice/') ||
+      pathname.startsWith('/api/movies-erp/') ||
+      pathname.startsWith('/api/fnb/') ||
+      pathname === '/api/food-orders/counter' ||
+      pathname === '/api/tickets/validate-entry' ||
+      pathname === '/api/audit-logs/list' ||
+      pathname.startsWith('/api/v1/');
+
+    if (!isServiceProvider && erpOperationalPrefix) {
+      if (isBusinessPending) {
+        sendJson(res, 403, { ok: false, code: 'SUBSCRIPTION_REQUIRED', error: 'Active cinema subscription required. Please subscribe on the SaaS website first.' });
+        return true;
+      }
+      if (role !== roleRbacService.ROLES.CUSTOMER) {
+        const liveCompanies = db.getCompanies ? (db.getCompanies() || []) : [];
+        const liveCmp = authSession.companyId ? liveCompanies.find(c => c.id === authSession.companyId) : null;
+        if (!liveCmp || (liveCmp.status && liveCmp.status !== 'active')) {
+          sendJson(res, 403, { ok: false, code: 'SUBSCRIPTION_INACTIVE', error: 'Cinema subscription is inactive or suspended. Please renew to restore ERP access.' });
+          return true;
+        }
+        const subSt = String(liveCmp.subscription?.status || 'Active').toLowerCase();
+        if (['expired', 'cancelled', 'suspended', 'payment failed', 'payment_failed'].includes(subSt)) {
+          sendJson(res, 403, { ok: false, code: 'SUBSCRIPTION_INACTIVE', subscriptionStatus: liveCmp.subscription?.status, error: `Cinema subscription is ${liveCmp.subscription?.status}. Please renew to restore ERP access.` });
+          return true;
+        }
+      }
+    }
+
     if ((pathname === '/api/food-orders/counter' || pathname.startsWith('/api/client/food-menu') || pathname === '/api/client/z-report' || pathname.startsWith('/api/fnb/')) && !isFoodProviderOrAbove) {
       sendJson(res, 403, { ok: false, error: 'Forbidden: Food Staff or Manager privileges required.' });
+      return true;
+    }
+    if ((pathname.startsWith('/api/boxoffice/') || pathname === '/api/tickets/validate-entry') && !isCashierOrAbove) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cashier or Manager privileges required.' });
       return true;
     }
     if ((pathname === '/api/bookings/cancel' || pathname === '/api/fnb/refund') && !isManagerOrAbove) {
@@ -280,7 +357,7 @@ async function handleApiRequestInner(req, res) {
       return true;
     }
 
-    // Manager / Admin / Service Provider operational endpoints (blocks FOOD_PROVIDER & CUSTOMER)
+    // Manager / Admin / Service Provider operational endpoints (blocks FOOD_PROVIDER, CASHIER & CUSTOMER)
     const managerOperational =
       pathname.startsWith('/api/subscription') ||
       pathname.startsWith('/api/user/') ||
@@ -290,9 +367,7 @@ async function handleApiRequestInner(req, res) {
       pathname.startsWith('/api/notifications/') ||
       pathname.startsWith('/api/reports/') ||
       pathname.startsWith('/api/owner/') ||
-      pathname.startsWith('/api/boxoffice/') ||
       pathname.startsWith('/api/movies-erp/') ||
-      pathname === '/api/tickets/validate-entry' ||
       pathname === '/api/audit-logs/list' ||
       pathname.startsWith('/api/v1/');
 
@@ -486,6 +561,22 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  // 0. Health / Readiness Endpoint (No credentials exposed)
+  if (pathname === '/api/health' && method === 'GET') {
+    const mem = process.memoryUsage();
+    sendJson(res, 200, {
+      ok: true,
+      status: 'healthy',
+      uptimeSec: Math.round(process.uptime()),
+      memoryMb: {
+        rss: Math.round(mem.rss / 1048576),
+        heapUsed: Math.round(mem.heapUsed / 1048576)
+      },
+      timestamp: new Date().toISOString()
+    });
+    return true;
+  }
+
   // 1. Unified Auth Login
   if (pathname === '/api/auth/login' && method === 'POST') {
     const { identifier, password } = await readBody(req);
@@ -552,6 +643,8 @@ async function handleApiRequestInner(req, res) {
       email: body.email,
       password: body.password,
       role: body.role || 'CUSTOMER',
+      accountType: body.accountType || 'customer',
+      phone: body.phone || body.mobile || '',
       otp: body.otp || '',
       sendVerificationEmail: body.sendVerificationEmail !== false,
       clientIp
@@ -1408,13 +1501,14 @@ async function handleApiRequestInner(req, res) {
     const selectedPlanCheck = planName || 'Professional';
     const cycleCheck = billingCycle || 'Yearly';
     const rzpSecret = process.env.RAZORPAY_KEY_SECRET || '';
+    const rzpKeyId = process.env.RAZORPAY_KEY_ID || '';
     let paymentVerified = false;
     if (rzpSecret && body.razorpay_order_id && body.razorpay_payment_id && body.razorpay_signature) {
       const expectedRzpSig = crypto.createHmac('sha256', rzpSecret).update(`${body.razorpay_order_id}|${body.razorpay_payment_id}`).digest('hex');
       const a = Buffer.from(String(body.razorpay_signature), 'utf8');
       const b = Buffer.from(expectedRzpSig, 'utf8');
       if (a.length === b.length && crypto.timingSafeEqual(a, b)) paymentVerified = true;
-    } else if (body.checkoutOrderToken && typeof body.checkoutOrderToken === 'string') {
+    } else if (!(rzpSecret && rzpKeyId) && body.checkoutOrderToken && typeof body.checkoutOrderToken === 'string') {
       const parts = body.checkoutOrderToken.split('.');
       if (parts.length === 2) {
         const [pB64, sig] = parts;
@@ -1444,9 +1538,16 @@ async function handleApiRequestInner(req, res) {
 
     const existingCompanies = db.getCompanies() || [];
     const existingUsers = db.getUsers ? (db.getUsers() || []) : [];
-    const dupEmail = existingCompanies.some(c => String(c.adminEmail || '').toLowerCase() === cleanEmail) ||
-      existingUsers.some(u => String(u.email || u.username || '').toLowerCase() === cleanEmail);
-    if (dupEmail) {
+    const existingCompanyDup = existingCompanies.some(c => String(c.adminEmail || '').toLowerCase() === cleanEmail);
+    const existingUserIdx = existingUsers.findIndex(u => String(u.email || u.username || '').toLowerCase() === cleanEmail);
+    const existingUser = existingUserIdx >= 0 ? existingUsers[existingUserIdx] : null;
+    const isUnsubscribedBusinessUpgrade = Boolean(
+      existingUser &&
+      !existingCompanyDup &&
+      !existingUser.companyId &&
+      String(existingUser.role || '').toUpperCase() === 'BUSINESS_USER'
+    );
+    if (existingCompanyDup || (existingUser && !isUnsubscribedBusinessUpgrade)) {
       sendJson(res, 409, { ok: false, message: 'An account with this email already exists. Please login or use Forgot Password.' });
       return true;
     }
@@ -1525,20 +1626,37 @@ async function handleApiRequestInner(req, res) {
     db.saveCompanies(companies);
 
     if (db.saveUsers) {
-      existingUsers.push({
-        id: 'usr-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-        companyId: orgId,
-        branchId,
-        name: ownerName.trim(),
-        username: cleanEmail,
-        email: cleanEmail,
-        phone: mobile || '',
-        role: 'MANAGER',
-        status: 'active',
-        salt: adminSalt,
-        hash: adminHash,
-        createdAt: new Date().toISOString()
-      });
+      if (isUnsubscribedBusinessUpgrade && existingUserIdx >= 0) {
+        existingUsers[existingUserIdx] = {
+          ...existingUsers[existingUserIdx],
+          companyId: orgId,
+          branchId,
+          name: ownerName.trim() || existingUsers[existingUserIdx].name,
+          phone: mobile || existingUsers[existingUserIdx].phone || '',
+          role: 'MANAGER',
+          station: 'manager',
+          subscriptionStatus: 'ACTIVE',
+          status: 'active',
+          activatedAt: new Date().toISOString()
+        };
+      } else {
+        existingUsers.push({
+          id: 'usr-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+          companyId: orgId,
+          branchId,
+          name: ownerName.trim(),
+          username: cleanEmail,
+          email: cleanEmail,
+          phone: mobile || '',
+          role: 'MANAGER',
+          station: 'manager',
+          subscriptionStatus: 'ACTIVE',
+          status: 'active',
+          salt: adminSalt,
+          hash: adminHash,
+          createdAt: new Date().toISOString()
+        });
+      }
       db.saveUsers(existingUsers);
     }
 
@@ -3024,6 +3142,96 @@ async function handleApiRequestInner(req, res) {
 
   if (pathname === '/api/qr-food-orders/my-orders' && method === 'GET') {
     const out = qrFoodOrderService.getCustomerOrders({ authSession });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  // Legal & Compliance Centre APIs
+  if (pathname === '/api/legal/documents' && method === 'GET') {
+    const docs = legalService.listPublishedDocuments({ role: parsedUrl.query.role, q: parsedUrl.query.q });
+    sendJson(res, 200, { ok: true, documents: docs });
+    return true;
+  }
+  if (pathname === '/api/legal/document' && method === 'GET') {
+    const doc = legalService.getDocumentBySlug(parsedUrl.query.slug);
+    sendJson(res, doc ? 200 : 404, doc ? { ok: true, document: doc } : { ok: false, error: 'Legal document not found.' });
+    return true;
+  }
+  if (pathname === '/api/legal/settings' && method === 'GET') {
+    sendJson(res, 200, { ok: true, settings: legalService.getPublicLegalSettings() });
+    return true;
+  }
+  if (pathname === '/api/legal/compliance' && method === 'GET') {
+    sendJson(res, 200, { ok: true, matrix: legalService.getComplianceMatrix() });
+    return true;
+  }
+  if (pathname === '/api/legal/consent' && method === 'POST') {
+    const body = await readBody(req);
+    const out = await legalService.recordConsent({
+      authSession,
+      consents: body.consents || [],
+      context: body.context || 'account',
+      ipAddress: String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim(),
+      userAgent: req.headers['user-agent'] || ''
+    });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+  if (pathname === '/api/legal/my-consents' && method === 'GET') {
+    const out = legalService.getMyConsents(authSession);
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+  if (pathname === '/api/legal/consent/withdraw' && method === 'POST') {
+    const body = await readBody(req);
+    const out = await legalService.withdrawOptionalConsent({ authSession, consentType: body.consentType });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+  if (pathname === '/api/legal/grievance' && method === 'POST') {
+    const body = await readBody(req);
+    const out = await legalService.submitGrievanceOrDataRequest({ authSession, payload: body });
+    sendJson(res, out.ok ? 201 : (out.statusCode || 400), out);
+    return true;
+  }
+  if (pathname === '/api/legal/my-grievances' && method === 'GET') {
+    const out = legalService.getMyGrievances(authSession, parsedUrl.query.ref || '');
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+  if (pathname === '/api/legal/admin/documents' && method === 'GET') {
+    sendJson(res, 200, { ok: true, documents: legalService.adminListDocuments() });
+    return true;
+  }
+  if (pathname === '/api/legal/admin/documents/save' && method === 'POST') {
+    const body = await readBody(req);
+    const out = await legalService.adminSaveDocument({ actor: authSession, doc: body });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+  if (pathname === '/api/legal/admin/documents/publish' && method === 'POST') {
+    const body = await readBody(req);
+    const out = await legalService.adminTogglePublish({ actor: authSession, slug: body.slug, published: body.published });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+  if (pathname === '/api/legal/admin/consents' && method === 'GET') {
+    sendJson(res, 200, { ok: true, consents: legalService.adminGetConsentLogs() });
+    return true;
+  }
+  if (pathname === '/api/legal/admin/grievances' && method === 'GET') {
+    sendJson(res, 200, { ok: true, grievances: legalService.adminGetGrievances() });
+    return true;
+  }
+  if (pathname === '/api/legal/admin/grievances/update' && method === 'POST') {
+    const body = await readBody(req);
+    const out = await legalService.adminUpdateGrievance({ actor: authSession, id: body.id, status: body.status, resolutionNote: body.resolutionNote });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+  if (pathname === '/api/legal/admin/settings' && method === 'POST') {
+    const body = await readBody(req);
+    const out = await legalService.adminUpdateLegalSettings({ actor: authSession, settings: body });
     sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
     return true;
   }

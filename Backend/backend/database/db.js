@@ -513,6 +513,46 @@ function saveRevokedTokens(list) {
   return writeJson(path.join(getDataDir(), 'revoked_tokens.json'), list);
 }
 
+function getLegalDocuments() {
+  return readJson(path.join(getDataDir(), 'legal_documents.json')) || [];
+}
+
+function saveLegalDocuments(docs) {
+  return writeJson(path.join(getDataDir(), 'legal_documents.json'), docs);
+}
+
+function getLegalConsents() {
+  return readJson(path.join(getDataDir(), 'legal_consents.json')) || [];
+}
+
+function saveLegalConsents(consents) {
+  return writeJson(path.join(getDataDir(), 'legal_consents.json'), consents);
+}
+
+function getLegalGrievances() {
+  return readJson(path.join(getDataDir(), 'legal_grievances.json')) || [];
+}
+
+function saveLegalGrievances(list) {
+  return writeJson(path.join(getDataDir(), 'legal_grievances.json'), list);
+}
+
+function getLegalComplianceMatrix() {
+  return readJson(path.join(getDataDir(), 'legal_compliance_matrix.json')) || [];
+}
+
+function saveLegalComplianceMatrix(list) {
+  return writeJson(path.join(getDataDir(), 'legal_compliance_matrix.json'), list);
+}
+
+function getLegalSettings() {
+  return readJson(path.join(getDataDir(), 'legal_settings.json')) || null;
+}
+
+function saveLegalSettings(settings) {
+  return writeJson(path.join(getDataDir(), 'legal_settings.json'), settings);
+}
+
 module.exports = {
   initStorage: (forceRefresh = false) => mongoStore.initMongoStore(forceRefresh),
   flushWrites: () => mongoStore.flushPendingWrites(),
@@ -561,5 +601,15 @@ module.exports = {
   getEmailOtps,
   saveEmailOtps,
   getRevokedTokens,
-  saveRevokedTokens
+  saveRevokedTokens,
+  getLegalDocuments,
+  saveLegalDocuments,
+  getLegalConsents,
+  saveLegalConsents,
+  getLegalGrievances,
+  saveLegalGrievances,
+  getLegalComplianceMatrix,
+  saveLegalComplianceMatrix,
+  getLegalSettings,
+  saveLegalSettings
 };

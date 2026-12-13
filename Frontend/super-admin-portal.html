@@ -2127,8 +2127,25 @@ function openCreateAdModal() {
 }
 
 
-// Initial bootstrap
-loadData();
+// Initial bootstrap — Enforce strict SaaS Owner (SERVICE_PROVIDER) authentication guard
+(async function guardAndBootSaasConsole() {
+  try {
+    const tok = (() => { try { return localStorage.getItem('royal_erp_token') || ''; } catch (_) { return ''; } })();
+    const hdrs = tok ? { 'Authorization': 'Bearer ' + tok } : {};
+    const res = await fetch('/api/auth/session', { credentials: 'include', headers: hdrs });
+    const data = await res.json().catch(() => null);
+    const u = data && data.ok ? data.user : null;
+    const rUpper = String(u?.role || '').trim().toUpperCase();
+    const isSaasOwner = Boolean(u && (u.isSuperAdmin === true || rUpper === 'SERVICE_PROVIDER' || rUpper === 'SAAS_OWNER' || rUpper === 'SUPERADMIN' || rUpper === 'SUPER_ADMIN'));
+    if (!isSaasOwner) {
+      window.location.replace(u ? '/erp.html' : '/login.html');
+      return;
+    }
+    loadData();
+  } catch (_) {
+    window.location.replace('/login.html');
+  }
+})();
 if (window.lucide) {
   lucide.createIcons();
 }

@@ -86,6 +86,14 @@
     {
       "source": "/menu",
       "destination": "/food-menu"
+    },
+    {
+      "source": "/legal",
+      "destination": "/legal-centre"
+    },
+    {
+      "source": "/legal-centre",
+      "destination": "/legal-centre"
     }
   ]
 }

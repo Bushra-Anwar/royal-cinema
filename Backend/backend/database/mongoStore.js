@@ -29,7 +29,11 @@ const ARRAY_COLLECTIONS = {
   'offline_journal.json': 'offline_journal',
   'seat_leases.json': 'seat_leases',
   'email_otps.json': 'email_otps',
-  'revoked_tokens.json': 'revoked_tokens'
+  'revoked_tokens.json': 'revoked_tokens',
+  'legal_documents.json': 'legal_documents',
+  'legal_consents.json': 'legal_consents',
+  'legal_grievances.json': 'legal_grievances',
+  'legal_compliance_matrix.json': 'legal_compliance_matrix'
 };
 
 const OBJECT_COLLECTION = 'erp_collections';
@@ -84,7 +88,8 @@ async function ensureCollectionsAndIndexes(db) {
     'tickets', 'support_tickets', 'support_attachments', 'call_requests', 'invoices', 'ebills', 'releases',
     'food_orders', 'food_products', 'qr_seats', 'food_payments',
     'cinema_screens', 'cinema_movie_schedules', 'notifications',
-    'saas_website_ads', 'saas_staff', 'audit_logs', 'offline_journal', 'seat_leases', 'revoked_tokens'
+    'saas_website_ads', 'saas_staff', 'audit_logs', 'offline_journal', 'seat_leases', 'revoked_tokens',
+    'legal_documents', 'legal_consents', 'legal_grievances', 'legal_compliance_matrix'
   ];
 
   for (const colName of idIndexed) {
@@ -92,13 +97,30 @@ async function ensureCollectionsAndIndexes(db) {
   }
 
   await db.collection('users').createIndex({ email: 1 }, { sparse: true }).catch(() => {});
+  await db.collection('users').createIndex({ phone: 1 }, { sparse: true }).catch(() => {});
   await db.collection('saas_staff').createIndex({ email: 1 }, { sparse: true }).catch(() => {});
   await db.collection('qr_seats').createIndex({ token: 1 }, { sparse: true }).catch(() => {});
   await db.collection('bookings').createIndex({ companyId: 1, createdAt: -1 }).catch(() => {});
+  await db.collection('bookings').createIndex({ customerId: 1, createdAt: -1 }).catch(() => {});
+  await db.collection('bookings').createIndex({ customerEmail: 1, createdAt: -1 }).catch(() => {});
+  await db.collection('bookings').createIndex({ bookingRef: 1 }, { sparse: true }).catch(() => {});
+  await db.collection('bookings').createIndex({ showId: 1, status: 1 }).catch(() => {});
   await db.collection('food_orders').createIndex({ companyId: 1, createdAt: -1 }).catch(() => {});
+  await db.collection('food_orders').createIndex({ customerId: 1, createdAt: -1 }).catch(() => {});
+  await db.collection('food_orders').createIndex({ branchId: 1, kdsStatus: 1, createdAt: -1 }).catch(() => {});
+  await db.collection('food_orders').createIndex({ idempotencyKey: 1 }, { sparse: true }).catch(() => {});
+  await db.collection('food_payments').createIndex({ idempotencyKey: 1 }, { sparse: true }).catch(() => {});
+  await db.collection('food_payments').createIndex({ orderId: 1 }, { sparse: true }).catch(() => {});
+  await db.collection('seat_leases').createIndex({ showId: 1, seatId: 1 }).catch(() => {});
+  await db.collection('seat_leases').createIndex({ expiresAt: 1 }).catch(() => {});
+  await db.collection('audit_logs').createIndex({ createdAt: -1 }).catch(() => {});
   await db.collection('ebills').createIndex({ companyId: 1, invoiceNumber: 1 }).catch(() => {});
   await db.collection('email_otps').createIndex({ email: 1, purpose: 1 }).catch(() => {});
   await db.collection('email_otps').createIndex({ expiresAt: 1 }).catch(() => {});
+  await db.collection('legal_documents').createIndex({ slug: 1 }, { unique: true, sparse: true }).catch(() => {});
+  await db.collection('legal_consents').createIndex({ userId: 1, documentSlug: 1, createdAt: -1 }).catch(() => {});
+  await db.collection('legal_grievances').createIndex({ referenceNumber: 1 }, { sparse: true }).catch(() => {});
+  await db.collection('legal_grievances').createIndex({ userId: 1, createdAt: -1 }).catch(() => {});
 
   indexesEnsured = true;
 }

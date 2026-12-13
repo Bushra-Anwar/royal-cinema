@@ -154,14 +154,44 @@ async function authenticateUser(identifier, password) {
       }
       const valid = await verifyPassword(pass, usr.salt, usr.hash);
       if (valid) {
-        const cmp = companies.find(c => c.id === usr.companyId) || primaryCompany;
-        if (cmp.status && cmp.status !== 'active') {
-          return { ok: false, message: 'Cinema subscription is inactive. Counter stations are locked.' };
+        const rawRole = String(usr.role || '').toUpperCase();
+        if (rawRole === 'BUSINESS_USER' || (!usr.companyId && usr.station === 'saas_website')) {
+          return {
+            ok: true,
+            role: ROLES.BUSINESS_USER,
+            requiresSubscription: true,
+            isSuperAdmin: false,
+            isFoodProvider: false,
+            user: {
+              id: usr.id,
+              name: usr.name,
+              email: usr.email,
+              phone: usr.phone || usr.mobile || null,
+              username: usr.username,
+              role: ROLES.BUSINESS_USER,
+              station: 'saas_website',
+              emailVerified: Boolean(usr.emailVerified),
+              companyId: null,
+              subscription: { status: 'UNSUBSCRIBED' }
+            }
+          };
         }
 
-        const isCustomer = String(usr.role || '').toUpperCase() === 'CUSTOMER' || usr.station === 'customer';
-        const isFood = !isCustomer && (usr.station === 'food' || usr.role === 'food' || (usr.username || '').includes('food'));
-        const assignedRole = isCustomer ? (ROLES.CUSTOMER || 'CUSTOMER') : (isFood ? ROLES.FOOD_PROVIDER : ROLES.MANAGER);
+        const cmp = usr.companyId ? companies.find(c => c.id === usr.companyId) : null;
+        const isCustomer = rawRole === 'CUSTOMER' || usr.station === 'customer';
+        if (!isCustomer) {
+          if (!cmp || (cmp.status && cmp.status !== 'active')) {
+            return { ok: false, noSubscription: true, message: 'Cinema subscription is inactive or suspended. Please renew to restore ERP access.' };
+          }
+          const subStatus = String(cmp.subscription?.status || 'Active').toLowerCase();
+          if (['expired', 'cancelled', 'suspended', 'payment failed', 'payment_failed'].includes(subStatus)) {
+            return { ok: false, noSubscription: true, message: `Cinema subscription is ${cmp.subscription?.status}. Please renew on the SaaS website.` };
+          }
+        }
+
+        const isFood = !isCustomer && (usr.station === 'food' || rawRole === 'FOOD' || rawRole === 'FOOD_PROVIDER' || rawRole === 'FOOD_STAFF' || (usr.username || '').includes('food'));
+        const isCashier = !isCustomer && !isFood && (usr.station === 'ticket' || rawRole === 'TICKET' || rawRole === 'TICKET_STAFF' || rawRole === 'CASHIER');
+        const assignedRole = isCustomer ? ROLES.CUSTOMER : (isFood ? ROLES.FOOD_PROVIDER : (isCashier ? ROLES.CASHIER : ROLES.MANAGER));
 
         return {
           ok: true,
@@ -178,7 +208,9 @@ async function authenticateUser(identifier, password) {
             station: usr.station,
             emailVerified: Boolean(usr.emailVerified),
             companyId: usr.companyId || null,
-            companyName: isCustomer ? 'Royal Cinema Guest' : cmp.name
+            branchId: usr.branchId || null,
+            companyName: isCustomer ? 'Royal Cinema Guest' : (cmp?.name || 'Royal Cinema'),
+            subscription: cmp?.subscription || null
           }
         };
       }

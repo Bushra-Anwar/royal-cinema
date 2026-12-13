@@ -278,7 +278,7 @@ function sanitizeUser(u) {
   };
 }
 
-async function registerUser({ name, email, password, role = 'CUSTOMER', otp = '', sendVerificationEmail = true, clientIp = 'unknown' }) {
+async function registerUser({ name, email, password, role = 'CUSTOMER', accountType = 'customer', phone = '', otp = '', sendVerificationEmail = true, clientIp = 'unknown' }) {
   const cleanName = String(name || '').trim();
   const normEmail = normalizeEmail(email);
   const rawPass = String(password || '');
@@ -312,7 +312,8 @@ async function registerUser({ name, email, password, role = 'CUSTOMER', otp = ''
 
   // Hash password via passwordService (never store plaintext password)
   const { salt, hash } = await hashPassword(rawPass);
-  const safeRole = String(role || 'CUSTOMER').toUpperCase() === 'CUSTOMER' ? 'CUSTOMER' : 'CUSTOMER';
+  const isBusiness = String(accountType || '').toLowerCase() === 'business' || String(role || '').toUpperCase() === 'BUSINESS_USER';
+  const safeRole = isBusiness ? 'BUSINESS_USER' : 'CUSTOMER';
   const usernameBase = normEmail.split('@')[0].replace(/[^a-z0-9._-]/gi, '') || 'user';
 
   const newUser = {
@@ -321,10 +322,12 @@ async function registerUser({ name, email, password, role = 'CUSTOMER', otp = ''
     name: cleanName,
     username: `${usernameBase}_${crypto.randomBytes(2).toString('hex')}`,
     email: normEmail,
+    phone: String(phone || '').trim(),
     salt,
     hash,
     role: safeRole,
-    station: safeRole === 'CUSTOMER' ? 'customer' : 'ticket',
+    station: isBusiness ? 'saas_website' : 'customer',
+    subscriptionStatus: isBusiness ? 'UNSUBSCRIBED' : null,
     emailVerified,
     emailVerifiedAt,
     createdAt: new Date().toISOString(),
