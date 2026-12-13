@@ -356,9 +356,46 @@ function verifyManualSeat({ branchId, screenId, section, row, seatNumber, bookin
   if (!company || !branch) {
     return { ok: false, statusCode: 404, error: 'Selected cinema branch not found.' };
   }
-  const validated = validateSeatInLayout({ screenId, section, row, seatNumber });
-  if (!validated.ok) {
-    return { ok: false, statusCode: 400, code: 'INVALID_SEAT_LAYOUT', error: validated.error };
+
+  let validated = null;
+  const savedScreens = db.getCinemaScreens ? (db.getCinemaScreens() || []) : [];
+  const savedScr = savedScreens.find(s =>
+    s && (!s.companyId || s.companyId === company.id) && s.branchId === branch.id &&
+    (s.id === screenId || String(s.screenNumber) === String(screenId).replace(/\D+/g, ''))
+  );
+  if (savedScr && Array.isArray(savedScr.layout?.rows) && savedScr.layout.rows.length > 0) {
+    const normRow = String(row || '').trim().toUpperCase();
+    const normNum = String(seatNumber || '').trim().toUpperCase();
+    const rowObj = savedScr.layout.rows.find(r => String(r.row || '').trim().toUpperCase() === normRow);
+    if (!rowObj) {
+      return { ok: false, statusCode: 400, code: 'INVALID_SEAT_LAYOUT', error: `Row ${normRow} does not exist in ${savedScr.name}.` };
+    }
+    const allRowSeats = [
+      ...(rowObj.blocks?.left || []),
+      ...(rowObj.blocks?.middle || []),
+      ...(rowObj.blocks?.right || [])
+    ];
+    const seatObj = allRowSeats.find(s =>
+      String(s.seatNumber || '').toUpperCase() === normNum ||
+      String(s.seatLabel || '').toUpperCase() === `${normRow}${normNum}`
+    );
+    if (!seatObj || String(seatObj.status || 'AVAILABLE').toUpperCase() !== 'AVAILABLE') {
+      return { ok: false, statusCode: 400, code: 'INVALID_SEAT_LAYOUT', error: `Seat ${normRow}${normNum} is unavailable or does not exist in ${savedScr.name}.` };
+    }
+    validated = {
+      ok: true,
+      screenId: savedScr.id,
+      screenName: savedScr.name,
+      section: section || seatObj.category || rowObj.category || 'Standard',
+      row: normRow,
+      seatNumber: String(seatObj.seatNumber || normNum),
+      seatLabel: String(seatObj.seatLabel || `${normRow}${normNum}`)
+    };
+  } else {
+    validated = validateSeatInLayout({ screenId, section, row, seatNumber });
+    if (!validated.ok) {
+      return { ok: false, statusCode: 400, code: 'INVALID_SEAT_LAYOUT', error: validated.error };
+    }
   }
 
   const booking = findActiveBookingForSeat({

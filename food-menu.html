@@ -1132,11 +1132,28 @@
                     <button type="button" id="toggleManualSeatBtn" style="display:none;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.22);color:#fbcfe8;padding:0.3rem 0.6rem;border-radius:8px;font-size:0.68rem;font-weight:700;cursor:pointer;white-space:nowrap;">Enter Seat Manually</button>
                 </div>
                 <div id="manualSeatPanel" style="display:none;margin-top:0.65rem;padding-top:0.65rem;border-top:1px solid rgba(255,255,255,0.12);">
-                    <div style="font-size:0.72rem;font-weight:700;color:#fff;margin-bottom:0.45rem;">Can't scan your QR? Verify your ticketed seat:</div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.45rem;">
+                        <span style="font-size:0.72rem;font-weight:700;color:#fff;">Can't scan your QR? Verify your ticketed seat:</span>
+                        <button type="button" id="clearManualSeatBtn" style="background:transparent;border:1px solid rgba(255,255,255,0.18);color:rgba(255,255,255,0.75);padding:0.2rem 0.5rem;border-radius:6px;font-size:0.65rem;cursor:pointer;">Clear</button>
+                    </div>
+                    <div id="manualSeatLoading" style="display:none;font-size:0.72rem;color:#fed7aa;margin-bottom:0.45rem;">Loading cinema &amp; seat configuration...</div>
                     <style>
                         #manualSeatPanel select, #manualSeatPanel select option {
                             background-color: #1c1917 !important;
                             color: #ffffff !important;
+                        }
+                        #manualSeatPanel select:disabled {
+                            opacity: 0.55;
+                            cursor: not-allowed;
+                        }
+                        #manualSeatPanel label.seat-lbl {
+                            display: block;
+                            font-size: 0.64rem;
+                            font-weight: 700;
+                            color: rgba(255,255,255,0.68);
+                            margin-bottom: 0.2rem;
+                            text-transform: uppercase;
+                            letter-spacing: 0.04em;
                         }
                         #manualSeatPanel select, #manualSeatPanel input {
                             min-width: 0;
@@ -1147,16 +1164,31 @@
                         }
                     </style>
                     <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0.45rem;margin-bottom:0.45rem;">
-                        <select id="manualBranchSelect" style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"></select>
-                        <select id="manualScreenSelect" style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"></select>
+                        <div>
+                            <label class="seat-lbl" for="manualBranchSelect">Cinema / Branch</label>
+                            <select id="manualBranchSelect" style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"><option value="">Select Cinema / Branch</option></select>
+                        </div>
+                        <div>
+                            <label class="seat-lbl" for="manualScreenSelect">Screen</label>
+                            <select id="manualScreenSelect" disabled style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"><option value="">Select Screen</option></select>
+                        </div>
                     </div>
                     <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:0.45rem;margin-bottom:0.45rem;">
-                        <select id="manualSectionSelect" style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"></select>
-                        <select id="manualRowSelect" style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"></select>
-                        <select id="manualSeatSelect" style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"></select>
+                        <div>
+                            <label class="seat-lbl" for="manualSectionSelect">Seating Category</label>
+                            <select id="manualSectionSelect" disabled style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"><option value="">Select Seating Category</option></select>
+                        </div>
+                        <div>
+                            <label class="seat-lbl" for="manualRowSelect">Row</label>
+                            <select id="manualRowSelect" disabled style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"><option value="">Select Row</option></select>
+                        </div>
+                        <div>
+                            <label class="seat-lbl" for="manualSeatSelect">Seat Number</label>
+                            <select id="manualSeatSelect" disabled style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem;border-radius:8px;font-size:0.74rem;"><option value="">Select Seat Number</option></select>
+                        </div>
                     </div>
                     <div style="display:flex;gap:0.45rem;align-items:center;">
-                        <input id="manualBookingRef" type="text" placeholder="Booking ID or Mobile (optional)" style="flex:1;min-width:0;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem 0.55rem;border-radius:8px;font-size:0.74rem;">
+                        <input id="manualBookingRef" type="text" placeholder="Booking ID or Mobile Number" style="flex:1;min-width:0;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:0.42rem 0.55rem;border-radius:8px;font-size:0.74rem;">
                         <button type="button" id="verifyManualSeatBtn" style="background:#EA580C;border:none;color:#fff;padding:0.45rem 0.75rem;border-radius:8px;font-size:0.74rem;font-weight:700;cursor:pointer;white-space:nowrap;">Verify My Seat</button>
                     </div>
                     <div id="manualSeatError" style="display:none;margin-top:0.4rem;font-size:0.72rem;color:#fca5a5;"></div>
@@ -2015,85 +2047,189 @@
             const secSel = document.getElementById('manualSectionSelect');
             const rowSel = document.getElementById('manualRowSelect');
             const seatSel = document.getElementById('manualSeatSelect');
+            const loadEl = document.getElementById('manualSeatLoading');
+            const errEl = document.getElementById('manualSeatError');
+            const clearBtn = document.getElementById('clearManualSeatBtn');
             if (!branchSel || !screenSel || !secSel || !rowSel || !seatSel) return;
 
-            const DEFAULT_FALLBACK_DATA = {
-                ok: true,
-                branches: [
-                    { id: 'br-comp-citylite-01', companyName: 'City Lite Cinema', name: 'Palanpur Main Flagship' },
-                    { id: 'br-comp-citylite-02', companyName: 'City Lite Cinema', name: 'Ahmedabad Twin' }
-                ],
-                layouts: {
-                    SCREEN_1: {
-                        id: 'SCREEN_1',
-                        name: 'Screen 1 — Dolby Atmos 7.1',
-                        sections: [
-                            { name: 'Recliner', rows: [{ row: 'A', blocks: [['1','2','3','4','5','6','7','8','9','10','11','12']] }, { row: 'B', blocks: [['1','2','3','4','5','6','7','8','9','10']] }] },
-                            { name: 'Gold', rows: [{ row: 'C', blocks: [['1','2','3','4','5','6','7','8','9','10']] }, { row: 'D', blocks: [['1','2','3','4','5','6','7','8','9','10']] }, { row: 'E', blocks: [['1','2','3','4','5','6','7','8','9','10']] }] },
-                            { name: 'Silver', rows: [{ row: 'F', blocks: [['1','2','3','4','5','6','7','8','9','10']] }, { row: 'G', blocks: [['1','2','3','4','5','6','7','8','9','10']] }] }
-                        ]
-                    },
-                    SCREEN_2: {
-                        id: 'SCREEN_2',
-                        name: 'Screen 2 — 4K Laser',
-                        sections: [
-                            { name: 'Gold', rows: [{ row: 'A', blocks: [['1','2','3','4','5','6','7','8','9','10']] }, { row: 'B', blocks: [['1','2','3','4','5','6','7','8','9','10']] }] },
-                            { name: 'Silver', rows: [{ row: 'C', blocks: [['1','2','3','4','5','6','7','8','9','10']] }, { row: 'D', blocks: [['1','2','3','4','5','6','7','8','9','10']] }] }
-                        ]
-                    }
-                }
+            const setPlaceholder = (sel, text, disabled = true) => {
+                sel.innerHTML = `<option value="">${text}</option>`;
+                sel.disabled = disabled;
+            };
+            const resetVerification = () => {
+                manualVerificationToken = '';
+                resolvedQrSeat = null;
+                const seatInput = document.getElementById('orderSeat');
+                if (seatInput && !resolvedQrToken) seatInput.value = '';
+                if (errEl) errEl.style.display = 'none';
             };
 
-            let data = null;
-            try {
-                const res = await fetch('/api/cinema-seating/layouts');
-                if (res.ok) {
-                    const apiData = await res.json();
-                    if (apiData && apiData.ok) data = apiData;
-                }
-            } catch (_) {}
-
-            if (!data) data = DEFAULT_FALLBACK_DATA;
-            if (!Array.isArray(data.branches) || data.branches.length === 0) data.branches = DEFAULT_FALLBACK_DATA.branches;
-            if (!data.layouts || Object.keys(data.layouts).length === 0) data.layouts = DEFAULT_FALLBACK_DATA.layouts;
+            if (loadEl) loadEl.style.display = 'block';
+            if (errEl) errEl.style.display = 'none';
 
             try {
+                const res = await fetch('/api/cinema-seating/layouts', { cache: 'no-store' });
+                if (!res.ok) throw new Error('Failed to load cinema configuration (' + res.status + ').');
+                const data = await res.json();
+                if (!data || !data.ok) throw new Error((data && data.error) || 'Invalid cinema configuration response.');
+
                 seatingLayoutsData = data;
-                const branches = data.branches;
-                branchSel.innerHTML = branches.map(b => {
+                const branches = Array.isArray(data.branches) ? data.branches : [];
+                if (branches.length === 0) {
+                    setPlaceholder(branchSel, 'No active cinemas configured', true);
+                    setPlaceholder(screenSel, 'Select Screen', true);
+                    setPlaceholder(secSel, 'Select Seating Category', true);
+                    setPlaceholder(rowSel, 'Select Row', true);
+                    setPlaceholder(seatSel, 'Select Seat Number', true);
+                    if (errEl) {
+                        errEl.textContent = 'No active cinema branches configured in Royal Cinema ERP.';
+                        errEl.style.display = 'block';
+                    }
+                    return;
+                }
+
+                branchSel.disabled = false;
+                branchSel.innerHTML = '<option value="">Select Cinema / Branch</option>' + branches.map(b => {
                     const bName = String(b.name || '');
                     const cName = String(b.companyName || '');
-                    const label = (cName && bName.toLowerCase().startsWith(cName.toLowerCase())) ? bName : `${cName} — ${bName}`;
-                    return `<option value="${b.id}">${label}</option>`;
+                    const label = (cName && !bName.toLowerCase().startsWith(cName.toLowerCase())) ? `${cName} — ${bName}` : (bName || cName);
+                    return `<option value="${String(b.id).replace(/"/g, '&quot;')}">${label}</option>`;
                 }).join('');
-                const screens = Object.values(data.layouts || {});
-                screenSel.innerHTML = screens.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+                const getBranchScreens = (branchId) => {
+                    const bObj = branches.find(b => b.id === branchId);
+                    if (bObj && Array.isArray(bObj.screens)) return bObj.screens;
+                    return Object.values(data.layouts || {});
+                };
+
+                const getScreenObj = (branchId, screenId) => {
+                    const bScreens = getBranchScreens(branchId);
+                    return bScreens.find(s => s.id === screenId) || (data.layouts || {})[`${branchId}:${screenId}`] || (data.layouts || {})[screenId] || null;
+                };
+
+                const populateScreens = () => {
+                    resetVerification();
+                    setPlaceholder(secSel, 'Select Seating Category', true);
+                    setPlaceholder(rowSel, 'Select Row', true);
+                    setPlaceholder(seatSel, 'Select Seat Number', true);
+                    if (!branchSel.value) {
+                        setPlaceholder(screenSel, 'Select Screen', true);
+                        return;
+                    }
+                    const screens = getBranchScreens(branchSel.value);
+                    if (!screens || screens.length === 0) {
+                        setPlaceholder(screenSel, 'No screens configured for this branch', true);
+                        if (errEl) {
+                            errEl.textContent = 'No screens configured for this branch.';
+                            errEl.style.display = 'block';
+                        }
+                        return;
+                    }
+                    screenSel.disabled = false;
+                    screenSel.innerHTML = '<option value="">Select Screen</option>' + screens.map(s =>
+                        `<option value="${String(s.id).replace(/"/g, '&quot;')}">${s.name || s.id}</option>`
+                    ).join('');
+                };
 
                 const populateSections = () => {
-                    const scr = (data.layouts || {})[screenSel.value];
-                    const secs = scr ? scr.sections : [];
-                    secSel.innerHTML = secs.map(sec => `<option value="${sec.name}">${sec.name}</option>`).join('');
-                    populateRows();
+                    resetVerification();
+                    setPlaceholder(rowSel, 'Select Row', true);
+                    setPlaceholder(seatSel, 'Select Seat Number', true);
+                    if (!screenSel.value) {
+                        setPlaceholder(secSel, 'Select Seating Category', true);
+                        return;
+                    }
+                    const scr = getScreenObj(branchSel.value, screenSel.value);
+                    const secs = scr && Array.isArray(scr.sections) ? scr.sections : [];
+                    if (secs.length === 0) {
+                        setPlaceholder(secSel, 'No seating categories configured', true);
+                        return;
+                    }
+                    secSel.disabled = false;
+                    secSel.innerHTML = '<option value="">Select Seating Category</option>' + secs.map(sec =>
+                        `<option value="${String(sec.name).replace(/"/g, '&quot;')}">${sec.name}</option>`
+                    ).join('');
                 };
+
                 const populateRows = () => {
-                    const scr = (data.layouts || {})[screenSel.value];
-                    const sec = scr ? scr.sections.find(s => s.name === secSel.value) : null;
-                    const rows = sec ? sec.rows : [];
-                    rowSel.innerHTML = rows.map(r => `<option value="${r.row}">Row ${r.row}</option>`).join('');
-                    populateSeats();
+                    resetVerification();
+                    setPlaceholder(seatSel, 'Select Seat Number', true);
+                    if (!secSel.value) {
+                        setPlaceholder(rowSel, 'Select Row', true);
+                        return;
+                    }
+                    const scr = getScreenObj(branchSel.value, screenSel.value);
+                    const sec = scr && Array.isArray(scr.sections) ? scr.sections.find(s => s.name === secSel.value) : null;
+                    const rows = sec && Array.isArray(sec.rows) ? sec.rows : [];
+                    if (rows.length === 0) {
+                        setPlaceholder(rowSel, 'No rows available', true);
+                        return;
+                    }
+                    rowSel.disabled = false;
+                    rowSel.innerHTML = '<option value="">Select Row</option>' + rows.map(r =>
+                        `<option value="${String(r.row).replace(/"/g, '&quot;')}">Row ${r.row}</option>`
+                    ).join('');
                 };
+
                 const populateSeats = () => {
-                    const scr = (data.layouts || {})[screenSel.value];
-                    const sec = scr ? scr.sections.find(s => s.name === secSel.value) : null;
-                    const rObj = sec ? sec.rows.find(r => r.row === rowSel.value) : null;
-                    const nums = rObj ? rObj.blocks.flat() : [];
-                    seatSel.innerHTML = nums.map(n => `<option value="${n}">Seat ${rowSel.value}${n}</option>`).join('');
+                    resetVerification();
+                    if (!rowSel.value) {
+                        setPlaceholder(seatSel, 'Select Seat Number', true);
+                        return;
+                    }
+                    const scr = getScreenObj(branchSel.value, screenSel.value);
+                    const sec = scr && Array.isArray(scr.sections) ? scr.sections.find(s => s.name === secSel.value) : null;
+                    const rObj = sec && Array.isArray(sec.rows) ? sec.rows.find(r => r.row === rowSel.value) : null;
+                    const nums = rObj && Array.isArray(rObj.blocks) ? rObj.blocks.flat() : [];
+                    if (nums.length === 0) {
+                        setPlaceholder(seatSel, 'No seats available', true);
+                        return;
+                    }
+                    seatSel.disabled = false;
+                    seatSel.innerHTML = '<option value="">Select Seat Number</option>' + nums.map(n =>
+                        `<option value="${String(n).replace(/"/g, '&quot;')}">Seat ${rowSel.value}${n}</option>`
+                    ).join('');
                 };
+
+                branchSel.onchange = populateScreens;
                 screenSel.onchange = populateSections;
                 secSel.onchange = populateRows;
                 rowSel.onchange = populateSeats;
-                populateSections();
-            } catch (_) {}
+                seatSel.onchange = resetVerification;
+
+                if (clearBtn) {
+                    clearBtn.onclick = () => {
+                        branchSel.value = '';
+                        const refEl = document.getElementById('manualBookingRef');
+                        if (refEl) refEl.value = '';
+                        populateScreens();
+                    };
+                }
+
+                // Auto-select first branch only if there is a single branch, otherwise show prompt
+                if (branches.length === 1) {
+                    branchSel.value = branches[0].id;
+                    populateScreens();
+                } else {
+                    setPlaceholder(screenSel, 'Select Screen', true);
+                    setPlaceholder(secSel, 'Select Seating Category', true);
+                    setPlaceholder(rowSel, 'Select Row', true);
+                    setPlaceholder(seatSel, 'Select Seat Number', true);
+                }
+            } catch (err) {
+                seatingLayoutsData = null;
+                setPlaceholder(branchSel, 'Failed to load cinemas', true);
+                setPlaceholder(screenSel, 'Select Screen', true);
+                setPlaceholder(secSel, 'Select Seating Category', true);
+                setPlaceholder(rowSel, 'Select Row', true);
+                setPlaceholder(seatSel, 'Select Seat Number', true);
+                if (errEl) {
+                    errEl.textContent = err.message || 'Unable to load cinema configuration. Please try again.';
+                    errEl.style.display = 'block';
+                }
+            } finally {
+                if (loadEl) loadEl.style.display = 'none';
+            }
         }
 
         async function resolveQrFromUrl() {
@@ -2175,12 +2311,20 @@
                 if (errEl) errEl.style.display = 'none';
                 verifyManualBtn.disabled = true;
                 try {
-                    const branchId = document.getElementById('manualBranchSelect')?.value || 'br-comp-citylite-01';
-                    const screenId = document.getElementById('manualScreenSelect')?.value || 'SCREEN_1';
-                    const section = document.getElementById('manualSectionSelect')?.value || 'Gold';
-                    const row = document.getElementById('manualRowSelect')?.value || 'C';
-                    const seatNumber = document.getElementById('manualSeatSelect')?.value || '1';
+                    const branchId = document.getElementById('manualBranchSelect')?.value || '';
+                    const screenId = document.getElementById('manualScreenSelect')?.value || '';
+                    const section = document.getElementById('manualSectionSelect')?.value || '';
+                    const row = document.getElementById('manualRowSelect')?.value || '';
+                    const seatNumber = document.getElementById('manualSeatSelect')?.value || '';
                     const bookingRef = (document.getElementById('manualBookingRef')?.value || '').trim();
+                    if (!branchId || !screenId || !section || !row || !seatNumber) {
+                        if (errEl) {
+                            errEl.textContent = 'Please select Cinema/Branch, Screen, Seating Category, Row, and Seat Number first.';
+                            errEl.style.display = 'block';
+                        }
+                        verifyManualBtn.disabled = false;
+                        return;
+                    }
 
                     const res = await fetch('/api/qr-seats/verify-manual', {
                         method: 'POST',

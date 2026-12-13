@@ -2741,25 +2741,101 @@ async function handleApiRequestInner(req, res) {
 
   if (pathname === '/api/cinema-seating/layouts' && method === 'GET') {
     const companies = (db.getCompanies() || []).filter(c => c && c.status !== 'suspended');
+    const allSavedScreens = db.getCinemaScreens ? (db.getCinemaScreens() || []) : [];
     const branches = [];
+    const layouts = {};
+
+    const buildSectionsFromSavedScreen = (scr) => {
+      const rows = Array.isArray(scr?.layout?.rows) ? scr.layout.rows : [];
+      if (rows.length === 0) return null;
+      const byCat = new Map();
+      for (const r of rows) {
+        const rowLabel = String(r.row || '').trim().toUpperCase();
+        if (!rowLabel) continue;
+        const blocksObj = r.blocks || {};
+        const seatsInRow = [
+          ...(Array.isArray(blocksObj.left) ? blocksObj.left : []),
+          ...(Array.isArray(blocksObj.middle) ? blocksObj.middle : []),
+          ...(Array.isArray(blocksObj.right) ? blocksObj.right : [])
+        ].filter(s => s && String(s.status || 'AVAILABLE').toUpperCase() === 'AVAILABLE');
+        if (seatsInRow.length === 0) continue;
+
+        const catName = String(r.category || seatsInRow[0]?.category || 'Standard').trim();
+        if (!byCat.has(catName)) byCat.set(catName, []);
+        byCat.get(catName).push({
+          row: rowLabel,
+          blocks: [seatsInRow.map(s => String(s.seatNumber || s.seatLabel || '').replace(new RegExp('^' + rowLabel, 'i'), '') || String(s.seatLabel || ''))]
+        });
+      }
+      const sections = [];
+      for (const [name, catRows] of byCat.entries()) {
+        sections.push({ name, rows: catRows });
+      }
+      return sections.length > 0 ? sections : null;
+    };
+
     for (const c of companies) {
       for (const b of (c.branches || [])) {
+        if (!b || String(b.status || '').toLowerCase() === 'inactive') continue;
+        const branchScreens = [];
+        const savedForBranch = allSavedScreens.filter(s =>
+          s && (!s.companyId || s.companyId === c.id) && s.branchId === b.id
+        );
+
+        if (savedForBranch.length > 0) {
+          savedForBranch.forEach((scr, idx) => {
+            const fallbackTpl = qrFoodOrderService.SCREEN_LAYOUTS[`SCREEN_${idx + 1}`] || qrFoodOrderService.SCREEN_LAYOUTS.SCREEN_1;
+            const sections = buildSectionsFromSavedScreen(scr) || (fallbackTpl ? fallbackTpl.sections : []);
+            const scrObj = {
+              id: scr.id || `SCREEN_${idx + 1}`,
+              name: scr.name || `Screen ${scr.screenNumber || idx + 1}`,
+              sections
+            };
+            branchScreens.push(scrObj);
+            layouts[`${b.id}:${scrObj.id}`] = scrObj;
+            if (!layouts[scrObj.id]) layouts[scrObj.id] = scrObj;
+          });
+        } else if (Array.isArray(b.screens) && b.screens.length > 0) {
+          b.screens.forEach((scrName, idx) => {
+            const tplKey = `SCREEN_${idx + 1}`;
+            const tpl = qrFoodOrderService.SCREEN_LAYOUTS[tplKey] || qrFoodOrderService.SCREEN_LAYOUTS.SCREEN_1;
+            const scrObj = {
+              id: tplKey,
+              name: typeof scrName === 'string' ? scrName : (scrName?.name || `Screen ${idx + 1}`),
+              sections: tpl ? tpl.sections : []
+            };
+            branchScreens.push(scrObj);
+            layouts[`${b.id}:${scrObj.id}`] = scrObj;
+            if (!layouts[scrObj.id]) layouts[scrObj.id] = scrObj;
+          });
+        } else {
+          const count = Number(b.screensCount || c.screens || 0);
+          for (let i = 0; i < count; i++) {
+            const tplKey = `SCREEN_${i + 1}`;
+            const tpl = qrFoodOrderService.SCREEN_LAYOUTS[tplKey] || qrFoodOrderService.SCREEN_LAYOUTS.SCREEN_1;
+            const scrObj = {
+              id: tplKey,
+              name: tpl ? tpl.name : `Screen ${i + 1}`,
+              sections: tpl ? tpl.sections : []
+            };
+            branchScreens.push(scrObj);
+            layouts[`${b.id}:${scrObj.id}`] = scrObj;
+            if (!layouts[scrObj.id]) layouts[scrObj.id] = scrObj;
+          }
+        }
+
         branches.push({
           id: b.id,
           companyId: c.id,
           companyName: c.name,
           name: b.name,
-          city: b.city || c.city || ''
+          city: b.city || c.city || '',
+          screens: branchScreens
         });
       }
     }
-    if (branches.length === 0) {
-      branches.push(
-        { id: 'br-comp-citylite-01', companyId: 'comp-citylite', companyName: 'City Lite Cinema', name: 'Palanpur Main Flagship', city: 'Palanpur' },
-        { id: 'br-comp-citylite-02', companyId: 'comp-citylite', companyName: 'City Lite Cinema', name: 'Ahmedabad Twin', city: 'Ahmedabad' }
-      );
-    }
-    sendJson(res, 200, { ok: true, layouts: qrFoodOrderService.SCREEN_LAYOUTS, branches });
+
+    sendJson(res, 200, { ok: true, branches, layouts });
     return true;
   }
 
