@@ -323,11 +323,74 @@ function checkBranchAccess(companyId, branchId) {
   };
 }
 
+function toggleBranchDevice(companyId, branchId, deviceId, options = {}) {
+  const companies = getCompanies();
+  const c = companies.find(x => x.id === companyId);
+  if (!c) return { ok: false, statusCode: 404, message: 'Company not found.' };
+
+  const b = (c.branches || []).find(br => br.id === branchId);
+  if (!b) return { ok: false, statusCode: 404, message: 'Branch not found.' };
+
+  const devices = Array.isArray(b.devices) ? b.devices : [];
+  const d = devices.find(dev => dev.id === deviceId);
+  if (!d) return { ok: false, statusCode: 404, message: 'Device not found in this branch.' };
+
+  const currentStatus = String(d.status || 'Active');
+  const requestedAction = String(options.action || '').toLowerCase();
+  const targetStatus = requestedAction === 'activate'
+    ? 'Active'
+    : requestedAction === 'deactivate'
+      ? 'Inactive'
+      : (currentStatus === 'Active' ? 'Inactive' : 'Active');
+
+  if (currentStatus === targetStatus) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: `Device "${d.name || d.id}" is already ${targetStatus}.`
+    };
+  }
+
+  const devicesLimit = Number(b.subscription?.devicesLimit || 8);
+  const activeCount = devices.filter(dev => String(dev.status || 'Active') === 'Active').length;
+  if (targetStatus === 'Active' && activeCount >= devicesLimit) {
+    return {
+      ok: false,
+      statusCode: 400,
+      message: `Device seat limit reached (${activeCount}/${devicesLimit} active). Deactivate another device or upgrade your branch plan first.`
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  d.status = targetStatus;
+  d.updatedAt = nowIso;
+  if (targetStatus === 'Inactive') {
+    d.deactivatedAt = nowIso;
+    d.deactivatedBy = options.actorName || 'Admin';
+  } else {
+    d.lastActive = 'Reactivated just now';
+    d.deactivatedAt = null;
+  }
+
+  saveCompanies(companies);
+
+  const newActiveCount = devices.filter(dev => String(dev.status || 'Active') === 'Active').length;
+  return {
+    ok: true,
+    message: `Device "${d.name || d.id}" is now ${targetStatus}.`,
+    branchId: b.id,
+    device: { ...d },
+    activeDevicesCount: newActiveCount,
+    devicesLimit
+  };
+}
+
 module.exports = {
   getCompanyBranches,
   addBranch,
   renewBranchSubscription,
   upgradeBranchPlan,
   checkBranchAccess,
-  registerCompanyWithBranch
+  registerCompanyWithBranch,
+  toggleBranchDevice
 };

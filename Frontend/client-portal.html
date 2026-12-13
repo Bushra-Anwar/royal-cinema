@@ -1331,6 +1331,26 @@ body {
     </div>
   </div>
 
+  <!-- MODAL: DEVICE ACTIVATE / DEACTIVATE CONFIRMATION -->
+  <div id="deviceActionModal" class="modal-overlay" onclick="if(event.target===this)closeModals()">
+    <div class="modal-card" style="max-width:440px;">
+      <h2 id="deviceActionTitle" style="font-size:18px; font-weight:800; color:var(--ink-900); margin-bottom:8px;">Confirm Device Action</h2>
+      <p id="deviceActionDesc" style="font-size:13px; color:var(--ink-600); line-height:1.5; margin-bottom:14px;">
+        Are you sure you want to deactivate this device?
+      </p>
+      <div style="background:#faf6f2; border:1px solid #ede4dc; border-radius:10px; padding:12px 14px; font-size:12.5px; display:grid; gap:6px; margin-bottom:16px;">
+        <div><span style="color:var(--ink-500);">Device ID:</span> <strong id="deviceActionId" style="font-family:monospace;">—</strong></div>
+        <div><span style="color:var(--ink-500);">Device Name:</span> <strong id="deviceActionName">—</strong></div>
+        <div><span style="color:var(--ink-500);">Branch Location:</span> <strong id="deviceActionBranch">—</strong></div>
+      </div>
+      <div id="deviceActionError" style="font-size:12px; color:#dc2626; font-weight:700; min-height:16px; margin-bottom:10px;"></div>
+      <div class="rc-modal-footer">
+        <button type="button" onclick="closeModals()" class="rc-btn-secondary rc-btn-sm">Cancel</button>
+        <button type="button" id="deviceActionConfirmBtn" onclick="confirmDeviceAction()" class="rc-btn-danger-solid rc-btn-sm">Deactivate Device</button>
+      </div>
+    </div>
+  </div>
+
   <!-- JAVASCRIPT LOGIC -->
   <script>
     // Ensure HttpOnly rc_session cookie is included on all same-origin /api/ requests
@@ -1628,24 +1648,126 @@ body {
       const tbody = document.getElementById('devicesTableBody');
       if (!tbody) return;
       let rows = '';
-      branches.forEach(b => {
+      (branches || []).forEach(b => {
         (b.devices || []).forEach(d => {
+          const isActive = String(d.status || 'Active') === 'Active';
+          const safeBranchId = escapeHtml(b.id).replace(/'/g, "\\'");
+          const safeDeviceId = escapeHtml(d.id).replace(/'/g, "\\'");
+          const safeDeviceName = escapeHtml(d.name || d.id).replace(/'/g, "\\'");
+          const safeBranchName = escapeHtml(b.name || 'Branch').replace(/'/g, "\\'");
           rows += `
             <tr>
               <td><strong style="font-family:monospace">${escapeHtml(d.id)}</strong></td>
               <td>${escapeHtml(d.name)}</td>
               <td>${escapeHtml(b.name)}</td>
-              <td>${escapeHtml(d.lastActive)}</td>
-              <td><span style="color:${d.status === 'Active' ? '#047857' : '#b91c1c'}; font-weight:800">● ${escapeHtml(d.status)}</span></td>
+              <td>${escapeHtml(d.lastActive || '—')}</td>
+              <td><span class="rc-pill ${isActive ? 'rc-pill-ok' : 'rc-pill-danger'}">● ${escapeHtml(isActive ? 'Active' : 'Inactive')}</span></td>
               <td>
-                <button onclick="toggleDevice('${escapeHtml(b.id)}', '${escapeHtml(d.id)}')" class="btn-sm-secondary" style="padding:3px 8px; font-size:11px; color:#b91c1c">Deactivate</button>
+                <div class="rc-table-actions">
+                  ${isActive
+                    ? `<button type="button" onclick="toggleDevice('${safeBranchId}', '${safeDeviceId}', '${safeDeviceName}', '${safeBranchName}', 'deactivate')" class="rc-btn-danger rc-btn-xs" title="Deactivate ${escapeHtml(d.name || d.id)}">Deactivate</button>`
+                    : `<button type="button" onclick="toggleDevice('${safeBranchId}', '${safeDeviceId}', '${safeDeviceName}', '${safeBranchName}', 'activate')" class="rc-btn-success rc-btn-xs" title="Activate ${escapeHtml(d.name || d.id)}">Activate</button>`
+                  }
+                </div>
               </td>
             </tr>
           `;
         });
       });
-      tbody.innerHTML = rows;
+      tbody.innerHTML = rows || '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--ink-400);">No devices registered for this branch.</td></tr>';
     }
+
+    let pendingDeviceAction = null;
+
+    window.toggleDevice = function(branchId, deviceId, deviceName, branchName, action) {
+      const branch = (globalBranches || []).find(b => b.id === branchId);
+      const dev = branch && (branch.devices || []).find(d => d.id === deviceId);
+      const resolvedAction = action || (dev && String(dev.status || 'Active') === 'Active' ? 'deactivate' : 'activate');
+      const resolvedName = deviceName || (dev && dev.name) || deviceId;
+      const resolvedBranch = branchName || (branch && branch.name) || branchId;
+
+      pendingDeviceAction = { branchId, deviceId, deviceName: resolvedName, branchName: resolvedBranch, action: resolvedAction };
+
+      const modal = document.getElementById('deviceActionModal');
+      const titleEl = document.getElementById('deviceActionTitle');
+      const descEl = document.getElementById('deviceActionDesc');
+      const idEl = document.getElementById('deviceActionId');
+      const nameEl = document.getElementById('deviceActionName');
+      const brEl = document.getElementById('deviceActionBranch');
+      const errEl = document.getElementById('deviceActionError');
+      const btn = document.getElementById('deviceActionConfirmBtn');
+
+      if (errEl) errEl.textContent = '';
+      if (idEl) idEl.textContent = deviceId;
+      if (nameEl) nameEl.textContent = resolvedName;
+      if (brEl) brEl.textContent = resolvedBranch;
+
+      if (resolvedAction === 'deactivate') {
+        if (titleEl) titleEl.textContent = 'Deactivate Device';
+        if (descEl) descEl.textContent = 'Are you sure you want to deactivate this device? Access for this terminal will be revoked until reactivated.';
+        if (btn) {
+          btn.className = 'rc-btn-danger-solid rc-btn-sm';
+          btn.textContent = 'Deactivate Device';
+          btn.disabled = false;
+        }
+      } else {
+        if (titleEl) titleEl.textContent = 'Activate Device';
+        if (descEl) descEl.textContent = 'Are you sure you want to activate this device? It will occupy 1 active device seat in this branch.';
+        if (btn) {
+          btn.className = 'rc-btn-success rc-btn-sm';
+          btn.textContent = 'Activate Device';
+          btn.disabled = false;
+        }
+      }
+
+      if (modal) modal.classList.add('active');
+    };
+
+    window.confirmDeviceAction = async function() {
+      if (!pendingDeviceAction) return;
+      const { branchId, deviceId, action } = pendingDeviceAction;
+      const btn = document.getElementById('deviceActionConfirmBtn');
+      const errEl = document.getElementById('deviceActionError');
+      if (errEl) errEl.textContent = '';
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('is-loading');
+        btn.textContent = action === 'deactivate' ? 'Deactivating...' : 'Activating...';
+      }
+      try {
+        const res = await fetch('/api/client/branch/device/toggle', {
+          method: 'POST',
+          credentials: 'include',
+          headers: getPortalHeaders(),
+          body: JSON.stringify({ companyId: currentCompanyId, branchId, deviceId, action })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          if (errEl) errEl.textContent = data.message || data.error || 'Failed to update device status.';
+          return;
+        }
+        // Update matching branch device locally and refresh portal data from backend
+        const b = (globalBranches || []).find(x => x.id === branchId);
+        if (b && Array.isArray(b.devices)) {
+          const d = b.devices.find(x => x.id === deviceId);
+          if (d && data.device) Object.assign(d, data.device);
+        }
+        renderDevices(globalBranches);
+        updateKPIs(globalBranches);
+        pendingDeviceAction = null;
+        closeModals();
+        if (typeof loadPortalData === 'function') await loadPortalData();
+        alert(data.message || `Device updated successfully.`);
+      } catch (err) {
+        if (errEl) errEl.textContent = 'Network error: ' + (err.message || 'Could not reach server.');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('is-loading');
+          btn.textContent = action === 'deactivate' ? 'Deactivate Device' : 'Activate Device';
+        }
+      }
+    };
 
     let globalTicketsList = [];
     function renderTickets(tickets) {

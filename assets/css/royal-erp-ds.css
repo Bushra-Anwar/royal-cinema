@@ -512,3 +512,46 @@
     flex: 1 1 auto;
   }
 }
+
+/* ==========================================================================
+   GLOBAL ANIMATION & MOTION SYSTEM (PURPOSEFUL, SMOOTH, REDUCED-MOTION READY)
+   ========================================================================== */
+:root {
+  --rc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --rc-t-fast: 150ms;
+  --rc-t-med: 220ms;
+  --rc-t-slow: 320ms;
+}
+
+.rc-card,
+.rc-kpi-card {
+  transition: border-color var(--rc-t-med) var(--rc-ease), box-shadow var(--rc-t-med) var(--rc-ease), transform var(--rc-t-med) var(--rc-ease);
+}
+
+.rc-kpi-card:hover {
+  border-color: var(--rc-orange-border);
+  box-shadow: 0 8px 20px -8px rgba(234, 88, 12, 0.14);
+}
+
+.modal-overlay {
+  transition: opacity var(--rc-t-med) var(--rc-ease), visibility var(--rc-t-med) ease;
+}
+
+.modal-overlay .modal-card {
+  transition: transform var(--rc-t-med) var(--rc-ease), opacity var(--rc-t-med) var(--rc-ease);
+}
+
+.rc-table tr td {
+  transition: background-color var(--rc-t-fast) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

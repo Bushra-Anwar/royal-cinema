@@ -907,6 +907,43 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  // 18b. Activate / Deactivate Branch POS Device (Role & Tenant Enforced)
+  if (pathname === '/api/client/branch/device/toggle' && method === 'POST') {
+    const role = String(req.authSession?.role || '').toLowerCase();
+    const isAuthorizedDeviceAdmin =
+      role === roleRbacService.ROLES.SERVICE_PROVIDER ||
+      role === roleRbacService.ROLES.ADMIN ||
+      role === roleRbacService.ROLES.MANAGER ||
+      role === 'superadmin' ||
+      role === 'admin' ||
+      role === 'manager';
+    if (!isAuthorizedDeviceAdmin) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Only Cinema Admin, Manager, or Service Provider can activate/deactivate devices.' });
+      return true;
+    }
+    const body = await readBody(req);
+    if (!body.branchId || !body.deviceId) {
+      sendJson(res, 400, { ok: false, error: 'branchId and deviceId are required.' });
+      return true;
+    }
+    const companyId = resolveTenantCompanyId(req.authSession, body.companyId || parsedUrl.query.companyId);
+    const result = branchService.toggleBranchDevice(companyId, String(body.branchId), String(body.deviceId), {
+      action: body.action || '',
+      actorName: req.authSession?.name || req.authSession?.username || 'Admin'
+    });
+    if (result && result.ok) {
+      if (db.flushWrites) await db.flushWrites();
+      supportRbacService.recordAuditLog({
+        actorName: req.authSession?.name || req.authSession?.username || 'Admin',
+        action: result.device?.status === 'Inactive' ? 'DEVICE_DEACTIVATED' : 'DEVICE_ACTIVATED',
+        targetResource: `${body.branchId}/${body.deviceId}`,
+        details: { deviceName: result.device?.name, status: result.device?.status }
+      });
+    }
+    sendJson(res, result && result.ok ? 200 : (result?.statusCode || 400), result);
+    return true;
+  }
+
   // 19. Renew Branch Subscription (Tenant-Isolated)
   if (pathname === '/api/client/branch/renew' && method === 'POST') {
     const body = await readBody(req);
