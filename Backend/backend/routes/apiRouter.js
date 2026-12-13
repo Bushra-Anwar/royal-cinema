@@ -746,6 +746,12 @@ async function handleApiRequestInner(req, res) {
       sendJson(res, 400, { ok: false, success: false, error: 'Movie title and at least one seat are required.' });
       return true;
     }
+    if (authSession) {
+      if (!body.customerId && (authSession.userId || authSession.id)) body.customerId = authSession.userId || authSession.id;
+      if (!body.userId && (authSession.userId || authSession.id)) body.userId = authSession.userId || authSession.id;
+      if (!body.customerEmail && authSession.email) body.customerEmail = authSession.email;
+      if (!body.companyId && authSession.companyId) body.companyId = authSession.companyId;
+    }
     const result = await bookingService.confirmBooking(body);
     sendJson(res, result.statusCode || (result.ok ? 200 : 409), result);
     return true;
@@ -753,7 +759,24 @@ async function handleApiRequestInner(req, res) {
 
   // 12A. Bookings List & Admin Metrics (for customer-ticket-booking & admin views)
   if (pathname === '/api/bookings' && method === 'GET') {
-    const bookings = db.getBookings ? db.getBookings() : [];
+    let bookings = db.getBookings ? (db.getBookings() || []) : [];
+    if (authSession) {
+      const role = String(authSession.role || '').toUpperCase();
+      if (role === 'CUSTOMER' || role === 'GUEST') {
+        const uid = String(authSession.userId || authSession.id || '').trim();
+        const uemail = String(authSession.email || '').trim().toLowerCase();
+        const uphone = String(authSession.phone || authSession.mobile || '').replace(/\D+/g, '').slice(-10);
+        bookings = bookings.filter(b => {
+          if (!b) return false;
+          const bUid = String(b.customerId || b.userId || '').trim();
+          const bEmail = String(b.customerEmail || b.email || '').trim().toLowerCase();
+          const bPhone = String(b.customerMobile || b.phone || b.mobile || '').replace(/\D+/g, '').slice(-10);
+          return (uid && bUid === uid) || (uemail && bEmail === uemail) || (uphone.length >= 10 && bPhone === uphone);
+        });
+      } else if (role !== roleRbacService.ROLES.SERVICE_PROVIDER && authSession.companyId) {
+        bookings = bookings.filter(b => !b.companyId || b.companyId === authSession.companyId);
+      }
+    }
     sendJson(res, 200, { ok: true, success: true, bookings });
     return true;
   }

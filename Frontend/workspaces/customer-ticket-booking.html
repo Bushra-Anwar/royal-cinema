@@ -4068,29 +4068,58 @@
       if (_liveBookingsFetching) return;
       _liveBookingsFetching = true;
       try {
-        const res = await fetch('/api/bookings', { credentials: 'include' });
+        const hdrs = {};
+        try {
+          const tok = localStorage.getItem('royal_erp_token');
+          if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
+        } catch (_) {}
+        const res = await fetch('/api/bookings', { credentials: 'include', headers: hdrs });
         const json = await res.json();
         if (res.ok && json && Array.isArray(json.bookings)) {
-          const userEmail = (currentUser && (currentUser.email || currentUser.username) || '').toLowerCase();
+          const userId = String((currentUser && (currentUser.id || currentUser.userId)) || '').trim();
+          const userEmail = String((currentUser && (currentUser.email || currentUser.username)) || '').toLowerCase().trim();
+          const userPhone = String((currentUser && (currentUser.mobile || currentUser.phone)) || '').replace(/\D+/g, '').slice(-10);
+          const isPriv = ['SERVICE_PROVIDER', 'ADMIN', 'SUPER_ADMIN', 'BRANCH_MANAGER'].includes(String(currentUser?.role || '').toUpperCase());
+
           _liveBookingsCache = json.bookings
             .filter(b => {
               if (!b || typeof b !== 'object') return false;
+              const rawSt = String(b.status || 'confirmed').toLowerCase();
+              const rawPay = String(b.paymentStatus || '').toLowerCase();
+              if (rawSt === 'failed' || rawSt === 'released' || rawPay === 'failed') return false;
               const seats = Array.isArray(b.seats) ? b.seats : (Array.isArray(b.seatCodes) ? b.seatCodes : (b.seat ? String(b.seat).split(',').map(s => s.trim()).filter(Boolean) : []));
               if (!seats.length) return false;
-              if (userEmail && b.customerEmail && String(b.customerEmail).toLowerCase() !== userEmail && !['SERVICE_PROVIDER', 'ADMIN', 'SUPER_ADMIN', 'BRANCH_MANAGER'].includes(String(currentUser?.role || '').toUpperCase())) {
-                return false;
+              if (!isPriv && (userId || userEmail || userPhone.length >= 10)) {
+                const bUid = String(b.customerId || b.userId || '').trim();
+                const bEmail = String(b.customerEmail || b.email || '').toLowerCase().trim();
+                const bPhone = String(b.customerMobile || b.phone || b.mobile || '').replace(/\D+/g, '').slice(-10);
+                const hasOwner = Boolean(bUid || bEmail || bPhone);
+                if (hasOwner) {
+                  const matchesUid = userId && bUid && bUid === userId;
+                  const matchesEmail = userEmail && bEmail && bEmail === userEmail;
+                  const matchesPhone = userPhone.length >= 10 && bPhone && bPhone === userPhone;
+                  if (!matchesUid && !matchesEmail && !matchesPhone) return false;
+                }
               }
               return true;
             })
-            .map(b => ({
-              ...b,
-              bookingReference: b.bookingReference || b.bookingRef || b.id,
-              movieTitle: b.movieTitle || b.movie || 'Movie',
-              showtime: b.showtime || b.showTime || '—',
-              showDate: b.showDate || (b.confirmedAt ? String(b.confirmedAt).slice(0, 10) : '—'),
-              seatCodes: Array.isArray(b.seats) ? b.seats : (Array.isArray(b.seatCodes) ? b.seatCodes : String(b.seat || '').split(',').map(s => s.trim()).filter(Boolean)),
-              status: String(b.status || 'upcoming').toLowerCase() === 'cancelled' ? 'cancelled' : 'upcoming'
-            }));
+            .map(b => {
+              const rawSt = String(b.status || 'confirmed').toLowerCase();
+              let mappedStatus = 'upcoming';
+              if (rawSt === 'cancelled') mappedStatus = 'cancelled';
+              else if (rawSt === 'refunded') mappedStatus = 'refunded';
+              else if (rawSt === 'pending') mappedStatus = 'pending';
+              else if (rawSt === 'completed') mappedStatus = 'completed';
+              return {
+                ...b,
+                bookingReference: b.bookingReference || b.bookingRef || b.id,
+                movieTitle: b.movieTitle || b.movie || 'Movie',
+                showtime: b.showtime || b.showTime || '—',
+                showDate: b.showDate || (b.confirmedAt ? String(b.confirmedAt).slice(0, 10) : '—'),
+                seatCodes: Array.isArray(b.seats) && b.seats.length ? b.seats : (Array.isArray(b.seatCodes) && b.seatCodes.length ? b.seatCodes : String(b.seat || '').split(',').map(s => s.trim()).filter(Boolean)),
+                status: mappedStatus
+              };
+            });
           renderMyBookings();
         }
       } catch (_) {}
@@ -4348,6 +4377,10 @@
         showId: 'show_pal_1',
         seats: confirmedSeatArr,
         seatCodes: confirmedSeatArr,
+        customerId: (currentUser && (currentUser.id || currentUser.userId)) || '',
+        userId: (currentUser && (currentUser.id || currentUser.userId)) || '',
+        customerEmail: (currentUser && currentUser.email) || '',
+        paymentStatus: 'PAID',
         customerName: currentUser.name || 'Walk-in Guest',
         customerMobile: currentUser.mobile || '+91 98765 43210',
         phone: currentUser.mobile || '+91 98765 43210',
@@ -4423,6 +4456,8 @@
           ? `<h3>♨ Food order · pickup token ${foodToken}</h3><p>${bookedFood.map(item => `${item.quantity}× ${item.name}`).join(' · ')}<br>Collect at the cinema food counter before your show.</p><div class="rc-food-bill-row"><span>Tickets &amp; fees</span><b>₹${(inv.total - inv.foodSubtotal).toFixed(2)}</b></div><div class="rc-food-bill-row"><span>Food · paid with booking</span><b>₹${inv.foodSubtotal.toFixed(2)}</b></div><div class="rc-food-bill-row"><strong>Total paid</strong><strong>₹${inv.total.toFixed(2)}</strong></div>`
           : `<div class="rc-food-bill-row no-food"><span class="rc-food-status-pill none">NO FOOD ORDER</span><span class="rc-food-bill-items">No food was ordered with this ticket.</span><span class="rc-food-bill-totals"><b>Food ₹0.00</b><span>Ticket total ₹${inv.total.toFixed(2)}</span></span></div>`;
         window.lastBookingRecord = bookingRecord;
+        _liveBookingsCache = Array.isArray(_liveBookingsCache) ? [bookingRecord, ..._liveBookingsCache.filter(x => x.bookingReference !== bookingRecord.bookingReference)] : [bookingRecord];
+        setTimeout(() => { _liveBookingsCache = null; refreshLiveCustomerBookings(); }, 300);
         syncThermalReceipt(bookingRecord);
 
         document.getElementById('thRef').textContent = `REF: ${bkg.bookingReference}`;
@@ -4440,22 +4475,34 @@
 
       const isVercelPreview = location.hostname === 'vercel.app' || location.hostname.endsWith('.vercel.app');
       const useLocalDemo = location.protocol === 'file:' || isVercelPreview;
+      const confirmHdrs = { 'Content-Type': 'application/json' };
+      try {
+        const tok = localStorage.getItem('royal_erp_token');
+        if (tok) confirmHdrs['Authorization'] = 'Bearer ' + tok;
+      } catch (_) {}
       fetch('/api/bookings/confirm', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: confirmHdrs,
         body: JSON.stringify(bookingPayload)
       })
-        .then(response => response.ok ? response.json() : { success: true, demoFallback: true })
+        .then(async response => {
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data || data.ok === false || data.success === false) {
+            throw new Error((data && (data.error || data.message)) || 'Could not confirm booking on server.');
+          }
+          return data;
+        })
         .then(data => {
-          if (data && data.success && data.booking) {
+          if (data && (data.ok || data.success) && data.booking) {
             finishBooking(data.booking, false);
           } else {
-            finishBooking(null, false);
+            toast('Booking confirmation failed. Please try again.');
           }
         })
         .catch(error => {
-          console.warn('Booking confirmed locally:', error);
-          finishBooking(null, false);
+          console.error('Booking confirm error:', error);
+          toast((error && error.message) || 'Could not save booking. Please try again.');
         });
     }
     function scrollLandingTo(sectionId) {
