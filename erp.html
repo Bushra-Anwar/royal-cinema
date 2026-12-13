@@ -2490,15 +2490,25 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
             <div class="sub-title">
               <span><i data-lucide="credit-card" class="tab-icon-lucide"></i> Company Subscription &amp; Billing Service</span>
               <span class="sub-plan-badge" id="subPlanBadge">ENTERPRISE CINEMA ERP &amp; POS CLOUD SERVICE</span>
+              <span class="sub-plan-badge hidden" id="subPromoBadge" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;">2 MONTHS FREE ACTIVE</span>
             </div>
             <p style="font-size:12px;color:#64748b;margin-top:4px">
               Client: <strong id="subCompanyName" style="color:#161212">Royal Cinema &mdash; Palanpur Flagship</strong> &bull; Live Cloud Multi-Station License
             </p>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <a href="client-portal.html" target="_blank" class="add-btn" style="background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;text-decoration:none;box-shadow:none;">
               <i data-lucide="receipt" class="tab-icon-lucide"></i> Open E-Bill &amp; Invoices
             </a>
+            <button type="button" class="add-btn hidden" id="activateTrialBtn" style="background:#fff7ed;color:#c2410c;border:1px solid #fdba74;box-shadow:none;">
+              <i data-lucide="sparkles" class="tab-icon-lucide"></i> Activate 2 Months Free
+            </button>
+            <button type="button" class="add-btn hidden" id="cancelPromoBtn" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;box-shadow:none;">
+              <i data-lucide="x-circle" class="tab-icon-lucide"></i> Cancel 2 Months Free
+            </button>
+            <button type="button" class="add-btn hidden" id="deactivateSubBtn" style="background:#ffffff;color:#b91c1c;border:1px solid #fecaca;box-shadow:none;">
+              <i data-lucide="power" class="tab-icon-lucide"></i> Deactivate Plan
+            </button>
             <button class="add-btn" id="editSubBtn" style="background:#ffffff;color:#161212;border:1px solid #cbd5e1;box-shadow:0 2px 6px rgba(0,0,0,0.04)">
               <i data-lucide="edit-3" class="tab-icon-lucide"></i> Update Subscription / Record Payment
             </button>
@@ -3430,7 +3440,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           subscription: sub
         }));
       },
-      updateSubscription: (data) => fetch('/api/subscription/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(r => r.json()),
+      updateSubscription: (data) => fetch('/api/subscription/update', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...(localStorage.getItem('royal_erp_token') ? { 'Authorization': 'Bearer ' + localStorage.getItem('royal_erp_token') } : {}) }, body: JSON.stringify(data) }).then(r => r.json()),
+      activateFreeTrial: (data) => fetch('/api/subscription/activate-trial', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...(localStorage.getItem('royal_erp_token') ? { 'Authorization': 'Bearer ' + localStorage.getItem('royal_erp_token') } : {}) }, body: JSON.stringify(data || {}) }).then(r => r.json()),
+      cancelSubscription: (data) => fetch('/api/subscription/cancel', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...(localStorage.getItem('royal_erp_token') ? { 'Authorization': 'Bearer ' + localStorage.getItem('royal_erp_token') } : {}) }, body: JSON.stringify(data || {}) }).then(r => r.json()),
       listUsers: (companyId) => {
         const cid = companyId || (currentUser ? currentUser.companyId : '');
         const url = cid ? ('/api/user/list?companyId=' + encodeURIComponent(cid)) : '/api/user/list';
@@ -4162,18 +4174,126 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       $('subMethod').textContent = currentSubscription.paymentMethod || 'UPI / Bank Transfer (Ref: RC-99421)';
 
       const statusEl = $('subStatusText');
-      statusEl.textContent = currentSubscription.status || 'Active';
-      statusEl.style.color = currentSubscription.status === 'Active' ? '#16a34a' : '#d97706';
+      const statusStr = currentSubscription.status || 'Active';
+      statusEl.textContent = statusStr;
+      statusEl.style.color = statusStr === 'Active' ? '#16a34a' : statusStr === 'Cancelled' ? '#dc2626' : '#d97706';
+
+      const hasActivePromo = Boolean(
+        currentSubscription.promoOfferActive ||
+        currentSubscription.isFreeTrial ||
+        String(currentSubscription.billingCycle || '').toLowerCase().includes('free') ||
+        String(currentSubscription.planName || '').toLowerCase().includes('free') ||
+        currentSubscription.amountPaid === '₹0'
+      ) && currentSubscription.promoStatus !== 'Cancelled' && statusStr !== 'Cancelled';
+
+      const promoBadge = document.getElementById('subPromoBadge');
+      const activateTrialBtn = document.getElementById('activateTrialBtn');
+      const cancelPromoBtn = document.getElementById('cancelPromoBtn');
+      const deactivateSubBtn = document.getElementById('deactivateSubBtn');
+
+      if (promoBadge) {
+        if (hasActivePromo) {
+          promoBadge.textContent = '2 MONTHS FREE ACTIVE';
+          promoBadge.style.background = '#fff7ed';
+          promoBadge.style.color = '#c2410c';
+          promoBadge.style.borderColor = '#fed7aa';
+          promoBadge.classList.remove('hidden');
+        } else if (currentSubscription.promoStatus === 'Cancelled') {
+          promoBadge.textContent = '2 MONTHS FREE CANCELLED';
+          promoBadge.style.background = '#fef2f2';
+          promoBadge.style.color = '#b91c1c';
+          promoBadge.style.borderColor = '#fecaca';
+          promoBadge.classList.remove('hidden');
+        } else {
+          promoBadge.classList.add('hidden');
+        }
+      }
+      if (activateTrialBtn) {
+        activateTrialBtn.classList.toggle('hidden', Boolean(currentSubscription.promoUsed || hasActivePromo));
+      }
+      if (cancelPromoBtn) {
+        cancelPromoBtn.classList.toggle('hidden', !hasActivePromo);
+      }
+      if (deactivateSubBtn) {
+        deactivateSubBtn.classList.toggle('hidden', statusStr !== 'Active');
+      }
 
       if (currentSubscription.validTill) {
         const diffDays = Math.ceil((new Date(currentSubscription.validTill) - new Date()) / (1000 * 60 * 60 * 24));
-        $('subDaysLeft').textContent = diffDays > 0 ? `${diffDays} Days Remaining` : 'Expired / Renewal Required';
-        $('subDaysLeft').style.color = diffDays > 30 ? '#0284c7' : diffDays > 0 ? '#d97706' : '#dc2626';
+        $('subDaysLeft').textContent = statusStr === 'Cancelled'
+          ? 'Subscription Cancelled / Deactivated'
+          : (diffDays > 0 ? `${diffDays} Days Remaining` : 'Expired / Renewal Required');
+        $('subDaysLeft').style.color = statusStr === 'Cancelled' ? '#dc2626' : (diffDays > 30 ? '#0284c7' : diffDays > 0 ? '#d97706' : '#dc2626');
       }
     } catch (e) {
       console.error(e);
     }
   }
+
+  document.getElementById('activateTrialBtn')?.addEventListener('click', async () => {
+    if (!confirm('Activate the 2 Months Free Promotional Trial for this cinema account?')) return;
+    const btn = document.getElementById('activateTrialBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Activating...'; }
+    try {
+      const res = await window.royalERP.activateFreeTrial({ companyId: currentUser ? currentUser.companyId : undefined });
+      if (!res || !res.ok) {
+        alert((res && (res.message || res.error)) || 'Could not activate 2 Months Free trial.');
+        return;
+      }
+      await loadSubscription();
+      if (window.showToast) showToast('2 Months Free promotional offer activated!');
+    } catch (_) {
+      alert('Network error activating promotional offer.');
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="sparkles" class="tab-icon-lucide"></i> Activate 2 Months Free'; if (window.lucide) lucide.createIcons(); }
+    }
+  });
+
+  document.getElementById('cancelPromoBtn')?.addEventListener('click', async () => {
+    if (!confirm('Cancel the 2 Months Free promotional offer?\n\nNote: If this is a free trial, your subscription will be deactivated. Paid billing records (if any) are always preserved.')) return;
+    const btn = document.getElementById('cancelPromoBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Cancelling...'; }
+    try {
+      const res = await window.royalERP.cancelSubscription({
+        companyId: currentUser ? currentUser.companyId : undefined,
+        mode: 'promo',
+        reason: 'User cancelled 2 Months Free offer from Subscription panel'
+      });
+      if (!res || !res.ok) {
+        alert((res && (res.message || res.error)) || 'Could not cancel 2 Months Free offer.');
+        return;
+      }
+      await loadSubscription();
+      if (window.showToast) showToast(res.message || '2 Months Free offer cancelled.');
+    } catch (_) {
+      alert('Network error cancelling promotional offer.');
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="x-circle" class="tab-icon-lucide"></i> Cancel 2 Months Free'; if (window.lucide) lucide.createIcons(); }
+    }
+  });
+
+  document.getElementById('deactivateSubBtn')?.addEventListener('click', async () => {
+    if (!confirm('Deactivate this cinema subscription plan?\n\nYour historical payment and invoice records will be preserved.')) return;
+    const btn = document.getElementById('deactivateSubBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Deactivating...'; }
+    try {
+      const res = await window.royalERP.cancelSubscription({
+        companyId: currentUser ? currentUser.companyId : undefined,
+        mode: 'deactivate',
+        reason: 'Account owner deactivated plan from Subscription panel'
+      });
+      if (!res || !res.ok) {
+        alert((res && (res.message || res.error)) || 'Could not deactivate subscription.');
+        return;
+      }
+      await loadSubscription();
+      if (window.showToast) showToast(res.message || 'Subscription deactivated.');
+    } catch (_) {
+      alert('Network error deactivating subscription.');
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="power" class="tab-icon-lucide"></i> Deactivate Plan'; if (window.lucide) lucide.createIcons(); }
+    }
+  });
 
   $('editSubBtn').addEventListener('click', () => {
     if (currentSubscription) {
@@ -5123,6 +5243,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       ];
       let idx = 0;
       setInterval(() => {
+        if (document.hidden) return;
+        const authView = document.getElementById('authView');
+        if (authView && authView.classList.contains('hidden')) return;
         const card = document.getElementById('rc3dPromoCard');
         const b = document.getElementById('rc3dPromoBadge');
         const t = document.getElementById('rc3dPromoTitle');
@@ -5213,12 +5336,12 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
               }
             });
           });
-          setInterval(() => { reg.update().catch(() => {}); }, 60000);
+          setInterval(() => { if (!document.hidden) reg.update().catch(() => {}); }, 120000);
         }).catch(() => {});
       }
 
       setTimeout(checkAppVersion, 3000);
-      setInterval(checkAppVersion, 60000);
+      setInterval(() => { if (!document.hidden) checkAppVersion(); }, 120000);
 
       let deferredInstallPrompt = null;
       window.addEventListener('beforeinstallprompt', (e) => {

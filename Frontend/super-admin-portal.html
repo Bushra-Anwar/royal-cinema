@@ -1384,7 +1384,7 @@ async function pollSaNotifications() {
     }
   } catch (_) {}
 }
-setInterval(pollSaNotifications, 15000);
+setInterval(() => { if (!document.hidden) pollSaNotifications(); }, 20000);
 setTimeout(pollSaNotifications, 1200);
 
 // Load backend data

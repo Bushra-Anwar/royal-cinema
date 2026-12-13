@@ -1846,7 +1846,7 @@
         // Bubbles
         const bubblesContainer = document.getElementById('bubbles-container');
         function createBubble() {
-            if (!bubblesContainer) return;
+            if (!bubblesContainer || document.hidden || bubblesContainer.childElementCount > 16) return;
             const bubble = document.createElement('img');
             bubble.src = 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/bubble.png';
             bubble.className = 'bubble-img';

@@ -652,6 +652,51 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  // 7b. Activate 2 Months Free Promotional Trial
+  if (pathname === '/api/subscription/activate-trial' && method === 'POST') {
+    const body = await readBody(req);
+    if (req.authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER && body.companyId && body.companyId !== req.authSession.companyId) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant subscription update denied.' });
+      return true;
+    }
+    const targetCompanyId = resolveTenantCompanyId(req.authSession, body.companyId);
+    const result = subscriptionService.activateFreeTrial(targetCompanyId, body);
+    if (result.ok) {
+      supportRbacService.recordAuditLog({
+        actorName: req.authSession?.name || req.authSession?.username || 'Admin',
+        action: 'SUBSCRIPTION_TRIAL_ACTIVATED',
+        targetResource: targetCompanyId || 'default',
+        details: { planName: result.subscription?.planName }
+      });
+    }
+    sendJson(res, result.statusCode || (result.ok ? 200 : 400), result);
+    return true;
+  }
+
+  // 7c. Cancel / Deactivate 2 Months Free Offer or Subscription
+  if (pathname === '/api/subscription/cancel' && method === 'POST') {
+    const body = await readBody(req);
+    if (req.authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER && body.companyId && body.companyId !== req.authSession.companyId) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant subscription cancellation denied.' });
+      return true;
+    }
+    const targetCompanyId = resolveTenantCompanyId(req.authSession, body.companyId);
+    const result = subscriptionService.cancelSubscription(targetCompanyId, {
+      mode: body.mode || 'promo',
+      reason: body.reason || ''
+    });
+    if (result.ok) {
+      supportRbacService.recordAuditLog({
+        actorName: req.authSession?.name || req.authSession?.username || 'Admin',
+        action: body.mode === 'deactivate' ? 'SUBSCRIPTION_DEACTIVATED' : 'PROMO_OFFER_CANCELLED',
+        targetResource: targetCompanyId || 'default',
+        details: { mode: body.mode || 'promo', reason: body.reason || '' }
+      });
+    }
+    sendJson(res, result.statusCode || (result.ok ? 200 : 400), result);
+    return true;
+  }
+
   // 8. User List
   if (pathname === '/api/user/list' && method === 'GET') {
     const companyId = resolveTenantCompanyId(req.authSession, parsedUrl.query.companyId);

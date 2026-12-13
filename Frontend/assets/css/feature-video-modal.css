@@ -33,6 +33,7 @@
   align-items: center;
   justify-content: center;
   padding: 14px;
+  overflow-y: auto;
   background: rgba(15, 23, 42, 0.84);
   backdrop-filter: blur(8px);
   opacity: 0;
@@ -47,7 +48,11 @@
 
 .fvm-dialog {
   width: 100%;
-  max-width: 1040px;
+  max-width: 1020px;
+  max-height: calc(100dvh - 28px);
+  display: flex;
+  flex-direction: column;
+  margin: auto;
   background: #0b1120;
   color: #f8fafc;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -63,6 +68,7 @@
 }
 
 .fvm-header {
+  flex-shrink: 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -133,6 +139,10 @@
 }
 
 .fvm-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px 20px;
   background:
     radial-gradient(circle at 18% 20%, rgba(234, 88, 12, 0.14), transparent 46%),
@@ -198,6 +208,7 @@
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
+  max-height: 52vh;
   background: #f8fafc;
   overflow: hidden;
 }
@@ -311,6 +322,7 @@
 }
 
 .fvm-footer {
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

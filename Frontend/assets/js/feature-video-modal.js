@@ -375,7 +375,11 @@
   function updateIframeScale() {
     if (!viewportEl || !iframeEl) return;
     const w = viewportEl.clientWidth || 840;
-    const scale = w / 1280;
+    const h = viewportEl.clientHeight || (w * 9 / 16);
+    const scale = Math.min(w / 1280, h / 720);
+    const scaledW = 1280 * scale;
+    const offsetX = Math.max(0, (w - scaledW) / 2);
+    iframeEl.style.left = `${offsetX}px`;
     iframeEl.style.transform = `scale(${scale})`;
   }
 
@@ -431,8 +435,11 @@
         <div class="fvm-footer">
           <div class="fvm-step-pills" id="fvmStepPills"></div>
           <div class="fvm-nav-group">
+            <button type="button" class="fvm-ctrl-btn" id="fvmPrevStepBtn">‹ Prev Step</button>
+            <button type="button" class="fvm-ctrl-btn" id="fvmNextStepBtn">Next Step ›</button>
             <button type="button" class="fvm-ctrl-btn" id="fvmPrevFeatureBtn">← Prev Feature</button>
             <button type="button" class="fvm-ctrl-btn" id="fvmNextFeatureBtn">Next Feature →</button>
+            <button type="button" class="fvm-ctrl-btn primary" id="fvmFinishBtn">Finish / Skip</button>
           </div>
         </div>
       </div>
@@ -490,8 +497,22 @@
       if (cursorEl) cursorEl.style.opacity = '1';
       startStepSequence(0);
     });
+    modalEl.querySelector('#fvmPrevStepBtn').addEventListener('click', function () {
+      clearAutoTimer();
+      renderStep(activeStepIndex - 1);
+    });
+    modalEl.querySelector('#fvmNextStepBtn').addEventListener('click', function () {
+      clearAutoTimer();
+      const feature = featuresMap[activeFeatureId];
+      if (feature && activeStepIndex + 1 < feature.steps.length) {
+        renderStep(activeStepIndex + 1);
+      } else {
+        stepFeature(1);
+      }
+    });
     modalEl.querySelector('#fvmPrevFeatureBtn').addEventListener('click', function () { stepFeature(-1); });
     modalEl.querySelector('#fvmNextFeatureBtn').addEventListener('click', function () { stepFeature(1); });
+    modalEl.querySelector('#fvmFinishBtn').addEventListener('click', close);
 
     document.addEventListener('keydown', function (e) {
       if (!modalEl || !modalEl.classList.contains('is-open')) return;

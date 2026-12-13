@@ -2237,6 +2237,41 @@ button { font-family: inherit; cursor: pointer; }
             Never. Unlike ticketing aggregators that charge 10% to 20% on every ticket sold, Royal Cinema ERP operates on a fixed SaaS subscription. You keep 100% of your ticket and food sales.
           </div>
         </div>
+
+        <!-- Q6 -->
+        <div class="faq-item">
+          <button class="faq-question" onclick="toggleFaq(this)">
+            <span>What are the technical requirements, data backup &amp; security standards?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            <strong>Supported Platforms:</strong> Any modern browser (Chrome, Edge, Safari) or our installable Desktop App (Windows/macOS PWA) with 4GB+ RAM.<br>
+            <strong>Backup &amp; Security:</strong> All transactions sync over HTTPS/TLS 1.3 to MongoDB Atlas with automated cloud backups, strict branch/tenant isolation, role-based access control (RBAC), and tamper-evident audit logs.
+          </div>
+        </div>
+
+        <!-- Q7 -->
+        <div class="faq-item">
+          <button class="faq-question" onclick="toggleFaq(this)">
+            <span>What integrations, training &amp; onboarding are included?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            <strong>Included Integrations:</strong> Direct UPI QR dynamic billing, 80mm USB/Network thermal receipt printers, Gmail OTP &amp; digital E-Bill dispatch, and CSV/JSON exports for GSTR-1 &amp; DCR. (External third-party aggregator APIs like BookMyShow/Paytm or legacy accounting exports are not bundled by default and can be scoped separately.)<br>
+            <strong>Onboarding:</strong> Every plan includes guided staff training, interactive walkthroughs, auditorium seat-map setup, and WhatsApp/Phone support.
+          </div>
+        </div>
+
+        <!-- Q8 -->
+        <div class="faq-item">
+          <button class="faq-question" onclick="toggleFaq(this)">
+            <span>Is it suitable for single-screen cinemas &amp; how does the 2 Months Free offer work?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            Yes! Our <strong>1 Screen Starter Plan (₹9,999/year)</strong> is built specifically for standalone single-screen theatres with full Box Office POS, thermal printing, and daily cash closing. When you choose Annual Billing or an eligible <strong>2 Months Free</strong> promotional trial, you can manage or cancel the promotional offer anytime directly from your Subscription &amp; Billing dashboard without losing historical billing records.
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -2480,28 +2515,34 @@ button { font-family: inherit; cursor: pointer; }
   <script src="/assets/js/royal-responsive.js" defer></script>
   <script id="royalLuxuryEffects">
     (function () {
-      // 1. Floating Golden Dust Particles
+      // 1. Floating Golden Dust Particles (Paused when hidden or reduced-motion)
       const canvas = document.getElementById('goldParticles');
-      if (canvas && canvas.getContext) {
+      const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (canvas && canvas.getContext && !prefersReducedMotion) {
         const ctx = canvas.getContext('2d');
         const particles = [];
+        let rafId = null;
         function resizeCanvas() {
           canvas.width = window.innerWidth;
           canvas.height = window.innerHeight;
         }
         window.addEventListener('resize', resizeCanvas);
         resizeCanvas();
-        for (let i = 0; i < 40; i++) {
+        for (let i = 0; i < 24; i++) {
           particles.push({
             x: Math.random() * canvas.width,
             y: Math.random() * canvas.height,
-            r: Math.random() * 2.1 + 0.6,
-            vx: (Math.random() - 0.5) * 0.28,
-            vy: -Math.random() * 0.35 - 0.1,
-            alpha: Math.random() * 0.5 + 0.18
+            r: Math.random() * 2.0 + 0.6,
+            vx: (Math.random() - 0.5) * 0.25,
+            vy: -Math.random() * 0.32 - 0.1,
+            alpha: Math.random() * 0.48 + 0.16
           });
         }
         function animateParticles() {
+          if (document.hidden) {
+            rafId = null;
+            return;
+          }
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           for (let i = 0; i < particles.length; i++) {
             const p = particles[i];
@@ -2515,8 +2556,11 @@ button { font-family: inherit; cursor: pointer; }
             ctx.fillStyle = 'rgba(213, 163, 69, ' + p.alpha + ')';
             ctx.fill();
           }
-          requestAnimationFrame(animateParticles);
+          rafId = requestAnimationFrame(animateParticles);
         }
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && !rafId) animateParticles();
+        });
         animateParticles();
       }
 
