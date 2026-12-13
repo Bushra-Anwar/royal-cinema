@@ -1013,8 +1013,15 @@
 
         <div style="display:flex;align-items:center;gap:0.6rem;">
             <span id="qrSeatHeaderPill" class="glass" style="display:none;padding:0.45rem 0.9rem;border-radius:999px;font-size:0.78rem;font-weight:700;color:#fbcfe8;white-space:nowrap;"></span>
+            <button type="button" class="contact-btn" id="openMyOrdersTop" style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.22);" title="View My Seat Delivery Orders">
+                My Orders <span class="cart-badge" id="myOrdersCountBadge" style="background:#EA580C;">0</span>
+            </button>
             <button class="contact-btn" id="openOrderModalTop">
                 Seat Cart <span class="cart-badge" id="cartCountBadge">0</span>
+            </button>
+            <button type="button" class="contact-btn" id="fmLoginOpenBtn" style="padding:0.45rem 0.75rem;display:inline-flex;align-items:center;gap:0.4rem;background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.22);" title="Customer Sign In / Account">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <span id="fmLoginBtnLabel" style="font-size:0.78rem;">Login</span>
             </button>
         </div>
     </header>
@@ -1236,6 +1243,7 @@
                 <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#6ee7b7;">Payment Verified • Sent to Kitchen</div>
                 <div id="confirmedKotText" style="font-size:1.35rem;font-weight:800;color:#ffffff;margin:0.25rem 0;">KOT #1051</div>
                 <div id="confirmedSeatText" style="font-size:0.8rem;color:rgba(255,255,255,0.8);margin-bottom:0.75rem;"></div>
+                <div id="confirmedOrderDetailsBox" style="text-align:left;padding:0.65rem 0.75rem;border-radius:10px;background:rgba(0,0,0,0.28);border:1px solid rgba(255,255,255,0.12);font-size:0.76rem;margin-bottom:0.75rem;"></div>
                 <div style="padding:0.8rem;border-radius:12px;background:rgba(0,0,0,0.35);border:1px dashed rgba(251,207,232,0.55);margin-bottom:0.75rem;">
                     <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:#fbcfe8;">Secret Pickup Verification Code</div>
                     <div id="confirmedPickupCode" style="font-size:1.75rem;font-weight:900;letter-spacing:0.22em;color:#ffffff;margin:0.2rem 0;">------</div>
@@ -1245,6 +1253,7 @@
                     <span>Kitchen Status: <strong id="confirmedKdsStatus" style="color:#6ee7b7;">NEW</strong></span>
                     <button type="button" id="refreshOrderStatusBtn" style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.22);color:#fff;padding:0.3rem 0.65rem;border-radius:8px;font-size:0.72rem;cursor:pointer;">Refresh Status</button>
                 </div>
+                <div id="mySavedOrdersList" style="display:none;text-align:left;margin-top:0.75rem;max-height:200px;overflow-y:auto;display:grid;gap:0.5rem;"></div>
                 <button type="button" id="newOrderBtn" style="width:100%;padding:0.65rem;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-weight:700;cursor:pointer;">Order More Items</button>
             </div>
         </div>
@@ -1970,499 +1979,85 @@
             if (cp) cp.style.display = 'none';
         }
 
-        function showConfirmedOrderView(order, pickupCode) {
-            const cs = document.getElementById('checkoutSection');
-            const cp = document.getElementById('orderConfirmedPanel');
-            if (cs) cs.style.display = 'none';
-            if (cp) cp.style.display = 'block';
-            document.getElementById('confirmedKotText').textContent = order.kotId || order.id;
-            document.getElementById('confirmedSeatText').textContent = `${order.branchName || ''} · ${order.tableOrSeat || ''}`;
-            document.getElementById('confirmedPickupCode').textContent = pickupCode || '------';
-            document.getElementById('confirmedKdsStatus').textContent = order.kdsStatus || order.status || 'NEW';
-            const myBtn = document.getElementById('viewMyOrderBtn');
-            if (myBtn) myBtn.style.display = 'inline-block';
-        }
-
-        async function syncPublicInventory() {
+        function saveOrderToLocalHistory(order, pickupCode, accessToken) {
             try {
-                if (window.RoyalDemoSync) {
-                    const posState = window.RoyalDemoSync.getFoodPosState();
-                    if (posState && Array.isArray(posState.products)) {
-                        for (const live of posState.products) {
-                            const local = FOOD_CATALOG.find(f => f.id === live.id);
-                            if (local) {
-                                local.price = Number(live.price || local.price);
-                                local.stock = Number(live.stock ?? local.stock);
-                                local.statusNote = local.stock > 0 ? `${local.stock} in stock` : 'Out of stock';
-                            }
-                        }
-                        updateHeroText(activeItem);
-                        renderCarousel();
-                    }
-                }
-                const res = await fetch('/api/food-products/public');
-                if (!res.ok) return;
-                const data = await res.json();
-                if (data && data.ok && Array.isArray(data.products)) {
-                    for (const live of data.products) {
-                        const local = FOOD_CATALOG.find(f => f.id === live.id);
-                        if (local) {
-                            local.price = Number(live.price || local.price);
-                            local.stock = Number(live.stock ?? 0);
-                            local.statusNote = live.stock > 0 ? `${live.stock} in stock` : 'Out of stock';
-                        }
-                    }
-                    updateHeroText(activeItem);
-                    renderCarousel();
-                }
+                const list = JSON.parse(localStorage.getItem('rc_food_menu_orders') || '[]');
+                const entry = { order, pickupCode, accessToken: accessToken || '', savedAt: new Date().toISOString() };
+                const idx = list.findIndex(x => x && x.order && x.order.id === order.id);
+                if (idx >= 0) list[idx] = entry;
+                else list.unshift(entry);
+                localStorage.setItem('rc_food_menu_orders', JSON.stringify(list.slice(0, 20)));
+                updateMyOrdersBadge();
             } catch (_) {}
         }
 
-        function applyVerifiedSeat(seat, methodLabel) {
-            resolvedQrSeat = seat;
-            const label = `${seat.screenName} · ${seat.section || ''} · Row ${seat.row || ''} — Seat ${seat.seatNumber || seat.seatLabel}`.replace(/\s+·\s+·\s+/g, ' · ');
-            const seatInput = document.getElementById('orderSeat');
-            const bannerTitle = document.getElementById('qrSeatBannerTitle');
-            const bannerSub = document.getElementById('qrSeatBannerSub');
-            const headerPill = document.getElementById('qrSeatHeaderPill');
-            const submitBtn = document.getElementById('submitOrderBtn');
-            const toggleBtn = document.getElementById('toggleManualSeatBtn');
-            const manualPanel = document.getElementById('manualSeatPanel');
-
-            if (seatInput) {
-                seatInput.value = `${seat.screenName} — ${seat.section || ''} — ${seat.seatLabel}`;
-                seatInput.readOnly = true;
-            }
-            if (bannerTitle) bannerTitle.textContent = `${seat.companyName || 'Royal Cinema'} — ${seat.branchName}`;
-            if (bannerSub) bannerSub.textContent = `${label}${seat.activeShow ? ' · ' + seat.activeShow : ''} (${methodLabel})`;
-            if (headerPill) {
-                headerPill.textContent = `${seat.branchName} · ${seat.screenName.split('—')[0].trim()} · ${seat.seatLabel}`;
-                headerPill.style.display = 'inline-block';
-            }
-            if (submitBtn) submitBtn.disabled = false;
-            if (toggleBtn) {
-                toggleBtn.textContent = 'Change Seat';
-                toggleBtn.style.display = 'inline-block';
-            }
-            if (manualPanel) manualPanel.style.display = 'none';
-        }
-
-        async function initManualSeatSelector() {
-            const branchSel = document.getElementById('manualBranchSelect');
-            const screenSel = document.getElementById('manualScreenSelect');
-            const secSel = document.getElementById('manualSectionSelect');
-            const rowSel = document.getElementById('manualRowSelect');
-            const seatSel = document.getElementById('manualSeatSelect');
-            const loadEl = document.getElementById('manualSeatLoading');
-            const errEl = document.getElementById('manualSeatError');
-            const clearBtn = document.getElementById('clearManualSeatBtn');
-            if (!branchSel || !screenSel || !secSel || !rowSel || !seatSel) return;
-
-            const setPlaceholder = (sel, text, disabled = true) => {
-                sel.innerHTML = `<option value="">${text}</option>`;
-                sel.disabled = disabled;
-            };
-            const resetVerification = () => {
-                manualVerificationToken = '';
-                resolvedQrSeat = null;
-                const seatInput = document.getElementById('orderSeat');
-                if (seatInput && !resolvedQrToken) seatInput.value = '';
-                if (errEl) errEl.style.display = 'none';
-            };
-
-            if (loadEl) loadEl.style.display = 'block';
-            if (errEl) errEl.style.display = 'none';
-
+        function updateMyOrdersBadge() {
+            const b = document.getElementById('myOrdersCountBadge');
+            if (!b) return;
             try {
-                const res = await fetch('/api/cinema-seating/layouts', { cache: 'no-store' });
-                if (!res.ok) throw new Error('Failed to load cinema configuration (' + res.status + ').');
-                const data = await res.json();
-                if (!data || !data.ok) throw new Error((data && data.error) || 'Invalid cinema configuration response.');
-
-                seatingLayoutsData = data;
-                const branches = Array.isArray(data.branches) ? data.branches : [];
-                if (branches.length === 0) {
-                    setPlaceholder(branchSel, 'No active cinemas configured', true);
-                    setPlaceholder(screenSel, 'Select Screen', true);
-                    setPlaceholder(secSel, 'Select Seating Category', true);
-                    setPlaceholder(rowSel, 'Select Row', true);
-                    setPlaceholder(seatSel, 'Select Seat Number', true);
-                    if (errEl) {
-                        errEl.textContent = 'No active cinema branches configured in Royal Cinema ERP.';
-                        errEl.style.display = 'block';
-                    }
-                    return;
-                }
-
-                branchSel.disabled = false;
-                branchSel.innerHTML = '<option value="">Select Cinema / Branch</option>' + branches.map(b => {
-                    const bName = String(b.name || '');
-                    const cName = String(b.companyName || '');
-                    const label = (cName && !bName.toLowerCase().startsWith(cName.toLowerCase())) ? `${cName} — ${bName}` : (bName || cName);
-                    return `<option value="${String(b.id).replace(/"/g, '&quot;')}">${label}</option>`;
-                }).join('');
-
-                const getBranchScreens = (branchId) => {
-                    const bObj = branches.find(b => b.id === branchId);
-                    if (bObj && Array.isArray(bObj.screens)) return bObj.screens;
-                    return Object.values(data.layouts || {});
-                };
-
-                const getScreenObj = (branchId, screenId) => {
-                    const bScreens = getBranchScreens(branchId);
-                    return bScreens.find(s => s.id === screenId) || (data.layouts || {})[`${branchId}:${screenId}`] || (data.layouts || {})[screenId] || null;
-                };
-
-                const populateScreens = () => {
-                    resetVerification();
-                    setPlaceholder(secSel, 'Select Seating Category', true);
-                    setPlaceholder(rowSel, 'Select Row', true);
-                    setPlaceholder(seatSel, 'Select Seat Number', true);
-                    if (!branchSel.value) {
-                        setPlaceholder(screenSel, 'Select Screen', true);
-                        return;
-                    }
-                    const screens = getBranchScreens(branchSel.value);
-                    if (!screens || screens.length === 0) {
-                        setPlaceholder(screenSel, 'No screens configured for this branch', true);
-                        if (errEl) {
-                            errEl.textContent = 'No screens configured for this branch.';
-                            errEl.style.display = 'block';
-                        }
-                        return;
-                    }
-                    screenSel.disabled = false;
-                    screenSel.innerHTML = '<option value="">Select Screen</option>' + screens.map(s =>
-                        `<option value="${String(s.id).replace(/"/g, '&quot;')}">${s.name || s.id}</option>`
-                    ).join('');
-                };
-
-                const populateSections = () => {
-                    resetVerification();
-                    setPlaceholder(rowSel, 'Select Row', true);
-                    setPlaceholder(seatSel, 'Select Seat Number', true);
-                    if (!screenSel.value) {
-                        setPlaceholder(secSel, 'Select Seating Category', true);
-                        return;
-                    }
-                    const scr = getScreenObj(branchSel.value, screenSel.value);
-                    const secs = scr && Array.isArray(scr.sections) ? scr.sections : [];
-                    if (secs.length === 0) {
-                        setPlaceholder(secSel, 'No seating categories configured', true);
-                        return;
-                    }
-                    secSel.disabled = false;
-                    secSel.innerHTML = '<option value="">Select Seating Category</option>' + secs.map(sec =>
-                        `<option value="${String(sec.name).replace(/"/g, '&quot;')}">${sec.name}</option>`
-                    ).join('');
-                };
-
-                const populateRows = () => {
-                    resetVerification();
-                    setPlaceholder(seatSel, 'Select Seat Number', true);
-                    if (!secSel.value) {
-                        setPlaceholder(rowSel, 'Select Row', true);
-                        return;
-                    }
-                    const scr = getScreenObj(branchSel.value, screenSel.value);
-                    const sec = scr && Array.isArray(scr.sections) ? scr.sections.find(s => s.name === secSel.value) : null;
-                    const rows = sec && Array.isArray(sec.rows) ? sec.rows : [];
-                    if (rows.length === 0) {
-                        setPlaceholder(rowSel, 'No rows available', true);
-                        return;
-                    }
-                    rowSel.disabled = false;
-                    rowSel.innerHTML = '<option value="">Select Row</option>' + rows.map(r =>
-                        `<option value="${String(r.row).replace(/"/g, '&quot;')}">Row ${r.row}</option>`
-                    ).join('');
-                };
-
-                const populateSeats = () => {
-                    resetVerification();
-                    if (!rowSel.value) {
-                        setPlaceholder(seatSel, 'Select Seat Number', true);
-                        return;
-                    }
-                    const scr = getScreenObj(branchSel.value, screenSel.value);
-                    const sec = scr && Array.isArray(scr.sections) ? scr.sections.find(s => s.name === secSel.value) : null;
-                    const rObj = sec && Array.isArray(sec.rows) ? sec.rows.find(r => r.row === rowSel.value) : null;
-                    const nums = rObj && Array.isArray(rObj.blocks) ? rObj.blocks.flat() : [];
-                    if (nums.length === 0) {
-                        setPlaceholder(seatSel, 'No seats available', true);
-                        return;
-                    }
-                    seatSel.disabled = false;
-                    seatSel.innerHTML = '<option value="">Select Seat Number</option>' + nums.map(n =>
-                        `<option value="${String(n).replace(/"/g, '&quot;')}">Seat ${rowSel.value}${n}</option>`
-                    ).join('');
-                };
-
-                branchSel.onchange = populateScreens;
-                screenSel.onchange = populateSections;
-                secSel.onchange = populateRows;
-                rowSel.onchange = populateSeats;
-                seatSel.onchange = resetVerification;
-
-                if (clearBtn) {
-                    clearBtn.onclick = () => {
-                        branchSel.value = '';
-                        const refEl = document.getElementById('manualBookingRef');
-                        if (refEl) refEl.value = '';
-                        populateScreens();
-                    };
-                }
-
-                // Auto-select first branch only if there is a single branch, otherwise show prompt
-                if (branches.length === 1) {
-                    branchSel.value = branches[0].id;
-                    populateScreens();
-                } else {
-                    setPlaceholder(screenSel, 'Select Screen', true);
-                    setPlaceholder(secSel, 'Select Seating Category', true);
-                    setPlaceholder(rowSel, 'Select Row', true);
-                    setPlaceholder(seatSel, 'Select Seat Number', true);
-                }
-            } catch (err) {
-                seatingLayoutsData = null;
-                setPlaceholder(branchSel, 'Failed to load cinemas', true);
-                setPlaceholder(screenSel, 'Select Screen', true);
-                setPlaceholder(secSel, 'Select Seating Category', true);
-                setPlaceholder(rowSel, 'Select Row', true);
-                setPlaceholder(seatSel, 'Select Seat Number', true);
-                if (errEl) {
-                    errEl.textContent = err.message || 'Unable to load cinema configuration. Please try again.';
-                    errEl.style.display = 'block';
-                }
-            } finally {
-                if (loadEl) loadEl.style.display = 'none';
-            }
-        }
-
-        async function resolveQrFromUrl() {
-            const params = new URLSearchParams(window.location.search);
-            const token = (params.get('seat_token') || params.get('qr') || params.get('seatToken') || '').trim();
-            const bannerTitle = document.getElementById('qrSeatBannerTitle');
-            const bannerSub = document.getElementById('qrSeatBannerSub');
-            const seatInput = document.getElementById('orderSeat');
-            const submitBtn = document.getElementById('submitOrderBtn');
-            const toggleBtn = document.getElementById('toggleManualSeatBtn');
-
-            if (!token) {
-                resolvedQrSeat = null;
-                resolvedQrToken = '';
-                if (bannerTitle) bannerTitle.textContent = 'Scan Seat QR or Enter Seat Manually';
-                if (bannerSub) bannerSub.textContent = 'Verify your cinema seat before online checkout.';
-                if (toggleBtn) {
-                    toggleBtn.textContent = 'Enter Seat Manually';
-                    toggleBtn.style.display = 'inline-block';
-                }
-                initManualSeatSelector();
-                return;
-            }
-
-            try {
-                const res = await fetch(`/api/qr-seats/resolve?seat_token=${encodeURIComponent(token)}`);
-                const data = await res.json();
-                if (!res.ok || !data.ok || !data.seat) {
-                    resolvedQrSeat = null;
-                    resolvedQrToken = '';
-                    if (bannerTitle) bannerTitle.textContent = 'QR Code Unavailable';
-                    if (bannerSub) bannerSub.textContent = (data && data.error) || 'Invalid, disabled, or expired seat QR code.';
-                    if (seatInput) seatInput.value = '';
-                    if (toggleBtn) {
-                        toggleBtn.textContent = 'Enter Seat Manually';
-                        toggleBtn.style.display = 'inline-block';
-                    }
-                    initManualSeatSelector();
-                    return;
-                }
-
-                resolvedQrToken = token;
-                manualVerificationToken = '';
-                applyVerifiedSeat(data.seat, 'Verified via QR Scan');
+                const list = JSON.parse(localStorage.getItem('rc_food_menu_orders') || '[]');
+                b.textContent = list.length || (activeConfirmedOrder ? 1 : 0);
             } catch (_) {
-                if (bannerTitle) bannerTitle.textContent = 'Unable to verify QR';
-                if (bannerSub) bannerSub.textContent = 'Please check your connection or verify your seat manually.';
-                if (toggleBtn) {
-                    toggleBtn.textContent = 'Enter Seat Manually';
-                    toggleBtn.style.display = 'inline-block';
-                }
-                initManualSeatSelector();
+                b.textContent = activeConfirmedOrder ? '1' : '0';
             }
         }
 
-        const toggleManualBtn = document.getElementById('toggleManualSeatBtn');
-        if (toggleManualBtn) {
-            toggleManualBtn.addEventListener('click', () => {
-                const p = document.getElementById('manualSeatPanel');
-                if (p) p.style.display = p.style.display === 'none' ? 'block' : 'none';
-                if (!seatingLayoutsData) initManualSeatSelector();
-            });
-        }
+        function showConfirmedOrderView(order, pickupCode) {
+            const checkoutSec = document.getElementById('checkoutSection');
+            const confPanel = document.getElementById('orderConfirmedPanel');
+            const viewMyBtn = document.getElementById('viewMyOrderBtn');
+            const detailsBox = document.getElementById('confirmedOrderDetailsBox');
+            const historyBox = document.getElementById('mySavedOrdersList');
+            if (checkoutSec) checkoutSec.style.display = 'none';
+            if (confPanel) confPanel.style.display = 'block';
+            if (viewMyBtn) viewMyBtn.style.display = 'inline-block';
 
-        const orderSeatEl = document.getElementById('orderSeat');
-        if (orderSeatEl) {
-            orderSeatEl.style.cursor = 'pointer';
-            orderSeatEl.addEventListener('click', () => {
-                const p = document.getElementById('manualSeatPanel');
-                if (p) p.style.display = 'block';
-                if (!seatingLayoutsData) initManualSeatSelector();
-            });
-        }
-
-        async function autoDetectSeatFromRef() {
-            const refInput = document.getElementById('manualBookingRef');
-            const errEl = document.getElementById('manualSeatError');
-            const autoBtn = document.getElementById('autoDetectSeatBtn');
-            const refVal = (refInput ? refInput.value : '').trim();
-            if (!refVal) {
-                if (errEl) {
-                    errEl.textContent = 'Please enter your Booking ID (e.g. RC7914194566) or 10-digit Mobile Number.';
-                    errEl.style.display = 'block';
-                }
-                return;
+            if (activeConfirmedOrder) {
+                saveOrderToLocalHistory(order, pickupCode, activeConfirmedOrder.accessToken);
             }
-            if (errEl) errEl.style.display = 'none';
-            if (autoBtn) { autoBtn.disabled = true; autoBtn.textContent = 'Verifying...'; }
-            try {
-                const res = await fetch('/api/qr-seats/verify-by-booking', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ref: refVal })
-                });
-                const data = await res.json().catch(() => ({}));
-                if (!res.ok || !data.ok || !data.seat || !data.manualVerificationToken) {
-                    manualVerificationToken = '';
-                    if (errEl) {
-                        errEl.textContent = (data && data.error) || 'Booking could not be verified. Please check your Booking ID or Mobile Number.';
-                        errEl.style.display = 'block';
-                    }
-                    return;
-                }
 
-                const bk = data.booking || data.seat;
-                manualVerificationToken = data.manualVerificationToken;
-                resolvedQrToken = '';
-                window._lastVerifiedBookingSummary = bk;
+            const kotEl = document.getElementById('confirmedKotText');
+            const seatEl = document.getElementById('confirmedSeatText');
+            const codeEl = document.getElementById('confirmedPickupCode');
+            const statusEl = document.getElementById('confirmedKdsStatus');
+            if (kotEl) kotEl.textContent = order.kotId || 'KOT Confirmed';
+            if (seatEl) seatEl.textContent = `${order.branchName || ''} · ${order.tableOrSeat || order.seatLabel || ''}`;
+            if (codeEl) codeEl.textContent = pickupCode || '----';
+            if (statusEl) statusEl.textContent = order.kdsStatus || 'NEW';
 
-                // Best-effort sync of cascading dropdowns without blocking automatic verification
+            if (detailsBox) {
+                const itemsHtml = (order.items || []).map(it =>
+                    `<div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span>${it.qty || 1}× ${it.name}</span><span>₹${Number(it.lineTotal || (Number(it.unitPrice || it.price || 0) * Number(it.qty || 1))).toFixed(2)}</span></div>`
+                ).join('');
+                const sub = Number(order.subtotal || 0);
+                const tax = Number(order.taxAmount || 0);
+                const tot = Number(order.totalAmt || order.totalAmount || (sub + tax));
+                detailsBox.innerHTML = `
+                    <div style="display:flex;justify-content:space-between;color:rgba(255,255,255,0.65);font-size:0.7rem;margin-bottom:5px;">
+                        <span>Order ID: <strong>${order.id || '—'}</strong></span>
+                        <span>${order.bookingId ? 'Ticket: <strong>' + order.bookingId + '</strong>' : (order.paymentMethod || 'Seat Delivery')}</span>
+                    </div>
+                    ${itemsHtml}
+                    <div style="border-top:1px solid rgba(255,255,255,0.12);margin-top:5px;padding-top:5px;display:grid;gap:2px;">
+                        <div style="display:flex;justify-content:space-between;color:rgba(255,255,255,0.72);"><span>Subtotal</span><span>₹${sub.toFixed(2)}</span></div>
+                        <div style="display:flex;justify-content:space-between;color:rgba(255,255,255,0.72);"><span>GST (5%)</span><span>₹${tax.toFixed(2)}</span></div>
+                        <div style="display:flex;justify-content:space-between;font-weight:800;color:#fff;"><span>Total (${order.paymentStatus || 'PAID'})</span><span>₹${tot.toFixed(2)}</span></div>
+                    </div>
+                `;
+            }
+
+            if (historyBox) {
                 try {
-                    if (!seatingLayoutsData) await initManualSeatSelector();
-                    const branchSel = document.getElementById('manualBranchSelect');
-                    const screenSel = document.getElementById('manualScreenSelect');
-                    const secSel = document.getElementById('manualSectionSelect');
-                    const rowSel = document.getElementById('manualRowSelect');
-                    const seatSel = document.getElementById('manualSeatSelect');
-                    const pickOption = (sel, val, fallbackText) => {
-                        if (!sel) return false;
-                        const opts = [...sel.options];
-                        let found = opts.find(o => o.value === val || o.value.toLowerCase() === String(val || '').toLowerCase());
-                        if (!found && fallbackText) {
-                            const needle = String(fallbackText).toLowerCase().split('—')[0].trim();
-                            found = opts.find(o => o.textContent.toLowerCase().includes(needle));
-                        }
-                        if (found) {
-                            sel.value = found.value;
-                            if (typeof sel.onchange === 'function') sel.onchange();
-                            return true;
-                        }
-                        return false;
-                    };
-                    pickOption(branchSel, bk.branchId, bk.branchName);
-                    pickOption(screenSel, bk.screenId, bk.screenName);
-                    pickOption(secSel, bk.section, bk.section);
-                    pickOption(rowSel, bk.row, bk.row);
-                    pickOption(seatSel, bk.seatNumber, bk.seatLabel);
-                } catch (_) {}
-
-                const guestEl = document.getElementById('orderGuest');
-                if (guestEl && !guestEl.value.trim() && bk.customerName) {
-                    guestEl.value = bk.customerName;
-                }
-
-                const detailText = `Verified ✓ · ${bk.customerName || 'Guest'} · ${bk.bookingId} · ${bk.movieName || 'Show'}${bk.showDate || bk.showTime ? ` (${bk.showDate || ''} ${bk.showTime || ''})` : ''} · ${bk.ticketStatus || 'CONFIRMED'}`;
-                applyVerifiedSeat(data.seat, detailText);
-            } catch (_) {
-                if (errEl) {
-                    errEl.textContent = 'Network error verifying booking. Please try again.';
-                    errEl.style.display = 'block';
-                }
-            } finally {
-                if (autoBtn) { autoBtn.disabled = false; autoBtn.textContent = 'Auto-Fill & Verify'; }
-            }
-        }
-
-        const autoDetectBtn = document.getElementById('autoDetectSeatBtn');
-        if (autoDetectBtn) autoDetectBtn.addEventListener('click', autoDetectSeatFromRef);
-        const manualBookingRefInput = document.getElementById('manualBookingRef');
-        if (manualBookingRefInput) {
-            manualBookingRefInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    autoDetectSeatFromRef();
-                }
-            });
-        }
-
-        const verifyManualBtn = document.getElementById('verifyManualSeatBtn');
-        if (verifyManualBtn) {
-            verifyManualBtn.addEventListener('click', async () => {
-                const errEl = document.getElementById('manualSeatError');
-                if (errEl) errEl.style.display = 'none';
-                verifyManualBtn.disabled = true;
-                try {
-                    const branchId = document.getElementById('manualBranchSelect')?.value || '';
-                    const screenId = document.getElementById('manualScreenSelect')?.value || '';
-                    const section = document.getElementById('manualSectionSelect')?.value || '';
-                    const row = document.getElementById('manualRowSelect')?.value || '';
-                    const seatNumber = document.getElementById('manualSeatSelect')?.value || '';
-                    const bookingRef = (document.getElementById('manualBookingRef')?.value || '').trim();
-                    if (!branchId || !screenId || !section || !row || !seatNumber) {
-                        if (errEl) {
-                            errEl.textContent = 'Please select Cinema/Branch, Screen, Seating Category, Row, and Seat Number first.';
-                            errEl.style.display = 'block';
-                        }
-                        verifyManualBtn.disabled = false;
-                        return;
-                    }
-
-                    const res = await fetch('/api/qr-seats/verify-manual', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ branchId, screenId, section, row, seatNumber, bookingRef })
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (res.ok && data.ok) {
-                        manualVerificationToken = data.manualVerificationToken;
-                        resolvedQrToken = '';
-                        const bkSum = window._lastVerifiedBookingSummary;
-                        const detailText = bkSum && (bkSum.bookingId === data.seat.bookingId || !data.seat.bookingId)
-                          ? `${bkSum.customerName || 'Guest'} · ${bkSum.bookingId} · ${bkSum.movieName || 'Show'} (${bkSum.showDate || ''} ${bkSum.showTime || ''}) · ${bkSum.ticketStatus || 'CONFIRMED'}`
-                          : (data.identificationMethod === 'STAFF_ASSISTED' ? 'Staff-Assisted Verification' : 'Ticket Verified');
-                        applyVerifiedSeat(data.seat, detailText);
+                    const list = JSON.parse(localStorage.getItem('rc_food_menu_orders') || '[]');
+                    if (list.length > 1) {
+                        historyBox.style.display = 'grid';
+                        historyBox.innerHTML = '<div style="font-size:0.7rem;font-weight:700;color:rgba(255,255,255,0.65);text-transform:uppercase;letter-spacing:0.05em;">Recent Seat Orders</div>' +
+                            list.map((entry, idx) => `<button type="button" onclick="window.openSavedFoodOrder(${idx})" style="text-align:left;padding:0.45rem 0.6rem;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#fff;font-size:0.74rem;display:flex;justify-content:space-between;align-items:center;cursor:pointer;"><span><strong>${entry.order.kotId}</strong> · ${entry.order.seatLabel || ''}</span><span>₹${Number(entry.order.totalAmt || 0).toFixed(0)} · ${entry.order.kdsStatus || 'NEW'}</span></button>`).join('');
                     } else {
-                        manualVerificationToken = '';
-                        if (errEl) {
-                            errEl.textContent = (data && data.error) || 'Seat could not be verified. Check your booking ID / mobile or scan your seat QR.';
-                            errEl.style.display = 'block';
-                        }
+                        historyBox.style.display = 'none';
                     }
-                } catch (_) {
-                    if (errEl) {
-                        errEl.textContent = 'Network error verifying seat.';
-                        errEl.style.display = 'block';
-                    }
-                } finally {
-                    verifyManualBtn.disabled = false;
-                }
-            });
-        }
-
-        window.updateCartQty = function(idx, delta) {
-            cart[idx].qty += delta;
-            if (cart[idx].qty <= 0) cart.splice(idx, 1);
-            currentIdempotencyKey = '';
-            renderCart();
+                } catch (_) {}
+            }
         };
 
         document.getElementById('addToCartHeroBtn').addEventListener('click', () => {
@@ -2745,7 +2340,144 @@
         renderPhotoStage(activeItem);
         renderCart();
         animate();
+    
+        window.openSavedFoodOrder = function(idx) {
+            try {
+                const list = JSON.parse(localStorage.getItem('rc_food_menu_orders') || '[]');
+                const entry = list[idx];
+                if (entry && entry.order) {
+                    activeConfirmedOrder = entry;
+                    showConfirmedOrderView(entry.order, entry.pickupCode);
+                    orderModal.classList.add('open');
+                }
+            } catch (_) {}
+        };
+
+        document.getElementById('openMyOrdersTop')?.addEventListener('click', () => {
+            try {
+                const list = JSON.parse(localStorage.getItem('rc_food_menu_orders') || '[]');
+                if (activeConfirmedOrder) {
+                    showConfirmedOrderView(activeConfirmedOrder.order, activeConfirmedOrder.pickupCode);
+                } else if (list.length > 0 && list[0].order) {
+                    activeConfirmedOrder = list[0];
+                    showConfirmedOrderView(list[0].order, list[0].pickupCode);
+                } else {
+                    showCheckoutView();
+                    renderCart();
+                    document.getElementById('orderStatus').textContent = 'No Seat Delivery orders placed yet.';
+                }
+                orderModal.classList.add('open');
+            } catch (_) {}
+        });
+
+        // Customer Login / Session UI in Food Menu
+        let fmCurrentUser = null;
+        function syncFmLoginUi() {
+            const lbl = document.getElementById('fmLoginBtnLabel');
+            const summary = document.getElementById('fmLoggedInSummary');
+            const form = document.getElementById('fmLoginForm');
+            const nameEl = document.getElementById('fmLoggedInName');
+            const emailEl = document.getElementById('fmLoggedInEmail');
+            const guestInp = document.getElementById('orderGuest');
+            if (fmCurrentUser && (fmCurrentUser.name || fmCurrentUser.email)) {
+                const first = String(fmCurrentUser.name || fmCurrentUser.email).split(' ')[0];
+                if (lbl) lbl.textContent = first;
+                if (summary) summary.style.display = 'block';
+                if (form) form.style.display = 'none';
+                if (nameEl) nameEl.textContent = 'Signed in as ' + (fmCurrentUser.name || fmCurrentUser.email);
+                if (emailEl) emailEl.textContent = fmCurrentUser.email || fmCurrentUser.username || '';
+                if (guestInp && !guestInp.value.trim() && fmCurrentUser.name) guestInp.value = fmCurrentUser.name;
+            } else {
+                if (lbl) lbl.textContent = 'Login';
+                if (summary) summary.style.display = 'none';
+                if (form) form.style.display = 'grid';
+            }
+        }
+        (async function restoreFmSession() {
+            try {
+                const cached = localStorage.getItem('royal_current_user');
+                if (cached) { fmCurrentUser = JSON.parse(cached); syncFmLoginUi(); }
+                const res = await fetch('/api/auth/session', { credentials: 'include' });
+                const data = await res.json().catch(() => null);
+                if (res.ok && data && data.ok && data.user) {
+                    fmCurrentUser = data.user;
+                    syncFmLoginUi();
+                }
+            } catch (_) {}
+            updateMyOrdersBadge();
+        })();
+
+        const fmLoginModal = document.getElementById('fmLoginModal');
+        document.getElementById('fmLoginOpenBtn')?.addEventListener('click', () => fmLoginModal && fmLoginModal.classList.add('open'));
+        document.getElementById('fmLoginCloseBtn')?.addEventListener('click', () => fmLoginModal && fmLoginModal.classList.remove('open'));
+        fmLoginModal?.addEventListener('click', (e) => { if (e.target === fmLoginModal) fmLoginModal.classList.remove('open'); });
+        document.getElementById('fmLogoutBtn')?.addEventListener('click', async () => {
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+            fmCurrentUser = null;
+            try { localStorage.removeItem('royal_current_user'); localStorage.removeItem('royal_erp_token'); } catch (_) {}
+            syncFmLoginUi();
+            fmLoginModal?.classList.remove('open');
+        });
+        document.getElementById('fmLoginForm')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const err = document.getElementById('fmLoginError');
+            const btn = document.getElementById('fmLoginSubmitBtn');
+            const u = document.getElementById('fmLoginUser').value.trim();
+            const p = document.getElementById('fmLoginPass').value;
+            if (err) err.style.display = 'none';
+            if (btn) { btn.disabled = true; btn.textContent = 'Signing in...'; }
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: u, password: p })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok || !data.user) {
+                    if (err) { err.textContent = data.error || data.message || 'Invalid credentials.'; err.style.display = 'block'; }
+                    return;
+                }
+                fmCurrentUser = data.user;
+                try {
+                    localStorage.setItem('royal_current_user', JSON.stringify(data.user));
+                    if (data.token) localStorage.setItem('royal_erp_token', data.token);
+                } catch (_) {}
+                syncFmLoginUi();
+                fmLoginModal?.classList.remove('open');
+            } catch (_) {
+                if (err) { err.textContent = 'Network error signing in.'; err.style.display = 'block'; }
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = 'Sign In →'; }
+            }
+        });
     </script>
-  <script src="/assets/js/royal-responsive.js" defer></script>
+    <script src="/assets/js/royal-responsive.js" defer></script>
+    <!-- Customer Login Modal -->
+    <div class="order-modal-backdrop" id="fmLoginModal" style="z-index:10050;">
+        <div class="order-modal" style="max-width:390px;">
+            <div class="order-modal-header">
+                <h3 class="order-modal-title">Customer Sign In</h3>
+                <button type="button" class="order-close" id="fmLoginCloseBtn">&times;</button>
+            </div>
+            <div id="fmLoggedInSummary" style="display:none;padding:0.8rem;border-radius:12px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);margin-bottom:0.8rem;font-size:0.82rem;">
+                <div style="font-weight:700;color:#6ee7b7;" id="fmLoggedInName">Signed In</div>
+                <div style="color:rgba(255,255,255,0.75);font-size:0.75rem;margin-top:2px;" id="fmLoggedInEmail"></div>
+                <button type="button" id="fmLogoutBtn" style="margin-top:0.65rem;width:100%;padding:0.5rem;border-radius:8px;border:1px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.15);color:#fca5a5;font-weight:700;cursor:pointer;">Sign Out</button>
+            </div>
+            <form id="fmLoginForm" style="display:grid;gap:0.65rem;">
+                <div class="order-field" style="margin-bottom:0;">
+                    <label for="fmLoginUser">Gmail / Username</label>
+                    <input type="text" id="fmLoginUser" placeholder="e.g. customer@gmail.com" required>
+                </div>
+                <div class="order-field" style="margin-bottom:0;">
+                    <label for="fmLoginPass">Password</label>
+                    <input type="password" id="fmLoginPass" placeholder="Enter password" required>
+                </div>
+                <div id="fmLoginError" style="display:none;color:#fda4af;font-size:0.75rem;font-weight:700;"></div>
+                <button type="submit" class="order-submit-btn" id="fmLoginSubmitBtn">Sign In &rarr;</button>
+            </form>
+        </div>
+    </div>
 </body>
 </html>
