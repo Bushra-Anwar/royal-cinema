@@ -69,7 +69,7 @@ function lookupBookingForSeat(refOrPhone) {
   }
   const normRef = raw.toUpperCase();
   const refDigits = raw.replace(/\D+/g, '').slice(-10);
-  const looksLikePhoneOnly = /^\+?\d[\d\s-]{6,}$/.test(raw) && !/^RC|^BK/i.test(raw);
+  const looksLikePhoneOnly = /^\+?\d[\d\s-]{4,}$/.test(raw) && !/^RC|^BK/i.test(raw);
   if (looksLikePhoneOnly && refDigits.length < 10) {
     return { ok: false, statusCode: 400, code: 'INVALID_MOBILE', error: 'Invalid mobile number. Please enter a 10-digit registered mobile number.' };
   }
