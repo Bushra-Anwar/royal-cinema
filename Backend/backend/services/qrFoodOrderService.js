@@ -86,10 +86,12 @@ function findActiveBookingForSeat({ companyId, branchId, screenId, screenName, s
     }
 
     if (normRef) {
-      const bId = String(b.id || b.bookingId || b.ticketCode || '').toUpperCase();
+      const candidateRefs = [b.id, b.bookingId, b.bookingRef, b.bookingReference, b.ticketCode, b.ref]
+        .filter(Boolean)
+        .map(v => String(v).toUpperCase().trim());
       const bPhone = String(b.phone || b.mobile || b.customerPhone || '').replace(/\D+/g, '').slice(-10);
       const refDigits = normRef.replace(/\D+/g, '').slice(-10);
-      const idMatches = bId === normRef;
+      const idMatches = candidateRefs.includes(normRef);
       const phoneMatches = refDigits.length >= 10 && bPhone && bPhone === refDigits;
       if (!idMatches && !phoneMatches) return false;
     }
