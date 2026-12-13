@@ -78,7 +78,7 @@ function lookupBookingForSeat(refOrPhone) {
     const candidateRefs = [b.id, b.bookingId, b.bookingRef, b.bookingReference, b.ticketCode, b.ref]
       .filter(Boolean)
       .map(v => String(v).toUpperCase().trim());
-    const bPhone = String(b.phone || b.mobile || b.customerPhone || '').replace(/\D+/g, '').slice(-10);
+    const bPhone = String(b.phone || b.mobile || b.customerPhone || b.customerMobile || '').replace(/\D+/g, '').slice(-10);
     return candidateRefs.includes(normRef) || (refDigits.length >= 10 && bPhone && bPhone === refDigits);
   });
 
@@ -86,9 +86,11 @@ function lookupBookingForSeat(refOrPhone) {
     return { ok: false, statusCode: 404, error: 'No active booking found for this Booking ID or Mobile Number.' };
   }
 
-  const rawSeats = Array.isArray(match.seats)
+  const rawSeats = Array.isArray(match.seats) && match.seats.length
     ? match.seats.map(s => String(s).toUpperCase().trim()).filter(Boolean)
-    : String(match.seatCode || match.seat || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+    : Array.isArray(match.seatCodes) && match.seatCodes.length
+      ? match.seatCodes.map(s => String(s).toUpperCase().trim()).filter(Boolean)
+      : String(match.seatCode || match.seat || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 
   const firstSeat = rawSeats[0] || '';
   const seatMatch = firstSeat.match(/^([A-Z]+)(\d+)$/);
@@ -156,9 +158,11 @@ function findActiveBookingForSeat({ companyId, branchId, screenId, screenName, s
     if (companyId && b.companyId && b.companyId !== companyId) return false;
     if (branchId && b.branchId && b.branchId !== branchId) return false;
 
-    const seatList = Array.isArray(b.seats)
+    const seatList = Array.isArray(b.seats) && b.seats.length
       ? b.seats.map(s => String(s).toUpperCase().trim())
-      : String(b.seatCode || b.seat || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+      : Array.isArray(b.seatCodes) && b.seatCodes.length
+        ? b.seatCodes.map(s => String(s).toUpperCase().trim())
+        : String(b.seatCode || b.seat || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
     if (!seatList.includes(normSeat)) return false;
 
     const bScreen = String(b.screenId || b.screenName || b.screen || '').toLowerCase();
@@ -170,14 +174,14 @@ function findActiveBookingForSeat({ companyId, branchId, screenId, screenName, s
       const candidateRefs = [b.id, b.bookingId, b.bookingRef, b.bookingReference, b.ticketCode, b.ref]
         .filter(Boolean)
         .map(v => String(v).toUpperCase().trim());
-      const bPhone = String(b.phone || b.mobile || b.customerPhone || '').replace(/\D+/g, '').slice(-10);
+      const bPhone = String(b.phone || b.mobile || b.customerPhone || b.customerMobile || '').replace(/\D+/g, '').slice(-10);
       const refDigits = normRef.replace(/\D+/g, '').slice(-10);
       const idMatches = candidateRefs.includes(normRef);
       const phoneMatches = refDigits.length >= 10 && bPhone && bPhone === refDigits;
       if (!idMatches && !phoneMatches) return false;
     }
     if (normPhone) {
-      const bPhone = String(b.phone || b.mobile || b.customerPhone || '').replace(/\D+/g, '').slice(-10);
+      const bPhone = String(b.phone || b.mobile || b.customerPhone || b.customerMobile || '').replace(/\D+/g, '').slice(-10);
       if (bPhone && bPhone !== normPhone) return false;
     }
     return true;
