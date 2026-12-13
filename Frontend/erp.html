@@ -2352,6 +2352,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       <div id="platformPortalsSection">
         <div class="sb-group-label sb-hide">Platform &amp; Portals</div>
         <div style="display:flex;flex-direction:column;gap:4px;">
+          <button type="button" id="platformSubscriptionBtn" class="tab-btn" data-tab="overview" onclick="selectTab('overview')" title="Subscription &amp; Billing">
+            <i data-lucide="credit-card" class="tab-icon-lucide"></i> <span class="sb-hide">Subscription</span>
+          </button>
           <a href="super-admin-portal.html" id="headerSaasConsoleBtn" class="sb-link" title="Open SaaS Owner Console">
             <i data-lucide="crown" class="tab-icon-lucide"></i> <span class="sb-hide">SaaS Console</span>
           </a>
@@ -3840,7 +3843,6 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     const nav = $('workspaceNav');
     nav.innerHTML = '';
     const tabs = [
-      { id: 'overview', icon: 'credit-card', label: 'Subscription' },
       { id: 'booking', icon: 'smartphone', label: 'Customer Kiosk' },
       { id: 'food', icon: 'utensils', label: 'Food POS' },
       { id: 'foodMenu', icon: 'utensils-crossed', label: 'Food Menu' },
@@ -4016,7 +4018,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       }
     }
     try { localStorage.setItem('royal_active_tab', tabKey); } catch (_) {}
-    document.querySelectorAll('#workspaceNav .tab-btn').forEach(btn => {
+    document.querySelectorAll('#workspaceNav .tab-btn, #platformPortalsSection .tab-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tab === tabKey);
     });
 
