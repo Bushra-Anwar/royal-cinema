@@ -3822,9 +3822,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       renderAdminNav();
       const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
       const isGateUnlocked = _saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
-      const initialTab = (savedTab && WORKSPACES[savedTab] && (isGateUnlocked || !['overview', 'ticket', 'clientPortal'].includes(savedTab)))
+      const initialTab = (savedTab && (savedTab === 'overview' || WORKSPACES[savedTab]) && (isGateUnlocked || !['ticket', 'clientPortal'].includes(savedTab)))
         ? savedTab
-        : (isGateUnlocked && savedTab === 'overview' ? 'overview' : 'booking');
+        : 'booking';
       if (!wasAlreadyOpen) selectTab(initialTab);
       document.getElementById('superAdminConsole').classList.remove('hidden');
       if (window.lucide) setTimeout(() => lucide.createIcons(), 20);
@@ -3840,9 +3840,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       renderAdminNav();
       const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
       const isGateUnlocked = _saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
-      const initialTab = (savedTab && WORKSPACES[savedTab] && (isGateUnlocked || !['overview', 'ticket', 'clientPortal'].includes(savedTab)))
+      const initialTab = (savedTab && (savedTab === 'overview' || WORKSPACES[savedTab]) && (isGateUnlocked || !['ticket', 'clientPortal'].includes(savedTab)))
         ? savedTab
-        : (isGateUnlocked && savedTab === 'overview' ? 'overview' : 'booking');
+        : 'booking';
       if (!wasAlreadyOpen) selectTab(initialTab);
       document.getElementById('superAdminConsole').classList.add('hidden');
       if (window.lucide) setTimeout(() => lucide.createIcons(), 20);
@@ -3917,7 +3917,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     bd.classList.toggle('open', open);
   };
 
-  const OWNER_CODE_PROTECTED_TABS = new Set(['overview', 'ticket', 'clientPortal']);
+  const OWNER_CODE_PROTECTED_TABS = new Set(['ticket', 'clientPortal']);
   let _pendingProtectedTab = null;
   let _saasGateUnlocked = (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
 
@@ -4016,6 +4016,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     }
   }
 
+  window.selectTab = selectTab;
   window.openOwnerAccessCodeModal = openOwnerAccessCodeModal;
   window.closeOwnerAccessCodeModal = closeOwnerAccessCodeModal;
   window.submitOwnerAccessCode = submitOwnerAccessCode;
@@ -4044,6 +4045,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     if (typeof window.toggleMobileSidebar === 'function') window.toggleMobileSidebar(false);
     if (tabKey === 'overview') {
       $('adminMasterPanel').classList.remove('hidden');
+      if (typeof loadSubscription === 'function') loadSubscription();
     } else if (WORKSPACES[tabKey]) {
       $('workspaceFrameContainer').classList.remove('hidden');
       loadWorkspaceIframe(tabKey);
@@ -5199,7 +5201,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       <button type="button" onclick="closeOwnerAccessCodeModal()" style="border:none;background:#f4efef;width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer;">&times;</button>
     </div>
     <p style="font-size:12px;color:#62584e;line-height:1.5;margin-bottom:14px;">
-      This workspace (Subscription, Box Office, E-Bill &amp; Client Portal) is restricted to the <strong>SaaS Owner</strong>. Enter your secret access code to continue.
+      This workspace (Box Office, E-Bill &amp; Client Portal) is restricted to the <strong>SaaS Owner</strong>. Enter your secret access code to continue.
     </p>
     <form onsubmit="event.preventDefault(); return false;" style="display:grid;gap:10px;">
       <input id="ownerAccessCodeInput" type="password" autocomplete="off" placeholder="Enter SaaS Owner Access Code" onkeydown="if(event.key==='Enter'){event.preventDefault();if(window.submitOwnerAccessCode)window.submitOwnerAccessCode(event);}" style="width:100%;height:44px;padding:0 14px;border-radius:10px;border:1.5px solid #e2d8d8;background:#faf6f2;font-size:13px;" required />
