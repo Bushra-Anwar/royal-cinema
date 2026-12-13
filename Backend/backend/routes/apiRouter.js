@@ -739,7 +739,9 @@ async function handleApiRequestInner(req, res) {
   if (pathname === '/api/bookings/confirm' && method === 'POST') {
     const body = await readBody(req);
     const hasMovie = Boolean((body && (body.movieTitle || body.movie)) && String(body.movieTitle || body.movie).trim());
-    const hasSeats = Array.isArray(body?.seats) ? body.seats.length > 0 : Boolean(body?.seat && String(body.seat).trim());
+    const hasSeats = (Array.isArray(body?.seats) && body.seats.length > 0) ||
+      (Array.isArray(body?.seatCodes) && body.seatCodes.length > 0) ||
+      Boolean(body?.seat && String(body.seat).trim());
     if (!hasMovie || !hasSeats) {
       sendJson(res, 400, { ok: false, success: false, error: 'Movie title and at least one seat are required.' });
       return true;

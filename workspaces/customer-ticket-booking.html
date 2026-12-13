@@ -4334,12 +4334,24 @@
 
       const inv = calculateInvoice();
       const confirmedSeatArr = Array.from(selectedSeats);
+      const clientBookingRef = `RC${Date.now().toString().slice(-9)}${Math.floor(10 + Math.random() * 90)}`;
       const bookingPayload = {
+        bookingReference: clientBookingRef,
         branchId: activeBranch.id,
+        branchName: activeBranch.name,
+        screenId: activeScreen.id,
+        screenName: activeScreen.name,
+        movieId: selectedMovie.id,
+        movieTitle: selectedMovie.title,
+        showDate: `${selectedDate} April`,
+        showtime: selectedShowtime,
         showId: 'show_pal_1',
+        seats: confirmedSeatArr,
         seatCodes: confirmedSeatArr,
         customerName: currentUser.name || 'Walk-in Guest',
         customerMobile: currentUser.mobile || '+91 98765 43210',
+        phone: currentUser.mobile || '+91 98765 43210',
+        totalAmount: inv.total,
         paymentMethod: activePaymentMode,
         cashierVerified: true,
         cashTendered: activePaymentMode === 'CASH' ? (parseFloat(document.getElementById('inputCashGiven').value) || 0) : 0,
