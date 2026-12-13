@@ -62,6 +62,87 @@ function resolveBranchContext(companyId, branchId) {
   return { company: null, branch: null };
 }
 
+function lookupBookingForSeat(refOrPhone) {
+  const raw = String(refOrPhone || '').trim();
+  if (!raw) {
+    return { ok: false, statusCode: 400, error: 'Please enter a Booking ID or 10-digit Mobile Number.' };
+  }
+  const normRef = raw.toUpperCase();
+  const refDigits = raw.replace(/\D+/g, '').slice(-10);
+  const bookings = (db.getBookings ? (db.getBookings() || []) : []).slice().reverse();
+
+  const match = bookings.find(b => {
+    if (!b) return false;
+    const status = String(b.status || 'CONFIRMED').toUpperCase();
+    if (status === 'CANCELLED' || status === 'RELEASED' || status === 'REFUNDED') return false;
+    const candidateRefs = [b.id, b.bookingId, b.bookingRef, b.bookingReference, b.ticketCode, b.ref]
+      .filter(Boolean)
+      .map(v => String(v).toUpperCase().trim());
+    const bPhone = String(b.phone || b.mobile || b.customerPhone || '').replace(/\D+/g, '').slice(-10);
+    return candidateRefs.includes(normRef) || (refDigits.length >= 10 && bPhone && bPhone === refDigits);
+  });
+
+  if (!match) {
+    return { ok: false, statusCode: 404, error: 'No active booking found for this Booking ID or Mobile Number.' };
+  }
+
+  const rawSeats = Array.isArray(match.seats)
+    ? match.seats.map(s => String(s).toUpperCase().trim()).filter(Boolean)
+    : String(match.seatCode || match.seat || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+
+  const firstSeat = rawSeats[0] || '';
+  const seatMatch = firstSeat.match(/^([A-Z]+)(\d+)$/);
+  const row = seatMatch ? seatMatch[1] : String(match.row || 'A').toUpperCase();
+  const seatNumber = seatMatch ? seatMatch[2] : String(match.seatNumber || firstSeat.replace(/^[A-Z]+/, '') || '1');
+
+  const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+  let company = companies.find(c => c && c.id === match.companyId) || null;
+  let branch = company && Array.isArray(company.branches)
+    ? company.branches.find(br => br.id === match.branchId) || company.branches[0]
+    : null;
+  if (!branch && match.branchName) {
+    for (const c of companies) {
+      const foundB = (c.branches || []).find(br =>
+        String(br.name || '').toLowerCase().includes(String(match.branchName).toLowerCase())
+      );
+      if (foundB) { company = c; branch = foundB; break; }
+    }
+  }
+
+  const savedScreens = db.getCinemaScreens ? (db.getCinemaScreens() || []) : [];
+  const bId = branch ? branch.id : (match.branchId || '');
+  const scr = savedScreens.find(s =>
+    s && (!bId || s.branchId === bId) &&
+    (s.id === match.screenId || String(s.name || '').toLowerCase() === String(match.screenName || match.screen || '').toLowerCase())
+  );
+
+  let section = match.section || match.category || match.seatCategory || '';
+  if (!section && scr && Array.isArray(scr.layout?.rows)) {
+    const rObj = scr.layout.rows.find(r => String(r.row || '').toUpperCase() === row);
+    if (rObj) section = rObj.category || '';
+  }
+
+  return {
+    ok: true,
+    booking: {
+      bookingId: match.bookingRef || match.bookingReference || match.id || match.bookingId || normRef,
+      companyId: company ? company.id : (match.companyId || ''),
+      branchId: bId,
+      branchName: branch ? branch.name : (match.branchName || ''),
+      screenId: scr ? scr.id : (match.screenId || 'SCREEN_1'),
+      screenName: scr ? scr.name : (match.screenName || match.screen || ''),
+      section: section || 'Recliner',
+      row,
+      seatNumber,
+      seatLabel: firstSeat || `${row}${seatNumber}`,
+      seats: rawSeats,
+      customerName: match.customerName || '',
+      movieName: match.movieName || match.movieTitle || '',
+      showTime: match.showTime || ''
+    }
+  };
+}
+
 function findActiveBookingForSeat({ companyId, branchId, screenId, screenName, seatLabel, bookingRef, customerPhone }) {
   const bookings = db.getBookings ? db.getBookings() : [];
   const normSeat = String(seatLabel || '').toUpperCase().trim();
@@ -1255,6 +1336,7 @@ module.exports = {
   deleteQrSeat,
   resolveQrSeat,
   verifyManualSeat,
+  lookupBookingForSeat,
   createCheckoutOrder,
   verifyPaymentSignature,
   failOrCancelOrder,

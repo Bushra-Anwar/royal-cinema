@@ -87,6 +87,7 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/public/cinema-screens' ||
     pathname === '/api/cinema-seating/layouts' ||
     pathname === '/api/qr-seats/resolve' ||
+    pathname === '/api/qr-seats/lookup' ||
     pathname === '/api/qr-seats/verify-manual' ||
     pathname === '/api/qr-food-orders/checkout' ||
     pathname === '/api/qr-food-orders/verify-payment' ||
@@ -2842,6 +2843,13 @@ async function handleApiRequestInner(req, res) {
   if (pathname === '/api/qr-seats/resolve' && method === 'GET') {
     const token = parsedUrl.query.seat_token || parsedUrl.query.token || parsedUrl.query.qr || '';
     const out = qrFoodOrderService.resolveQrSeat(token);
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-seats/lookup' && method === 'GET') {
+    const ref = parsedUrl.query.ref || parsedUrl.query.bookingRef || parsedUrl.query.phone || '';
+    const out = qrFoodOrderService.lookupBookingForSeat(ref);
     sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
     return true;
   }
