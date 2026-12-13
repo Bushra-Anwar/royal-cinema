@@ -2368,7 +2368,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
     <div class="sb-footer sb-hide">
       <div style="font-size:11px;color:var(--ink-500);">Cloud POS &amp; Multi-Station</div>
-      <div style="font-size:11.5px;font-weight:700;color:var(--ink-900);margin-top:2px;">Royal Cinema ERP v0.3</div>
+      <div style="font-size:11.5px;font-weight:700;color:var(--ink-900);margin-top:2px;">Royal Cinema ERP v1.2</div>
     </div>
   </aside>
 
@@ -5271,14 +5271,16 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       let pendingSwWorker = null;
       let latestServerVersion = '';
 
-      function showUpdatePopup(ver, notes) {
-        if (!ver) return;
+      function showUpdatePopup(ver, notes, buildKey) {
+        const trackKey = buildKey || ver;
+        if (!trackKey) return;
         try {
-          if (sessionStorage.getItem('rc_update_dismissed_' + ver) === '1') return;
+          if (sessionStorage.getItem('rc_update_dismissed_' + trackKey) === '1') return;
         } catch (_) {}
-        latestServerVersion = ver;
+        latestServerVersion = trackKey;
         const desc = document.getElementById('rcDesktopUpdateDesc');
-        if (desc && notes) desc.textContent = notes + ' (Version: ' + ver + ')';
+        const displayVer = /^\d+(\.\d+)+$/.test(String(ver || '')) ? ver : '1.2';
+        if (desc && notes) desc.textContent = notes + ' (Version: ' + displayVer + ')';
         const modal = document.getElementById('rcDesktopUpdateModal');
         if (modal) modal.classList.remove('hidden');
       }
@@ -5310,13 +5312,14 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           const res = await fetch('/api/app/version', { cache: 'no-store' });
           const json = await res.json().catch(() => null);
           if (!res.ok || !json || !json.ok || !json.version) return;
+          const trackKey = json.buildId || json.version;
           const saved = localStorage.getItem('rc_app_version');
           if (!saved) {
-            localStorage.setItem('rc_app_version', json.version);
+            localStorage.setItem('rc_app_version', trackKey);
             return;
           }
-          if (saved !== json.version) {
-            showUpdatePopup(json.version, json.notes);
+          if (saved !== trackKey) {
+            showUpdatePopup(json.version, json.notes, trackKey);
           }
         } catch (_) {}
       }
@@ -5325,7 +5328,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         navigator.serviceWorker.register('/sw.js').then((reg) => {
           if (reg.waiting) {
             pendingSwWorker = reg.waiting;
-            showUpdatePopup('latest', 'A new desktop update is ready to install.');
+            showUpdatePopup('1.2', 'A new desktop update is ready to install.', 'sw-' + Date.now());
           }
           reg.addEventListener('updatefound', () => {
             const nw = reg.installing;
@@ -5333,7 +5336,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
             nw.addEventListener('statechange', () => {
               if (nw.state === 'installed' && navigator.serviceWorker.controller) {
                 pendingSwWorker = nw;
-                showUpdatePopup('latest', 'A new desktop update is ready to install.');
+                showUpdatePopup('1.2', 'A new desktop update is ready to install.', 'sw-' + Date.now());
               }
             });
           });
