@@ -286,6 +286,7 @@ body {
       .no-print { display: none !important; }
     }
   </style>
+  <link rel="stylesheet" href="/assets/css/royal-erp-ds.css">
   <link rel="stylesheet" href="/assets/css/royal-responsive.css">
 
 <style id="rc-cp-redesign">
@@ -1574,8 +1575,10 @@ body {
             <span class="branch-status-badge ${b.isExpired ? 'expired' : 'active'}">${b.effectiveStatus}</span>
           </td>
           <td>
-            <button onclick="renewBranch('${b.id}', '${b.name}')" class="btn-sm-secondary" style="padding:4px 10px; font-size:11px;">Renew</button>
-            <button onclick="upgradeBranch('${b.id}', '${b.name}')" class="btn-sm-primary" style="padding:4px 10px; font-size:11px;">Upgrade</button>
+            <div class="rc-table-actions">
+              <button type="button" onclick="renewBranch('${b.id}', '${b.name}')" class="rc-btn-secondary rc-btn-xs" title="Renew branch subscription">Renew</button>
+              <button type="button" onclick="upgradeBranch('${b.id}', '${b.name}')" class="rc-btn-primary rc-btn-xs" title="Upgrade branch plan">Upgrade</button>
+            </div>
           </td>
         </tr>
       `).join('');
@@ -1612,7 +1615,9 @@ body {
             <td><strong>${invTotal}</strong></td>
             <td><span style="color:#047857; font-weight:800; background:#ecfdf5; padding:2px 8px; border-radius:4px">● ${invStatus}</span></td>
             <td>
-              <button onclick="alert('Viewing Tax Invoice ${invNum}\\nEntity: Royal Cinema Palanpur\\nSAC: 999632\\nGST: Paid')" class="btn-sm-secondary" style="padding:3px 8px; font-size:11px">PDF / Print</button>
+              <div class="rc-table-actions">
+                <button type="button" onclick="alert('Viewing Tax Invoice ${invNum}\\nEntity: Royal Cinema Palanpur\\nSAC: 999632\\nGST: Paid')" class="rc-btn-secondary rc-btn-xs" title="View or print tax invoice">PDF / Print</button>
+              </div>
             </td>
           </tr>
         `;
