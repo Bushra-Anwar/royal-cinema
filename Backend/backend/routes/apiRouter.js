@@ -1758,10 +1758,12 @@ async function handleApiRequestInner(req, res) {
 
   // 42i. SaaS Owner Workspace Access Code Verification & Update
   if (pathname === '/api/app/version' && method === 'GET') {
-    const ver = process.env.VERCEL_GIT_COMMIT_SHA || process.env.RAILWAY_GIT_COMMIT_SHA || 'rc-erp-v0.3.1';
+    const appVer = process.env.ROYAL_APP_VERSION || '1.2';
+    const commitSha = process.env.VERCEL_GIT_COMMIT_SHA || process.env.RAILWAY_GIT_COMMIT_SHA || appVer;
     sendJson(res, 200, {
       ok: true,
-      version: String(ver).slice(0, 12),
+      version: String(appVer),
+      buildId: String(commitSha).slice(0, 12),
       notes: 'New website & Kiosk updates are available.'
     });
     return true;
