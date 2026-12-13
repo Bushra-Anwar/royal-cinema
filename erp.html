@@ -3913,6 +3913,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     if (err) err.textContent = '';
     if (inp) inp.value = '';
     if (modal) {
+      modal.dataset.targetTab = targetTab || 'overview';
       modal.classList.remove('hidden');
       setTimeout(() => inp && inp.focus(), 60);
     }
@@ -3921,14 +3922,21 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   function closeOwnerAccessCodeModal(redirectToKiosk = true) {
     _pendingProtectedTab = null;
     const modal = document.getElementById('ownerAccessCodeModal');
-    if (modal) modal.classList.add('hidden');
+    if (modal) {
+      delete modal.dataset.targetTab;
+      modal.classList.add('hidden');
+    }
     if (redirectToKiosk) {
       selectTab('booking');
     }
   }
 
   async function submitOwnerAccessCode(e) {
-    if (e) e.preventDefault();
+    if (e) {
+      e.preventDefault();
+      if (typeof e.stopPropagation === 'function') e.stopPropagation();
+    }
+    const modal = document.getElementById('ownerAccessCodeModal');
     const inp = document.getElementById('ownerAccessCodeInput');
     const err = document.getElementById('ownerAccessCodeError');
     const btn = document.getElementById('ownerAccessCodeSubmitBtn');
@@ -3937,7 +3945,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       if (err) err.textContent = 'Please enter the SaaS Owner Access Code.';
       return;
     }
-    const target = _pendingProtectedTab || 'overview';
+    const target = _pendingProtectedTab || (modal && modal.dataset && modal.dataset.targetTab) || 'overview';
     if (btn) { btn.disabled = true; btn.textContent = 'Verifying...'; }
     try {
       const savedToken = localStorage.getItem('royal_erp_token') || '';
@@ -4057,7 +4065,11 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       company: company
     });
     const prefix = ws.rootLevel ? '' : 'workspaces/';
-    $('activeWorkspaceFrame').src = `${prefix}${ws.file}?${params.toString()}#cl-session=${encodeURIComponent(JSON.stringify(session))}`;
+    const frame = $('activeWorkspaceFrame');
+    if (frame) {
+      frame.src = 'about:blank';
+      frame.src = `${prefix}${ws.file}?${params.toString()}#cl-session=${encodeURIComponent(JSON.stringify(session))}`;
+    }
   }
 
   // Restore authenticated session across page reloads without flashing login screen

@@ -838,6 +838,7 @@ table tbody td {
     // ---------------------------------------------------------------------------
     const state = {
       activeModule: 'ticketBooking',
+      activeSubFilter: null,
       expandedSidebarGroup: null,
       supervisorVerified: true,
       safeLocked: false,
@@ -935,12 +936,148 @@ table tbody td {
       qrScans: []
     };
 
-    // Sidebar Menu Configuration (Ticket only — ready for custom items)
+    // Sidebar Menu Configuration (Ticket + Royal Cinema Merged Command Center Features)
     const sidebarConfig = {
       operational: [
-        { id: 'ticketBooking', label: 'Ticket', icon: 'ticket', badge: 'BOOKING' }
+        { id: 'ticketBooking', label: 'Ticket', icon: 'ticket', badge: 'BOOKING' },
+        {
+          id: 'cc_revenue',
+          label: 'Revenue Overview',
+          icon: 'indian-rupee',
+          badge: '10',
+          subItems: [
+            'Revenue Dashboard',
+            'Total Revenue',
+            'Ticket Revenue',
+            'Food & Beverage Revenue',
+            'Other Income',
+            'Revenue by Payment Mode',
+            'Revenue by Branch',
+            'Daily Revenue',
+            'Monthly & Yearly Revenue',
+            'Revenue Trends'
+          ]
+        },
+        {
+          id: 'cc_sales',
+          label: 'Ticket & Food Sales',
+          icon: 'bar-chart-3',
+          badge: '11',
+          subItems: [
+            'Sales Dashboard',
+            'Box Office Sales',
+            'Online Ticket Sales',
+            'Counter-wise Sales',
+            'F&B Sales Overview',
+            'Food Product Sales',
+            'Food Category Sales',
+            'Combos & Offers Performance',
+            'Cashier-wise Sales',
+            'Order & Transaction Details',
+            'Refunds & Cancellations'
+          ]
+        },
+        {
+          id: 'cc_occupancy',
+          label: 'Occupancy Analytics',
+          icon: 'armchair',
+          badge: '11',
+          subItems: [
+            'Occupancy Dashboard',
+            'Overall Occupancy',
+            'Movie-wise Occupancy',
+            'Screen-wise Occupancy',
+            'Show-wise Occupancy',
+            'Seat Availability',
+            'Booked vs Available Seats',
+            'Peak Time Analysis',
+            'Weekday vs Weekend',
+            'Show Performance',
+            'Seat Map Analytics'
+          ]
+        },
+        {
+          id: 'cc_profit',
+          label: 'Profit & Expenses',
+          icon: 'trending-up',
+          badge: '14',
+          subItems: [
+            'Profit & Loss Dashboard',
+            'Total Income',
+            'Total Expenses',
+            'Net Profit & Loss',
+            'Ticket Profitability',
+            'Food Cost & Profit',
+            'Department-wise Expenses',
+            'Staff & Salary Expenses',
+            'Operating Expenses',
+            'Distributor & Movie Costs',
+            'Tax & GST Expenses',
+            'Cash Flow Analysis',
+            'Budget vs Actual',
+            'Profit & Expense Reports'
+          ]
+        },
+        {
+          id: 'cc_alerts',
+          label: 'Alerts & Notifications',
+          icon: 'bell',
+          badge: '13',
+          subItems: [
+            'All Alerts',
+            'Critical Alerts',
+            'Low Stock Alerts',
+            'Out of Stock Alerts',
+            'Payment Failures',
+            'Pending Refunds',
+            'Cash Mismatch Alerts',
+            'Show Schedule Conflicts',
+            'Maintenance Alerts',
+            'GST & Compliance Alerts',
+            'Subscription Alerts',
+            'System Health Alerts',
+            'Alert History'
+          ]
+        },
+        {
+          id: 'cc_reports',
+          label: 'Reports & Analytics',
+          icon: 'file-bar-chart',
+          badge: '20',
+          subItems: [
+            'Reports Dashboard',
+            'Revenue Reports',
+            'Ticket Sales Reports',
+            'F&B Sales Reports',
+            'Occupancy Reports',
+            'Movie Performance Reports',
+            'Screen Performance Reports',
+            'Show Performance Reports',
+            'Profit & Loss Reports',
+            'Expense Reports',
+            'Payment & Collection Reports',
+            'Refund & Cancellation Reports',
+            'GST & Tax Reports',
+            'Distributor Reports',
+            'Inventory Reports',
+            'Staff & Cashier Reports',
+            'Customer & Booking Reports',
+            'Branch-wise Reports',
+            'Custom Report Builder',
+            'Scheduled & Exported Reports'
+          ]
+        }
       ],
       executive: []
+    };
+
+    const CC_PAGE_INDEX_MAP = {
+      cc_revenue: 1,
+      cc_sales: 11,
+      cc_occupancy: 22,
+      cc_profit: 33,
+      cc_alerts: 47,
+      cc_reports: 60
     };
 
     // ---------------------------------------------------------------------------
@@ -1015,15 +1152,22 @@ table tbody td {
 
               ${hasSub && isExpanded ? `
                 <div class="ml-6 mt-1 pl-2.5 border-l border-[#e8dfdf] space-y-1 py-1">
-                  ${item.subItems.map(sub => `
+                  ${item.subItems.map(sub => {
+                    const isSubActive = isActive && state.activeSubFilter === sub;
+                    return `
                     <button
-                      onclick="openModule('${item.id}', '${sub}')"
-                      class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] text-ink-500 hover:text-crimson-600 hover:bg-crimson-50/50 transition flex items-center justify-between"
+                      onclick="openModule('${item.id}', '${sub.replace(/'/g, "\\'")}')"
+                      class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] transition flex items-center justify-between ${
+                        isSubActive
+                          ? 'bg-crimson-50 text-crimson-600 font-semibold'
+                          : 'text-ink-500 hover:text-crimson-600 hover:bg-crimson-50/50'
+                      }"
                     >
-                      <span>${sub}</span>
-                      <i data-lucide="arrow-right" class="w-2.5 h-2.5 opacity-60"></i>
+                      <span class="truncate">${sub}</span>
+                      <i data-lucide="arrow-right" class="w-2.5 h-2.5 shrink-0 opacity-60"></i>
                     </button>
-                  `).join('')}
+                  `;
+                  }).join('')}
                 </div>
               ` : ''}
             </div>
@@ -1037,9 +1181,6 @@ table tbody td {
       if (execSec) {
         if (sidebarConfig.executive.length === 0) execSec.classList.add('hidden');
         else execSec.classList.remove('hidden');
-      }
-      if (subFilter === 'Add Show Schedule') {
-        setTimeout(() => openAddScheduleModal(), 40);
       }
       lucide.createIcons();
     }
@@ -1787,6 +1928,7 @@ table tbody td {
       state.activeModule = moduleId;
       const allMenuItems = [...sidebarConfig.operational, ...sidebarConfig.executive];
       const clickedItem = allMenuItems.find(i => i.id === moduleId);
+      state.activeSubFilter = subFilter || (clickedItem && Array.isArray(clickedItem.subItems) && clickedItem.subItems[0]) || null;
       if (clickedItem && Array.isArray(clickedItem.subItems) && clickedItem.subItems.length > 0) {
         state.expandedSidebarGroup = moduleId;
       }
@@ -1921,6 +2063,14 @@ table tbody td {
         case 'ticketBooking':
           renderCustomerTicketBookingModule(dynamicView);
           break;
+        case 'cc_revenue':
+        case 'cc_sales':
+        case 'cc_occupancy':
+        case 'cc_profit':
+        case 'cc_alerts':
+        case 'cc_reports':
+          renderMergedCommandCenterModule(dynamicView, moduleId, state.activeSubFilter);
+          break;
         case 'boxoffice':
           renderBoxOfficePosModule(dynamicView, subFilter);
           break;
@@ -1956,6 +2106,24 @@ table tbody td {
         setTimeout(() => openAddScheduleModal(), 40);
       }
       lucide.createIcons();
+    }
+
+    function renderMergedCommandCenterModule(container, moduleId, subTitle) {
+      const item = sidebarConfig.operational.find(i => i.id === moduleId);
+      const baseNum = CC_PAGE_INDEX_MAP[moduleId] || 1;
+      const subIdx = (item && Array.isArray(item.subItems) && subTitle) ? item.subItems.indexOf(subTitle) : 0;
+      const pageNum = baseNum + (subIdx >= 0 ? subIdx : 0);
+      const existingFrame = document.getElementById('ccMergedFrame');
+      if (existingFrame && existingFrame.contentWindow) {
+        try {
+          existingFrame.contentWindow.postMessage({ type: 'rc-cc-goto', page: pageNum }, '*');
+          return;
+        } catch (_) {}
+      }
+      const targetSrc = `../royal_cinema_erp_merged_command_center.html?embed=1#${pageNum}`;
+      container.innerHTML = `<section class="bg-white rounded-2xl border border-[#e8dfdf] shadow-card overflow-hidden">
+        <iframe id="ccMergedFrame" title="Royal Cinema Command Center" src="${targetSrc}" style="display:block;width:100%;height:calc(100vh - 150px);min-height:760px;border:0;background:#fff"></iframe>
+      </section>`;
     }
 
     function renderCustomerTicketBookingModule(container) {
