@@ -1122,22 +1122,22 @@ table tbody td {
               <div class="flex items-center">
                 <button
                   onclick="openModule('${item.id}')"
-                  class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[12px] font-medium transition-all ${
+                  class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[12px] transition-all duration-150 ${
                     isActive
-                      ? 'bg-crimson-600 text-white font-semibold shadow-crimson-btn'
-                      : 'text-ink-700 hover:bg-[#f7f2f2] hover:text-ink-900'
+                      ? 'bg-[#FFF4E8] text-[#EA580C] font-semibold border border-[#FED7AA] border-l-[3.5px] border-l-[#EA580C] shadow-sm'
+                      : 'text-ink-700 font-medium border border-transparent hover:bg-[#FFF8F1] hover:text-[#EA580C] hover:border-[#FED7AA]'
                   }"
                 >
                   <span class="flex items-center gap-2.5 truncate">
-                    <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-ink-500'}"></i>
+                    <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${isActive ? 'text-[#EA580C]' : 'text-ink-500'}"></i>
                     <span class="truncate">${item.label}</span>
                   </span>
 
                   <span class="flex items-center gap-1">
-                    ${item.badge ? `<span class="px-1.5 py-0.2 rounded text-[8.5px] font-mono font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-crimson-50 text-crimson-600'}">${item.badge}</span>` : ''}
+                    ${item.badge ? `<span class="px-1.5 py-0.5 rounded text-[8.5px] font-mono font-bold ${isActive ? 'bg-white text-[#EA580C] border border-[#FED7AA]' : 'bg-[#FFF4E8] text-[#EA580C]'}">${item.badge}</span>` : ''}
                     ${hasSub ? `
-                      <span onclick="event.stopPropagation(); toggleSidebarSub('${item.id}')" class="p-0.5 rounded hover:bg-black/10">
-                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''} ${isActive ? 'text-white/90' : 'text-ink-400'}"></i>
+                      <span onclick="event.stopPropagation(); toggleSidebarSub('${item.id}')" class="p-0.5 rounded hover:bg-[#EA580C]/10">
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''} ${isActive ? 'text-[#EA580C]' : 'text-ink-400'}"></i>
                       </span>
                     ` : ''}
                   </span>
@@ -1153,8 +1153,8 @@ table tbody td {
                       onclick="openModule('${item.id}', '${sub.replace(/'/g, "\\'")}')"
                       class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] transition flex items-center justify-between ${
                         isSubActive
-                          ? 'bg-crimson-50 text-crimson-600 font-semibold'
-                          : 'text-ink-500 hover:text-crimson-600 hover:bg-crimson-50/50'
+                          ? 'bg-[#FFF4E8] text-[#EA580C] font-semibold border-l-2 border-[#EA580C]'
+                          : 'text-ink-500 hover:text-[#EA580C] hover:bg-[#FFF8F1]'
                       }"
                     >
                       <span class="truncate">${sub}</span>
