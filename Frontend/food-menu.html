@@ -1182,6 +1182,14 @@
                         <label for="orderInstructions">Special Instructions (Optional)</label>
                         <input type="text" id="orderInstructions" placeholder="Less ice, extra cheese, etc.">
                     </div>
+                    <div class="order-field">
+                        <label for="orderPaymentMethod">Payment Method</label>
+                        <select id="orderPaymentMethod" style="width:100%;padding:0.65rem 0.75rem;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(15,15,20,0.85);color:#fff;font-size:0.84rem;">
+                            <option value="UPI_QR">UPI QR (Instant Seat Delivery)</option>
+                            <option value="PAY_AT_SEAT">Pay at Seat (Cash / Card on Delivery)</option>
+                            <option value="RAZORPAY">Online Card / Razorpay</option>
+                        </select>
+                    </div>
                     <button type="submit" class="order-submit-btn" id="submitOrderBtn">Pay Online &amp; Place Order (₹0)</button>
                     <div class="order-status" id="orderStatus"></div>
                 </form>
@@ -2174,37 +2182,22 @@
                     const seatNumber = document.getElementById('manualSeatSelect')?.value || '1';
                     const bookingRef = (document.getElementById('manualBookingRef')?.value || '').trim();
 
-                    let verified = false;
-                    try {
-                        const res = await fetch('/api/qr-seats/verify-manual', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ branchId, screenId, section, row, seatNumber, bookingRef })
-                        });
-                        const data = await res.json();
-                        if (res.ok && data.ok) {
-                            manualVerificationToken = data.manualVerificationToken;
-                            resolvedQrToken = '';
-                            applyVerifiedSeat(data.seat, data.identificationMethod === 'STAFF_ASSISTED' ? 'Staff-Assisted Verification' : 'Ticket Verified');
-                            verified = true;
-                        }
-                    } catch (_) {}
-
-                    if (!verified) {
-                        const bObj = (seatingLayoutsData?.branches || []).find(b => b.id === branchId) || { companyName: 'City Lite Cinema', name: 'Palanpur Main Flagship' };
-                        const sObj = (seatingLayoutsData?.layouts || {})[screenId] || { name: 'Screen 1 — Dolby Atmos 7.1' };
-                        manualVerificationToken = 'demo_manual_' + Date.now();
+                    const res = await fetch('/api/qr-seats/verify-manual', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ branchId, screenId, section, row, seatNumber, bookingRef })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok && data.ok) {
+                        manualVerificationToken = data.manualVerificationToken;
                         resolvedQrToken = '';
-                        applyVerifiedSeat({
-                            companyName: bObj.companyName || 'City Lite Cinema',
-                            branchName: bObj.name || 'Palanpur Main',
-                            screenId,
-                            screenName: sObj.name || screenId,
-                            section,
-                            row,
-                            seatNumber,
-                            seatLabel: `${row}${seatNumber}`
-                        }, bookingRef ? `Verified (${bookingRef})` : 'Seat Verified (Demo)');
+                        applyVerifiedSeat(data.seat, data.identificationMethod === 'STAFF_ASSISTED' ? 'Staff-Assisted Verification' : 'Ticket Verified');
+                    } else {
+                        manualVerificationToken = '';
+                        if (errEl) {
+                            errEl.textContent = (data && data.error) || 'Seat could not be verified. Check your booking ID / mobile or scan your seat QR.';
+                            errEl.style.display = 'block';
+                        }
                     }
                 } catch (_) {
                     if (errEl) {
@@ -2257,6 +2250,14 @@
             renderCart();
         });
 
+        setInterval(() => {
+            if (document.hidden) return;
+            const p = document.getElementById('orderConfirmedPanel');
+            if (p && p.style.display !== 'none' && activeConfirmedOrder && activeConfirmedOrder.accessToken) {
+                document.getElementById('refreshOrderStatusBtn').click();
+            }
+        }, 5000);
+
         document.getElementById('refreshOrderStatusBtn').addEventListener('click', async () => {
             if (!activeConfirmedOrder) return;
             try {
@@ -2294,61 +2295,16 @@
             }
             const customerName = (document.getElementById('orderGuest')?.value || '').trim() || 'QR Guest';
             const specialInstructions = (document.getElementById('orderInstructions')?.value || '').trim();
+            const paymentMethod = (document.getElementById('orderPaymentMethod')?.value || 'UPI_QR').trim();
             if (!currentIdempotencyKey) {
                 currentIdempotencyKey = 'idem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
             }
 
             submitBtn.disabled = true;
-            statusEl.textContent = 'Initiating secure online payment...';
-
-            const completeDemoSeatOrder = () => {
-                const subtotal = cart.reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.qty || 1)), 0);
-                const taxAmount = Math.round(subtotal * 0.05);
-                const totalAmount = subtotal + taxAmount;
-                const pickupCode = String(Math.floor(1000 + Math.random() * 9000));
-                const kotId = 'KOT #' + Math.floor(1000 + Math.random() * 9000);
-                const demoOrder = {
-                    id: 'QR-' + Date.now(),
-                    kotId,
-                    companyName: resolvedQrSeat.companyName || 'City Lite Cinema',
-                    branchName: resolvedQrSeat.branchName || 'Palanpur Main',
-                    tableOrSeat: `${resolvedQrSeat.screenName} — ${resolvedQrSeat.seatLabel}`,
-                    seatLabel: resolvedQrSeat.seatLabel,
-                    customerName,
-                    specialInstructions,
-                    items: cart.map(c => ({ id: c.id, name: c.name, qty: c.qty, price: c.price })),
-                    subtotal,
-                    taxAmount,
-                    totalAmount,
-                    kdsStatus: 'NEW',
-                    paymentStatus: 'PAID'
-                };
-                activeConfirmedOrder = { order: demoOrder, pickupCode, accessToken: 'demo_token_' + Date.now() };
-                sessionStorage.setItem('rc_active_qr_order', JSON.stringify(activeConfirmedOrder));
-                if (window.RoyalDemoSync) {
-                    window.RoyalDemoSync.pushFoodOrder({
-                        id: demoOrder.id,
-                        kotId: demoOrder.kotId,
-                        subHeader: `${resolvedQrSeat.screenName.split('—')[0].trim()} · Seat ${resolvedQrSeat.seatLabel}`,
-                        itemsSummary: demoOrder.items.map(i => `${i.qty}x ${i.name}`).join(', '),
-                        total: totalAmount,
-                        kdsStatus: 'NEW',
-                        elapsed: 'JUST NOW',
-                        btnText: 'START PREP',
-                        btnStyle: 'bg-crimson-600 hover:bg-crimson-700 text-white'
-                    });
-                }
-                cart = [];
-                currentIdempotencyKey = '';
-                renderCart();
-                showConfirmedOrderView(demoOrder, pickupCode);
-                submitBtn.disabled = false;
-            };
-
-            if (String(manualVerificationToken || '').startsWith('demo_manual_')) {
-                completeDemoSeatOrder();
-                return;
-            }
+            statusEl.style.color = '#fbcfe8';
+            statusEl.textContent = paymentMethod === 'RAZORPAY'
+                ? 'Initiating secure online payment...'
+                : 'Placing Seat Delivery order & sending to Kitchen KDS...';
 
             try {
                 const res = await fetch('/api/qr-food-orders/checkout', {
@@ -2359,13 +2315,32 @@
                         manualVerificationToken: manualVerificationToken || undefined,
                         customerName,
                         specialInstructions,
+                        paymentMethod,
                         idempotencyKey: currentIdempotencyKey,
                         items: cart.map(c => ({ id: c.id, qty: c.qty }))
                     })
                 });
-                const data = await res.json();
+                const data = await res.json().catch(() => ({}));
                 if (!res.ok || !data.ok) {
-                    completeDemoSeatOrder();
+                    statusEl.style.color = '#fda4af';
+                    statusEl.textContent = (data && data.error) || 'Could not place order. Please verify your seat & items.';
+                    submitBtn.disabled = false;
+                    return;
+                }
+
+                if (data.instantConfirmed && data.order) {
+                    activeConfirmedOrder = {
+                        order: data.order,
+                        pickupCode: data.pickupCode || '----',
+                        accessToken: data.customerAccessToken || ''
+                    };
+                    sessionStorage.setItem('rc_active_qr_order', JSON.stringify(activeConfirmedOrder));
+                    cart = [];
+                    currentIdempotencyKey = '';
+                    renderCart();
+                    syncPublicInventory();
+                    showConfirmedOrderView(data.order, activeConfirmedOrder.pickupCode);
+                    submitBtn.disabled = false;
                     return;
                 }
 

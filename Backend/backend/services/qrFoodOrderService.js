@@ -87,7 +87,11 @@ function findActiveBookingForSeat({ companyId, branchId, screenId, screenName, s
 
     if (normRef) {
       const bId = String(b.id || b.bookingId || b.ticketCode || '').toUpperCase();
-      if (bId !== normRef) return false;
+      const bPhone = String(b.phone || b.mobile || b.customerPhone || '').replace(/\D+/g, '').slice(-10);
+      const refDigits = normRef.replace(/\D+/g, '').slice(-10);
+      const idMatches = bId === normRef;
+      const phoneMatches = refDigits.length >= 10 && bPhone && bPhone === refDigits;
+      if (!idMatches && !phoneMatches) return false;
     }
     if (normPhone) {
       const bPhone = String(b.phone || b.mobile || b.customerPhone || '').replace(/\D+/g, '').slice(-10);
@@ -502,7 +506,7 @@ function createRazorpayGatewayOrder({ amountPaise, receipt, notes }) {
   });
 }
 
-async function createCheckoutOrder({ qrToken, manualVerificationToken, items, customerName = 'QR Guest', specialInstructions = '', idempotencyKey }) {
+async function createCheckoutOrder({ qrToken, manualVerificationToken, items, customerName = 'QR Guest', specialInstructions = '', idempotencyKey, paymentMethod = 'RAZORPAY' }) {
   const resolved = manualVerificationToken
     ? verifyManualSeatToken(manualVerificationToken)
     : resolveQrSeat(qrToken, { recordScan: false });
@@ -515,10 +519,22 @@ async function createCheckoutOrder({ qrToken, manualVerificationToken, items, cu
     return { ok: false, statusCode: 400, error: 'Cart is empty. Please add at least one item.' };
   }
 
+  const normalizedPayMode = String(paymentMethod || 'RAZORPAY').toUpperCase();
+  const isDirectSeatPay = normalizedPayMode === 'UPI_QR' || normalizedPayMode === 'PAY_AT_SEAT';
+
   const idemKey = String(idempotencyKey || '').trim() || ('idem_' + crypto.randomBytes(12).toString('hex'));
   const existingOrders = db.getFoodOrders();
   const duplicateOrder = existingOrders.find(o => o.idempotencyKey === idemKey);
   if (duplicateOrder) {
+    if (duplicateOrder.paymentStatus === 'PAID' || duplicateOrder.paymentStatus === 'PENDING_COLLECTION') {
+      return {
+        ok: true,
+        idempotentReplay: true,
+        instantConfirmed: true,
+        order: sanitizeCustomerOrder(duplicateOrder),
+        pickupCode: duplicateOrder.pickupCode
+      };
+    }
     const { keyId } = getRazorpayConfig();
     return {
       ok: true,
@@ -560,22 +576,27 @@ async function createCheckoutOrder({ qrToken, manualVerificationToken, items, cu
 
   const subtotal = Number(lineItems.reduce((s, it) => s + it.lineTotal, 0).toFixed(2));
   const taxAmount = Number((subtotal * GST_RATE).toFixed(2));
+  const cgst = Number((taxAmount / 2).toFixed(2));
+  const sgst = Number((taxAmount - cgst).toFixed(2));
   const totalAmt = Number((subtotal + taxAmount).toFixed(2));
   const amountPaise = Math.round(totalAmt * 100);
 
-  const receiptRef = 'rcf_' + Date.now();
-  const gwRes = await createRazorpayGatewayOrder({
-    amountPaise,
-    receipt: receiptRef,
-    notes: {
-      branchId: seat.branchId,
-      screenName: seat.screenName,
-      seatLabel: seat.seatLabel
-    }
-  });
-  if (!gwRes.ok) return gwRes;
+  let gwRes = null;
+  if (!isDirectSeatPay) {
+    const receiptRef = 'rcf_' + Date.now();
+    gwRes = await createRazorpayGatewayOrder({
+      amountPaise,
+      receipt: receiptRef,
+      notes: {
+        branchId: seat.branchId,
+        screenName: seat.screenName,
+        seatLabel: seat.seatLabel
+      }
+    });
+    if (!gwRes.ok) return gwRes;
+  }
 
-  // Reserve stock atomically in catalog
+  // Reserve/deduct stock atomically in catalog
   for (const li of lineItems) {
     const prod = catalog.find(p => p.id === li.id);
     prod.stock = Math.max(0, Number(prod.stock || 0) - li.qty);
@@ -586,10 +607,13 @@ async function createCheckoutOrder({ qrToken, manualVerificationToken, items, cu
   const orderId = 'qr_' + crypto.randomBytes(8).toString('hex');
   const customerAccessToken = 'cust_' + crypto.randomBytes(16).toString('hex');
   const now = new Date().toISOString();
+  const directPickupCode = isDirectSeatPay ? generatePickupCode() : null;
+  const directPayLabel = normalizedPayMode === 'PAY_AT_SEAT' ? 'Cash / Card on Seat' : 'UPI QR (Seat Delivery)';
 
   const newOrder = {
     id: orderId,
     kotId: `KOT #${kotNum}`,
+    source: 'SEAT_DELIVERY',
     companyId: seat.companyId,
     companyName: seat.companyName,
     branchId: seat.branchId,
@@ -609,25 +633,31 @@ async function createCheckoutOrder({ qrToken, manualVerificationToken, items, cu
     specialInstructions: String(specialInstructions || '').trim().slice(0, 240),
     items: lineItems,
     subtotal,
+    cgst,
+    sgst,
     taxAmount,
     totalAmt,
-    paymentStatus: 'PENDING',
-    paymentOrderId: gwRes.gatewayOrder.id,
-    paymentId: null,
+    paymentMethod: isDirectSeatPay ? directPayLabel : 'Razorpay Online',
+    paymentStatus: isDirectSeatPay ? (normalizedPayMode === 'PAY_AT_SEAT' ? 'PENDING_COLLECTION' : 'PAID') : 'PENDING',
+    paymentOrderId: isDirectSeatPay ? ('seat_' + normalizedPayMode.toLowerCase() + '_' + Date.now()) : gwRes.gatewayOrder.id,
+    paymentId: isDirectSeatPay ? ('pay_' + crypto.randomBytes(6).toString('hex')) : null,
     idempotencyKey: idemKey,
-    kdsStatus: 'PENDING_PAYMENT',
-    status: 'PENDING_PAYMENT',
+    kdsStatus: isDirectSeatPay ? 'NEW' : 'PENDING_PAYMENT',
+    status: isDirectSeatPay ? 'NEW' : 'PENDING_PAYMENT',
     stockReserved: true,
-    stockDeducted: false,
-    pickupCode: null,
-    pickupCodeHash: null,
-    pickupCodeStatus: null,
+    stockDeducted: isDirectSeatPay,
+    pickupCode: directPickupCode,
+    pickupCodeHash: directPickupCode ? hmacHex(directPickupCode) : null,
+    pickupCodeStatus: isDirectSeatPay ? 'ACTIVE' : null,
     pickupFailedAttempts: 0,
     pickupLockedUntil: null,
     customerAccessTokenHash: hmacHex(customerAccessToken),
     statusHistory: [
-      { from: null, to: 'PENDING_PAYMENT', at: now, note: 'Pending mandatory online payment' }
+      isDirectSeatPay
+        ? { from: null, to: 'NEW', at: now, note: `Seat Delivery order confirmed via ${directPayLabel}` }
+        : { from: null, to: 'PENDING_PAYMENT', at: now, note: 'Pending mandatory online payment' }
     ],
+    confirmedAt: isDirectSeatPay ? now : null,
     createdAt: now,
     updatedAt: now
   };
@@ -641,17 +671,27 @@ async function createCheckoutOrder({ qrToken, manualVerificationToken, items, cu
     orderId,
     companyId: seat.companyId,
     branchId: seat.branchId,
-    gateway: 'razorpay',
-    gatewayOrderId: gwRes.gatewayOrder.id,
-    gatewayPaymentId: null,
+    gateway: isDirectSeatPay ? normalizedPayMode.toLowerCase() : 'razorpay',
+    gatewayOrderId: newOrder.paymentOrderId,
+    gatewayPaymentId: newOrder.paymentId,
     idempotencyKey: idemKey,
     amount: totalAmt,
     currency: 'INR',
-    status: 'CREATED',
+    status: isDirectSeatPay ? (normalizedPayMode === 'PAY_AT_SEAT' ? 'PENDING_COLLECTION' : 'CAPTURED') : 'CREATED',
     createdAt: now
   });
   db.saveFoodPayments(payments);
   await db.flushWrites();
+
+  if (isDirectSeatPay) {
+    return {
+      ok: true,
+      instantConfirmed: true,
+      order: sanitizeCustomerOrder(newOrder),
+      pickupCode: directPickupCode,
+      customerAccessToken
+    };
+  }
 
   return {
     ok: true,
@@ -696,22 +736,35 @@ function sanitizeKdsOrder(order) {
   return {
     id: order.id,
     kotId: order.kotId,
+    source: order.source || (order.tableOrSeat === 'Counter Pickup' ? 'COUNTER_POS' : 'SEAT_DELIVERY'),
     companyId: order.companyId,
     branchId: order.branchId,
     branchName: order.branchName,
     screenName: order.screenName,
+    section: order.section || '',
+    row: order.row || '',
+    seatNumber: order.seatNumber || '',
     seatLabel: order.seatLabel,
     tableOrSeat: order.tableOrSeat,
+    bookingId: order.bookingId || null,
     customerName: order.customerName,
     specialInstructions: order.specialInstructions || '',
     items: order.items,
     subtotal: order.subtotal,
+    cgst: order.cgst,
+    sgst: order.sgst,
     taxAmount: order.taxAmount,
     totalAmt: order.totalAmt,
+    paymentMethod: order.paymentMethod || 'online',
     paymentStatus: order.paymentStatus,
     kdsStatus: order.kdsStatus,
     status: order.kdsStatus,
     pickupCodeStatus: order.pickupCodeStatus,
+    acceptedAt: order.acceptedAt || null,
+    preparingAt: order.preparingAt || null,
+    readyAt: order.readyAt || null,
+    dispatchedAt: order.dispatchedAt || null,
+    deliveredAt: order.deliveredAt || null,
     createdAt: order.createdAt,
     confirmedAt: order.confirmedAt || order.createdAt
   };
@@ -899,7 +952,7 @@ async function handleRazorpayWebhook({ rawBody, signature, payload }) {
 }
 
 function getKdsOrders({ companyId, branchId, includeDelivered = false }) {
-  const orders = db.getFoodOrders().filter(o => o.paymentStatus === 'PAID');
+  const orders = db.getFoodOrders().filter(o => o.paymentStatus === 'PAID' || (o.source === 'SEAT_DELIVERY' && o.paymentStatus === 'PENDING_COLLECTION'));
   return orders
     .filter(o => {
       if (companyId && o.companyId && o.companyId !== companyId) return false;
@@ -911,15 +964,16 @@ function getKdsOrders({ companyId, branchId, includeDelivered = false }) {
 }
 
 async function updateKdsStatus({ orderId, nextStatus, companyId, branchId, actor }) {
-  const allowed = ['PREPARING', 'READY'];
+  const allowed = ['ACCEPTED', 'PREPARING', 'READY', 'DISPATCHED', 'DELIVERED', 'CANCELLED'];
   if (!allowed.includes(nextStatus)) {
-    return { ok: false, statusCode: 400, error: 'Invalid KDS status transition. Delivery requires pickup code verification.' };
+    return { ok: false, statusCode: 400, error: 'Invalid KDS status transition.' };
   }
   const orders = db.getFoodOrders();
   const idx = orders.findIndex(o => o.id === orderId);
   if (idx === -1) return { ok: false, statusCode: 404, error: 'Order not found.' };
   const order = orders[idx];
-  if (order.paymentStatus !== 'PAID') {
+  const isPayOnSeat = order.source === 'SEAT_DELIVERY' && order.paymentStatus === 'PENDING_COLLECTION';
+  if (order.paymentStatus !== 'PAID' && !isPayOnSeat) {
     return { ok: false, statusCode: 403, error: 'Unpaid orders cannot enter kitchen preparation.' };
   }
   if (companyId && order.companyId && order.companyId !== companyId) {
@@ -928,20 +982,37 @@ async function updateKdsStatus({ orderId, nextStatus, companyId, branchId, actor
   if (branchId && order.branchId && order.branchId !== branchId) {
     return { ok: false, statusCode: 403, error: 'Cross-branch KDS update denied.' };
   }
-  if (nextStatus === 'PREPARING' && order.kdsStatus !== 'NEW') {
-    return { ok: false, statusCode: 409, error: `Order is already ${order.kdsStatus}.` };
-  }
-  if (nextStatus === 'READY' && order.kdsStatus !== 'NEW' && order.kdsStatus !== 'PREPARING') {
-    return { ok: false, statusCode: 409, error: `Cannot mark READY from ${order.kdsStatus}.` };
+
+  const cur = order.kdsStatus || 'NEW';
+  const validTransitions = {
+    NEW: ['ACCEPTED', 'PREPARING', 'CANCELLED'],
+    ACCEPTED: ['PREPARING', 'READY', 'CANCELLED'],
+    PREPARING: ['READY', 'CANCELLED'],
+    READY: ['DISPATCHED', 'DELIVERED'],
+    DISPATCHED: ['DELIVERED']
+  };
+  if (!validTransitions[cur] || !validTransitions[cur].includes(nextStatus)) {
+    return { ok: false, statusCode: 409, error: `Cannot change status from ${cur} to ${nextStatus}.` };
   }
 
   const now = new Date().toISOString();
-  const prev = order.kdsStatus;
+  const prev = cur;
   order.kdsStatus = nextStatus;
   order.status = nextStatus;
   order.updatedAt = now;
-  if (nextStatus === 'PREPARING') order.acknowledgedAt = now;
+  if (nextStatus === 'ACCEPTED') order.acceptedAt = now;
+  if (nextStatus === 'PREPARING') order.preparingAt = now;
   if (nextStatus === 'READY') order.readyAt = now;
+  if (nextStatus === 'DISPATCHED') order.dispatchedAt = now;
+  if (nextStatus === 'DELIVERED') {
+    order.deliveredAt = now;
+    if (order.paymentStatus === 'PENDING_COLLECTION') {
+      order.paymentStatus = 'PAID';
+    }
+    order.pickupCodeStatus = 'VERIFIED';
+  }
+  if (nextStatus === 'CANCELLED') order.cancelledAt = now;
+
   order.statusHistory = Array.isArray(order.statusHistory) ? order.statusHistory : [];
   order.statusHistory.push({
     from: prev,

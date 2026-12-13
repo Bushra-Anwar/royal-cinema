@@ -3527,8 +3527,16 @@ table tbody td {
       if (!kot) return;
       if (kot.qrOrderId) {
         const curStatus = kot.kdsStatus || 'NEW';
-        if (curStatus === 'NEW' || curStatus === 'PREPARING') {
-          const nextStatus = curStatus === 'NEW' ? 'PREPARING' : 'READY';
+        const isSeatDelivery = Boolean(kot.isSeatRunner);
+        const nextMap = {
+          NEW: 'ACCEPTED',
+          ACCEPTED: 'PREPARING',
+          PREPARING: 'READY',
+          READY: isSeatDelivery ? 'DISPATCHED' : null,
+          DISPATCHED: 'DELIVERED'
+        };
+        const nextStatus = nextMap[curStatus];
+        if (nextStatus) {
           try {
             const res = await fetch('/api/kds/status', {
               method: 'POST',
@@ -3541,12 +3549,20 @@ table tbody td {
               pushToast('KDS Update Blocked', (data && data.error) || 'Authorization required.', 'crimson');
               return;
             }
+            if (nextStatus === 'DELIVERED') {
+              state.kdsOrders.splice(idx, 1);
+              renderKdsStream();
+              updateStationKpiBar();
+              const badge = document.getElementById("navActiveOrdersBadge");
+              if (badge) badge.textContent = state.kdsOrders.length;
+              pushToast(`${kot.kotId} Delivered`, `${kot.subHeader} delivered to seat.`, 'emerald');
+              return;
+            }
             kot.kdsStatus = nextStatus;
-            kot.elapsed = nextStatus;
-            kot.btnText = nextStatus === 'PREPARING' ? 'MARK READY' : 'VERIFY PICKUP CODE';
-            kot.btnStyle = nextStatus === 'PREPARING'
-              ? 'bg-amber-600 hover:bg-amber-700 text-white'
-              : 'bg-emerald-600 hover:bg-emerald-700 text-white';
+            const meta = typeof buildKdsMeta === 'function' ? buildKdsMeta(nextStatus, isSeatDelivery ? 'SEAT_DELIVERY' : 'COUNTER_POS') : null;
+            kot.elapsed = meta ? meta.elapsed : nextStatus;
+            kot.btnText = meta ? meta.btnText : nextStatus;
+            kot.btnStyle = meta ? meta.btnStyle : 'bg-amber-600 hover:bg-amber-700 text-white';
             renderKdsStream();
             pushToast(`${kot.kotId} -> ${nextStatus}`, `${kot.subHeader} updated.`, 'emerald');
           } catch (_) {
@@ -3554,7 +3570,7 @@ table tbody td {
           }
           return;
         }
-        if (curStatus === 'READY') {
+        if (curStatus === 'READY' && !isSeatDelivery) {
           if (typeof window.openKdsPickupModal === 'function') {
             window.openKdsPickupModal(kot, idx);
           }
@@ -4077,7 +4093,15 @@ table tbody td {
       osc.stop(ctx.currentTime + 0.45);
     } catch (_) {}
   }
-  function buildKdsMeta(kdsStatus) {
+  function buildKdsMeta(kdsStatus, source) {
+    const isSeat = source === 'SEAT_DELIVERY';
+    if (kdsStatus === 'ACCEPTED') {
+      return {
+        elapsed: 'ACCEPTED',
+        btnText: 'START PREP',
+        btnStyle: 'bg-amber-600 hover:bg-amber-700 text-white'
+      };
+    }
     if (kdsStatus === 'PREPARING') {
       return {
         elapsed: 'PREPARING',
@@ -4087,17 +4111,25 @@ table tbody td {
     }
     if (kdsStatus === 'READY') {
       return {
-        elapsed: 'READY FOR PICKUP',
-        btnText: 'VERIFY PICKUP CODE',
+        elapsed: isSeat ? 'READY FOR RUNNER' : 'READY FOR PICKUP',
+        btnText: isSeat ? 'DISPATCH TO SEAT' : 'VERIFY PICKUP CODE',
         btnStyle: 'bg-emerald-600 hover:bg-emerald-700 text-white'
       };
     }
+    if (kdsStatus === 'DISPATCHED') {
+      return {
+        elapsed: 'DISPATCHED TO SEAT',
+        btnText: 'MARK DELIVERED',
+        btnStyle: 'bg-emerald-700 hover:bg-emerald-800 text-white'
+      };
+    }
     return {
-      elapsed: 'NEW PAID',
-      btnText: 'ACCEPT & PREPARE',
+      elapsed: isSeat ? 'NEW SEAT ORDER' : 'NEW PAID',
+      btnText: 'ACCEPT ORDER',
       btnStyle: 'bg-crimson-600 hover:bg-crimson-700 text-white'
     };
   }
+  window.buildKdsMeta = buildKdsMeta;
 
   window.openKdsPickupModal = function(kot, idx) {
     let modal = document.getElementById('kdsPickupVerifyModal');
@@ -4177,13 +4209,15 @@ table tbody td {
       if (!data.ok || !Array.isArray(data.orders)) return;
       let addedNew = false;
       data.orders.slice().reverse().forEach(o => {
-        if (o.paymentStatus !== 'PAID') return;
+        const isSeatDelivery = (o.source === 'SEAT_DELIVERY') || (o.tableOrSeat && o.tableOrSeat !== 'Counter Pickup');
+        const isEligiblePayment = o.paymentStatus === 'PAID' || (isSeatDelivery && o.paymentStatus === 'PENDING_COLLECTION');
+        if (!isEligiblePayment) return;
         if (typeof state !== "undefined" && Array.isArray(state.orderHistory)) {
           const histMatch = state.orderHistory.some(h => h.backendId === o.id || (o.kotId && h.kotId === o.kotId));
           if (!histMatch) {
             const tot = Number(o.totalAmt || 0);
-            const sub = +(tot / 1.05).toFixed(2);
-            const gst = +(tot - sub).toFixed(2);
+            const sub = Number(o.subtotal || +(tot / 1.05).toFixed(2));
+            const gst = Number(o.taxAmount || +(tot - sub).toFixed(2));
             const dtObj = o.createdAt ? new Date(o.createdAt) : new Date();
             state.orderHistory.unshift({
               backendId: o.id,
@@ -4193,17 +4227,17 @@ table tbody td {
               time: dtObj.toTimeString().slice(0, 8) + ' IST',
               customerName: o.customerName || 'Walk-in Guest',
               seatOrLocation: o.tableOrSeat || 'Counter Pickup',
-              source: o.source === 'COUNTER_POS' ? 'Counter POS' : 'QR Menu',
+              source: isSeatDelivery ? 'SEAT DELIVERY' : 'Counter POS',
               paymentMode: o.paymentMethod || 'UPI',
               items: (o.items || []).map(it => ({ name: it.name || it.label || 'Item', qty: Number(it.qty || 1), price: Number(it.unitPrice || it.price || 0) })),
               subtotal: sub,
-              cgst: +(gst / 2).toFixed(2),
-              sgst: +(gst / 2).toFixed(2),
+              cgst: Number(o.cgst || +(gst / 2).toFixed(2)),
+              sgst: Number(o.sgst || +(gst / 2).toFixed(2)),
               totalWithGst: tot
             });
           }
         }
-        const meta = buildKdsMeta(o.kdsStatus || 'NEW');
+        const meta = buildKdsMeta(o.kdsStatus || 'NEW', isSeatDelivery ? 'SEAT_DELIVERY' : 'COUNTER_POS');
         const existing = typeof state !== "undefined" && Array.isArray(state.kdsOrders)
           ? state.kdsOrders.find(k => k.qrOrderId === o.id)
           : null;
@@ -4217,20 +4251,26 @@ table tbody td {
         if (seenQrIds.has(o.id)) return;
         seenQrIds.add(o.id);
         if (typeof state !== "undefined" && Array.isArray(state.kdsOrders)) {
+          const seatLoc = o.seatLabel ? `${o.screenName || 'Screen'} · Row ${o.row || ''} · Seat ${o.seatNumber || o.seatLabel}`.replace(/Row\s+·\s+/g, '') : (o.tableOrSeat || 'Counter');
+          const prefix = isSeatDelivery ? 'SEAT DELIVERY · ' : 'COUNTER POS · ';
+          const payBadge = o.paymentStatus === 'PAID' ? 'PAID' : 'COLLECT AT SEAT';
           state.kdsOrders.unshift({
             qrOrderId: o.id,
             kotId: o.kotId,
             kdsStatus: o.kdsStatus || 'NEW',
-            subHeader: "QR MENU · " + o.tableOrSeat,
+            subHeader: prefix + seatLoc + (o.bookingId ? ` · ${o.bookingId}` : ''),
             elapsed: meta.elapsed,
-            elapsedStyle: "bg-crimson-50 text-crimson-700 border-crimson-100",
-            cardBorder: "border-t-4 border-t-crimson-600 border-[#e6dddd]",
-            isSeatRunner: true,
-            items: (o.items || []).map(it => ({
-              label: it.label || (it.qty + "x " + it.name),
-              state: o.paymentStatus === 'PAID' ? 'PAID ONLINE' : 'PENDING',
-              stateColor: "text-emerald-700 font-bold"
-            })),
+            elapsedStyle: isSeatDelivery ? "bg-[#FFF4E8] text-[#EA580C] border-[#FED7AA]" : "bg-crimson-50 text-crimson-700 border-crimson-100",
+            cardBorder: isSeatDelivery ? "border-t-4 border-t-[#EA580C] border-[#FED7AA]" : "border-t-4 border-t-crimson-600 border-[#e6dddd]",
+            isSeatRunner: isSeatDelivery,
+            items: [
+              ...(o.items || []).map(it => ({
+                label: it.label || (it.qty + "x " + it.name),
+                state: payBadge,
+                stateColor: o.paymentStatus === 'PAID' ? "text-emerald-700 font-bold" : "text-amber-700 font-bold"
+              })),
+              ...(o.specialInstructions ? [{ label: "Note: " + o.specialInstructions, state: "INSTR", stateColor: "text-[#EA580C] font-bold" }] : [])
+            ],
             footerLeft: "Total ₹" + o.totalAmt + " · " + (o.customerName || "QR Guest"),
             btnText: meta.btnText,
             btnStyle: meta.btnStyle
@@ -4238,7 +4278,7 @@ table tbody td {
           addedNew = true;
           const summary = (o.items || []).map(it => it.label || (it.qty + "x " + it.name)).join(", ");
           if (typeof pushToast === "function") {
-            pushToast("New Paid QR Order: " + o.tableOrSeat, o.kotId + " · " + summary + " (₹" + o.totalAmt + ")", "crimson");
+            pushToast((isSeatDelivery ? "New Seat Delivery: " : "New Counter Order: ") + seatLoc, o.kotId + " · " + summary + " (₹" + o.totalAmt + ")", "crimson");
           }
         }
       });

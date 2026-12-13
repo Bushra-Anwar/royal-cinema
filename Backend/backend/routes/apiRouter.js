@@ -2864,7 +2864,8 @@ async function handleApiRequestInner(req, res) {
       items: body.items,
       customerName: body.customerName,
       specialInstructions: body.specialInstructions,
-      idempotencyKey: body.idempotencyKey
+      idempotencyKey: body.idempotencyKey,
+      paymentMethod: body.paymentMethod
     });
     sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
     return true;
