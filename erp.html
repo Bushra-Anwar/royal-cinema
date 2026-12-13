@@ -61,6 +61,7 @@ body {
 button, input, select { font: inherit; }
 .hidden { display: none !important; }
 .tab-btn.hidden, #headerSaasConsoleBtn.hidden { display: none !important; }
+body.rc-desktop-app #platformPortalsSection { display: none !important; }
 
 /* ===== WELCOME ANIMATION SPLASH OVERLAY ===== */
 #welcomeSplash {
@@ -2348,7 +2349,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         </nav>
       </div>
 
-      <div>
+      <div id="platformPortalsSection">
         <div class="sb-group-label sb-hide">Platform &amp; Portals</div>
         <div style="display:flex;flex-direction:column;gap:4px;">
           <a href="super-admin-portal.html" id="headerSaasConsoleBtn" class="sb-link" title="Open SaaS Owner Console">
@@ -5236,9 +5237,21 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         }
         alert('To install Royal Cinema Desktop App:\n\n1. Click the Install (Monitor/Download) icon in your browser address bar, OR\n2. Open Browser Menu (⋮) → "Install Royal Cinema ERP".\n\nOnce installed, it opens directly on the Customer Kiosk view!');
       };
-      if (new URLSearchParams(window.location.search).get('desktop') === '1') {
-        try { localStorage.setItem('royal_active_tab', 'booking'); } catch (_) {}
-      }
+      const applyDesktopAppMode = () => {
+        const isDesktop =
+          window.matchMedia('(display-mode: standalone)').matches ||
+          window.navigator.standalone === true ||
+          new URLSearchParams(window.location.search).get('desktop') === '1';
+        document.body.classList.toggle('rc-desktop-app', isDesktop);
+        if (isDesktop && new URLSearchParams(window.location.search).get('desktop') === '1') {
+          try { localStorage.setItem('royal_active_tab', 'booking'); } catch (_) {}
+        }
+      };
+      applyDesktopAppMode();
+      window.addEventListener('appinstalled', applyDesktopAppMode);
+      try {
+        window.matchMedia('(display-mode: standalone)').addEventListener('change', applyDesktopAppMode);
+      } catch (_) {}
     })();
   </script>
   <script src="/assets/js/royal-responsive.js" defer></script>
