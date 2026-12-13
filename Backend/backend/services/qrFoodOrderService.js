@@ -170,6 +170,52 @@ function lookupBookingForSeat(refOrPhone) {
   };
 }
 
+function verifyBookingForSeatDelivery(refOrPhone) {
+  const res = lookupBookingForSeat(refOrPhone);
+  if (!res.ok) return res;
+  const bk = res.booking;
+  const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+  const comp = companies.find(c => c && c.id === bk.companyId) || companies[0] || { id: 'comp-citylite', name: 'Royal Cinema' };
+
+  const payload = {
+    id: 'manual_' + crypto.randomBytes(6).toString('hex'),
+    companyId: bk.companyId || comp.id,
+    companyName: comp.name || 'Royal Cinema',
+    branchId: bk.branchId || 'br-comp-citylite-01',
+    branchName: bk.branchName || 'Main Branch',
+    city: comp.city || '',
+    screenId: bk.screenId || 'SCREEN_1',
+    screenName: bk.screenName || 'Screen 1',
+    section: bk.section || 'Standard',
+    row: bk.row,
+    seatNumber: bk.seatNumber,
+    seatLabel: bk.seatLabel,
+    bookingId: bk.bookingId,
+    customerName: bk.customerName,
+    activeShow: bk.movieName,
+    showDate: bk.showDate,
+    showTime: bk.showTime,
+    ticketStatus: bk.ticketStatus,
+    identificationMethod: 'BOOKING_AUTO_DETECT',
+    exp: Date.now() + 30 * 60 * 1000
+  };
+
+  supportRbacService.recordAuditLog({
+    actorName: bk.customerName || 'Customer',
+    action: 'SEAT_VERIFIED_BOOKING_AUTO',
+    targetResource: `${payload.branchId}:${payload.screenId}:${payload.seatLabel}`,
+    details: { bookingId: bk.bookingId }
+  });
+
+  return {
+    ok: true,
+    identificationMethod: 'BOOKING_AUTO_DETECT',
+    manualVerificationToken: signManualSeatToken(payload),
+    seat: payload,
+    booking: bk
+  };
+}
+
 function findActiveBookingForSeat({ companyId, branchId, screenId, screenName, seatLabel, bookingRef, customerPhone }) {
   const bookings = db.getBookings ? db.getBookings() : [];
   const normSeat = String(seatLabel || '').toUpperCase().trim();
