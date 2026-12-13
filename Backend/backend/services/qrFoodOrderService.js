@@ -65,16 +65,19 @@ function resolveBranchContext(companyId, branchId) {
 function lookupBookingForSeat(refOrPhone) {
   const raw = String(refOrPhone || '').trim();
   if (!raw) {
-    return { ok: false, statusCode: 400, error: 'Please enter a Booking ID or 10-digit Mobile Number.' };
+    return { ok: false, statusCode: 400, code: 'INVALID_INPUT', error: 'Please enter a valid Booking ID or 10-digit Mobile Number.' };
   }
   const normRef = raw.toUpperCase();
   const refDigits = raw.replace(/\D+/g, '').slice(-10);
+  const looksLikePhoneOnly = /^\+?\d[\d\s-]{6,}$/.test(raw) && !/^RC|^BK/i.test(raw);
+  if (looksLikePhoneOnly && refDigits.length < 10) {
+    return { ok: false, statusCode: 400, code: 'INVALID_MOBILE', error: 'Invalid mobile number. Please enter a 10-digit registered mobile number.' };
+  }
+
   const bookings = (db.getBookings ? (db.getBookings() || []) : []).slice().reverse();
 
   const match = bookings.find(b => {
     if (!b) return false;
-    const status = String(b.status || 'CONFIRMED').toUpperCase();
-    if (status === 'CANCELLED' || status === 'RELEASED' || status === 'REFUNDED') return false;
     const candidateRefs = [b.id, b.bookingId, b.bookingRef, b.bookingReference, b.ticketCode, b.ref]
       .filter(Boolean)
       .map(v => String(v).toUpperCase().trim());
@@ -83,7 +86,22 @@ function lookupBookingForSeat(refOrPhone) {
   });
 
   if (!match) {
-    return { ok: false, statusCode: 404, error: 'No active booking found for this Booking ID or Mobile Number.' };
+    return { ok: false, statusCode: 404, code: 'BOOKING_NOT_FOUND', error: 'Booking not found. Please check your Booking ID or registered mobile number.' };
+  }
+
+  const statusUpper = String(match.status || 'CONFIRMED').toUpperCase();
+  const payUpper = String(match.paymentStatus || '').toUpperCase();
+  if (statusUpper === 'CANCELLED') {
+    return { ok: false, statusCode: 403, code: 'BOOKING_CANCELLED', error: 'This booking has been cancelled and is not eligible for Seat Delivery.' };
+  }
+  if (statusUpper === 'REFUNDED' || payUpper === 'REFUNDED') {
+    return { ok: false, statusCode: 403, code: 'BOOKING_REFUNDED', error: 'This ticket has been refunded and is not eligible for Seat Delivery.' };
+  }
+  if (statusUpper === 'RELEASED') {
+    return { ok: false, statusCode: 403, code: 'BOOKING_RELEASED', error: 'This seat reservation was released or expired.' };
+  }
+  if (statusUpper === 'PENDING' || statusUpper === 'FAILED' || payUpper === 'PENDING' || payUpper === 'FAILED') {
+    return { ok: false, statusCode: 402, code: 'PAYMENT_PENDING', error: 'Payment for this ticket is pending or failed. Complete ticket payment first.' };
   }
 
   const rawSeats = Array.isArray(match.seats) && match.seats.length
@@ -91,6 +109,10 @@ function lookupBookingForSeat(refOrPhone) {
     : Array.isArray(match.seatCodes) && match.seatCodes.length
       ? match.seatCodes.map(s => String(s).toUpperCase().trim()).filter(Boolean)
       : String(match.seatCode || match.seat || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+
+  if (rawSeats.length === 0) {
+    return { ok: false, statusCode: 400, code: 'SEAT_DETAILS_UNAVAILABLE', error: 'Seat details are unavailable on this booking.' };
+  }
 
   const firstSeat = rawSeats[0] || '';
   const seatMatch = firstSeat.match(/^([A-Z]+)(\d+)$/);
@@ -102,10 +124,11 @@ function lookupBookingForSeat(refOrPhone) {
   let branch = company && Array.isArray(company.branches)
     ? company.branches.find(br => br.id === match.branchId) || company.branches[0]
     : null;
-  if (!branch && match.branchName) {
+  if (!branch) {
     for (const c of companies) {
       const foundB = (c.branches || []).find(br =>
-        String(br.name || '').toLowerCase().includes(String(match.branchName).toLowerCase())
+        (match.branchId && br.id === match.branchId) ||
+        (match.branchName && String(br.name || '').toLowerCase().includes(String(match.branchName).toLowerCase()))
       );
       if (foundB) { company = c; branch = foundB; break; }
     }
@@ -138,9 +161,11 @@ function lookupBookingForSeat(refOrPhone) {
       seatNumber,
       seatLabel: firstSeat || `${row}${seatNumber}`,
       seats: rawSeats,
-      customerName: match.customerName || '',
-      movieName: match.movieName || match.movieTitle || '',
-      showTime: match.showTime || ''
+      customerName: match.customerName || 'Guest',
+      movieName: match.movieName || match.movieTitle || 'Now Showing',
+      showDate: match.showDate || '',
+      showTime: match.showTime || match.showtime || '',
+      ticketStatus: statusUpper
     }
   };
 }
@@ -154,7 +179,8 @@ function findActiveBookingForSeat({ companyId, branchId, screenId, screenName, s
   return bookings.find(b => {
     if (!b) return false;
     const status = String(b.status || 'CONFIRMED').toUpperCase();
-    if (status === 'CANCELLED' || status === 'RELEASED' || status === 'REFUNDED') return false;
+    const paySt = String(b.paymentStatus || '').toUpperCase();
+    if (status === 'CANCELLED' || status === 'RELEASED' || status === 'REFUNDED' || status === 'PENDING' || status === 'FAILED' || paySt === 'PENDING' || paySt === 'FAILED' || paySt === 'REFUNDED') return false;
     if (companyId && b.companyId && b.companyId !== companyId) return false;
     if (branchId && b.branchId && b.branchId !== branchId) return false;
 

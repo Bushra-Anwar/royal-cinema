@@ -2368,6 +2368,7 @@
                 if (guestEl && !guestEl.value.trim() && bk.customerName) {
                     guestEl.value = bk.customerName;
                 }
+                window._lastVerifiedBookingSummary = bk;
                 if (verifyManualBtn) verifyManualBtn.click();
             } catch (_) {
                 if (errEl) {
@@ -2422,7 +2423,11 @@
                     if (res.ok && data.ok) {
                         manualVerificationToken = data.manualVerificationToken;
                         resolvedQrToken = '';
-                        applyVerifiedSeat(data.seat, data.identificationMethod === 'STAFF_ASSISTED' ? 'Staff-Assisted Verification' : 'Ticket Verified');
+                        const bkSum = window._lastVerifiedBookingSummary;
+                        const detailText = bkSum && (bkSum.bookingId === data.seat.bookingId || !data.seat.bookingId)
+                          ? `${bkSum.customerName || 'Guest'} · ${bkSum.bookingId} · ${bkSum.movieName || 'Show'} (${bkSum.showDate || ''} ${bkSum.showTime || ''}) · ${bkSum.ticketStatus || 'CONFIRMED'}`
+                          : (data.identificationMethod === 'STAFF_ASSISTED' ? 'Staff-Assisted Verification' : 'Ticket Verified');
+                        applyVerifiedSeat(data.seat, detailText);
                     } else {
                         manualVerificationToken = '';
                         if (errEl) {

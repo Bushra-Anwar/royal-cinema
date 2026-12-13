@@ -1,4 +1,4 @@
-const { getBookings, saveBookings } = require('../database/db');
+const { getBookings, saveBookings, flushWrites } = require('../database/db');
 const cinemaScreenService = require('./cinemaScreenService');
 
 // Per-show async mutex so concurrent requests for the same show serialize atomically
@@ -85,7 +85,7 @@ async function confirmBooking(bookingData = {}) {
       };
     }
 
-    const ref = 'RC' + Date.now().toString().slice(-8) + Math.floor(10 + Math.random() * 90);
+    const ref = String(bookingData.bookingReference || '').trim() || ('RC' + Date.now().toString().slice(-8) + Math.floor(10 + Math.random() * 90));
     const newBooking = {
       ...bookingData,
       showId: bookingData.showId || showKey,
@@ -98,6 +98,7 @@ async function confirmBooking(bookingData = {}) {
     try {
       bookings.unshift(newBooking);
       saveBookings(bookings.slice(0, 500));
+      if (typeof flushWrites === 'function') await flushWrites();
     } catch (err) {
       console.error('[BookingService] Failed to persist booking to database:', err.message);
       return { ok: false, success: false, statusCode: 500, error: 'Failed to persist booking.' };
@@ -132,7 +133,10 @@ async function releaseBooking({ bookingReference, showId, seats } = {}) {
       }
     }
   }
-  if (updated > 0) saveBookings(bookings);
+  if (updated > 0) {
+    saveBookings(bookings);
+    if (typeof flushWrites === 'function') await flushWrites();
+  }
   return { ok: true, releasedCount: updated };
 }
 
