@@ -1368,6 +1368,7 @@ module.exports = {
   resolveQrSeat,
   verifyManualSeat,
   lookupBookingForSeat,
+  verifyBookingForSeatDelivery,
   createCheckoutOrder,
   verifyPaymentSignature,
   failOrCancelOrder,
