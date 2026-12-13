@@ -422,7 +422,7 @@ function deleteQrSeat({ id, companyId, branchId, actor = null }) {
   return { ok: true };
 }
 
-function resolveQrSeat(token, { recordScan = true } = {}) {
+function resolveQrSeat(token, { recordScan = true, authSession = null } = {}) {
   const clean = String(token || '').trim();
   if (!clean) {
     return { ok: false, statusCode: 400, code: 'QR_MISSING', error: 'QR token is required.' };
@@ -456,9 +456,21 @@ function resolveQrSeat(token, { recordScan = true } = {}) {
     seatLabel: seat.seatLabel
   });
 
+  const authUserId = String(authSession?.userId || authSession?.id || '').trim();
+  const authEmail = String(authSession?.email || '').trim().toLowerCase();
+  const authPhone = String(authSession?.phone || authSession?.mobile || '').replace(/\D/g, '').slice(-10);
+  const bookingOwnedByUser = Boolean(
+    activeBooking && authSession && (
+      (authUserId && (activeBooking.customerId === authUserId || activeBooking.userId === authUserId)) ||
+      (authEmail && activeBooking.customerEmail && String(activeBooking.customerEmail).trim().toLowerCase() === authEmail) ||
+      (authPhone.length >= 10 && String(activeBooking.customerMobile || activeBooking.customerPhone || '').replace(/\D/g, '').slice(-10) === authPhone)
+    )
+  );
+
   return {
     ok: true,
     identificationMethod: 'QR_SCAN',
+    authenticated: Boolean(authSession),
     seat: {
       id: seat.id,
       companyId: seat.companyId,
@@ -473,7 +485,12 @@ function resolveQrSeat(token, { recordScan = true } = {}) {
       seatNumber: seat.seatNumber || '',
       seatLabel: seat.seatLabel,
       qrType: seat.qrType,
-      bookingId: activeBooking ? activeBooking.id : null,
+      bookingId: (authSession && activeBooking) ? activeBooking.id : null,
+      bookingRef: (authSession && activeBooking) ? (activeBooking.bookingRef || activeBooking.id) : null,
+      bookingVerified: Boolean(activeBooking),
+      bookingOwnedByUser,
+      movieName: activeBooking ? (activeBooking.movieName || activeBooking.showTitle || null) : null,
+      showDate: activeBooking ? (activeBooking.showDate || null) : null,
       activeShow: activeBooking ? (activeBooking.movieName || activeBooking.showTitle || activeBooking.showId || null) : (seat.activeShow || null),
       showTime: activeBooking ? (activeBooking.showTime || null) : null
     }

@@ -2349,7 +2349,6 @@
                 }
             }
         } catch (_) {}
-        resolveQrFromUrl();
         syncPublicInventory();
         if (bubblesContainer) bubblesContainer.style.opacity = activeItem.category === 'DRINKS' ? '1' : '0';
         const initPool = getFloatSpritesForItem(activeItem);
@@ -2633,18 +2632,113 @@
                 if (form) form.style.display = 'grid';
             }
         }
-        (async function restoreFmSession() {
+        function capturePendingQrToken() {
             try {
-                const cached = localStorage.getItem('royal_current_user');
-                if (cached) { fmCurrentUser = JSON.parse(cached); syncFmLoginUi(); }
-                const res = await fetch('/api/auth/session', { credentials: 'include' });
+                const params = new URLSearchParams(window.location.search);
+                const urlTok = (params.get('seat_token') || params.get('token') || params.get('qr') || '').trim();
+                if (urlTok) {
+                    sessionStorage.setItem('rc_pending_qr_token', urlTok);
+                    return urlTok;
+                }
+                return (sessionStorage.getItem('rc_pending_qr_token') || '').trim();
+            } catch (_) {
+                return '';
+            }
+        }
+
+        function applyVerifiedQrSeat(seat, token) {
+            if (!seat) return;
+            resolvedQrToken = token || resolvedQrToken;
+            resolvedQrSeat = seat;
+            const pill = document.getElementById('qrSeatHeaderPill');
+            if (pill) {
+                pill.textContent = (seat.branchName || 'Royal Cinema') + ' · ' + (seat.screenName || '') + ' · ' + (seat.seatLabel || '');
+                pill.style.display = 'inline-block';
+            }
+            const bTitle = document.getElementById('qrSeatBannerTitle');
+            const bSub = document.getElementById('qrSeatBannerSub');
+            const manPanel = document.getElementById('manualSeatPanel');
+            const togBtn = document.getElementById('toggleManualSeatBtn');
+            const orderSeatInp = document.getElementById('orderSeat');
+            const guestInp = document.getElementById('orderGuest');
+            if (bTitle) bTitle.textContent = '✅ ' + (seat.branchName || 'Royal Cinema') + ' — ' + (seat.screenName || '') + ' · Seat ' + (seat.seatLabel || '');
+            if (bSub) {
+                const details = [];
+                if (seat.section) details.push(seat.section);
+                if (seat.movieName || seat.activeShow) details.push('🎬 ' + (seat.movieName || seat.activeShow));
+                if (seat.showTime) details.push(seat.showTime);
+                if (seat.bookingRef || seat.bookingId) details.push('Ticket: ' + (seat.bookingRef || seat.bookingId));
+                bSub.textContent = details.length ? details.join(' · ') : 'Verified via Seat QR · Ready for Seat Delivery';
+                bSub.style.color = '#6ee7b7';
+            }
+            if (manPanel) manPanel.style.display = 'none';
+            if (togBtn) { togBtn.style.display = 'inline-block'; togBtn.textContent = 'Change Seat'; }
+            if (orderSeatInp) orderSeatInp.value = (seat.screenName || '') + ' · ' + (seat.seatLabel || '');
+            if (guestInp && !guestInp.value.trim() && fmCurrentUser && fmCurrentUser.name) guestInp.value = fmCurrentUser.name;
+        }
+
+        async function resolveQrFromUrl(explicitToken) {
+            const token = String(explicitToken || capturePendingQrToken() || '').trim();
+            if (!token) return;
+            const qrBanner = document.getElementById('fmQrPendingBanner');
+            try {
+                const res = await fetch('/api/qr-seats/resolve?seat_token=' + encodeURIComponent(token), {
+                    credentials: 'include',
+                    headers: fmGetAuthHeaders()
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!fmCurrentUser) {
+                    if (qrBanner) {
+                        qrBanner.style.display = 'block';
+                        qrBanner.innerHTML = (res.ok && data.ok && data.seat)
+                            ? '🎟️ <strong>Seat QR Detected:</strong> ' + fmEsc(data.seat.branchName) + ' · ' + fmEsc(data.seat.screenName) + ' · Seat <strong>' + fmEsc(data.seat.seatLabel) + '</strong>.<br><span style="opacity:0.85;">Please sign in with your registered Email or Mobile to order food to your seat.</span>'
+                            : '🎟️ <strong>Seat QR Detected:</strong> Sign in with your registered account to restore your seat and order food.';
+                    }
+                    document.getElementById('fmLoginModal')?.classList.add('open');
+                    return;
+                }
+                if (qrBanner) qrBanner.style.display = 'none';
+                if (res.ok && data.ok && data.seat) {
+                    applyVerifiedQrSeat(data.seat, token);
+                } else {
+                    try { sessionStorage.removeItem('rc_pending_qr_token'); } catch (_) {}
+                    const bSub = document.getElementById('qrSeatBannerSub');
+                    if (bSub) { bSub.textContent = (data && data.error) || 'Invalid or expired QR code.'; bSub.style.color = '#fda4af'; }
+                }
+            } catch (_) {
+                if (!fmCurrentUser) {
+                    if (qrBanner) {
+                        qrBanner.style.display = 'block';
+                        qrBanner.textContent = '🎟️ Seat QR Detected — Sign in to continue ordering to your seat.';
+                    }
+                    document.getElementById('fmLoginModal')?.classList.add('open');
+                }
+            }
+        }
+
+        (async function restoreFmSession() {
+            const pendingQr = capturePendingQrToken();
+            try {
+                const res = await fetch('/api/auth/session', {
+                    credentials: 'include',
+                    headers: fmGetAuthHeaders()
+                });
                 const data = await res.json().catch(() => null);
                 if (res.ok && data && data.ok && data.user) {
                     fmCurrentUser = data.user;
-                    syncFmLoginUi();
+                    try { localStorage.setItem('royal_current_user', JSON.stringify(data.user)); } catch (_) {}
+                } else {
+                    fmCurrentUser = null;
+                    try { localStorage.removeItem('royal_current_user'); localStorage.removeItem('royal_erp_token'); } catch (_) {}
                 }
-            } catch (_) {}
+            } catch (_) {
+                fmCurrentUser = null;
+            }
+            syncFmLoginUi();
             await fetchAllMyFoodOrders();
+            if (pendingQr) {
+                await resolveQrFromUrl(pendingQr);
+            }
         })();
 
         const fmLoginModal = document.getElementById('fmLoginModal');
@@ -2701,7 +2795,7 @@
                     method: 'POST',
                     credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username: u, password: p })
+                    body: JSON.stringify({ identifier: u, password: p })
                 });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok || !data.ok || !data.user) {
@@ -2716,6 +2810,8 @@
                 syncFmLoginUi();
                 fmLoginModal?.classList.remove('open');
                 await fetchAllMyFoodOrders();
+                const pendingQr = capturePendingQrToken();
+                if (pendingQr) await resolveQrFromUrl(pendingQr);
             } catch (_) {
                 if (err) { err.textContent = 'Network error signing in.'; err.style.display = 'block'; }
             } finally {
@@ -2748,6 +2844,7 @@
                 <h3 class="order-modal-title">Customer Sign In</h3>
                 <button type="button" class="order-close" id="fmLoginCloseBtn">&times;</button>
             </div>
+            <div id="fmQrPendingBanner" style="display:none;margin-bottom:0.75rem;padding:0.65rem 0.75rem;border-radius:10px;background:rgba(234,88,12,0.16);border:1px solid rgba(234,88,12,0.42);font-size:0.76rem;color:#fed7aa;line-height:1.4;"></div>
             <div id="fmLoggedInSummary" style="display:none;padding:0.8rem;border-radius:12px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);margin-bottom:0.8rem;font-size:0.82rem;">
                 <div style="font-weight:700;color:#6ee7b7;" id="fmLoggedInName">Signed In</div>
                 <div style="color:rgba(255,255,255,0.75);font-size:0.75rem;margin-top:2px;" id="fmLoggedInEmail"></div>
@@ -2755,15 +2852,18 @@
             </div>
             <form id="fmLoginForm" style="display:grid;gap:0.65rem;">
                 <div class="order-field" style="margin-bottom:0;">
-                    <label for="fmLoginUser">Gmail / Username</label>
-                    <input type="text" id="fmLoginUser" placeholder="e.g. customer@gmail.com" required>
+                    <label for="fmLoginUser">Registered Email / Mobile Number</label>
+                    <input type="text" id="fmLoginUser" placeholder="e.g. customer@gmail.com or 9876543210" required>
                 </div>
                 <div class="order-field" style="margin-bottom:0;">
-                    <label for="fmLoginPass">Password</label>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <label for="fmLoginPass">Password</label>
+                        <a href="/login.html?forgot=1" style="font-size:0.7rem;color:#fbcfe8;text-decoration:none;opacity:0.85;">Forgot Password?</a>
+                    </div>
                     <input type="password" id="fmLoginPass" placeholder="Enter password" required>
                 </div>
                 <div id="fmLoginError" style="display:none;color:#fda4af;font-size:0.75rem;font-weight:700;"></div>
-                <button type="submit" class="order-submit-btn" id="fmLoginSubmitBtn">Sign In &rarr;</button>
+                <button type="submit" class="order-submit-btn" id="fmLoginSubmitBtn">Sign In &amp; Continue &rarr;</button>
             </form>
         </div>
     </div>

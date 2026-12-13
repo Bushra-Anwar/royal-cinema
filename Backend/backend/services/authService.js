@@ -139,12 +139,15 @@ async function authenticateUser(identifier, password) {
     }
   }
 
-  // 4. Check Food Provider & Operational Staff in database
+  // 4. Check Food Provider & Operational Staff & Customers in database
   const users = getUsers();
+  const idDigits = id.replace(/\D/g, '').slice(-10);
   for (const usr of users) {
     const matchUser = (usr.username || '').toLowerCase() === id;
     const matchEmail = (usr.email || '').toLowerCase() === id;
-    if (matchUser || matchEmail) {
+    const usrDigits = String(usr.phone || usr.mobile || '').replace(/\D/g, '').slice(-10);
+    const matchPhone = idDigits.length >= 10 && usrDigits.length >= 10 && usrDigits === idDigits;
+    if (matchUser || matchEmail || matchPhone) {
       matchedAccountFound = true;
       if (usr.status && usr.status !== 'active') {
         return { ok: false, message: 'Your staff account is currently deactivated.' };
@@ -169,6 +172,7 @@ async function authenticateUser(identifier, password) {
             id: usr.id,
             name: usr.name,
             email: usr.email,
+            phone: usr.phone || usr.mobile || null,
             username: usr.username,
             role: assignedRole,
             station: usr.station,

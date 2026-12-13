@@ -2868,7 +2868,7 @@ async function handleApiRequestInner(req, res) {
 
   if (pathname === '/api/qr-seats/resolve' && method === 'GET') {
     const token = parsedUrl.query.seat_token || parsedUrl.query.token || parsedUrl.query.qr || '';
-    const out = qrFoodOrderService.resolveQrSeat(token);
+    const out = qrFoodOrderService.resolveQrSeat(token, { recordScan: true, authSession });
     sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
     return true;
   }
