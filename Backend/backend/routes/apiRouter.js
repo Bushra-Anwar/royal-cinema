@@ -2983,7 +2983,8 @@ async function handleApiRequestInner(req, res) {
       customerName: body.customerName,
       specialInstructions: body.specialInstructions,
       idempotencyKey: body.idempotencyKey,
-      paymentMethod: body.paymentMethod
+      paymentMethod: body.paymentMethod,
+      authSession
     });
     sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
     return true;
@@ -3017,6 +3018,12 @@ async function handleApiRequestInner(req, res) {
       orderId: parsedUrl.query.orderId,
       accessToken: parsedUrl.query.accessToken
     });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/qr-food-orders/my-orders' && method === 'GET') {
+    const out = qrFoodOrderService.getCustomerOrders({ authSession });
     sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
     return true;
   }

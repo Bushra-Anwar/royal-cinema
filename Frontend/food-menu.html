@@ -1019,10 +1019,25 @@
             <button class="contact-btn" id="openOrderModalTop">
                 Seat Cart <span class="cart-badge" id="cartCountBadge">0</span>
             </button>
-            <button type="button" class="contact-btn" id="fmLoginOpenBtn" style="padding:0.45rem 0.75rem;display:inline-flex;align-items:center;gap:0.4rem;background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.22);" title="Customer Sign In / Account">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                <span id="fmLoginBtnLabel" style="font-size:0.78rem;">Login</span>
-            </button>
+            <div id="fmAccountWrap" style="position:relative;">
+                <button type="button" class="contact-btn" id="fmLoginOpenBtn" style="padding:0.45rem 0.75rem;display:inline-flex;align-items:center;gap:0.4rem;background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.22);" title="Customer Sign In / Account">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    <span id="fmLoginBtnLabel" style="font-size:0.78rem;">Login</span>
+                    <span id="fmLoginCaret" style="display:none;font-size:0.65rem;opacity:0.8;">▾</span>
+                </button>
+                <div id="fmAccountDropdown" style="display:none;position:absolute;right:0;top:calc(100% + 8px);width:220px;background:#1a0d12;border:1px solid rgba(251,207,232,0.24);border-radius:14px;padding:0.45rem;box-shadow:0 18px 40px rgba(0,0,0,0.55);z-index:10060;">
+                    <div style="padding:0.5rem 0.65rem;border-bottom:1px solid rgba(255,255,255,0.1);margin-bottom:0.35rem;">
+                        <div id="fmDropName" style="font-size:0.8rem;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Guest</div>
+                        <div id="fmDropEmail" style="font-size:0.68rem;color:rgba(255,255,255,0.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+                    </div>
+                    <button type="button" data-fm-action="profile" style="width:100%;text-align:left;background:transparent;border:none;color:#fff;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;cursor:pointer;display:flex;align-items:center;gap:0.5rem;">👤 My Profile</button>
+                    <button type="button" data-fm-action="tickets" style="width:100%;text-align:left;background:transparent;border:none;color:#fff;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;cursor:pointer;display:flex;align-items:center;gap:0.5rem;">🎟️ My Tickets</button>
+                    <button type="button" data-fm-action="orders" style="width:100%;text-align:left;background:transparent;border:none;color:#fff;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;cursor:pointer;display:flex;align-items:center;gap:0.5rem;">🍿 My Orders</button>
+                    <button type="button" data-fm-action="tracking" style="width:100%;text-align:left;background:transparent;border:none;color:#fff;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;cursor:pointer;display:flex;align-items:center;gap:0.5rem;">📍 Order Tracking</button>
+                    <div style="border-top:1px solid rgba(255,255,255,0.1);margin:0.35rem 0;"></div>
+                    <button type="button" data-fm-action="logout" style="width:100%;text-align:left;background:rgba(239,68,68,0.12);border:none;color:#fca5a5;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:0.5rem;">↪ Logout</button>
+                </div>
+            </div>
         </div>
     </header>
 
@@ -2150,9 +2165,13 @@
                 : 'Placing Seat Delivery order & sending to Kitchen KDS...';
 
             try {
+                const authTok = (() => { try { return localStorage.getItem('royal_erp_token') || ''; } catch (_) { return ''; } })();
+                const checkoutHeaders = { 'Content-Type': 'application/json' };
+                if (authTok) checkoutHeaders['Authorization'] = 'Bearer ' + authTok;
                 const res = await fetch('/api/qr-food-orders/checkout', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    headers: checkoutHeaders,
                     body: JSON.stringify({
                         qrToken: resolvedQrToken || undefined,
                         manualVerificationToken: manualVerificationToken || undefined,
@@ -2353,27 +2372,243 @@
             } catch (_) {}
         };
 
-        document.getElementById('openMyOrdersTop')?.addEventListener('click', () => {
+        let fmCurrentUser = null;
+        let fmMyOrdersCache = [];
+        let fmExpandedOrderId = null;
+        let fmOrdersPollTimer = null;
+
+        function fmGetAuthHeaders() {
+            const h = {};
             try {
-                const list = JSON.parse(localStorage.getItem('rc_food_menu_orders') || '[]');
-                if (activeConfirmedOrder) {
-                    showConfirmedOrderView(activeConfirmedOrder.order, activeConfirmedOrder.pickupCode);
-                } else if (list.length > 0 && list[0].order) {
-                    activeConfirmedOrder = list[0];
-                    showConfirmedOrderView(list[0].order, list[0].pickupCode);
-                } else {
-                    showCheckoutView();
-                    renderCart();
-                    document.getElementById('orderStatus').textContent = 'No Seat Delivery orders placed yet.';
-                }
-                orderModal.classList.add('open');
+                const tok = localStorage.getItem('royal_erp_token') || '';
+                if (tok) h['Authorization'] = 'Bearer ' + tok;
             } catch (_) {}
+            return h;
+        }
+
+        function fmEsc(v) {
+            return String(v == null ? '' : v)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        const FM_TRACK_STEPS = [
+            { key: 'PAYMENT_VERIFIED', label: 'Payment Verified' },
+            { key: 'NEW', label: 'Sent to Kitchen' },
+            { key: 'ACCEPTED', label: 'Accepted' },
+            { key: 'PREPARING', label: 'Preparing' },
+            { key: 'READY', label: 'Ready' },
+            { key: 'DISPATCHED', label: 'Dispatched' },
+            { key: 'DELIVERED', label: 'Delivered' }
+        ];
+
+        function fmResolveStepIndex(order) {
+            const kds = String(order.kdsStatus || order.status || 'NEW').toUpperCase();
+            if (kds === 'DELIVERED') return 6;
+            if (kds === 'DISPATCHED') return 5;
+            if (kds === 'READY') return 4;
+            if (kds === 'PREPARING') return 3;
+            if (kds === 'ACCEPTED') return 2;
+            if (kds === 'NEW') return 1;
+            if (order.paymentStatus === 'PAID' || order.paymentStatus === 'PENDING_COLLECTION') return 1;
+            return 0;
+        }
+
+        async function fetchAllMyFoodOrders() {
+            const byId = new Map();
+            try {
+                const res = await fetch('/api/qr-food-orders/my-orders', {
+                    credentials: 'include',
+                    headers: fmGetAuthHeaders()
+                });
+                if (res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    if (data && data.ok && Array.isArray(data.orders)) {
+                        for (const o of data.orders) {
+                            byId.set(o.id, { order: o, pickupCode: o.pickupCode || null, accessToken: '' });
+                        }
+                    }
+                }
+            } catch (_) {}
+
+            try {
+                const localList = JSON.parse(localStorage.getItem('rc_food_menu_orders') || '[]');
+                for (const entry of localList) {
+                    if (!entry || !entry.order || !entry.order.id) continue;
+                    const id = entry.order.id;
+                    if (!byId.has(id) && entry.accessToken) {
+                        try {
+                            const sRes = await fetch('/api/qr-food-orders/status?orderId=' + encodeURIComponent(id) + '&accessToken=' + encodeURIComponent(entry.accessToken));
+                            const sData = await sRes.json().catch(() => ({}));
+                            if (sRes.ok && sData.ok && sData.order) {
+                                byId.set(id, { order: sData.order, pickupCode: sData.pickupCode || entry.pickupCode || null, accessToken: entry.accessToken });
+                                continue;
+                            }
+                        } catch (_) {}
+                    }
+                    if (!byId.has(id) && !fmCurrentUser) {
+                        byId.set(id, entry);
+                    }
+                }
+            } catch (_) {}
+
+            const merged = Array.from(byId.values()).sort((a, b) =>
+                new Date(b.order.createdAt || 0).getTime() - new Date(a.order.createdAt || 0).getTime()
+            );
+            fmMyOrdersCache = merged;
+            const badge = document.getElementById('myOrdersCountBadge');
+            if (badge) badge.textContent = String(merged.length);
+            return merged;
+        }
+
+        function renderMyOrdersModalList(focusTrackId) {
+            const container = document.getElementById('myOrdersModalList');
+            const sub = document.getElementById('myOrdersModalSubtitle');
+            if (!container) return;
+            if (sub) {
+                sub.textContent = fmCurrentUser
+                    ? ('Signed in as ' + (fmCurrentUser.name || fmCurrentUser.email) + ' · Live KDS Sync')
+                    : 'Guest Session Orders · Sign in to sync across devices';
+            }
+            if (!fmMyOrdersCache.length) {
+                container.innerHTML = '<div style="text-align:center;padding:1.8rem 1rem;color:rgba(255,255,255,0.68);font-size:0.84rem;background:rgba(255,255,255,0.04);border:1px dashed rgba(255,255,255,0.16);border-radius:14px;">No food orders found yet.<br><span style="font-size:0.74rem;opacity:0.8;">Verify your cinema seat and add items to place a Seat Delivery order.</span></div>';
+                return;
+            }
+            container.innerHTML = fmMyOrdersCache.map((entry) => {
+                const o = entry.order || {};
+                const pickup = entry.pickupCode || o.pickupCode || '';
+                const isExpanded = fmExpandedOrderId === o.id || focusTrackId === o.id;
+                const stepIdx = fmResolveStepIndex(o);
+                const kds = String(o.kdsStatus || o.status || 'NEW').toUpperCase();
+                const isCancelled = kds === 'CANCELLED';
+                const dt = o.createdAt ? new Date(o.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'Just now';
+                const itemsSummary = (o.items || []).map(it => (it.qty || 1) + '× ' + fmEsc(it.name)).join(', ');
+                const itemRows = (o.items || []).map(it => {
+                    const lineTot = Number(it.lineTotal || (Number(it.unitPrice || it.price || 0) * Number(it.qty || 1)));
+                    return '<div style="display:flex;justify-content:space-between;font-size:0.76rem;padding:2px 0;"><span>' + (it.qty || 1) + '× ' + fmEsc(it.name) + '</span><span>₹' + lineTot.toFixed(2) + '</span></div>';
+                }).join('');
+                const subAmt = Number(o.subtotal || 0);
+                const taxAmt = Number(o.taxAmount || 0);
+                const totAmt = Number(o.totalAmt || o.totalAmount || (subAmt + taxAmt));
+
+                const stepperHtml = isCancelled
+                    ? '<div style="padding:0.45rem 0.65rem;border-radius:8px;background:rgba(239,68,68,0.15);color:#fca5a5;font-size:0.74rem;font-weight:700;">Order Cancelled</div>'
+                    : '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:0.55rem;">' +
+                      FM_TRACK_STEPS.map((st, idx) => {
+                          const done = idx <= stepIdx;
+                          return '<div style="text-align:center;">' +
+                              '<div style="height:5px;border-radius:999px;background:' + (done ? '#10b981' : 'rgba(255,255,255,0.14)') + ';margin-bottom:4px;"></div>' +
+                              '<div style="font-size:0.58rem;line-height:1.15;color:' + (done ? '#6ee7b7' : 'rgba(255,255,255,0.48)') + ';font-weight:' + (done ? '700' : '500') + ';">' + st.label + '</div>' +
+                          '</div>';
+                      }).join('') +
+                      '</div>';
+
+                return '<div data-order-card="' + fmEsc(o.id) + '" style="padding:0.85rem;border-radius:14px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14);display:grid;gap:0.5rem;">' +
+                    '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">' +
+                        '<div>' +
+                            '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
+                                '<strong style="color:#fff;font-size:0.95rem;">' + fmEsc(o.kotId || o.id) + '</strong>' +
+                                '<span style="font-size:0.65rem;padding:2px 7px;border-radius:999px;background:rgba(234,88,12,0.22);color:#fdba74;font-weight:700;">' + fmEsc(o.source || 'SEAT_DELIVERY') + '</span>' +
+                                '<span style="font-size:0.65rem;padding:2px 7px;border-radius:999px;background:rgba(16,185,129,0.2);color:#6ee7b7;font-weight:700;">' + fmEsc(kds) + '</span>' +
+                            '</div>' +
+                            '<div style="font-size:0.72rem;color:rgba(255,255,255,0.65);margin-top:2px;">Order ID: ' + fmEsc(o.id) + ' · ' + fmEsc(dt) + '</div>' +
+                        '</div>' +
+                        '<div style="text-align:right;">' +
+                            '<div style="font-size:0.95rem;font-weight:800;color:#fff;">₹' + totAmt.toFixed(2) + '</div>' +
+                            '<div style="font-size:0.68rem;color:#6ee7b7;">' + fmEsc(o.paymentStatus || 'PAID') + '</div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div style="font-size:0.76rem;color:#fbcfe8;">' +
+                        fmEsc(o.branchName || 'Royal Cinema') + ' · ' + fmEsc(o.screenName || '') + ' · Seat <strong>' + fmEsc(o.seatLabel || o.tableOrSeat || '—') + '</strong>' +
+                        (o.movieName ? ' · 🎬 ' + fmEsc(o.movieName) : '') +
+                    '</div>' +
+                    '<div style="font-size:0.74rem;color:rgba(255,255,255,0.8);">' + itemsSummary + '</div>' +
+                    stepperHtml +
+                    (isExpanded ? (
+                        '<div style="margin-top:0.35rem;padding:0.65rem;border-radius:10px;background:rgba(0,0,0,0.32);border:1px solid rgba(255,255,255,0.1);display:grid;gap:0.35rem;">' +
+                            '<div style="font-size:0.7rem;color:rgba(255,255,255,0.65);display:flex;justify-content:space-between;"><span>Payment: ' + fmEsc(o.paymentMethod || 'Online') + '</span>' + (o.bookingId ? '<span>Ticket: <strong>' + fmEsc(o.bookingId) + '</strong></span>' : '') + '</div>' +
+                            itemRows +
+                            '<div style="border-top:1px solid rgba(255,255,255,0.12);padding-top:4px;font-size:0.74rem;display:grid;gap:2px;">' +
+                                '<div style="display:flex;justify-content:space-between;color:rgba(255,255,255,0.72);"><span>Subtotal</span><span>₹' + subAmt.toFixed(2) + '</span></div>' +
+                                '<div style="display:flex;justify-content:space-between;color:rgba(255,255,255,0.72);"><span>GST (5%)</span><span>₹' + taxAmt.toFixed(2) + '</span></div>' +
+                                '<div style="display:flex;justify-content:space-between;font-weight:800;color:#fff;"><span>Final Amount</span><span>₹' + totAmt.toFixed(2) + '</span></div>' +
+                            '</div>' +
+                            (pickup ? '<div style="margin-top:4px;padding:0.45rem;border-radius:8px;border:1px dashed rgba(251,207,232,0.45);text-align:center;font-size:0.72rem;color:#fbcfe8;">Pickup Verification Code: <strong style="color:#fff;font-size:0.95rem;letter-spacing:0.15em;">' + fmEsc(pickup) + '</strong></div>' : '') +
+                        '</div>'
+                    ) : '') +
+                    '<div style="display:flex;gap:0.5rem;margin-top:0.15rem;">' +
+                        '<button type="button" data-order-act="details" data-order-id="' + fmEsc(o.id) + '" style="flex:1;padding:0.42rem;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-size:0.74rem;font-weight:700;cursor:pointer;">' + (isExpanded ? 'Hide Details' : 'View Details') + '</button>' +
+                        '<button type="button" data-order-act="track" data-order-id="' + fmEsc(o.id) + '" style="flex:1;padding:0.42rem;border-radius:8px;border:none;background:#EA580C;color:#fff;font-size:0.74rem;font-weight:700;cursor:pointer;">Track Order</button>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        }
+
+        window.toggleMyOrderDetails = function(orderId) {
+            fmExpandedOrderId = (fmExpandedOrderId === orderId) ? null : orderId;
+            renderMyOrdersModalList();
+        };
+
+        window.trackMyFoodOrder = async function(orderId) {
+            fmExpandedOrderId = orderId;
+            await fetchAllMyFoodOrders();
+            renderMyOrdersModalList(orderId);
+        };
+
+        async function openMyOrdersModal(focusOrderId) {
+            const m = document.getElementById('myOrdersModal');
+            if (!m) return;
+            orderModal?.classList.remove('open');
+            if (focusOrderId) fmExpandedOrderId = focusOrderId;
+            m.classList.add('open');
+            const listEl = document.getElementById('myOrdersModalList');
+            if (listEl && !fmMyOrdersCache.length) {
+                listEl.innerHTML = '<div style="text-align:center;padding:1.5rem;color:rgba(255,255,255,0.7);font-size:0.82rem;">Loading your orders...</div>';
+            }
+            await fetchAllMyFoodOrders();
+            renderMyOrdersModalList(focusOrderId);
+            clearInterval(fmOrdersPollTimer);
+            fmOrdersPollTimer = setInterval(async () => {
+                if (!m.classList.contains('open')) { clearInterval(fmOrdersPollTimer); return; }
+                await fetchAllMyFoodOrders();
+                renderMyOrdersModalList();
+            }, 5000);
+        }
+
+        document.getElementById('openMyOrdersTop')?.addEventListener('click', () => openMyOrdersModal());
+        document.getElementById('myOrdersModalList')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-order-act]');
+            if (!btn) return;
+            const act = btn.getAttribute('data-order-act');
+            const id = btn.getAttribute('data-order-id');
+            if (act === 'details') window.toggleMyOrderDetails(id);
+            else if (act === 'track') window.trackMyFoodOrder(id);
+        });
+        document.getElementById('viewMyOrderBtn')?.addEventListener('click', () => openMyOrdersModal(activeConfirmedOrder?.order?.id));
+        document.getElementById('myOrdersCloseBtn')?.addEventListener('click', () => {
+            document.getElementById('myOrdersModal')?.classList.remove('open');
+            clearInterval(fmOrdersPollTimer);
+        });
+        document.getElementById('myOrdersRefreshBtn')?.addEventListener('click', async () => {
+            await fetchAllMyFoodOrders();
+            renderMyOrdersModalList();
+        });
+        document.getElementById('myOrdersModal')?.addEventListener('click', (e) => {
+            if (e.target.id === 'myOrdersModal') {
+                e.target.classList.remove('open');
+                clearInterval(fmOrdersPollTimer);
+            }
         });
 
-        // Customer Login / Session UI in Food Menu
-        let fmCurrentUser = null;
+        // Customer Login / Profile Dropdown / Session UI in Food Menu
         function syncFmLoginUi() {
             const lbl = document.getElementById('fmLoginBtnLabel');
+            const caret = document.getElementById('fmLoginCaret');
+            const drop = document.getElementById('fmAccountDropdown');
+            const dropName = document.getElementById('fmDropName');
+            const dropEmail = document.getElementById('fmDropEmail');
             const summary = document.getElementById('fmLoggedInSummary');
             const form = document.getElementById('fmLoginForm');
             const nameEl = document.getElementById('fmLoggedInName');
@@ -2382,6 +2617,9 @@
             if (fmCurrentUser && (fmCurrentUser.name || fmCurrentUser.email)) {
                 const first = String(fmCurrentUser.name || fmCurrentUser.email).split(' ')[0];
                 if (lbl) lbl.textContent = first;
+                if (caret) caret.style.display = 'inline';
+                if (dropName) dropName.textContent = fmCurrentUser.name || first;
+                if (dropEmail) dropEmail.textContent = fmCurrentUser.email || fmCurrentUser.username || '';
                 if (summary) summary.style.display = 'block';
                 if (form) form.style.display = 'none';
                 if (nameEl) nameEl.textContent = 'Signed in as ' + (fmCurrentUser.name || fmCurrentUser.email);
@@ -2389,6 +2627,8 @@
                 if (guestInp && !guestInp.value.trim() && fmCurrentUser.name) guestInp.value = fmCurrentUser.name;
             } else {
                 if (lbl) lbl.textContent = 'Login';
+                if (caret) caret.style.display = 'none';
+                if (drop) drop.style.display = 'none';
                 if (summary) summary.style.display = 'none';
                 if (form) form.style.display = 'grid';
             }
@@ -2404,20 +2644,50 @@
                     syncFmLoginUi();
                 }
             } catch (_) {}
-            updateMyOrdersBadge();
+            await fetchAllMyFoodOrders();
         })();
 
         const fmLoginModal = document.getElementById('fmLoginModal');
-        document.getElementById('fmLoginOpenBtn')?.addEventListener('click', () => fmLoginModal && fmLoginModal.classList.add('open'));
-        document.getElementById('fmLoginCloseBtn')?.addEventListener('click', () => fmLoginModal && fmLoginModal.classList.remove('open'));
-        fmLoginModal?.addEventListener('click', (e) => { if (e.target === fmLoginModal) fmLoginModal.classList.remove('open'); });
-        document.getElementById('fmLogoutBtn')?.addEventListener('click', async () => {
+        const fmAccountDropdown = document.getElementById('fmAccountDropdown');
+        async function fmDoLogout() {
             await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
             fmCurrentUser = null;
+            fmMyOrdersCache = [];
             try { localStorage.removeItem('royal_current_user'); localStorage.removeItem('royal_erp_token'); } catch (_) {}
             syncFmLoginUi();
             fmLoginModal?.classList.remove('open');
+            await fetchAllMyFoodOrders();
+            if (document.getElementById('myOrdersModal')?.classList.contains('open')) renderMyOrdersModalList();
+        }
+        document.getElementById('fmLoginOpenBtn')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (fmCurrentUser && (fmCurrentUser.name || fmCurrentUser.email)) {
+                if (fmAccountDropdown) {
+                    fmAccountDropdown.style.display = fmAccountDropdown.style.display === 'block' ? 'none' : 'block';
+                }
+            } else if (fmLoginModal) {
+                fmLoginModal.classList.add('open');
+            }
         });
+        document.addEventListener('click', (e) => {
+            if (fmAccountDropdown && !document.getElementById('fmAccountWrap')?.contains(e.target)) {
+                fmAccountDropdown.style.display = 'none';
+            }
+        });
+        fmAccountDropdown?.addEventListener('click', async (e) => {
+            const btn = e.target.closest('[data-fm-action]');
+            if (!btn) return;
+            const act = btn.getAttribute('data-fm-action');
+            fmAccountDropdown.style.display = 'none';
+            if (act === 'profile') fmLoginModal?.classList.add('open');
+            else if (act === 'tickets') window.location.href = '/workspaces/customer-ticket-booking.html?tab=my-tickets';
+            else if (act === 'orders') openMyOrdersModal();
+            else if (act === 'tracking') openMyOrdersModal(fmMyOrdersCache[0]?.order?.id || activeConfirmedOrder?.order?.id);
+            else if (act === 'logout') await fmDoLogout();
+        });
+        document.getElementById('fmLoginCloseBtn')?.addEventListener('click', () => fmLoginModal && fmLoginModal.classList.remove('open'));
+        fmLoginModal?.addEventListener('click', (e) => { if (e.target === fmLoginModal) fmLoginModal.classList.remove('open'); });
+        document.getElementById('fmLogoutBtn')?.addEventListener('click', fmDoLogout);
         document.getElementById('fmLoginForm')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             const err = document.getElementById('fmLoginError');
@@ -2445,6 +2715,7 @@
                 } catch (_) {}
                 syncFmLoginUi();
                 fmLoginModal?.classList.remove('open');
+                await fetchAllMyFoodOrders();
             } catch (_) {
                 if (err) { err.textContent = 'Network error signing in.'; err.style.display = 'block'; }
             } finally {
@@ -2453,6 +2724,23 @@
         });
     </script>
     <script src="/assets/js/royal-responsive.js" defer></script>
+    <!-- My Orders & Live Order Tracking Modal -->
+    <div class="order-modal-backdrop" id="myOrdersModal" style="z-index:10045;">
+        <div class="order-modal" style="max-width:540px;max-height:88vh;display:flex;flex-direction:column;">
+            <div class="order-modal-header" style="margin-bottom:0.5rem;">
+                <div>
+                    <h3 class="order-modal-title" style="margin:0;">My Food Orders</h3>
+                    <div id="myOrdersModalSubtitle" style="font-size:0.72rem;color:rgba(255,255,255,0.68);margin-top:2px;">Live Kitchen &amp; Seat Delivery Tracking</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.45rem;">
+                    <button type="button" id="myOrdersRefreshBtn" style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);color:#fff;padding:0.35rem 0.65rem;border-radius:8px;font-size:0.72rem;font-weight:700;cursor:pointer;">↻ Refresh</button>
+                    <button type="button" class="order-close" id="myOrdersCloseBtn">&times;</button>
+                </div>
+            </div>
+            <div id="myOrdersModalList" style="overflow-y:auto;display:grid;gap:0.75rem;padding-right:4px;"></div>
+        </div>
+    </div>
+
     <!-- Customer Login Modal -->
     <div class="order-modal-backdrop" id="fmLoginModal" style="z-index:10050;">
         <div class="order-modal" style="max-width:390px;">

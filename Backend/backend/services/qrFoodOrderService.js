@@ -702,7 +702,7 @@ function createRazorpayGatewayOrder({ amountPaise, receipt, notes }) {
   });
 }
 
-async function createCheckoutOrder({ qrToken, manualVerificationToken, items, customerName = 'QR Guest', specialInstructions = '', idempotencyKey, paymentMethod = 'RAZORPAY' }) {
+async function createCheckoutOrder({ qrToken, manualVerificationToken, items, customerName = 'QR Guest', specialInstructions = '', idempotencyKey, paymentMethod = 'RAZORPAY', authSession = null }) {
   const resolved = manualVerificationToken
     ? verifyManualSeatToken(manualVerificationToken)
     : resolveQrSeat(qrToken, { recordScan: false });
@@ -805,6 +805,13 @@ async function createCheckoutOrder({ qrToken, manualVerificationToken, items, cu
   const now = new Date().toISOString();
   const directPickupCode = isDirectSeatPay ? generatePickupCode() : null;
   const directPayLabel = normalizedPayMode === 'PAY_AT_SEAT' ? 'Cash / Card on Seat' : 'UPI QR (Seat Delivery)';
+  const authUserId = authSession?.userId || authSession?.id || null;
+  const authEmail = authSession?.email ? String(authSession.email).trim().toLowerCase() : null;
+  const authMobile = authSession?.phone || authSession?.mobile || seat.customerMobile || null;
+  const cleanReqName = String(customerName || '').trim();
+  const resolvedCustomerName = (cleanReqName && cleanReqName !== 'QR Guest')
+    ? cleanReqName.slice(0, 80)
+    : String(authSession?.name || seat.customerName || 'QR Guest').trim().slice(0, 80);
 
   const newOrder = {
     id: orderId,
@@ -825,7 +832,14 @@ async function createCheckoutOrder({ qrToken, manualVerificationToken, items, cu
     identificationMethod,
     bookingId: seat.bookingId || null,
     activeShow: seat.activeShow || null,
-    customerName: String(customerName || 'QR Guest').trim().slice(0, 80),
+    movieName: seat.movieName || (typeof seat.activeShow === 'string' ? seat.activeShow : (seat.activeShow?.movieTitle || seat.activeShow?.movieName || null)),
+    showDate: seat.showDate || seat.activeShow?.showDate || null,
+    showTime: seat.showTime || seat.activeShow?.showTime || null,
+    customerId: authUserId,
+    userId: authUserId,
+    customerEmail: authEmail,
+    customerMobile: authMobile,
+    customerName: resolvedCustomerName,
     specialInstructions: String(specialInstructions || '').trim().slice(0, 240),
     items: lineItems,
     subtotal,
@@ -903,29 +917,52 @@ async function createCheckoutOrder({ qrToken, manualVerificationToken, items, cu
   };
 }
 
-function sanitizeCustomerOrder(order) {
-  return {
+function sanitizeCustomerOrder(order, { includePickupCode = false } = {}) {
+  const taxTotal = Number(order.taxAmount || 0);
+  const cgst = order.cgst !== undefined && order.cgst !== null ? Number(order.cgst) : Number((taxTotal / 2).toFixed(2));
+  const sgst = order.sgst !== undefined && order.sgst !== null ? Number(order.sgst) : Number((taxTotal - cgst).toFixed(2));
+  const out = {
     id: order.id,
-    kotId: order.kotId,
+    kotId: order.kotId || order.kotNumber || order.id,
+    source: order.source || (order.tableOrSeat === 'Counter Pickup' ? 'COUNTER_POS' : 'SEAT_DELIVERY'),
     companyName: order.companyName,
     branchId: order.branchId,
     branchName: order.branchName,
     screenName: order.screenName,
+    section: order.section || null,
+    row: order.row || null,
+    seatNumber: order.seatNumber || null,
     seatLabel: order.seatLabel,
     tableOrSeat: order.tableOrSeat,
     bookingId: order.bookingId || null,
+    movieName: order.movieName || (typeof order.activeShow === 'string' ? order.activeShow : (order.activeShow?.movieTitle || order.activeShow?.movieName || null)),
+    showDate: order.showDate || order.activeShow?.showDate || null,
+    showTime: order.showTime || order.activeShow?.showTime || null,
     customerName: order.customerName,
     items: order.items,
     subtotal: order.subtotal,
-    taxAmount: order.taxAmount,
-    totalAmt: order.totalAmt,
+    cgst,
+    sgst,
+    taxAmount: taxTotal,
+    totalAmt: order.totalAmt !== undefined ? order.totalAmt : order.totalAmount,
+    paymentMethod: order.paymentMethod || 'Online',
     paymentStatus: order.paymentStatus,
     kdsStatus: order.kdsStatus,
     status: order.status,
     pickupCodeStatus: order.pickupCodeStatus,
+    acceptedAt: order.acceptedAt || null,
+    preparingAt: order.preparingAt || null,
+    readyAt: order.readyAt || null,
+    dispatchedAt: order.dispatchedAt || null,
+    deliveredAt: order.deliveredAt || null,
     createdAt: order.createdAt,
-    confirmedAt: order.confirmedAt || null
+    confirmedAt: order.confirmedAt || null,
+    updatedAt: order.updatedAt || order.createdAt
   };
+  if (includePickupCode && (order.paymentStatus === 'PAID' || order.paymentStatus === 'PENDING_COLLECTION')) {
+    out.pickupCode = order.pickupCode || null;
+  }
+  return out;
 }
 
 function sanitizeKdsOrder(order) {
@@ -1305,7 +1342,52 @@ function getCustomerOrderStatus({ orderId, accessToken }) {
   return {
     ok: true,
     order: sanitizeCustomerOrder(order),
-    pickupCode: order.paymentStatus === 'PAID' ? order.pickupCode : null
+    pickupCode: (order.paymentStatus === 'PAID' || order.paymentStatus === 'PENDING_COLLECTION') ? order.pickupCode : null
+  };
+}
+
+function getCustomerOrders({ authSession }) {
+  if (!authSession) {
+    return { ok: false, statusCode: 401, error: 'Authentication required to view your orders.' };
+  }
+  const authUserId = String(authSession.userId || authSession.id || '').trim();
+  const authEmail = String(authSession.email || '').trim().toLowerCase();
+  const authPhone = String(authSession.phone || authSession.mobile || '').replace(/\D/g, '').slice(-10);
+
+  const ownedBookingIds = new Set();
+  if (typeof db.getBookings === 'function') {
+    const bookings = db.getBookings() || [];
+    for (const b of bookings) {
+      const bUserId = String(b.customerId || b.userId || '').trim();
+      const bEmail = String(b.customerEmail || '').trim().toLowerCase();
+      const bPhone = String(b.customerMobile || b.customerPhone || '').replace(/\D/g, '').slice(-10);
+      const isOwned =
+        (authUserId && bUserId && bUserId === authUserId) ||
+        (authEmail && bEmail && bEmail === authEmail) ||
+        (authPhone && authPhone.length >= 10 && bPhone === authPhone);
+      if (isOwned) {
+        if (b.id) ownedBookingIds.add(String(b.id).trim().toUpperCase());
+        if (b.bookingRef) ownedBookingIds.add(String(b.bookingRef).trim().toUpperCase());
+      }
+    }
+  }
+
+  const orders = db.getFoodOrders() || [];
+  const matching = orders.filter(order => {
+    const oUserId = String(order.customerId || order.userId || '').trim();
+    const oEmail = String(order.customerEmail || '').trim().toLowerCase();
+    const oBooking = String(order.bookingId || '').trim().toUpperCase();
+    if (authUserId && oUserId && oUserId === authUserId) return true;
+    if (authEmail && oEmail && oEmail === authEmail) return true;
+    if (oBooking && ownedBookingIds.has(oBooking)) return true;
+    return false;
+  });
+
+  matching.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+
+  return {
+    ok: true,
+    orders: matching.map(o => sanitizeCustomerOrder(o, { includePickupCode: true }))
   };
 }
 
@@ -1423,5 +1505,6 @@ module.exports = {
   updateKdsStatus,
   verifyPickupCode,
   getCustomerOrderStatus,
+  getCustomerOrders,
   createCounterFoodOrder
 };
