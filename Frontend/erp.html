@@ -61,7 +61,8 @@ body {
 button, input, select { font: inherit; }
 .hidden { display: none !important; }
 .tab-btn.hidden, #headerSaasConsoleBtn.hidden { display: none !important; }
-body.rc-desktop-app #platformPortalsSection { display: none !important; }
+body.rc-desktop-app #platformPortalsSection,
+body.rc-desktop-app #btnInstallDesktopApp { display: none !important; }
 
 /* ===== WELCOME ANIMATION SPLASH OVERLAY ===== */
 #welcomeSplash {
@@ -2410,6 +2411,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       </div>
 
       <div class="user-info" style="gap:8px;display:flex;align-items:center;flex-shrink:0;">
+        <span id="cloudSyncStatusBadge" title="Centralized MongoDB Cloud Sync Status" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;">
+          <span style="width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block;"></span> Cloud Synced
+        </span>
         <button class="header-action-btn" id="branchSelectorBtn" onclick="openBranchSelectorModal()" title="Switch Cinema Branch">
           <i data-lucide="building-2" style="width:14px;height:14px;"></i> <span id="currentBranchDisplay">Ahmedabad</span> <i data-lucide="chevron-down" style="width:13px;height:13px;"></i>
         </button>
@@ -3868,13 +3872,22 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     // Role 1: SERVICE PROVIDER (SaaS Business Owner) — Complete Workspace + Platform & Portals Access
     if (isSaasOwner) {
       if (badge) { badge.innerHTML = ''; badge.className = 'role-badge admin hidden'; badge.style.display = 'none'; }
-      if (platformSection) { platformSection.classList.remove('hidden'); platformSection.style.display = ''; }
+      const isDesktopMode = document.body.classList.contains('rc-desktop-app');
+      if (platformSection) {
+        if (isDesktopMode) {
+          platformSection.classList.add('hidden');
+          platformSection.style.display = 'none';
+        } else {
+          platformSection.classList.remove('hidden');
+          platformSection.style.display = '';
+        }
+      }
       const saasBtn = $('headerSaasConsoleBtn');
-      if (saasBtn) saasBtn.classList.remove('hidden');
+      if (saasBtn) saasBtn.classList.toggle('hidden', isDesktopMode);
       renderAdminNav();
       const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
       const isGateUnlocked = _saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
-      const initialTab = (savedTab && (savedTab === 'overview' || WORKSPACES[savedTab]) && (isGateUnlocked || !['ticket', 'clientPortal'].includes(savedTab)))
+      const initialTab = (savedTab && (!isDesktopMode || savedTab !== 'overview') && (savedTab === 'overview' || WORKSPACES[savedTab]) && (isGateUnlocked || !['ticket', 'clientPortal'].includes(savedTab)))
         ? savedTab
         : 'booking';
       if (!wasAlreadyOpen) selectTab(initialTab);
@@ -5457,11 +5470,17 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         alert('To install Royal Cinema Desktop App:\n\n1. Click the Install (Monitor/Download) icon in your browser address bar, OR\n2. Open Browser Menu (⋮) → "Install Royal Cinema ERP".\n\nOnce installed, it opens directly on the Customer Kiosk view!');
       };
       const applyDesktopAppMode = () => {
+        const isElectron = /Electron/i.test(navigator.userAgent || '') || Boolean(window.royalDesktop || window.royalAPI);
         const isDesktop =
+          isElectron ||
           window.matchMedia('(display-mode: standalone)').matches ||
           window.navigator.standalone === true ||
           new URLSearchParams(window.location.search).get('desktop') === '1';
         document.body.classList.toggle('rc-desktop-app', isDesktop);
+        if (isDesktop) {
+          const pSec = document.getElementById('platformPortalsSection');
+          if (pSec) { pSec.classList.add('hidden'); pSec.style.display = 'none'; }
+        }
         if (isDesktop && new URLSearchParams(window.location.search).get('desktop') === '1') {
           try { localStorage.setItem('royal_active_tab', 'booking'); } catch (_) {}
         }
@@ -5471,6 +5490,55 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       try {
         window.matchMedia('(display-mode: standalone)').addEventListener('change', applyDesktopAppMode);
       } catch (_) {}
+
+      // Centralized Cloud Sync Status & Safe Offline Queue Flush
+      function updateCloudSyncBadge() {
+        const badge = document.getElementById('cloudSyncStatusBadge');
+        if (!badge) return;
+        let pendingCount = 0;
+        try {
+          const q = JSON.parse(localStorage.getItem('rc_offline_sync_queue') || '[]');
+          if (Array.isArray(q)) pendingCount = q.length;
+        } catch (_) {}
+        if (!navigator.onLine) {
+          badge.style.background = '#fef2f2';
+          badge.style.color = '#dc2626';
+          badge.style.borderColor = '#fecaca';
+          badge.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#ef4444;display:inline-block;"></span> Offline${pendingCount ? ' · Not Synced (' + pendingCount + ')' : ''}`;
+        } else if (pendingCount > 0) {
+          badge.style.background = '#fffbeb';
+          badge.style.color = '#b45309';
+          badge.style.borderColor = '#fde68a';
+          badge.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#f59e0b;display:inline-block;"></span> Syncing (${pendingCount})...`;
+        } else {
+          badge.style.background = '#ecfdf5';
+          badge.style.color = '#047857';
+          badge.style.borderColor = '#a7f3d0';
+          badge.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block;"></span> Cloud Synced`;
+        }
+      }
+      async function flushOfflineSyncQueue() {
+        updateCloudSyncBadge();
+        if (!navigator.onLine) return;
+        let queue = [];
+        try { queue = JSON.parse(localStorage.getItem('rc_offline_sync_queue') || '[]'); } catch (_) { queue = []; }
+        if (!Array.isArray(queue) || !queue.length) return;
+        try {
+          const res = await fetch('/api/sync/journal', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ entries: queue })
+          });
+          if (res.ok) {
+            localStorage.removeItem('rc_offline_sync_queue');
+          }
+        } catch (_) {}
+        updateCloudSyncBadge();
+      }
+      window.addEventListener('online', flushOfflineSyncQueue);
+      window.addEventListener('offline', updateCloudSyncBadge);
+      updateCloudSyncBadge();
     })();
   </script>
   <script src="/assets/js/royal-icons.js" defer></script>

@@ -1,4 +1,4 @@
-﻿const { app, BrowserWindow, ipcMain, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeTheme } = require('electron');
 const path = require('node:path');
 const backend = require('./backend');
 
@@ -85,15 +85,21 @@ function createWindow() {
     }
   });
 
+  const cloudUrl = process.env.ROYAL_CLOUD_URL || 'https://royalcinema.in/erp?desktop=1';
+  const cloudOrigin = (() => { try { return new URL(cloudUrl).origin; } catch (_) { return 'https://royalcinema.in'; } })();
+
   // Restrict external navigation and popup windows in Electron renderer
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event, targetUrl) => {
-    if (!String(targetUrl || '').startsWith('file://')) {
+    const u = String(targetUrl || '');
+    if (!u.startsWith('file://') && !u.startsWith(cloudOrigin)) {
       event.preventDefault();
     }
   });
 
-  win.loadFile(path.join(__dirname, 'index.html'));
+  win.loadURL(cloudUrl).catch(() => {
+    win.loadFile(path.join(__dirname, 'index.html'));
+  });
 }
 
 app.whenReady().then(async () => {
