@@ -42,6 +42,7 @@ function resolveAuthenticatedSession(req) {
       userId: jwtClaims.userId || jwtClaims.sub,
       username: jwtClaims.username,
       email: jwtClaims.email,
+      phone: jwtClaims.phone || null,
       name: jwtClaims.name,
       role: roleRbacService.normalizeRole(jwtClaims.role),
       companyId: jwtClaims.companyId || null,
@@ -686,6 +687,7 @@ async function handleApiRequestInner(req, res) {
       userId: result.user?.id || result.user?.username,
       username: result.user?.username,
       email: result.user?.email,
+      phone: result.user?.phone || null,
       name: result.user?.name,
       role: result.user?.role || result.role,
       companyId: result.user?.companyId || null,
@@ -956,7 +958,11 @@ async function handleApiRequestInner(req, res) {
       if (role === 'CUSTOMER' || role === 'GUEST') {
         const uid = String(authSession.userId || authSession.id || '').trim();
         const uemail = String(authSession.email || '').trim().toLowerCase();
-        const uphone = String(authSession.phone || authSession.mobile || '').replace(/\D+/g, '').slice(-10);
+        let uphone = String(authSession.phone || authSession.mobile || '').replace(/\D+/g, '').slice(-10);
+        if (!uphone && db.getUsers) {
+          const dbU = (db.getUsers() || []).find(u => (uid && u.id === uid) || (uemail && String(u.email || '').toLowerCase() === uemail));
+          if (dbU) uphone = String(dbU.phone || dbU.mobile || '').replace(/\D+/g, '').slice(-10);
+        }
         bookings = bookings.filter(b => {
           if (!b) return false;
           const bUid = String(b.customerId || b.userId || '').trim();
@@ -969,6 +975,73 @@ async function handleApiRequestInner(req, res) {
       }
     }
     sendJson(res, 200, { ok: true, success: true, bookings });
+    return true;
+  }
+
+  // Customer Self-Service Profile Update & My Tickets (Strictly Session-Derived Identity)
+  if (pathname === '/api/customer/profile' && method === 'POST') {
+    if (!authSession) {
+      sendJson(res, 401, { ok: false, error: 'Authentication required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const cleanName = String(body.name || '').trim().slice(0, 80);
+    const cleanPhone = String(body.phone || body.mobile || '').replace(/\D+/g, '').slice(-10);
+    if (!cleanName || cleanName.length < 2) {
+      sendJson(res, 400, { ok: false, error: 'Valid name (min 2 characters) is required.' });
+      return true;
+    }
+    if (cleanPhone && cleanPhone.length !== 10) {
+      sendJson(res, 400, { ok: false, error: 'Please enter a valid 10-digit mobile number.' });
+      return true;
+    }
+    const users = db.getUsers ? (db.getUsers() || []) : [];
+    const uid = String(authSession.userId || authSession.id || '').trim();
+    const uemail = String(authSession.email || '').trim().toLowerCase();
+    const idx = users.findIndex(u => (uid && u.id === uid) || (uemail && String(u.email || '').toLowerCase() === uemail));
+    if (idx === -1) {
+      sendJson(res, 404, { ok: false, error: 'Customer profile record not found.' });
+      return true;
+    }
+    users[idx] = {
+      ...users[idx],
+      name: cleanName,
+      phone: cleanPhone || users[idx].phone || '',
+      updatedAt: new Date().toISOString()
+    };
+    db.saveUsers(users);
+    await db.flushWrites();
+    sendJson(res, 200, {
+      ok: true,
+      user: { id: users[idx].id, name: users[idx].name, email: users[idx].email, phone: users[idx].phone, role: users[idx].role }
+    });
+    return true;
+  }
+
+  if (pathname === '/api/customer/tickets' && method === 'GET') {
+    if (!authSession) {
+      sendJson(res, 401, { ok: false, error: 'Authentication required to view tickets.' });
+      return true;
+    }
+    const uid = String(authSession.userId || authSession.id || '').trim();
+    const uemail = String(authSession.email || '').trim().toLowerCase();
+    let uphone = String(authSession.phone || authSession.mobile || '').replace(/\D+/g, '').slice(-10);
+    if (!uphone && db.getUsers) {
+      const dbU = (db.getUsers() || []).find(u => (uid && u.id === uid) || (uemail && String(u.email || '').toLowerCase() === uemail));
+      if (dbU) uphone = String(dbU.phone || dbU.mobile || '').replace(/\D+/g, '').slice(-10);
+    }
+    const allBookings = db.getBookings ? (db.getBookings() || []) : [];
+    const tickets = allBookings.filter(b => {
+      if (!b) return false;
+      const st = String(b.status || 'CONFIRMED').toUpperCase();
+      if (['CANCELLED', 'FAILED', 'PENDING', 'RELEASED'].includes(st)) return false;
+      const bUid = String(b.customerId || b.userId || '').trim();
+      const bEmail = String(b.customerEmail || b.email || '').trim().toLowerCase();
+      const bPhone = String(b.customerMobile || b.phone || b.mobile || '').replace(/\D+/g, '').slice(-10);
+      return (uid && bUid === uid) || (uemail && bEmail === uemail) || (uphone.length >= 10 && bPhone === uphone);
+    });
+    tickets.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    sendJson(res, 200, { ok: true, tickets });
     return true;
   }
 

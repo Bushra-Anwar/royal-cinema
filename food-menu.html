@@ -1526,7 +1526,16 @@
         let activeItem = FOOD_CATALOG[0];
         let isSwitching = false;
         let switchSpin = 0;
-        let cart = [];
+        let cart = (() => {
+            try {
+                const raw = localStorage.getItem('rc_food_menu_cart');
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (_) { return []; }
+        })();
+        function persistCart() {
+            try { localStorage.setItem('rc_food_menu_cart', JSON.stringify(cart)); } catch (_) {}
+        }
         const canTextures = {};
         let isDragging3DCan = false;
 
@@ -1957,6 +1966,7 @@
         }
 
         function renderCart() {
+            persistCart();
             const totalQty = cart.reduce((sum, c) => sum + c.qty, 0);
             const { subtotal, tax, grandTotal } = computeTotals();
             cartCountBadge.textContent = totalQty;
@@ -2761,33 +2771,20 @@
                     headers: fmGetAuthHeaders()
                 });
                 const data = await res.json().catch(() => ({}));
-                if (!fmCurrentUser) {
-                    if (qrBanner) {
-                        qrBanner.style.display = 'block';
-                        qrBanner.innerHTML = (res.ok && data.ok && data.seat)
-                            ? '🎟️ <strong>Seat QR Detected:</strong> ' + fmEsc(data.seat.branchName) + ' · ' + fmEsc(data.seat.screenName) + ' · Seat <strong>' + fmEsc(data.seat.seatLabel) + '</strong>.<br><span style="opacity:0.85;">Please sign in with your registered Email or Mobile to order food to your seat.</span>'
-                            : '🎟️ <strong>Seat QR Detected:</strong> Sign in with your registered account to restore your seat and order food.';
-                    }
-                    openFmLoginModal();
-                    return;
-                }
-                if (qrBanner) qrBanner.style.display = 'none';
                 if (res.ok && data.ok && data.seat) {
                     applyVerifiedQrSeat(data.seat, token);
+                    if (qrBanner) {
+                        qrBanner.style.display = !fmCurrentUser ? 'block' : 'none';
+                        if (!fmCurrentUser) {
+                            qrBanner.innerHTML = '🎟️ <strong>Seat QR Active:</strong> ' + fmEsc(data.seat.branchName) + ' · ' + fmEsc(data.seat.screenName) + ' · Seat <strong>' + fmEsc(data.seat.seatLabel) + '</strong>.';
+                        }
+                    }
                 } else {
                     try { sessionStorage.removeItem('rc_pending_qr_token'); } catch (_) {}
                     const bSub = document.getElementById('qrSeatBannerSub');
                     if (bSub) { bSub.textContent = (data && data.error) || 'Invalid or expired QR code.'; bSub.style.color = '#fda4af'; }
                 }
-            } catch (_) {
-                if (!fmCurrentUser) {
-                    if (qrBanner) {
-                        qrBanner.style.display = 'block';
-                        qrBanner.textContent = '🎟️ Seat QR Detected — Sign in to continue ordering to your seat.';
-                    }
-                    openFmLoginModal();
-                }
-            }
+            } catch (_) {}
         }
 
         (async function restoreFmSession() {
@@ -2864,8 +2861,8 @@
             if (!btn) return;
             const act = btn.getAttribute('data-fm-action');
             fmAccountDropdown.style.display = 'none';
-            if (act === 'profile') openFmLoginModal();
-            else if (act === 'tickets') window.location.href = '/workspaces/customer-ticket-booking.html?tab=my-tickets';
+            if (act === 'profile') openFmProfileModal();
+            else if (act === 'tickets') openFmTicketsModal();
             else if (act === 'orders') openMyOrdersModal();
             else if (act === 'tracking') openMyOrdersModal(fmMyOrdersCache[0]?.order?.id || activeConfirmedOrder?.order?.id);
             else if (act === 'logout') await fmDoLogout();
@@ -2939,82 +2936,393 @@
             border-radius: 50%;
             filter: blur(70px);
             pointer-events: none;
-            opacity: 0.45;
-            animation: fmOrbFloat 9s ease-in-out infinite alternate;
+             <!-- Customer Login & Registration Modal (2-Column Split Reference Design) -->
+    <style>
+        #fmLoginModal {
+            transition: background 0.8s ease;
+            overflow: auto;
+            padding: 16px;
         }
-        @keyframes fmOrbFloat {
-            0% { transform: translate(0, 0) scale(1); }
-            100% { transform: translate(18px, -16px) scale(1.08); }
-        }
-        #fmLoginModal .fm-glass-card {
+        #fmLoginModal .fm-split-card {
+            display: grid;
+            grid-template-columns: 0.9fr 1.15fr;
+            max-width: 760px;
+            width: 100%;
+            border-radius: 20px;
+            overflow: hidden;
+            background: #ffffff;
+            color: #0f172a;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
             position: relative;
             z-index: 2;
-            max-width: 420px;
-            width: 92%;
-            background: rgba(10, 22, 20, 0.72);
-            backdrop-filter: blur(22px);
-            -webkit-backdrop-filter: blur(22px);
-            border: 1px solid rgba(251, 191, 36, 0.28);
-            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.6), 0 0 40px rgba(16, 185, 129, 0.16);
-            border-radius: 22px;
-            padding: 1.55rem 1.5rem;
         }
-        #fmLoginModal .order-field input {
+        @media (max-width: 700px) {
+            #fmLoginModal .fm-split-card { grid-template-columns: 1fr; max-width: 420px; }
+            #fmLoginModal .fm-brand-pane { padding: 1.4rem 1.2rem !important; }
+        }
+        #fmLoginModal .fm-brand-pane {
+            background: radial-gradient(circle at 28% 18%, rgba(234, 88, 12, 0.45), transparent 55%), linear-gradient(160deg, #271206 0%, #160a04 60%, #0d0603 100%);
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 2.2rem 1.6rem;
+            position: relative;
+        }
+        #fmLoginModal .fm-brand-logo {
+            width: 58px;
+            height: 58px;
+            border-radius: 16px;
+            background: #f97316;
+            color: #fff;
+            display: grid;
+            place-items: center;
+            font-weight: 900;
+            font-size: 1.7rem;
+            box-shadow: 0 12px 28px rgba(249, 115, 22, 0.45);
+            margin-bottom: 1.1rem;
+            transform: rotate(-6deg);
+        }
+        #fmLoginModal .fm-form-pane {
+            padding: 1.75rem 1.85rem;
+            background: #ffffff;
+            position: relative;
+        }
+        #fmLoginModal .fm-tab-bar {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            background: #f8f5f0;
+            padding: 4px;
             border-radius: 12px;
-            background: rgba(255, 255, 255, 0.07);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+            border: 1px solid #ece5dc;
+            margin: 0.9rem 0 1rem;
         }
-        #fmLoginModal .order-field input:focus {
+        #fmLoginModal .fm-tab-btn {
+            border: none;
+            background: transparent;
+            color: #57534e;
+            padding: 0.55rem 0.75rem;
+            border-radius: 9px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        #fmLoginModal .fm-tab-btn.active {
+            background: #f97316;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
+        }
+        #fmLoginModal .fm-light-field {
+            display: grid;
+            gap: 4px;
+            margin-bottom: 0.7rem;
+        }
+        #fmLoginModal .fm-light-field label {
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: #334155;
+        }
+        #fmLoginModal .fm-light-field input {
+            width: 100%;
+            padding: 0.68rem 0.85rem;
+            border-radius: 10px;
+            border: 1px solid #e7e5e4;
+            background: #faf8f5;
+            color: #0f172a;
+            font-size: 0.85rem;
+            box-sizing: border-box;
+        }
+        #fmLoginModal .fm-light-field input:focus {
             outline: none;
-            border-color: #fbbf24;
-            box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18);
+            border-color: #f97316;
+            background: #ffffff;
+            box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.14);
         }
-        #fmLoginSubmitBtn {
-            border-radius: 12px;
-            background: linear-gradient(135deg, #10b981 0%, #059669 55%, #d97706 130%);
-            box-shadow: 0 10px 26px rgba(16, 185, 129, 0.28);
-            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        #fmLoginModal .fm-navy-btn {
+            width: 100%;
+            padding: 0.78rem 1rem;
+            border-radius: 999px;
+            border: none;
+            background: #0f2035;
+            color: #ffffff;
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 0.25rem;
         }
-        #fmLoginSubmitBtn:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 14px 30px rgba(251, 191, 36, 0.26);
+        #fmLoginModal .fm-navy-btn:hover { background: #162c49; }
+        #fmLoginModal .fm-google-btn {
+            width: 100%;
+            padding: 0.65rem 1rem;
+            border-radius: 999px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
         }
+        #fmLoginModal .fm-google-btn:hover { background: #f8fafc; }
     </style>
     <div class="order-modal-backdrop" id="fmLoginModal" style="z-index:10050;">
-        <div class="fm-login-orb" style="width:280px;height:280px;background:#10b981;top:-60px;left:-60px;"></div>
-        <div class="fm-login-orb" style="width:240px;height:240px;background:#f59e0b;bottom:-50px;right:-40px;animation-delay:2.5s;"></div>
-        <div class="order-modal fm-glass-card">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.85rem;">
-                <div>
-                    <span id="fmLoginThemeBadge" style="display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(251,191,36,0.16);border:1px solid rgba(251,191,36,0.35);color:#fde68a;font-size:0.68rem;font-weight:700;letter-spacing:0.04em;margin-bottom:0.4rem;">✨ Royal Cinema · Royal Concessions</span>
-                    <h3 class="order-modal-title" style="margin:0;font-size:1.35rem;color:#fff;">Welcome Back</h3>
-                    <p style="margin:3px 0 0;font-size:0.76rem;color:rgba(255,255,255,0.72);">Sign in to sync your cinema seat, cart, and live food orders.</p>
-                </div>
-                <button type="button" class="order-close" id="fmLoginCloseBtn" aria-label="Close">&times;</button>
+        <div class="fm-split-card">
+            <div class="fm-brand-pane">
+                <div class="fm-brand-logo">R</div>
+                <div style="font-size:0.7rem;letter-spacing:0.18em;color:rgba(255,255,255,0.68);font-weight:700;margin-bottom:0.35rem;">YOUR NIGHT.</div>
+                <div style="font-size:1.45rem;font-weight:900;letter-spacing:0.03em;margin-bottom:0.45rem;">YOUR STORY.</div>
+                <div style="font-size:0.78rem;color:rgba(255,255,255,0.72);max-width:210px;">Premium cinema &amp; seat-side concessions, made personal.</div>
+                <div id="fmLoginThemeBadge" style="margin-top:1.1rem;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.1);font-size:0.68rem;color:#fed7aa;">✨ Royal Concessions</div>
             </div>
-            <div id="fmQrPendingBanner" style="display:none;margin-bottom:0.75rem;padding:0.65rem 0.75rem;border-radius:12px;background:rgba(234,88,12,0.18);border:1px solid rgba(251,191,36,0.42);font-size:0.76rem;color:#fed7aa;line-height:1.4;"></div>
-            <div id="fmLoggedInSummary" style="display:none;padding:0.85rem;border-radius:12px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.38);margin-bottom:0.8rem;font-size:0.82rem;">
-                <div style="font-weight:700;color:#6ee7b7;" id="fmLoggedInName">Signed In</div>
-                <div style="color:rgba(255,255,255,0.75);font-size:0.75rem;margin-top:2px;" id="fmLoggedInEmail"></div>
-                <button type="button" id="fmLogoutBtn" style="margin-top:0.65rem;width:100%;padding:0.5rem;border-radius:10px;border:1px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.15);color:#fca5a5;font-weight:700;cursor:pointer;">Sign Out</button>
-            </div>
-            <form id="fmLoginForm" style="display:grid;gap:0.75rem;">
-                <div class="order-field" style="margin-bottom:0;">
-                    <label for="fmLoginUser">Registered Email / Mobile Number</label>
-                    <input type="text" id="fmLoginUser" placeholder="e.g. customer@gmail.com or 9876543210" required>
+            <div class="fm-form-pane">
+                <button type="button" id="fmLoginCloseBtn" aria-label="Close" style="position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:999px;border:1px solid #e2e8f0;background:#fff;color:#475569;font-size:1.1rem;cursor:pointer;display:grid;place-items:center;">&times;</button>
+                <div id="fmAuthSubHeader" style="font-size:0.68rem;font-weight:800;letter-spacing:0.12em;color:#ea580c;text-transform:uppercase;">WELCOME BACK</div>
+                <h3 id="fmAuthTitle" style="margin:2px 0 2px;font-size:1.45rem;font-weight:800;color:#0f172a;">Sign in to continue</h3>
+                <p id="fmAuthDesc" style="margin:0;font-size:0.78rem;color:#64748b;">Sign in to view your tickets, orders, and seat delivery.</p>
+
+                <div id="fmQrPendingBanner" style="display:none;margin-top:0.65rem;padding:0.55rem 0.75rem;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;font-size:0.75rem;color:#9a3412;"></div>
+
+                <div class="fm-tab-bar">
+                    <button type="button" class="fm-tab-btn active" id="fmTabSignInBtn">Sign in</button>
+                    <button type="button" class="fm-tab-btn" id="fmTabRegisterBtn">Create account</button>
                 </div>
-                <div class="order-field" style="margin-bottom:0;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <label for="fmLoginPass">Password</label>
-                        <a href="/login.html?forgot=1" style="font-size:0.7rem;color:#fde68a;text-decoration:none;opacity:0.9;">Forgot Password?</a>
+
+                <div id="fmLoggedInSummary" style="display:none;padding:0.85rem;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;margin-bottom:0.8rem;font-size:0.82rem;color:#065f46;">
+                    <div style="font-weight:700;" id="fmLoggedInName">Signed In</div>
+                    <div style="font-size:0.75rem;margin-top:2px;" id="fmLoggedInEmail"></div>
+                    <button type="button" id="fmLogoutBtn" style="margin-top:0.65rem;width:100%;padding:0.5rem;border-radius:8px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;font-weight:700;cursor:pointer;">Sign Out</button>
+                </div>
+
+                <!-- Sign In Form -->
+                <form id="fmLoginForm">
+                    <div class="fm-light-field">
+                        <label for="fmLoginUser">Mobile number or Gmail / Email</label>
+                        <input type="text" id="fmLoginUser" placeholder="e.g. 9876543210 or you@gmail.com" required>
                     </div>
-                    <input type="password" id="fmLoginPass" placeholder="Enter password" required>
+                    <div class="fm-light-field">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <label for="fmLoginPass">Password</label>
+                            <a href="/login.html?forgot=1" style="font-size:0.7rem;color:#ea580c;text-decoration:none;font-weight:600;">Forgot Password?</a>
+                        </div>
+                        <input type="password" id="fmLoginPass" placeholder="Your password" required>
+                    </div>
+                    <div id="fmLoginError" style="display:none;color:#dc2626;font-size:0.75rem;font-weight:700;margin-bottom:6px;"></div>
+                    <button type="submit" class="fm-navy-btn" id="fmLoginSubmitBtn">Sign In securely &rarr;</button>
+                </form>
+
+                <!-- Create Account Form -->
+                <form id="fmRegisterForm" style="display:none;">
+                    <div class="fm-light-field">
+                        <label for="fmRegName">Full name</label>
+                        <input type="text" id="fmRegName" placeholder="Your full name" required>
+                    </div>
+                    <div class="fm-light-field">
+                        <label for="fmRegPhone">Mobile number</label>
+                        <input type="tel" id="fmRegPhone" placeholder="10-digit mobile number" required>
+                    </div>
+                    <div class="fm-light-field">
+                        <label for="fmRegEmail">Gmail / Email address</label>
+                        <input type="email" id="fmRegEmail" placeholder="you@gmail.com" required>
+                    </div>
+                    <div class="fm-light-field">
+                        <label for="fmRegPass">Password (min 8 characters)</label>
+                        <input type="password" id="fmRegPass" placeholder="Minimum 8 characters" minlength="8" required>
+                    </div>
+                    <div id="fmRegError" style="display:none;color:#dc2626;font-size:0.75rem;font-weight:700;margin-bottom:6px;"></div>
+                    <button type="submit" class="fm-navy-btn" id="fmRegSubmitBtn">Create my account &rarr;</button>
+                </form>
+
+                <div style="text-align:center;font-size:0.7rem;color:#94a3b8;margin:0.75rem 0;">OR</div>
+                <button type="button" class="fm-google-btn" onclick="window.location.href='/api/auth/oauth/google?redirect=' + encodeURIComponent(window.location.pathname + window.location.search)">
+                    <span style="color:#ea4335;font-weight:900;">G</span> Continue with Google (Gmail)
+                </button>
+                <div style="text-align:center;margin-top:0.65rem;">
+                    <button type="button" id="fmContinueGuestBtn" style="background:none;border:none;color:#64748b;font-size:0.75rem;text-decoration:underline;cursor:pointer;">Continue browsing as guest</button>
                 </div>
-                <div id="fmLoginError" style="display:none;color:#fda4af;font-size:0.75rem;font-weight:700;"></div>
-                <button type="submit" class="order-submit-btn" id="fmLoginSubmitBtn">Sign In &amp; Continue &rarr;</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Customer Profile Modal -->
+    <div class="order-modal-backdrop" id="fmProfileModal" style="z-index:10046;">
+        <div class="order-modal" style="max-width:440px;">
+            <div class="order-modal-header">
+                <h3 class="order-modal-title">My Profile</h3>
+                <button type="button" class="order-close" id="fmProfileCloseBtn">&times;</button>
+            </div>
+            <form id="fmProfileForm" style="display:grid;gap:0.75rem;">
+                <div class="order-field" style="margin:0;">
+                    <label for="fmProfName">Full Name</label>
+                    <input type="text" id="fmProfName" required>
+                </div>
+                <div class="order-field" style="margin:0;">
+                    <label for="fmProfPhone">Registered Mobile Number</label>
+                    <input type="tel" id="fmProfPhone" placeholder="10-digit mobile number">
+                </div>
+                <div class="order-field" style="margin:0;">
+                    <label for="fmProfEmail">Email Address</label>
+                    <input type="email" id="fmProfEmail" readonly style="opacity:0.75;">
+                </div>
+                <div id="fmProfMsg" style="font-size:0.76rem;"></div>
+                <button type="submit" class="order-submit-btn">Save Profile</button>
             </form>
         </div>
     </div>
+
+    <!-- Customer My Tickets Modal -->
+    <div class="order-modal-backdrop" id="fmTicketsModal" style="z-index:10046;">
+        <div class="order-modal" style="max-width:540px;max-height:88vh;display:flex;flex-direction:column;">
+            <div class="order-modal-header" style="margin-bottom:0.5rem;">
+                <div>
+                    <h3 class="order-modal-title" style="margin:0;">My Movie Tickets</h3>
+                    <div style="font-size:0.72rem;color:rgba(255,255,255,0.68);margin-top:2px;">Confirmed bookings linked to your account &amp; verified mobile</div>
+                </div>
+                <button type="button" class="order-close" id="fmTicketsCloseBtn">&times;</button>
+            </div>
+            <div id="fmTicketsList" style="overflow-y:auto;display:grid;gap:0.75rem;padding-right:4px;"></div>
+        </div>
+    </div>
+
+    <script>
+        (function initCustomerModalEnhancements() {
+            const tabSignIn = document.getElementById('fmTabSignInBtn');
+            const tabReg = document.getElementById('fmTabRegisterBtn');
+            const loginForm = document.getElementById('fmLoginForm');
+            const regForm = document.getElementById('fmRegisterForm');
+            const subHdr = document.getElementById('fmAuthSubHeader');
+            const titleEl = document.getElementById('fmAuthTitle');
+            const descEl = document.getElementById('fmAuthDesc');
+
+            function switchAuthTab(mode) {
+                const isReg = mode === 'register';
+                tabSignIn?.classList.toggle('active', !isReg);
+                tabReg?.classList.toggle('active', isReg);
+                if (loginForm) loginForm.style.display = isReg ? 'none' : 'block';
+                if (regForm) regForm.style.display = isReg ? 'block' : 'none';
+                if (subHdr) subHdr.textContent = isReg ? 'JOIN ROYAL CINEMA' : 'WELCOME BACK';
+                if (titleEl) titleEl.textContent = isReg ? 'Create your account' : 'Sign in to continue';
+                if (descEl) descEl.textContent = isReg ? 'One account for tickets and seat food delivery.' : 'Sign in to view your tickets, orders, and seat delivery.';
+            }
+            tabSignIn?.addEventListener('click', () => switchAuthTab('signin'));
+            tabReg?.addEventListener('click', () => switchAuthTab('register'));
+            document.getElementById('fmContinueGuestBtn')?.addEventListener('click', () => document.getElementById('fmLoginModal')?.classList.remove('open'));
+
+            regForm?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const err = document.getElementById('fmRegError');
+                const btn = document.getElementById('fmRegSubmitBtn');
+                if (err) err.style.display = 'none';
+                if (btn) { btn.disabled = true; btn.textContent = 'Creating account...'; }
+                try {
+                    const name = document.getElementById('fmRegName').value.trim();
+                    const phone = document.getElementById('fmRegPhone').value.trim();
+                    const email = document.getElementById('fmRegEmail').value.trim();
+                    const password = document.getElementById('fmRegPass').value;
+                    const rRes = await fetch('/api/auth/register', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name, phone, email, password, accountType: 'customer', sendVerificationEmail: false })
+                    });
+                    const rData = await rRes.json().catch(() => ({}));
+                    if (!rRes.ok || !rData.ok) {
+                        if (err) { err.textContent = rData.error || 'Could not create account.'; err.style.display = 'block'; }
+                        return;
+                    }
+                    const lRes = await fetch('/api/auth/login', {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ identifier: email, password })
+                    });
+                    const lData = await lRes.json().catch(() => ({}));
+                    if (lRes.ok && lData.ok && lData.user) {
+                        fmCurrentUser = lData.user;
+                        try {
+                            localStorage.setItem('royal_current_user', JSON.stringify(lData.user));
+                            if (lData.token) localStorage.setItem('royal_erp_token', lData.token);
+                        } catch (_) {}
+                        syncFmLoginUi();
+                        document.getElementById('fmLoginModal')?.classList.remove('open');
+                        await fetchAllMyFoodOrders();
+                        const pendingQr = capturePendingQrToken();
+                        if (pendingQr) await resolveQrFromUrl(pendingQr);
+                    }
+                } catch (_) {
+                    if (err) { err.textContent = 'Network error creating account.'; err.style.display = 'block'; }
+                } finally {
+                    if (btn) { btn.disabled = false; btn.textContent = 'Create my account →'; }
+                }
+            });
+
+            window.openFmProfileModal = function() {
+                if (!fmCurrentUser) { openFmLoginModal(); return; }
+                document.getElementById('fmProfName').value = fmCurrentUser.name || '';
+                document.getElementById('fmProfPhone').value = fmCurrentUser.phone || fmCurrentUser.mobile || '';
+                document.getElementById('fmProfEmail').value = fmCurrentUser.email || '';
+                document.getElementById('fmProfMsg').textContent = '';
+                document.getElementById('fmProfileModal')?.classList.add('open');
+            };
+            document.getElementById('fmProfileCloseBtn')?.addEventListener('click', () => document.getElementById('fmProfileModal')?.classList.remove('open'));
+            document.getElementById('fmProfileForm')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const msg = document.getElementById('fmProfMsg');
+                const res = await fetch('/api/customer/profile', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json', ...fmGetAuthHeaders() },
+                    body: JSON.stringify({
+                        name: document.getElementById('fmProfName').value.trim(),
+                        phone: document.getElementById('fmProfPhone').value.trim()
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data.ok && data.user) {
+                    fmCurrentUser = { ...fmCurrentUser, ...data.user };
+                    try { localStorage.setItem('royal_current_user', JSON.stringify(fmCurrentUser)); } catch (_) {}
+                    syncFmLoginUi();
+                    msg.style.color = '#6ee7b7';
+                    msg.textContent = 'Profile updated!';
+                } else {
+                    msg.style.color = '#fda4af';
+                    msg.textContent = data.error || 'Could not update profile.';
+                }
+            });
+
+            window.openFmTicketsModal = async function() {
+                if (!fmCurrentUser) { openFmLoginModal(); return; }
+                const modal = document.getElementById('fmTicketsModal');
+                const listEl = document.getElementById('fmTicketsList');
+                modal?.classList.add('open');
+                if (listEl) listEl.innerHTML = '<div style="text-align:center;padding:1.5rem;color:rgba(255,255,255,0.7);font-size:0.82rem;">Loading your movie tickets...</div>';
+                try {
+                    const res = await fetch('/api/customer/tickets', { credentials: 'include', headers: fmGetAuthHeaders() });
+                    const data = await res.json().catch(() => ({}));
+                    const tickets = data.tickets || [];
+                    if (!tickets.length) {
+                        listEl.innerHTML = '<div style="text-align:center;padding:1.6rem;color:rgba(255,255,255,0.7);font-size:0.84rem;border:1px dashed rgba(255,255,255,0.2);border-radius:12px;">No confirmed movie tickets found for your account yet.</div>';
+                        return;
+                    }
+                    listEl.innerHTML = tickets.map(t => {
+                        const seats = Array.isArray(t.seats) ? t.seats.join(', ') : (t.seatLabel || t.seat || '—');
+                        return '<div style="padding:0.85rem;border-radius:14px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.16);display:grid;gap:0.35rem;font-size:0.78rem;">' +
+                            '<div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:0.95rem;color:#fff;">🎬 ' + fmEsc(t.movieName || t.movieTitle || 'Movie Ticket') + '</strong><span style="font-size:0.68rem;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.2);color:#6ee7b7;font-weight:700;">' + fmEsc(t.status || 'CONFIRMED') + '</span></div>' +
+                            '<div style="color:#fbcfe8;">' + fmEsc(t.branchName || 'Royal Cinema') + ' · ' + fmEsc(t.screenName || 'Screen 1') + ' · Seat(s): <strong>' + fmEsc(seats) + '</strong></div>' +
+                            '<div style="color:rgba(255,255,255,0.75);">Show: ' + fmEsc(t.showDate || '') + ' ' + fmEsc(t.showTime || '') + ' · Booking ID: <strong>' + fmEsc(t.bookingRef || t.id) + '</strong></div>' +
+                            '<div style="display:flex;justify-content:space-between;color:rgba(255,255,255,0.68);border-top:1px solid rgba(255,255,255,0.1);padding-top:4px;margin-top:2px;"><span>Payment: ' + fmEsc(t.paymentStatus || 'PAID') + '</span><span>QR Ref: <strong>' + fmEsc(t.bookingRef || t.id) + '</strong></span></div>' +
+                        '</div>';
+                    }).join('');
+                } catch (_) {
+                    if (listEl) listEl.innerHTML = '<div style="color:#fda4af;text-align:center;padding:1rem;">Could not load tickets.</div>';
+                }
+            };
+            document.getElementById('fmTicketsCloseBtn')?.addEventListener('click', () => document.getElementById('fmTicketsModal')?.classList.remove('open'));
+        })();
+    </script>
 </body>
-</html>

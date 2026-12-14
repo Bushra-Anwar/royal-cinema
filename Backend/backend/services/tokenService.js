@@ -25,6 +25,7 @@ function signSessionToken(payload, ttlSeconds = 86400) {
     userId: payload.userId || null,
     username: payload.username || null,
     email: payload.email || null,
+    phone: payload.phone || null,
     name: payload.name || null,
     role: payload.role,
     companyId: payload.companyId || null,
