@@ -2175,10 +2175,46 @@ function openCreateAdModal() {
 
 // Initial bootstrap — Enforce strict SaaS Owner (SERVICE_PROVIDER) authentication guard
 (async function guardAndBootSaasConsole() {
+  async function fetchSessionWithRetry(hdrs) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch('/api/auth/session', { credentials: 'include', headers: hdrs, cache: 'no-store' });
+        if (res.status >= 500 && attempt === 0) {
+          await new Promise(r => setTimeout(r, 500));
+          continue;
+        }
+        return res;
+      } catch (err) {
+        if (attempt === 0) {
+          await new Promise(r => setTimeout(r, 500));
+          continue;
+        }
+        throw err;
+      }
+    }
+    return null;
+  }
+
   try {
     const tok = (() => { try { return localStorage.getItem('royal_erp_token') || ''; } catch (_) { return ''; } })();
     const hdrs = tok ? { 'Authorization': 'Bearer ' + tok } : {};
-    const res = await fetch('/api/auth/session', { credentials: 'include', headers: hdrs });
+    const res = await fetchSessionWithRetry(hdrs);
+    if (!res) throw new Error('Network unreachable');
+    if (res.status === 401) {
+      window.location.replace('/login.html');
+      return;
+    }
+    if (!res.ok && res.status >= 500) {
+      document.body.innerHTML = `
+        <div style="min-height:100vh;display:grid;place-items:center;background:#fdfaf6;font-family:Inter,system-ui,sans-serif;padding:24px;">
+          <div style="max-width:440px;background:#fff;border:1px solid #eadfce;border-radius:16px;padding:28px;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,0.06);">
+            <h2 style="margin:0 0 8px;color:#1c1917;">Temporary Connection Issue</h2>
+            <p style="margin:0 0 18px;color:#57534e;font-size:14px;">Your session is preserved, but the server is temporarily unavailable. Please retry.</p>
+            <button type="button" onclick="window.location.reload()" style="padding:10px 18px;border-radius:10px;border:0;background:#ea580c;color:#fff;font-weight:700;font-size:14px;cursor:pointer;">Retry</button>
+          </div>
+        </div>`;
+      return;
+    }
     const data = await res.json().catch(() => null);
     const u = data && data.ok ? data.user : null;
     const rUpper = String(u?.role || '').trim().toUpperCase();
@@ -2201,7 +2237,14 @@ function openCreateAdModal() {
     }
     loadData();
   } catch (_) {
-    window.location.replace('/login.html');
+    document.body.innerHTML = `
+      <div style="min-height:100vh;display:grid;place-items:center;background:#fdfaf6;font-family:Inter,system-ui,sans-serif;padding:24px;">
+        <div style="max-width:440px;background:#fff;border:1px solid #eadfce;border-radius:16px;padding:28px;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,0.06);">
+          <h2 style="margin:0 0 8px;color:#1c1917;">Temporary Connection Issue</h2>
+          <p style="margin:0 0 18px;color:#57534e;font-size:14px;">Unable to verify your session right now. Your login session was not cleared.</p>
+          <button type="button" onclick="window.location.reload()" style="padding:10px 18px;border-radius:10px;border:0;background:#ea580c;color:#fff;font-weight:700;font-size:14px;cursor:pointer;">Retry</button>
+        </div>
+      </div>`;
   }
 })();
 async function loadSaaSClients(page = 1) {

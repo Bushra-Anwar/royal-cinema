@@ -1425,23 +1425,57 @@ body {
     let currentCompanyId = null;
     let currentUserRole = null;
 
-    function resolvePortalContext() {
+    async function resolvePortalContext() {
       try {
         const params = new URLSearchParams(window.location.search);
         const qCid = params.get('companyId');
         if (qCid) currentCompanyId = qCid.trim();
-        localStorage.removeItem('royal_erp_token');
         const raw = localStorage.getItem('royal_erp_session');
         if (raw) {
           const sess = JSON.parse(raw);
           if (!currentCompanyId && sess && sess.companyId) currentCompanyId = String(sess.companyId).trim();
           if (sess && sess.role) currentUserRole = String(sess.role).trim();
         }
+        // Validate live backend session with 1 retry on transient 5xx/network hiccup
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const res = await fetch('/api/auth/session', { headers: getPortalHeaders(), credentials: 'include', cache: 'no-store' });
+            if (res.status >= 500 && attempt === 0) {
+              await new Promise(r => setTimeout(r, 400));
+              continue;
+            }
+            if (res.ok) {
+              const sData = await res.json().catch(() => null);
+              if (sData && sData.ok && sData.user) {
+                if (!currentCompanyId && (sData.companyId || sData.user.companyId)) {
+                  currentCompanyId = String(sData.companyId || sData.user.companyId).trim();
+                }
+                if (sData.role || sData.user.role) {
+                  currentUserRole = String(sData.role || sData.user.role).trim();
+                }
+                try {
+                  localStorage.setItem('royal_erp_session', JSON.stringify(sData.user));
+                } catch (_) {}
+              }
+            }
+            break;
+          } catch (_) {
+            if (attempt === 0) {
+              await new Promise(r => setTimeout(r, 400));
+              continue;
+            }
+          }
+        }
       } catch (e) {}
     }
 
     function getPortalHeaders(extra = {}) {
-      return { ...extra };
+      const headers = { ...extra };
+      try {
+        const tok = localStorage.getItem('royal_erp_token');
+        if (tok && !headers.Authorization) headers.Authorization = 'Bearer ' + tok;
+      } catch (_) {}
+      return headers;
     }
 
     
@@ -2532,8 +2566,8 @@ body {
       }
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      resolvePortalContext();
+    window.addEventListener('DOMContentLoaded', async () => {
+      await resolvePortalContext();
       if (window.lucide) lucide.createIcons();
       resetEBillForm();
       loadPortalData();
