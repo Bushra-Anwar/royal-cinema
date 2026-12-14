@@ -2375,6 +2375,18 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           </a>
         </div>
       </div>
+
+      <div id="erpSystemSection" style="margin-top:8px;">
+        <div class="sb-group-label sb-hide">System</div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <button type="button" class="tab-btn" data-tab="settings" onclick="selectTab('settings')" title="Account Settings">
+            <i data-lucide="settings" class="tab-icon-lucide"></i> <span class="sb-hide">Settings</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="about" onclick="selectTab('about')" title="About Royal Cinema ERP">
+            <i data-lucide="info" class="tab-icon-lucide"></i> <span class="sb-hide">About</span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <div class="sb-footer sb-hide">
@@ -3481,6 +3493,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     foodMenu: { title: 'Food Menu (QR)', file: 'food-menu.html', role: 'COUNTER_STAFF', rootLevel: true },
     ticket: { title: 'Box Office Ticketing', file: 'city_lite_cinema_erp_multi_counter_role_login.html', role: 'SUPER_ADMIN' },
     clientPortal: { title: 'E-Bill & Client Portal', file: 'client-portal.html', role: 'SUPER_ADMIN', rootLevel: true },
+    settings: { title: 'Account Settings', file: 'client-portal.html?tab=settings', role: 'MANAGER', rootLevel: true },
+    about: { title: 'About Royal Cinema ERP', file: 'client-portal.html?tab=about', role: 'CUSTOMER', rootLevel: true },
     booking: { title: '📱 Customer Booking App', file: 'customer-ticket-booking.html', role: 'CUSTOMER' }
   };
 

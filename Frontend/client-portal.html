@@ -2727,6 +2727,11 @@ body {
       await resolvePortalContext();
       if (window.lucide) lucide.createIcons();
       resetEBillForm();
+      const qTab = new URLSearchParams(window.location.search).get('tab');
+      if (qTab && document.getElementById('tab-' + qTab)) {
+        const navMatch = Array.from(document.querySelectorAll('.nav-item')).find(el => (el.getAttribute('onclick') || '').includes("'" + qTab + "'"));
+        switchPortalTab(qTab, navMatch || null);
+      }
       loadPortalData();
     });
   </script>
