@@ -510,6 +510,9 @@ body {
       <a class="nav-item active" onclick="switchPortalTab('overview', this)">
         <i data-lucide="layout-dashboard" class="nav-icon"></i> <span class="cp-hide">Overview</span>
       </a>
+      <a class="nav-item" onclick="switchPortalTab('company', this)">
+        <i data-lucide="building" class="nav-icon"></i> <span class="cp-hide">My Company</span>
+      </a>
       <a class="nav-item" onclick="switchPortalTab('branches', this)">
         <i data-lucide="building-2" class="nav-icon"></i> <span class="cp-hide">My Branches</span>
         <span class="nav-badge" id="sidebarBranchCount">3</span>
@@ -673,6 +676,29 @@ body {
           </div>
           <div class="branches-grid" id="overviewBranchesCards">
             <!-- Dynamically populated -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 1B: MY COMPANY ================= -->
+      <section id="tab-company" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">My Company Profile</h1>
+            <p class="view-sub">Registered cinema company details, owner identity, statutory GSTIN, and account status.</p>
+          </div>
+          <button type="button" onclick="switchPortalTab('settings')" class="btn-sm-primary">Edit Company Info</button>
+        </div>
+        <div class="portal-card">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; font-size:13px;">
+            <div><small style="color:var(--ink-400);">Company Name</small><div id="compProfName" style="font-weight:700; margin-top:3px;">—</div></div>
+            <div><small style="color:var(--ink-400);">Owner Name</small><div id="compProfOwner" style="font-weight:700; margin-top:3px;">—</div></div>
+            <div><small style="color:var(--ink-400);">Registered Email</small><div id="compProfEmail" style="font-weight:600; margin-top:3px;">—</div></div>
+            <div><small style="color:var(--ink-400);">Mobile Number</small><div id="compProfMobile" style="font-weight:600; margin-top:3px;">—</div></div>
+            <div><small style="color:var(--ink-400);">Business Address</small><div id="compProfAddress" style="font-weight:600; margin-top:3px;">—</div></div>
+            <div><small style="color:var(--ink-400);">GSTIN</small><div id="compProfGstin" style="font-weight:600; margin-top:3px;">—</div></div>
+            <div><small style="color:var(--ink-400);">Registration Date</small><div id="compProfRegDate" style="font-weight:600; margin-top:3px;">—</div></div>
+            <div><small style="color:var(--ink-400);">Account Status</small><div id="compProfStatus" style="font-weight:700; color:var(--brand-orange); margin-top:3px;">—</div></div>
           </div>
         </div>
       </section>
@@ -1512,6 +1538,18 @@ body {
                   currentUserRole = String(sData.role || sData.user.role).trim();
                 }
                 const rUp = String(currentUserRole || '').toUpperCase();
+                if (rUp === 'CUSTOMER' || rUp === 'GUEST') {
+                  window.location.replace('/workspaces/customer-ticket-booking.html');
+                  return;
+                }
+                if (rUp === 'BUSINESS_USER') {
+                  window.location.replace('/saas-website.html');
+                  return;
+                }
+                if (rUp === 'CASHIER' || rUp === 'FOOD_PROVIDER') {
+                  window.location.replace('/erp.html');
+                  return;
+                }
                 if (!qCid) {
                   currentCompanyId = (rUp === 'SERVICE_PROVIDER' || rUp === 'SAAS_OWNER')
                     ? null
@@ -1566,6 +1604,7 @@ body {
 
       const breadcrumbMap = {
         overview: 'Overview Dashboard',
+        company: 'My Company Profile',
         branches: 'My Cinema Branches',
         subscriptions: 'Branch Subscriptions',
         screens: 'Screens & Seat Layout',
@@ -1678,6 +1717,14 @@ body {
         setVal('setEmail', c.email);
         setVal('setMobile', c.mobile);
         setVal('setAddress', [c.address, c.city, c.state].filter(Boolean).join(', '));
+        setTxt('compProfName', c.companyName || '—');
+        setTxt('compProfOwner', c.ownerName || '—');
+        setTxt('compProfEmail', c.email || '—');
+        setTxt('compProfMobile', c.mobile || '—');
+        setTxt('compProfAddress', [c.address, c.city, c.state].filter(Boolean).join(', ') || '—');
+        setTxt('compProfGstin', c.gstin || 'Not provided');
+        setTxt('compProfRegDate', c.registrationDate ? String(c.registrationDate).slice(0, 10) : '—');
+        setTxt('compProfStatus', c.accountStatus || 'Active');
       }
 
       if (sub) {

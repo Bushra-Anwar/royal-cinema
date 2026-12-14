@@ -595,8 +595,11 @@ input:focus, select:focus, textarea:focus {
     </a>
 
     <div class="sa-group-label sa-hide">Tenants &amp; Growth</div>
+    <a class="nav-item" onclick="showView('dashboardView', this); setTimeout(() => document.getElementById('saasClientsTableBody')?.scrollIntoView({behavior:'smooth', block:'center'}), 60);">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="user-check" class="nav-icon"></i> <span class="sa-hide">Client &amp; Subscription Mgmt</span></span>
+    </a>
     <a class="nav-item" onclick="showView('organizationsView', this)">
-      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="building-2" class="nav-icon"></i> <span class="sa-hide">Organizations &amp; Branches</span></span>
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="building-2" class="nav-icon"></i> <span class="sa-hide">Branches &amp; Screens</span></span>
     </a>
     <a class="nav-item" onclick="showView('demoRequestsView', this)">
       <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="target" class="nav-icon"></i> <span class="sa-hide">Demo Requests</span></span>
@@ -627,6 +630,9 @@ input:focus, select:focus, textarea:focus {
       <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="package" class="nav-icon"></i> <span class="sa-hide">Releases &amp; Downloads</span></span>
     </a>
 
+    <a class="nav-item" href="/legal-centre.html" target="_blank">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="scale" class="nav-icon"></i> <span class="sa-hide">Legal &amp; Compliance</span></span>
+    </a>
     <div class="sa-group-label sa-hide">External Portals</div>
     <a class="nav-item" href="client-portal.html" target="_blank">
       <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="external-link" class="nav-icon"></i> <span class="sa-hide">Open Client Portal</span></span>
