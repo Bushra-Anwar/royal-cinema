@@ -1030,12 +1030,12 @@
                         <div id="fmDropName" style="font-size:0.8rem;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Guest</div>
                         <div id="fmDropEmail" style="font-size:0.68rem;color:rgba(255,255,255,0.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
                     </div>
-                    <button type="button" data-fm-action="profile" style="width:100%;text-align:left;background:transparent;border:none;color:#fff;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;cursor:pointer;display:flex;align-items:center;gap:0.5rem;">👤 My Profile</button>
-                    <button type="button" data-fm-action="tickets" style="width:100%;text-align:left;background:transparent;border:none;color:#fff;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;cursor:pointer;display:flex;align-items:center;gap:0.5rem;">🎟️ My Tickets</button>
-                    <button type="button" data-fm-action="orders" style="width:100%;text-align:left;background:transparent;border:none;color:#fff;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;cursor:pointer;display:flex;align-items:center;gap:0.5rem;">🍿 My Orders</button>
-                    <button type="button" data-fm-action="tracking" style="width:100%;text-align:left;background:transparent;border:none;color:#fff;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;cursor:pointer;display:flex;align-items:center;gap:0.5rem;">📍 Order Tracking</button>
+                    <button type="button" data-fm-action="profile" style="width:100%;text-align:left;background:transparent;border:none;color:#fff;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;cursor:pointer;display:flex;align-items:center;gap:0.5rem;"><i data-lucide="user-round" style="width:16px;height:16px;" aria-hidden="true"></i> My Profile</button>
+                    <button type="button" data-fm-action="tickets" style="width:100%;text-align:left;background:transparent;border:none;color:#fff;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;cursor:pointer;display:flex;align-items:center;gap:0.5rem;"><i data-lucide="ticket-check" style="width:16px;height:16px;" aria-hidden="true"></i> My Tickets</button>
+                    <button type="button" data-fm-action="orders" style="width:100%;text-align:left;background:transparent;border:none;color:#fff;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;cursor:pointer;display:flex;align-items:center;gap:0.5rem;"><i data-lucide="shopping-bag" style="width:16px;height:16px;" aria-hidden="true"></i> My Orders</button>
+                    <button type="button" data-fm-action="tracking" style="width:100%;text-align:left;background:transparent;border:none;color:#fff;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;cursor:pointer;display:flex;align-items:center;gap:0.5rem;"><i data-lucide="package-search" style="width:16px;height:16px;" aria-hidden="true"></i> Order Tracking</button>
                     <div style="border-top:1px solid rgba(255,255,255,0.1);margin:0.35rem 0;"></div>
-                    <button type="button" data-fm-action="logout" style="width:100%;text-align:left;background:rgba(239,68,68,0.12);border:none;color:#fca5a5;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:0.5rem;">↪ Logout</button>
+                    <button type="button" data-fm-action="logout" style="width:100%;text-align:left;background:rgba(239,68,68,0.12);border:none;color:#fca5a5;padding:0.48rem 0.65rem;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:0.5rem;"><i data-lucide="log-out" style="width:16px;height:16px;" aria-hidden="true"></i> Logout</button>
                 </div>
             </div>
         </div>
@@ -2907,6 +2907,7 @@
             }
         });
     </script>
+    <script src="/assets/js/royal-icons.js" defer></script>
     <script src="/assets/js/royal-responsive.js" defer></script>
     <!-- My Orders & Live Order Tracking Modal -->
     <div class="order-modal-backdrop" id="myOrdersModal" style="z-index:10045;">
@@ -2917,7 +2918,7 @@
                     <div id="myOrdersModalSubtitle" style="font-size:0.72rem;color:rgba(255,255,255,0.68);margin-top:2px;">Live Kitchen &amp; Seat Delivery Tracking</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:0.45rem;">
-                    <button type="button" id="myOrdersRefreshBtn" style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);color:#fff;padding:0.35rem 0.65rem;border-radius:8px;font-size:0.72rem;font-weight:700;cursor:pointer;">↻ Refresh</button>
+                    <button type="button" id="myOrdersRefreshBtn" style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);color:#fff;padding:0.35rem 0.65rem;border-radius:8px;font-size:0.72rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><i data-lucide="refresh-cw" style="width:14px;height:14px;" aria-hidden="true"></i> Refresh</button>
                     <button type="button" class="close-modal-btn" id="myOrdersCloseBtn" aria-label="Close My Food Orders" title="Close" onclick="window.closeMyOrdersModal && window.closeMyOrdersModal()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
                 </div>
             </div>
@@ -3079,7 +3080,7 @@
                 <div style="font-size:0.7rem;letter-spacing:0.18em;color:rgba(255,255,255,0.68);font-weight:700;margin-bottom:0.35rem;">YOUR NIGHT.</div>
                 <div style="font-size:1.45rem;font-weight:900;letter-spacing:0.03em;margin-bottom:0.45rem;">YOUR STORY.</div>
                 <div style="font-size:0.78rem;color:rgba(255,255,255,0.72);max-width:210px;">Premium cinema &amp; seat-side concessions, made personal.</div>
-                <div id="fmLoginThemeBadge" style="margin-top:1.1rem;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.1);font-size:0.68rem;color:#fed7aa;">✨ Royal Concessions</div>
+                <div id="fmLoginThemeBadge" style="margin-top:1.1rem;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.1);font-size:0.68rem;color:#fed7aa;display:inline-flex;align-items:center;gap:5px;"><i data-lucide="chef-hat" style="width:14px;height:14px;" aria-hidden="true"></i> Royal Concessions</div>
             </div>
             <div class="fm-form-pane">
                 <button type="button" id="fmLoginCloseBtn" aria-label="Close" style="position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:999px;border:1px solid #e2e8f0;background:#fff;color:#475569;font-size:1.1rem;cursor:pointer;display:grid;place-items:center;">&times;</button>

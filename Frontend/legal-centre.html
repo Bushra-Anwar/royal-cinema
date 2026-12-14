@@ -146,6 +146,7 @@
       .card { border: none; padding: 0; }
     }
   </style>
+  <script src="/assets/js/royal-icons.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -156,7 +157,7 @@
     <div class="top-actions">
       <a href="/saas-website.html" class="btn">SaaS Website</a>
       <a href="/erp.html" class="btn">ERP Login</a>
-      <button type="button" class="btn btn-primary" onclick="window.print()">Print / Save PDF</button>
+      <button type="button" class="btn btn-primary" onclick="window.print()"><i data-lucide="download" style="width:16px;height:16px;" aria-hidden="true"></i> Print / Save PDF</button>
     </div>
   </header>
 
@@ -198,7 +199,7 @@
             <h2 id="docTitle" style="margin:6px 0 4px;">Select a Document</h2>
             <div id="docMeta" style="font-size:12px;color:var(--muted);"></div>
           </div>
-          <button type="button" class="btn no-print" onclick="window.print()">Download / Print PDF</button>
+          <button type="button" class="btn no-print" onclick="window.print()"><i data-lucide="download" style="width:16px;height:16px;" aria-hidden="true"></i> Download / Print PDF</button>
         </div>
         <div id="docBody" class="doc-body"></div>
         <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--border);">

@@ -2357,7 +2357,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
             <i data-lucide="credit-card" class="tab-icon-lucide"></i> <span class="sb-hide">Subscription</span>
           </button>
           <a href="super-admin-portal.html" id="headerSaasConsoleBtn" class="sb-link" title="Open SaaS Owner Console">
-            <i data-lucide="crown" class="tab-icon-lucide"></i> <span class="sb-hide">SaaS Console</span>
+            <i data-lucide="layout-dashboard" class="tab-icon-lucide"></i> <span class="sb-hide">SaaS Console</span>
           </a>
           <a href="saas-website.html" target="_blank" class="sb-link" title="Open Public SaaS Website">
             <i data-lucide="globe" class="tab-icon-lucide"></i> <span class="sb-hide">Public Website</span>
@@ -3884,9 +3884,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     const nav = $('workspaceNav');
     nav.innerHTML = '';
     const tabs = [
-      { id: 'booking', icon: 'smartphone', label: 'Customer Kiosk' },
+      { id: 'booking', icon: 'monitor-smartphone', label: 'Customer Kiosk' },
       { id: 'food', icon: 'utensils', label: 'Food POS' },
-      { id: 'foodMenu', icon: 'utensils-crossed', label: 'Food Menu' },
+      { id: 'foodMenu', icon: 'chef-hat', label: 'Food Menu' },
       { id: 'ticket', icon: 'ticket', label: 'Box Office' },
       { id: 'clientPortal', icon: 'receipt', label: 'E-Bill & Client Portal' }
     ];
@@ -3910,7 +3910,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     const tabs = roleKey === 'ticket'
       ? [
           { id: 'ticket', icon: 'ticket', label: 'Box Office' },
-          { id: 'booking', icon: 'smartphone', label: 'Customer Kiosk' }
+          { id: 'booking', icon: 'monitor-smartphone', label: 'Customer Kiosk' }
         ]
       : [
           { id: 'food', icon: 'utensils', label: 'Food POS' }
@@ -5411,6 +5411,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       } catch (_) {}
     })();
   </script>
+  <script src="/assets/js/royal-icons.js" defer></script>
   <script src="/assets/js/royal-responsive.js" defer></script>
 </body>
 </html>

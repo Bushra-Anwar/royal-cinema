@@ -555,3 +555,40 @@
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Global Standard Lucide Icon Sizing & Alignment */
+.rc-icon,
+svg.lucide {
+  flex-shrink: 0;
+  vertical-align: middle;
+  stroke-width: 1.9;
+}
+.rc-icon-sidebar,
+.erp-sidebar .tab-icon-lucide {
+  width: 20px !important;
+  height: 20px !important;
+}
+.rc-icon-header {
+  width: 18px !important;
+  height: 18px !important;
+}
+.rc-icon-btn,
+.rc-icon-table {
+  width: 16px !important;
+  height: 16px !important;
+}
+.rc-icon-close {
+  width: 20px !important;
+  height: 20px !important;
+}
+.rc-icon-feature {
+  width: 22px !important;
+  height: 22px !important;
+}
+.rc-btn-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
