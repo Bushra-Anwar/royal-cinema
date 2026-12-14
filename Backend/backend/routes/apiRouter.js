@@ -2196,29 +2196,15 @@ async function handleApiRequestInner(req, res) {
   // QR SEAT FOOD ORDERING, ONLINE PAYMENT, KDS & PICKUP VERIFICATION
   // ═══════════════════════════════════════════════════════════
   if (pathname === '/api/food-products/public' && method === 'GET') {
-    const qCompanyId = parsedUrl.query.companyId || null;
-    const qBranchId = parsedUrl.query.branchId || null;
-    const allProducts = db.getFoodProducts() || [];
-    let filtered = allProducts;
-    if (qCompanyId) {
-      const tenantItems = allProducts.filter(p => p.companyId === qCompanyId && (!qBranchId || !p.branchId || p.branchId === qBranchId));
-      filtered = tenantItems.length > 0 ? tenantItems : allProducts.filter(p => !p.companyId);
-    } else {
-      filtered = allProducts.filter(p => !p.companyId);
-      if (filtered.length === 0) filtered = allProducts;
-    }
-    const products = filtered.map(p => ({
-      id: p.id,
-      companyId: p.companyId || null,
-      branchId: p.branchId || null,
-      name: p.name,
-      category: p.category,
-      price: Number(p.price || 0),
-      stock: Number(p.stock ?? 0),
-      available: Number(p.stock ?? 0) > 0,
-      image: p.image || p.image_url || ''
-    }));
-    sendJson(res, 200, { ok: true, products });
+    const isSp = authSession?.role === roleRbacService.ROLES.SERVICE_PROVIDER;
+    const effectiveCompanyId = (!isSp && authSession?.companyId)
+      ? authSession.companyId
+      : (parsedUrl.query.companyId || null);
+    const effectiveBranchId = (!isSp && authSession?.branchId)
+      ? authSession.branchId
+      : (parsedUrl.query.branchId || null);
+    const out = fnbPosService.getTenantMenu({ companyId: effectiveCompanyId, branchId: effectiveBranchId });
+    sendJson(res, 200, out);
     return true;
   }
 
@@ -2286,19 +2272,8 @@ async function handleApiRequestInner(req, res) {
     const body = method === 'POST' ? await readBody(req) : {};
     const companyId = resolveTenantCompanyId(authSession, body.companyId || parsedUrl.query.companyId);
     const id = String(body.id || parsedUrl.query.id || '').trim();
-    if (!id) {
-      sendJson(res, 400, { ok: false, error: 'Item id is required.' });
-      return true;
-    }
-    const all = db.getFoodProducts() || [];
-    const next = all.filter(p => !(p.id === id && p.companyId === companyId));
-    if (next.length === all.length) {
-      sendJson(res, 404, { ok: false, error: 'Menu item not found.' });
-      return true;
-    }
-    db.saveFoodProducts(next);
-    if (db.flushWrites) await db.flushWrites();
-    sendJson(res, 200, { ok: true });
+    const out = await fnbPosService.archiveOrDeleteProduct({ companyId, id, actor: authSession });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
     return true;
   }
 
@@ -2569,6 +2544,15 @@ async function handleApiRequestInner(req, res) {
     const companyId = resolveTenantCompanyId(authSession, body.companyId);
     const branchId = authSession?.branchId || body.branchId || null;
     const out = await fnbPosService.saveProduct({ companyId, branchId, body, actor: authSession });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if ((pathname === '/api/fnb/products/delete' && method === 'POST') || (pathname === '/api/fnb/products' && method === 'DELETE')) {
+    const body = method === 'POST' ? await readBody(req) : {};
+    const companyId = resolveTenantCompanyId(authSession, body.companyId || parsedUrl.query.companyId);
+    const id = String(body.id || parsedUrl.query.id || '').trim();
+    const out = await fnbPosService.archiveOrDeleteProduct({ companyId, id, actor: authSession });
     sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
     return true;
   }

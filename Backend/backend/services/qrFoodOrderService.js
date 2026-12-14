@@ -787,9 +787,12 @@ async function createCheckoutOrder({ qrToken, manualVerificationToken, items, cu
     if (qty <= 0 || qty > 50) {
       return { ok: false, statusCode: 400, error: 'Invalid item quantity.' };
     }
-    const product = catalog.find(p => p.id === reqItem.id);
+    const product = catalog.find(p => p.id === reqItem.id && (!p.companyId || !seat.companyId || p.companyId === seat.companyId));
     if (!product) {
-      return { ok: false, statusCode: 404, error: `Food product "${reqItem.id}" not found.` };
+      return { ok: false, statusCode: 404, error: `Food product "${reqItem.id}" not found for this cinema.` };
+    }
+    if (product.active === false || product.available === false || product.archived === true) {
+      return { ok: false, statusCode: 409, error: `${product.name} is currently unavailable.` };
     }
     if (Number(product.stock ?? 0) < qty) {
       return { ok: false, statusCode: 409, error: `Insufficient stock for ${product.name} (${product.stock} left).` };

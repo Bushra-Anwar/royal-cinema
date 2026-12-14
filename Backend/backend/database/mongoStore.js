@@ -106,6 +106,7 @@ async function ensureCollectionsAndIndexes(db) {
   await db.collection('bookings').createIndex({ bookingRef: 1 }, { sparse: true }).catch(() => {});
   await db.collection('bookings').createIndex({ showId: 1, status: 1 }).catch(() => {});
   await db.collection('food_orders').createIndex({ companyId: 1, createdAt: -1 }).catch(() => {});
+  await db.collection('food_products').createIndex({ companyId: 1, branchId: 1, active: 1, displayOrder: 1 }).catch(() => {});
   await db.collection('food_orders').createIndex({ customerId: 1, createdAt: -1 }).catch(() => {});
   await db.collection('food_orders').createIndex({ branchId: 1, kdsStatus: 1, createdAt: -1 }).catch(() => {});
   await db.collection('food_orders').createIndex({ idempotencyKey: 1 }, { sparse: true }).catch(() => {});

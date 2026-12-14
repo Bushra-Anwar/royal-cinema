@@ -197,6 +197,11 @@ async function saveProduct({ companyId, branchId, body = {}, actor }) {
       recipe,
       requiresPrep: body.requiresPrep !== false,
       active: body.active !== false,
+      available: body.available !== false,
+      archived: Boolean(body.archived),
+      featured: Boolean(body.featured),
+      displayOrder: Number(body.displayOrder ?? all[idx].displayOrder ?? 0),
+      branchIds: Array.isArray(body.branchIds) ? body.branchIds.filter(Boolean) : (all[idx].branchIds || []),
       updatedAt: now
     };
     saved = all[idx];
@@ -205,6 +210,7 @@ async function saveProduct({ companyId, branchId, body = {}, actor }) {
       id: 'fm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
       companyId: companyId || null,
       branchId: branchId || null,
+      branchIds: Array.isArray(body.branchIds) ? body.branchIds.filter(Boolean) : (branchId ? [branchId] : []),
       name,
       sku: String(body.sku || ('SKU-' + Date.now().toString().slice(-5))).trim(),
       description: String(body.description || '').trim(),
@@ -219,6 +225,10 @@ async function saveProduct({ companyId, branchId, body = {}, actor }) {
       recipe,
       requiresPrep: body.requiresPrep !== false,
       active: body.active !== false,
+      available: body.available !== false,
+      archived: false,
+      featured: Boolean(body.featured),
+      displayOrder: Number(body.displayOrder ?? 0),
       createdAt: now,
       updatedAt: now
     };
@@ -753,11 +763,93 @@ async function closeFnbShift({ companyId, branchId, shiftId, actualCash, handove
   return { ok: true, shift };
 }
 
+async function archiveOrDeleteProduct({ companyId, id, actor }) {
+  const cleanId = String(id || '').trim();
+  if (!cleanId) return { ok: false, statusCode: 400, error: 'Product id is required.' };
+  const all = db.getFoodProducts ? (db.getFoodProducts() || []) : [];
+  const idx = all.findIndex(p => p.id === cleanId && (!companyId || p.companyId === companyId));
+  if (idx === -1) return { ok: false, statusCode: 404, error: 'Product not found.' };
+  all[idx] = {
+    ...all[idx],
+    active: false,
+    available: false,
+    archived: true,
+    archivedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+  db.saveFoodProducts(all);
+  await db.flushWrites();
+  supportRbacService.recordAuditLog({
+    actorName: actor?.name || actor?.username || 'Manager',
+    action: 'FNB_PRODUCT_ARCHIVED',
+    targetResource: cleanId,
+    details: { name: all[idx].name, companyId }
+  });
+  return { ok: true, item: all[idx] };
+}
+
+function getTenantMenu({ companyId = null, branchId = null } = {}) {
+  const allProducts = db.getFoodProducts ? (db.getFoodProducts() || []) : [];
+  let filtered = [];
+  if (companyId) {
+    filtered = allProducts.filter(p => {
+      if (!p || p.companyId !== companyId) return false;
+      if (p.archived === true || p.active === false || p.available === false) return false;
+      if (branchId) {
+        const bIds = Array.isArray(p.branchIds) ? p.branchIds : [];
+        if (bIds.length > 0 && !bIds.includes(branchId)) return false;
+        if (bIds.length === 0 && p.branchId && p.branchId !== branchId) return false;
+      }
+      return true;
+    });
+  } else {
+    filtered = allProducts.filter(p => p && !p.companyId && p.archived !== true && p.active !== false && p.available !== false);
+  }
+
+  filtered.sort((a, b) => {
+    if (Boolean(b.featured) !== Boolean(a.featured)) return b.featured ? 1 : -1;
+    const da = Number(a.displayOrder ?? 0);
+    const dbOrd = Number(b.displayOrder ?? 0);
+    if (da !== dbOrd) return da - dbOrd;
+    return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+  });
+
+  const products = filtered.map(p => ({
+    id: p.id,
+    companyId: p.companyId || null,
+    branchId: p.branchId || null,
+    branchIds: Array.isArray(p.branchIds) ? p.branchIds : [],
+    name: p.name,
+    sku: p.sku || '',
+    description: p.description || '',
+    category: p.category || 'Snacks',
+    price: Number(p.price || 0),
+    taxPct: Number(p.taxPct ?? 5),
+    stock: Number(p.stock ?? 0),
+    available: Number(p.stock ?? 0) > 0 && p.active !== false && p.available !== false,
+    featured: Boolean(p.featured),
+    displayOrder: Number(p.displayOrder ?? 0),
+    variants: Array.isArray(p.variants) ? p.variants : [],
+    image: p.image || p.image_url || ''
+  }));
+
+  const erp = getErpRecords();
+  const combos = companyId
+    ? erp
+        .filter(r => r.module === 'FNB' && r.type === 'COMBO' && belongsToTenant(r, companyId, branchId) && r.payload?.active !== false)
+        .map(r => ({ id: r.id, ...r.payload }))
+    : [];
+
+  return { ok: true, companyId: companyId || null, branchId: branchId || null, products, combos };
+}
+
 module.exports = {
   getFnbBootstrap,
   saveCategory,
   deleteCategory,
   saveProduct,
+  archiveOrDeleteProduct,
+  getTenantMenu,
   saveCombo,
   calculateFnbCart,
   checkoutFnbOrder,

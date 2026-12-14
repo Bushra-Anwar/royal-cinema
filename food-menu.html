@@ -2341,6 +2341,76 @@
             }
         }
 
+        function mapPosCategory(raw) {
+            const u = String(raw || '').toUpperCase();
+            if (u.includes('COMBO')) return 'COMBOS';
+            if (u.includes('POP')) return 'POPCORN';
+            if (u.includes('NACHO')) return 'NACHOS';
+            if (u.includes('DRINK') || u.includes('BEV') || u.includes('COKE') || u.includes('COFFEE') || u.includes('TEA') || u.includes('SODA')) return 'DRINKS';
+            if (u.includes('OFFER') || u.includes('DEAL')) return 'OFFERS';
+            return 'PUFFS';
+        }
+
+        async function syncPublicInventory() {
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                const compId = (resolvedQrSeat && resolvedQrSeat.companyId) || (fmCurrentUser && fmCurrentUser.companyId) || urlParams.get('companyId') || '';
+                const brId = (resolvedQrSeat && resolvedQrSeat.branchId) || (fmCurrentUser && fmCurrentUser.branchId) || urlParams.get('branchId') || '';
+                const qs = new URLSearchParams();
+                if (compId) qs.set('companyId', compId);
+                if (brId) qs.set('branchId', brId);
+                const res = await fetch('/api/food-products/public' + (qs.toString() ? '?' + qs.toString() : ''), {
+                    credentials: 'include',
+                    headers: typeof fmGetAuthHeaders === 'function' ? fmGetAuthHeaders() : {}
+                });
+                const data = await res.json().catch(() => null);
+                if (!res.ok || !data || !data.ok || !Array.isArray(data.products)) return;
+
+                if (data.companyId) {
+                    const defaultTheme = { inner: '#7f1d1d', mid: '#450a0a', outer: '#1c0505' };
+                    const drinkTheme = { inner: '#0f766e', mid: '#134e4a', outer: '#042f2e' };
+                    const mapped = data.products.map(p => {
+                        const cat = mapPosCategory(p.category);
+                        const existingMatch = FOOD_CATALOG.find(fc => fc.id === p.id || fc.name.toLowerCase() === String(p.name || '').toLowerCase());
+                        return {
+                            id: p.id,
+                            name: p.name,
+                            badge: existingMatch?.badge || (p.featured ? 'FEATURED • ' + (p.category || 'MENU').toUpperCase() : (p.category || 'FRESHLY MADE').toUpperCase()),
+                            desc: p.description || existingMatch?.desc || 'Freshly prepared for your cinema seat.',
+                            price: Number(p.price || 0),
+                            stock: Number(p.stock ?? 0),
+                            category: cat,
+                            image: p.image || existingMatch?.image || 'assets/food-floats/popcorn.png',
+                            use3DCan: Boolean(existingMatch?.use3DCan),
+                            theme: existingMatch?.theme || (cat === 'DRINKS' ? drinkTheme : defaultTheme)
+                        };
+                    });
+                    if (mapped.length > 0) {
+                        FOOD_CATALOG.splice(0, FOOD_CATALOG.length, ...mapped);
+                    }
+                } else {
+                    for (const p of data.products) {
+                        const match = FOOD_CATALOG.find(fc => fc.id === p.id || fc.name.toLowerCase() === String(p.name || '').toLowerCase());
+                        if (match) {
+                            match.stock = Number(p.stock ?? match.stock);
+                            if (Number(p.price) > 0) match.price = Number(p.price);
+                        }
+                    }
+                }
+
+                const activeCatBtn = document.querySelector('#categoryNav .nav-item.active');
+                const activeCat = activeCatBtn ? activeCatBtn.dataset.cat : 'ALL';
+                const allBtn = document.querySelector('#categoryNav .nav-item[data-cat="ALL"]');
+                if (allBtn) allBtn.textContent = 'All (' + FOOD_CATALOG.length + ')';
+                filteredItems = activeCat === 'ALL' ? [...FOOD_CATALOG] : FOOD_CATALOG.filter(i => i.category === activeCat);
+                if (!filteredItems.some(i => i.id === activeItem?.id) && filteredItems.length > 0) {
+                    activeItem = filteredItems[0];
+                }
+                if (activeItem) updateHeroText(activeItem);
+                renderCarousel();
+            } catch (_) {}
+        }
+
         // Boot
         try {
             const savedOrderRaw = sessionStorage.getItem('rc_active_qr_order');
@@ -2678,6 +2748,7 @@
             if (togBtn) { togBtn.style.display = 'inline-block'; togBtn.textContent = 'Change Seat'; }
             if (orderSeatInp) orderSeatInp.value = (seat.screenName || '') + ' · ' + (seat.seatLabel || '');
             if (guestInp && !guestInp.value.trim() && fmCurrentUser && fmCurrentUser.name) guestInp.value = fmCurrentUser.name;
+            syncPublicInventory();
         }
 
         async function resolveQrFromUrl(explicitToken) {
