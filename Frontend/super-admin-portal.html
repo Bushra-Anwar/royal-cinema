@@ -2332,6 +2332,7 @@ async function openSaaSClientDetails(clientId) {
     }
     const c = data.client || {};
     const hist = Array.isArray(data.subscriptionHistory) ? data.subscriptionHistory : [];
+    const cancelReqs = Array.isArray(data.cancellationRequests) ? data.cancellationRequests : [];
     bodyEl.innerHTML = `
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;padding:14px;background:#f8fafc;border-radius:12px;margin-bottom:16px;">
         <div><strong>Company:</strong> ${c.companyName || '—'}</div>
@@ -2343,6 +2344,32 @@ async function openSaaSClientDetails(clientId) {
         <div><strong>Registered:</strong> ${c.registrationDate ? String(c.registrationDate).slice(0, 10) : '—'}</div>
         <div><strong>Account Status:</strong> ${c.accountStatus || '—'}</div>
       </div>
+      <div style="padding:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;margin-bottom:16px;">
+        <div style="font-weight:700;margin-bottom:8px;">Tenant Lifecycle &amp; Admin Controls</div>
+        <input type="text" id="scdAdminNotes" value="${(c.adminNotes || '').replace(/"/g, '&quot;')}" placeholder="Internal administrative notes / reason..." style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;margin-bottom:8px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="top-btn" onclick="saasTenantLifecycleAction('${c.companyId}','suspend','${c.id}')">Suspend Tenant</button>
+          <button type="button" class="top-btn" onclick="saasTenantLifecycleAction('${c.companyId}','reactivate','${c.id}')">Reactivate Tenant</button>
+          <button type="button" class="top-btn" style="color:#dc2626;border-color:#fecaca;" onclick="saasTenantLifecycleAction('${c.companyId}','deactivate','${c.id}')">Deactivate Tenant</button>
+        </div>
+      </div>
+      ${cancelReqs.length ? `<h4 style="margin:0 0 8px;">Cancellation Requests (${cancelReqs.length})</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px;">
+        <thead><tr style="background:#fef2f2;text-align:left;"><th style="padding:8px;">Request</th><th style="padding:8px;">Reason</th><th style="padding:8px;">Effective</th><th style="padding:8px;">Status / Refund</th><th style="padding:8px;">SaaS Owner Actions</th></tr></thead>
+        <tbody>${cancelReqs.map(r => `
+          <tr style="border-bottom:1px solid #e2e8f0;">
+            <td style="padding:8px;"><strong>${r.id}</strong><br><small>${r.planName}</small></td>
+            <td style="padding:8px;">${r.reason}</td>
+            <td style="padding:8px;">${r.effectiveDate || '—'}</td>
+            <td style="padding:8px;"><strong>${r.cancellationStatus}</strong><br><small>Refund: ${r.refundStatus || '—'}${r.refundRef ? ' (' + r.refundRef + ')' : ''}</small></td>
+            <td style="padding:8px;display:flex;gap:4px;flex-wrap:wrap;">
+              <button type="button" class="top-btn" onclick="saasProcessCancel('${r.id}','schedule','${c.id}')">Schedule</button>
+              <button type="button" class="top-btn" style="color:#dc2626;" onclick="saasProcessCancel('${r.id}','cancel_now','${c.id}')">Cancel Now</button>
+              <button type="button" class="top-btn" onclick="saasProcessCancel('${r.id}','reject','${c.id}')">Reject</button>
+              <button type="button" class="top-btn" onclick="saasRecordRefund('${r.id}','${r.subscriptionId}','${c.id}')">Record Refund</button>
+            </td>
+          </tr>`).join('')}</tbody>
+      </table>` : ''}
       <h4 style="margin:0 0 8px;">Subscription History (${hist.length})</h4>
       <table style="width:100%;border-collapse:collapse;font-size:12px;">
         <thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">ID</th><th style="padding:8px;">Plan</th><th style="padding:8px;">Screens</th><th style="padding:8px;">Total</th><th style="padding:8px;">Period</th><th style="padding:8px;">Payment</th><th style="padding:8px;">Status</th></tr></thead>
@@ -2360,6 +2387,62 @@ async function openSaaSClientDetails(clientId) {
       </table>`;
   } catch (_) {
     bodyEl.innerHTML = '<div style="color:#dc2626;">Error loading client details.</div>';
+  }
+}
+
+async function saasTenantLifecycleAction(companyId, action, clientId) {
+  if (!companyId) return alert('No tenant companyId associated with this client yet.');
+  const notes = (document.getElementById('scdAdminNotes')?.value || '').trim();
+  if ((action === 'suspend' || action === 'deactivate') && !confirm(`Confirm ${action.toUpperCase()} for tenant ${companyId}?`)) return;
+  const res = await fetch('/api/saas/tenant/' + action, {
+    method: 'POST',
+    headers: getSaAuthHeaders({ 'Content-Type': 'application/json' }),
+    credentials: 'include',
+    body: JSON.stringify({ companyId, reason: notes, adminNotes: notes })
+  });
+  const data = await res.json();
+  if (data && data.ok) {
+    loadSaaSClients(1);
+    openSaaSClientDetails(clientId);
+  } else {
+    alert(data.message || 'Action failed.');
+  }
+}
+
+async function saasProcessCancel(requestId, decision, clientId) {
+  const notes = (document.getElementById('scdAdminNotes')?.value || '').trim();
+  if (decision === 'cancel_now' && !confirm('Cancel subscription immediately and restrict ERP access?')) return;
+  const res = await fetch('/api/saas/subscription/process-cancellation', {
+    method: 'POST',
+    headers: getSaAuthHeaders({ 'Content-Type': 'application/json' }),
+    credentials: 'include',
+    body: JSON.stringify({ requestId, decision, adminNotes: notes })
+  });
+  const data = await res.json();
+  if (data && data.ok) {
+    loadSaaSClients(1);
+    openSaaSClientDetails(clientId);
+  } else {
+    alert(data.message || 'Failed to process cancellation.');
+  }
+}
+
+async function saasRecordRefund(requestId, subscriptionId, clientId) {
+  const amt = prompt('Enter verified refund amount (INR):');
+  if (!amt) return;
+  const ref = prompt('Enter verified gateway / bank refund reference:');
+  if (!ref) return;
+  const res = await fetch('/api/saas/subscription/refund', {
+    method: 'POST',
+    headers: getSaAuthHeaders({ 'Content-Type': 'application/json' }),
+    credentials: 'include',
+    body: JSON.stringify({ requestId, subscriptionId, refundAmount: Number(amt), refundRef: ref })
+  });
+  const data = await res.json();
+  if (data && data.ok) {
+    openSaaSClientDetails(clientId);
+  } else {
+    alert(data.message || 'Refund failed.');
   }
 }
 

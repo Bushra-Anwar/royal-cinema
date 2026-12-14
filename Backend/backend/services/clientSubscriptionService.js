@@ -5,11 +5,41 @@ const SUBSCRIPTION_STATUSES = {
   TRIAL: 'Trial',
   PENDING_PAYMENT: 'Pending Payment',
   ACTIVE: 'Active',
+  CANCELLATION_REQUESTED: 'Cancellation Requested',
+  CANCELLATION_SCHEDULED: 'Cancellation Scheduled',
+  NON_RENEWING: 'Non-Renewing',
   PAYMENT_FAILED: 'Payment Failed',
   EXPIRED: 'Expired',
   CANCELLED: 'Cancelled',
-  SUSPENDED: 'Suspended'
+  SUSPENDED: 'Suspended',
+  DEACTIVATED: 'Deactivated',
+  REACTIVATION_PENDING: 'Reactivation Pending'
 };
+
+function safeAudit(actorName, action, targetResource, details = {}) {
+  try {
+    const supportRbacService = require('./supportRbacService');
+    if (supportRbacService && typeof supportRbacService.recordAuditLog === 'function') {
+      supportRbacService.recordAuditLog({ actorName, action, targetResource, details });
+    }
+  } catch (_) {}
+}
+
+function safeNotify(eventType, title, message, recipient = {}, meta = {}) {
+  try {
+    const notificationService = require('./notificationService');
+    if (notificationService && typeof notificationService.dispatchNotification === 'function') {
+      Promise.resolve(notificationService.dispatchNotification({
+        eventType,
+        title,
+        message,
+        priority: 'high',
+        recipient,
+        meta
+      })).catch(() => {});
+    }
+  } catch (_) {}
+}
 
 function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
@@ -26,6 +56,11 @@ function normalizeSubscriptionStatus(rawStatus, isFreeTrial = false) {
   const s = String(rawStatus || '').trim().toLowerCase();
   if (s === 'trial' || (isFreeTrial && (s === 'active' || !s))) return SUBSCRIPTION_STATUSES.TRIAL;
   if (s === 'active') return SUBSCRIPTION_STATUSES.ACTIVE;
+  if (s === 'cancellation requested' || s === 'cancellation_requested') return SUBSCRIPTION_STATUSES.CANCELLATION_REQUESTED;
+  if (s === 'cancellation scheduled' || s === 'cancellation_scheduled') return SUBSCRIPTION_STATUSES.CANCELLATION_SCHEDULED;
+  if (s === 'non-renewing' || s === 'non_renewing') return SUBSCRIPTION_STATUSES.NON_RENEWING;
+  if (s === 'reactivation pending' || s === 'reactivation_pending') return SUBSCRIPTION_STATUSES.REACTIVATION_PENDING;
+  if (s === 'deactivated') return SUBSCRIPTION_STATUSES.DEACTIVATED;
   if (s === 'pending' || s === 'pending payment' || s === 'pending_payment') return SUBSCRIPTION_STATUSES.PENDING_PAYMENT;
   if (s === 'failed' || s === 'payment failed' || s === 'payment_failed') return SUBSCRIPTION_STATUSES.PAYMENT_FAILED;
   if (s === 'expired') return SUBSCRIPTION_STATUSES.EXPIRED;
@@ -406,11 +441,17 @@ function getClientPortalProfile(companyId, authSession = null) {
     (companyNameLower && String(inv.companyName || '').trim().toLowerCase() === companyNameLower)
   );
 
+  const allCancelReqs = db.getCancellationRequests ? (db.getCancellationRequests() || []) : [];
+  const cancellationRequests = allCancelReqs
+    .filter(r => (client && r.clientId === client.id) || (companyId && r.companyId === companyId))
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+
   return {
     ok: true,
     client: client || null,
     currentSubscription,
     subscriptionHistory,
+    cancellationRequests,
     invoices
   };
 }
@@ -534,13 +575,388 @@ function getSaaSClientDetails(clientIdOrCompanyId) {
     (companyNameLower && String(inv.companyName || '').trim().toLowerCase() === companyNameLower)
   );
 
+  const allCancelReqs = db.getCancellationRequests ? (db.getCancellationRequests() || []) : [];
+  const cancellationRequests = allCancelReqs
+    .filter(r => r.clientId === client.id || (client.companyId && r.companyId === client.companyId))
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+
   return {
     ok: true,
     client,
     currentSubscription,
     subscriptionHistory,
+    cancellationRequests,
     invoices: clientInvoices,
     branches: company && Array.isArray(company.branches) ? company.branches : []
+  };
+}
+
+function submitCancellationRequest({ companyId, reason, requestedBy, idempotencyKey = null }) {
+  if (!companyId) return { ok: false, statusCode: 400, message: 'Company ID is required.' };
+  const cleanReason = String(reason || '').trim();
+  if (!cleanReason || cleanReason.length < 5) {
+    return { ok: false, statusCode: 400, message: 'Please provide a cancellation reason (minimum 5 characters).' };
+  }
+
+  recoverAndBackfillRecords();
+  const clients = db.getClients();
+  const subs = db.getSubscriptions();
+  const companies = db.getCompanies() || [];
+  const requests = db.getCancellationRequests ? (db.getCancellationRequests() || []) : [];
+
+  const client = clients.find(c => c.companyId === companyId || c.tenantId === companyId);
+  if (!client) return { ok: false, statusCode: 404, message: 'Client record not found.' };
+
+  if (idempotencyKey) {
+    const dup = requests.find(r => r.idempotencyKey === idempotencyKey);
+    if (dup) return { ok: true, duplicate: true, request: dup };
+  }
+
+  const subIdx = subs.findIndex(s =>
+    (s.id === client.currentSubscriptionId || s.companyId === companyId) &&
+    [SUBSCRIPTION_STATUSES.ACTIVE, SUBSCRIPTION_STATUSES.TRIAL, SUBSCRIPTION_STATUSES.NON_RENEWING].includes(s.status)
+  );
+  if (subIdx === -1) {
+    return { ok: false, statusCode: 409, message: 'No active or trial subscription found to cancel.' };
+  }
+
+  const targetSub = subs[subIdx];
+  const existingOpen = requests.find(r =>
+    r.subscriptionId === targetSub.id &&
+    ['Cancellation Requested', 'Cancellation Scheduled'].includes(r.cancellationStatus)
+  );
+  if (existingOpen) {
+    return { ok: true, duplicate: true, message: 'A cancellation request is already open for this subscription.', request: existingOpen };
+  }
+
+  const nowIso = new Date().toISOString();
+  const effectiveDate = targetSub.expiryDate || nowIso.slice(0, 10);
+  const reqRecord = {
+    id: 'creq-' + crypto.randomBytes(5).toString('hex'),
+    clientId: client.id,
+    tenantId: companyId,
+    companyId,
+    companyName: client.companyName || '',
+    subscriptionId: targetSub.id,
+    planName: targetSub.planName,
+    reason: cleanReason,
+    requestedDate: nowIso,
+    effectiveDate,
+    cancellationStatus: SUBSCRIPTION_STATUSES.CANCELLATION_REQUESTED,
+    refundStatus: targetSub.paymentId ? 'Eligible for Review' : 'Not Applicable',
+    refundAmount: 0,
+    refundRef: null,
+    administrativeAction: null,
+    adminNotes: '',
+    actionPerformedBy: requestedBy || client.email || 'Cinema Owner',
+    idempotencyKey: idempotencyKey || null,
+    createdAt: nowIso,
+    updatedAt: nowIso
+  };
+
+  requests.unshift(reqRecord);
+  db.saveCancellationRequests(requests);
+
+  subs[subIdx] = {
+    ...targetSub,
+    status: SUBSCRIPTION_STATUSES.CANCELLATION_REQUESTED,
+    updatedAt: nowIso
+  };
+  db.saveSubscriptions(subs);
+
+  const cmpIdx = companies.findIndex(c => c.id === companyId);
+  if (cmpIdx >= 0) {
+    companies[cmpIdx].subscription = {
+      ...(companies[cmpIdx].subscription || {}),
+      status: SUBSCRIPTION_STATUSES.CANCELLATION_REQUESTED
+    };
+    db.saveCompanies(companies);
+  }
+
+  safeAudit(reqRecord.actionPerformedBy, 'SUBSCRIPTION_CANCELLATION_REQUESTED', `${client.companyName} (${targetSub.id})`, {
+    requestId: reqRecord.id,
+    reason: cleanReason,
+    effectiveDate
+  });
+  safeNotify(
+    'subscription_cancellation_requested',
+    `Cancellation Requested: ${client.companyName}`,
+    `${client.ownerName || client.email} requested cancellation for ${targetSub.planName}. Reason: ${cleanReason}`,
+    { email: client.email, companyId },
+    { requestId: reqRecord.id, subscriptionId: targetSub.id }
+  );
+
+  return { ok: true, request: reqRecord, subscription: subs[subIdx] };
+}
+
+function disableAutoRenewal({ companyId, requestedBy, reason = '' }) {
+  if (!companyId) return { ok: false, statusCode: 400, message: 'Company ID is required.' };
+  recoverAndBackfillRecords();
+  const subs = db.getSubscriptions();
+  const clients = db.getClients();
+  const companies = db.getCompanies() || [];
+
+  const client = clients.find(c => c.companyId === companyId || c.tenantId === companyId);
+  const subIdx = subs.findIndex(s =>
+    ((client && s.id === client.currentSubscriptionId) || s.companyId === companyId) &&
+    [SUBSCRIPTION_STATUSES.ACTIVE, SUBSCRIPTION_STATUSES.TRIAL].includes(s.status)
+  );
+  if (subIdx === -1) return { ok: false, statusCode: 409, message: 'No active subscription found.' };
+
+  const nowIso = new Date().toISOString();
+  subs[subIdx] = {
+    ...subs[subIdx],
+    autoRenew: false,
+    status: SUBSCRIPTION_STATUSES.NON_RENEWING,
+    updatedAt: nowIso
+  };
+  db.saveSubscriptions(subs);
+
+  const cmpIdx = companies.findIndex(c => c.id === companyId);
+  if (cmpIdx >= 0) {
+    companies[cmpIdx].subscription = {
+      ...(companies[cmpIdx].subscription || {}),
+      autoRenew: false,
+      status: SUBSCRIPTION_STATUSES.NON_RENEWING
+    };
+    db.saveCompanies(companies);
+  }
+
+  safeAudit(requestedBy || (client && client.email) || 'Cinema Owner', 'SUBSCRIPTION_AUTO_RENEWAL_DISABLED', `${companyId}/${subs[subIdx].id}`, {
+    reason: String(reason || '').trim(),
+    validTill: subs[subIdx].expiryDate
+  });
+  safeNotify(
+    'subscription_non_renewing',
+    `Auto-Renewal Disabled: ${subs[subIdx].companyName || companyId}`,
+    `Auto-renewal disabled. Access remains active until ${subs[subIdx].expiryDate || 'end of paid period'}.`,
+    { email: client && client.email, companyId },
+    { subscriptionId: subs[subIdx].id }
+  );
+
+  return { ok: true, subscription: subs[subIdx], message: `Auto-renewal disabled. Access remains active until ${subs[subIdx].expiryDate || 'the end of your paid period'}.` };
+}
+
+function processCancellationRequest({ requestId, decision, effectiveDate, adminNotes = '', actor = 'SaaS Owner' }) {
+  const requests = db.getCancellationRequests ? (db.getCancellationRequests() || []) : [];
+  const idx = requests.findIndex(r => r.id === requestId);
+  if (idx === -1) return { ok: false, statusCode: 404, message: 'Cancellation request not found.' };
+
+  const reqRec = requests[idx];
+  const dec = String(decision || '').toLowerCase();
+  if (!['schedule', 'cancel_now', 'reject'].includes(dec)) {
+    return { ok: false, statusCode: 400, message: 'Decision must be schedule, cancel_now, or reject.' };
+  }
+
+  const subs = db.getSubscriptions();
+  const clients = db.getClients();
+  const companies = db.getCompanies() || [];
+  const nowIso = new Date().toISOString();
+
+  const subIdx = subs.findIndex(s => s.id === reqRec.subscriptionId);
+  const cIdx = clients.findIndex(c => c.id === reqRec.clientId);
+  const cmpIdx = companies.findIndex(c => c.id === reqRec.companyId);
+
+  let nextSubStatus = SUBSCRIPTION_STATUSES.ACTIVE;
+  let nextCancelStatus = SUBSCRIPTION_STATUSES.CANCELLATION_SCHEDULED;
+  let finalEffectiveDate = effectiveDate || reqRec.effectiveDate || (subIdx >= 0 ? subs[subIdx].expiryDate : nowIso.slice(0, 10));
+
+  if (dec === 'schedule') {
+    nextSubStatus = SUBSCRIPTION_STATUSES.CANCELLATION_SCHEDULED;
+    nextCancelStatus = SUBSCRIPTION_STATUSES.CANCELLATION_SCHEDULED;
+  } else if (dec === 'cancel_now') {
+    nextSubStatus = SUBSCRIPTION_STATUSES.CANCELLED;
+    nextCancelStatus = SUBSCRIPTION_STATUSES.CANCELLED;
+    finalEffectiveDate = nowIso.slice(0, 10);
+  } else if (dec === 'reject') {
+    nextSubStatus = SUBSCRIPTION_STATUSES.ACTIVE;
+    nextCancelStatus = 'Rejected';
+  }
+
+  requests[idx] = {
+    ...reqRec,
+    cancellationStatus: nextCancelStatus,
+    effectiveDate: finalEffectiveDate,
+    administrativeAction: dec,
+    adminNotes: String(adminNotes || '').trim(),
+    actionPerformedBy: actor,
+    updatedAt: nowIso
+  };
+  db.saveCancellationRequests(requests);
+
+  if (subIdx >= 0) {
+    subs[subIdx] = {
+      ...subs[subIdx],
+      status: nextSubStatus,
+      autoRenew: dec === 'reject' ? (subs[subIdx].autoRenew !== false) : false,
+      updatedAt: nowIso
+    };
+    db.saveSubscriptions(subs);
+  }
+
+  if (cIdx >= 0) {
+    clients[cIdx].accountStatus = dec === 'cancel_now' ? SUBSCRIPTION_STATUSES.CANCELLED : (dec === 'reject' ? 'Active' : clients[cIdx].accountStatus);
+    clients[cIdx].updatedAt = nowIso;
+    db.saveClients(clients);
+  }
+
+  if (cmpIdx >= 0) {
+    companies[cmpIdx].subscription = {
+      ...(companies[cmpIdx].subscription || {}),
+      status: nextSubStatus,
+      autoRenew: dec === 'reject'
+    };
+    db.saveCompanies(companies);
+  }
+
+  safeAudit(actor, `CANCELLATION_DECISION_${dec.toUpperCase()}`, `${reqRec.companyName} (${reqRec.id})`, {
+    subscriptionId: reqRec.subscriptionId,
+    effectiveDate: finalEffectiveDate,
+    adminNotes
+  });
+  safeNotify(
+    'subscription_cancellation_processed',
+    `Cancellation ${nextCancelStatus}: ${reqRec.companyName}`,
+    `Your cancellation request (${reqRec.id}) is now ${nextCancelStatus} (Effective: ${finalEffectiveDate}).`,
+    { email: cIdx >= 0 ? clients[cIdx].email : '', companyId: reqRec.companyId },
+    { requestId: reqRec.id, status: nextCancelStatus }
+  );
+
+  return { ok: true, request: requests[idx], subscription: subIdx >= 0 ? subs[subIdx] : null };
+}
+
+function processSubscriptionRefund({ requestId, subscriptionId, refundAmount, refundRef, actor = 'SaaS Owner', idempotencyKey = null }) {
+  const requests = db.getCancellationRequests ? (db.getCancellationRequests() || []) : [];
+  const subs = db.getSubscriptions();
+
+  const rIdx = requestId ? requests.findIndex(r => r.id === requestId) : -1;
+  const targetSubId = subscriptionId || (rIdx >= 0 ? requests[rIdx].subscriptionId : null);
+  const sIdx = subs.findIndex(s => s.id === targetSubId);
+  if (sIdx === -1) return { ok: false, statusCode: 404, message: 'Subscription record not found.' };
+
+  const sub = subs[sIdx];
+  if (rIdx >= 0 && requests[rIdx].refundStatus === 'Processed') {
+    return { ok: true, duplicate: true, message: 'Refund already processed for this request.', request: requests[rIdx] };
+  }
+  if (idempotencyKey && sub.refundIdempotencyKey === idempotencyKey) {
+    return { ok: true, duplicate: true, message: 'Duplicate refund request ignored.', subscription: sub };
+  }
+
+  const paidAmount = parseNumericAmount(sub.finalPayableAmount || sub.subscriptionAmount);
+  const requestedAmt = parseNumericAmount(refundAmount);
+  if (paidAmount <= 0 || requestedAmt <= 0 || requestedAmt > paidAmount) {
+    return { ok: false, statusCode: 400, message: `Refund amount must be between ₹1 and verified paid amount (₹${paidAmount}).` };
+  }
+  const cleanRef = String(refundRef || '').trim();
+  if (!cleanRef) {
+    return { ok: false, statusCode: 400, message: 'Verified gateway or bank refund reference (refundRef) is required.' };
+  }
+
+  const nowIso = new Date().toISOString();
+  subs[sIdx] = {
+    ...sub,
+    refundStatus: 'Processed',
+    refundAmount: requestedAmt,
+    refundRef: cleanRef,
+    refundIdempotencyKey: idempotencyKey || null,
+    updatedAt: nowIso
+  };
+  db.saveSubscriptions(subs);
+
+  if (rIdx >= 0) {
+    requests[rIdx] = {
+      ...requests[rIdx],
+      refundStatus: 'Processed',
+      refundAmount: requestedAmt,
+      refundRef: cleanRef,
+      updatedAt: nowIso
+    };
+    db.saveCancellationRequests(requests);
+  }
+
+  safeAudit(actor, 'SUBSCRIPTION_REFUND_PROCESSED', `${sub.companyName} (${sub.id})`, {
+    refundAmount: requestedAmt,
+    refundRef: cleanRef,
+    paymentId: sub.paymentId
+  });
+  safeNotify(
+    'subscription_refund_processed',
+    `Refund Processed: ₹${requestedAmt}`,
+    `Refund of ₹${requestedAmt} (Ref: ${cleanRef}) has been recorded for ${sub.companyName}.`,
+    { companyId: sub.companyId },
+    { subscriptionId: sub.id, refundRef: cleanRef }
+  );
+
+  return { ok: true, subscription: subs[sIdx], request: rIdx >= 0 ? requests[rIdx] : null };
+}
+
+function setTenantLifecycleState({ companyId, action, reason = '', adminNotes = '', actor = 'SaaS Owner' }) {
+  if (!companyId) return { ok: false, statusCode: 400, message: 'Company ID is required.' };
+  const act = String(action || '').toLowerCase();
+  if (!['suspend', 'deactivate', 'reactivate'].includes(act)) {
+    return { ok: false, statusCode: 400, message: 'Action must be suspend, deactivate, or reactivate.' };
+  }
+
+  recoverAndBackfillRecords();
+  const companies = db.getCompanies() || [];
+  const clients = db.getClients();
+  const subs = db.getSubscriptions();
+  const cmpIdx = companies.findIndex(c => c.id === companyId);
+  if (cmpIdx === -1) return { ok: false, statusCode: 404, message: 'Company / tenant not found.' };
+
+  const nowIso = new Date().toISOString();
+  const cIdx = clients.findIndex(c => c.companyId === companyId || c.tenantId === companyId);
+  const sIdx = subs.findIndex(s => (cIdx >= 0 && s.id === clients[cIdx].currentSubscriptionId) || s.companyId === companyId);
+
+  let cmpStatus = 'active';
+  let clientStatus = 'Active';
+  let subStatus = SUBSCRIPTION_STATUSES.ACTIVE;
+  if (act === 'suspend') {
+    cmpStatus = 'suspended';
+    clientStatus = SUBSCRIPTION_STATUSES.SUSPENDED;
+    subStatus = SUBSCRIPTION_STATUSES.SUSPENDED;
+  } else if (act === 'deactivate') {
+    cmpStatus = 'deactivated';
+    clientStatus = SUBSCRIPTION_STATUSES.DEACTIVATED;
+    subStatus = SUBSCRIPTION_STATUSES.CANCELLED;
+  }
+
+  companies[cmpIdx].status = cmpStatus;
+  companies[cmpIdx].subscription = {
+    ...(companies[cmpIdx].subscription || {}),
+    status: subStatus
+  };
+  db.saveCompanies(companies);
+
+  if (cIdx >= 0) {
+    clients[cIdx].accountStatus = clientStatus;
+    clients[cIdx].adminNotes = String(adminNotes || clients[cIdx].adminNotes || '').trim();
+    clients[cIdx].updatedAt = nowIso;
+    db.saveClients(clients);
+  }
+  if (sIdx >= 0) {
+    subs[sIdx] = {
+      ...subs[sIdx],
+      status: subStatus,
+      updatedAt: nowIso
+    };
+    db.saveSubscriptions(subs);
+  }
+
+  safeAudit(actor, `TENANT_${act.toUpperCase()}`, `${companies[cmpIdx].name} (${companyId})`, { reason, adminNotes });
+  safeNotify(
+    `tenant_${act}`,
+    `Account ${clientStatus}: ${companies[cmpIdx].name}`,
+    `Your cinema account status has been updated to ${clientStatus}${reason ? ' — ' + reason : ''}.`,
+    { email: companies[cmpIdx].adminEmail, companyId },
+    { companyId, status: clientStatus }
+  );
+
+  return {
+    ok: true,
+    companyStatus: cmpStatus,
+    accountStatus: clientStatus,
+    subscriptionStatus: subStatus
   };
 }
 
@@ -553,5 +969,10 @@ module.exports = {
   recoverAndBackfillRecords,
   getClientPortalProfile,
   getSaaSClientsDirectory,
-  getSaaSClientDetails
+  getSaaSClientDetails,
+  submitCancellationRequest,
+  disableAutoRenewal,
+  processCancellationRequest,
+  processSubscriptionRefund,
+  setTenantLifecycleState
 };

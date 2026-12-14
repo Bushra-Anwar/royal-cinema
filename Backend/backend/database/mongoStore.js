@@ -5,6 +5,7 @@ const ARRAY_COLLECTIONS = {
   'companies.json': 'companies',
   'clients.json': 'clients',
   'subscriptions.json': 'subscriptions',
+  'cancellation_requests.json': 'cancellation_requests',
   'users.json': 'users',
   'bookings.json': 'bookings',
   'demo_enquiries.json': 'demo_enquiries',
@@ -86,7 +87,7 @@ async function ensureCollectionsAndIndexes(db) {
   await db.collection(OBJECT_COLLECTION).createIndex({ collection_key: 1 }, { unique: true });
 
   const idIndexed = [
-    'companies', 'clients', 'subscriptions', 'users', 'bookings', 'demo_enquiries', 'contact_enquiries',
+    'companies', 'clients', 'subscriptions', 'cancellation_requests', 'users', 'bookings', 'demo_enquiries', 'contact_enquiries',
     'tickets', 'support_tickets', 'support_attachments', 'call_requests', 'invoices', 'ebills', 'releases',
     'food_orders', 'food_products', 'qr_seats', 'food_payments',
     'cinema_screens', 'cinema_movie_schedules', 'notifications',
@@ -109,6 +110,10 @@ async function ensureCollectionsAndIndexes(db) {
   await db.collection('subscriptions').createIndex({ status: 1, createdAt: -1 }).catch(() => {});
   await db.collection('subscriptions').createIndex({ paymentId: 1 }, { sparse: true }).catch(() => {});
   await db.collection('subscriptions').createIndex({ idempotencyKey: 1 }, { sparse: true }).catch(() => {});
+  await db.collection('cancellation_requests').createIndex({ clientId: 1, createdAt: -1 }).catch(() => {});
+  await db.collection('cancellation_requests').createIndex({ companyId: 1, createdAt: -1 }).catch(() => {});
+  await db.collection('cancellation_requests').createIndex({ subscriptionId: 1 }, { sparse: true }).catch(() => {});
+  await db.collection('cancellation_requests').createIndex({ cancellationStatus: 1, createdAt: -1 }).catch(() => {});
   await db.collection('saas_staff').createIndex({ email: 1 }, { sparse: true }).catch(() => {});
   await db.collection('qr_seats').createIndex({ token: 1 }, { sparse: true }).catch(() => {});
   await db.collection('bookings').createIndex({ companyId: 1, createdAt: -1 }).catch(() => {});

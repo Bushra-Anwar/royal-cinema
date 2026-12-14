@@ -696,7 +696,19 @@ body {
             <h1 class="view-title">Branch Subscriptions &amp; Plans</h1>
             <p class="view-sub">Per-branch subscription matrix. Upgrade, renew, or add new auditoriums independently.</p>
           </div>
-          <button onclick="openAddBranchModal()" class="btn-sm-primary">+ Purchase New Branch License</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" onclick="disableAutoRenewalAction()" class="btn-sm-primary" style="background:#475569;">Disable Auto-Renewal</button>
+            <button type="button" onclick="openCancelSubscriptionModal()" class="btn-sm-primary" style="background:#dc2626;">Cancel Subscription</button>
+            <button onclick="openAddBranchModal()" class="btn-sm-primary">+ Purchase New Branch License</button>
+          </div>
+        </div>
+
+        <div class="portal-card" id="cpCancellationStatusCard" style="margin-bottom:20px; display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:15px;">Cancellation &amp; Refund Status</strong>
+            <span class="badge-pill" id="cpCancelStatusBadge">—</span>
+          </div>
+          <div id="cpCancelStatusDetails" style="font-size:12.5px; color:var(--ink-700);"></div>
         </div>
 
         <div class="portal-card" style="padding:0; overflow:hidden; margin-bottom:20px;">
@@ -1635,6 +1647,91 @@ body {
             </tr>
           `).join('');
         }
+      }
+
+      const cancelReqs = Array.isArray(sumData.cancellationRequests) ? sumData.cancellationRequests : [];
+      const cancelCard = document.getElementById('cpCancellationStatusCard');
+      if (cancelCard) {
+        if (cancelReqs.length > 0) {
+          const latest = cancelReqs[0];
+          cancelCard.style.display = 'block';
+          const badge = document.getElementById('cpCancelStatusBadge');
+          if (badge) badge.textContent = latest.cancellationStatus || 'Requested';
+          const det = document.getElementById('cpCancelStatusDetails');
+          if (det) {
+            det.innerHTML = `<strong>Request ID:</strong> ${latest.id} &nbsp;|&nbsp; <strong>Effective Date:</strong> ${latest.effectiveDate || '—'} &nbsp;|&nbsp; <strong>Refund Status:</strong> ${latest.refundStatus || 'Not Applicable'}${latest.refundRef ? ' (Ref: ' + latest.refundRef + ')' : ''}<br><small style="color:var(--ink-400);">Reason: ${latest.reason || '—'}</small>`;
+          }
+        } else {
+          cancelCard.style.display = 'none';
+        }
+      }
+      window.__cpCurrentSub = sub;
+    }
+
+    function openCancelSubscriptionModal() {
+      const sub = window.__cpCurrentSub || {};
+      let modal = document.getElementById('cpCancelSubModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'cpCancelSubModal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:20px;';
+        modal.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:480px;width:100%;padding:24px;box-shadow:0 24px 64px rgba(0,0,0,0.22);">
+          <h3 style="margin:0 0 8px;font-size:18px;color:#dc2626;">Request Subscription Cancellation</h3>
+          <p id="cpCancelPolicyText" style="margin:0 0 12px;font-size:12.5px;color:#475569;line-height:1.5;"></p>
+          <label style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;">Cancellation Reason (Required)</label>
+          <textarea id="cpCancelReasonInput" rows="3" placeholder="Tell us why you want to cancel..." style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px;margin-bottom:14px;"></textarea>
+          <div style="display:flex;justify-content:flex-end;gap:10px;">
+            <button type="button" onclick="document.getElementById('cpCancelSubModal').style.display='none'" style="padding:9px 14px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">Keep Subscription</button>
+            <button type="button" onclick="submitCancelSubscriptionRequest()" style="padding:9px 16px;border-radius:9px;border:0;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;">Confirm Cancellation Request</button>
+          </div>
+        </div>`;
+        document.body.appendChild(modal);
+      }
+      const pText = document.getElementById('cpCancelPolicyText');
+      if (pText) {
+        pText.textContent = `Plan: ${sub.planName || 'Active Plan'} (Valid till ${sub.expiryDate || 'end of period'}). Submitting this request notifies the SaaS Owner. Under Royal Cinema ERP policy, scheduled cancellations preserve your access until the end of the paid period, and eligible refunds are reviewed against verified payment records.`;
+      }
+      modal.style.display = 'flex';
+    }
+
+    async function submitCancelSubscriptionRequest() {
+      const reason = (document.getElementById('cpCancelReasonInput')?.value || '').trim();
+      if (reason.length < 5) {
+        alert('Please enter a cancellation reason (at least 5 characters).');
+        return;
+      }
+      try {
+        const res = await fetch('/api/client/subscription/cancel-request', {
+          method: 'POST',
+          headers: getPortalHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ companyId: currentCompanyId, reason })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          document.getElementById('cpCancelSubModal').style.display = 'none';
+          alert('Cancellation request submitted and recorded.');
+          loadPortalData();
+        } else {
+          alert(data.message || 'Unable to submit cancellation request.');
+        }
+      } catch (err) {
+        alert('Error submitting cancellation request: ' + err.message);
+      }
+    }
+
+    async function disableAutoRenewalAction() {
+      if (!confirm('Disable automatic renewal? Your subscription will remain active until the end of your current paid period.')) return;
+      try {
+        const res = await fetch('/api/client/subscription/disable-autorenew', {
+          method: 'POST',
+          headers: getPortalHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ companyId: currentCompanyId })
+        });
+        const data = await res.json();
+        alert(data.message || (data.ok ? 'Auto-renewal disabled.' : 'Failed to disable auto-renewal.'));
+        if (data && data.ok) loadPortalData();
+      } catch (err) {
+        alert('Error: ' + err.message);
       }
     }
 

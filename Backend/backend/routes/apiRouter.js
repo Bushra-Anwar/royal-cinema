@@ -293,6 +293,11 @@ async function handleApiRequestInner(req, res) {
       pathname === '/api/saas/clients' ||
       pathname === '/api/saas/client-details' ||
       pathname === '/api/saas/clients/recover' ||
+      pathname === '/api/saas/subscription/process-cancellation' ||
+      pathname === '/api/saas/subscription/refund' ||
+      pathname === '/api/saas/tenant/suspend' ||
+      pathname === '/api/saas/tenant/deactivate' ||
+      pathname === '/api/saas/tenant/reactivate' ||
       pathname === '/api/saas-staff/list' ||
       pathname === '/api/saas/clients/features' ||
       pathname === '/api/saas/access-code/update' ||
@@ -330,7 +335,12 @@ async function handleApiRequestInner(req, res) {
       pathname === '/api/audit-logs/list' ||
       pathname.startsWith('/api/v1/');
 
-    if (!isServiceProvider && erpOperationalPrefix) {
+    const billingAccountExempt =
+      pathname === '/api/client/portal-summary' ||
+      pathname === '/api/client/invoices' ||
+      pathname === '/api/client/subscription/cancellation-status';
+
+    if (!isServiceProvider && erpOperationalPrefix && !billingAccountExempt) {
       if (isBusinessPending) {
         sendJson(res, 403, { ok: false, code: 'SUBSCRIPTION_REQUIRED', error: 'Active cinema subscription required. Please subscribe on the SaaS website first.' });
         return true;
@@ -1288,6 +1298,41 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  // 22A-2. Client Subscription Cancellation & Auto-Renewal Controls (Tenant-Isolated)
+  if (pathname === '/api/client/subscription/cancel-request' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(req.authSession, body.companyId || parsedUrl.query.companyId);
+    const result = clientSubscriptionService.submitCancellationRequest({
+      companyId,
+      reason: body.reason,
+      requestedBy: req.authSession?.email || req.authSession?.name || 'Cinema Owner',
+      idempotencyKey: body.idempotencyKey || null
+    });
+    if (result.ok && db.flushWrites) await db.flushWrites();
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname === '/api/client/subscription/disable-autorenew' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(req.authSession, body.companyId || parsedUrl.query.companyId);
+    const result = clientSubscriptionService.disableAutoRenewal({
+      companyId,
+      reason: body.reason,
+      requestedBy: req.authSession?.email || req.authSession?.name || 'Cinema Owner'
+    });
+    if (result.ok && db.flushWrites) await db.flushWrites();
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname === '/api/client/subscription/cancellation-status' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(req.authSession, parsedUrl.query.companyId);
+    const summary = clientSubscriptionService.getClientPortalProfile(companyId, req.authSession);
+    sendJson(res, 200, { ok: true, cancellationRequests: summary.cancellationRequests || [], currentSubscription: summary.currentSubscription });
+    return true;
+  }
+
   // ═══════════════════════════════════════════════════════════
   // 22B. E-BILL (ELECTRONIC BILLING) MANAGEMENT APIs
   // ═══════════════════════════════════════════════════════════
@@ -2176,6 +2221,62 @@ async function handleApiRequestInner(req, res) {
     const out = clientSubscriptionService.recoverAndBackfillRecords();
     if (db.flushWrites) await db.flushWrites();
     sendJson(res, 200, out);
+    return true;
+  }
+
+  if (pathname === '/api/saas/subscription/process-cancellation' && method === 'POST') {
+    if (req.authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: SaaS Owner privileges required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const out = clientSubscriptionService.processCancellationRequest({
+      requestId: body.requestId,
+      decision: body.decision,
+      effectiveDate: body.effectiveDate,
+      adminNotes: body.adminNotes,
+      actor: req.authSession?.email || 'SaaS Owner'
+    });
+    if (out.ok && db.flushWrites) await db.flushWrites();
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/saas/subscription/refund' && method === 'POST') {
+    if (req.authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: SaaS Owner privileges required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const out = clientSubscriptionService.processSubscriptionRefund({
+      requestId: body.requestId,
+      subscriptionId: body.subscriptionId,
+      refundAmount: body.refundAmount,
+      refundRef: body.refundRef,
+      actor: req.authSession?.email || 'SaaS Owner',
+      idempotencyKey: body.idempotencyKey || null
+    });
+    if (out.ok && db.flushWrites) await db.flushWrites();
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if ((pathname === '/api/saas/tenant/suspend' || pathname === '/api/saas/tenant/deactivate' || pathname === '/api/saas/tenant/reactivate') && method === 'POST') {
+    if (req.authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: SaaS Owner privileges required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const action = pathname.endsWith('/suspend') ? 'suspend' : (pathname.endsWith('/deactivate') ? 'deactivate' : 'reactivate');
+    const out = clientSubscriptionService.setTenantLifecycleState({
+      companyId: body.companyId,
+      action,
+      reason: body.reason,
+      adminNotes: body.adminNotes,
+      actor: req.authSession?.email || 'SaaS Owner'
+    });
+    if (out.ok && db.flushWrites) await db.flushWrites();
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
     return true;
   }
 

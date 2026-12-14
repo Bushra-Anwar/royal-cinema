@@ -135,6 +135,15 @@ function saveSubscriptions(subscriptions) {
   return writeJson(path.join(getDataDir(), 'subscriptions.json'), Array.isArray(subscriptions) ? subscriptions : []);
 }
 
+function getCancellationRequests() {
+  const list = readJson(path.join(getDataDir(), 'cancellation_requests.json'));
+  return Array.isArray(list) ? list : [];
+}
+
+function saveCancellationRequests(requests) {
+  return writeJson(path.join(getDataDir(), 'cancellation_requests.json'), Array.isArray(requests) ? requests : []);
+}
+
 function getUsers() {
   return readJson(getUsersFile()) || [];
 }
@@ -586,6 +595,8 @@ module.exports = {
   saveClients,
   getSubscriptions,
   saveSubscriptions,
+  getCancellationRequests,
+  saveCancellationRequests,
   getUsers,
   saveUsers,
   getBookings,
