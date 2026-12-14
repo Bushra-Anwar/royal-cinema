@@ -300,6 +300,10 @@ async function handleApiRequestInner(req, res) {
       pathname === '/api/saas/tenant/reactivate' ||
       pathname === '/api/saas/device-requests' ||
       pathname === '/api/saas/device-requests/process' ||
+      pathname === '/api/saas/releases' ||
+      pathname === '/api/saas/releases/toggle' ||
+      pathname === '/api/saas/releases/download-token' ||
+      pathname === '/api/client/releases' ||
       pathname === '/api/saas-staff/list' ||
       pathname === '/api/saas/clients/features' ||
       pathname === '/api/saas/access-code/update' ||
@@ -1534,10 +1538,72 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
-  // 23. Releases List
-  if (pathname === '/api/client/releases' && method === 'GET') {
+  // 23. Releases List & Installer Download Authorization (SaaS Owner ONLY)
+  if ((pathname === '/api/client/releases' || pathname === '/api/saas/releases') && method === 'GET') {
+    if (req.authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Desktop App release and installer downloads are restricted to SaaS Owner.' });
+      return true;
+    }
     const list = db.getReleases();
-    sendJson(res, 200, list);
+    sendJson(res, 200, { ok: true, releases: list });
+    return true;
+  }
+
+  if (pathname === '/api/saas/releases/toggle' && method === 'POST') {
+    if (req.authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: SaaS Owner privileges required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const list = db.getReleases() || [];
+    const idx = list.findIndex(r => String(r.version) === String(body.version) || String(r.id) === String(body.id));
+    if (idx === -1) {
+      sendJson(res, 404, { ok: false, message: 'Release not found.' });
+      return true;
+    }
+    list[idx].status = list[idx].status === 'Active' ? 'Disabled' : 'Active';
+    list[idx].updatedAt = new Date().toISOString();
+    if (db.saveReleases) db.saveReleases(list);
+    if (db.flushWrites) await db.flushWrites();
+    supportRbacService.recordAuditLog({
+      actorName: req.authSession?.email || 'SaaS Owner',
+      action: 'DESKTOP_RELEASE_STATUS_UPDATED',
+      targetResource: list[idx].version,
+      details: { status: list[idx].status }
+    });
+    sendJson(res, 200, { ok: true, release: list[idx] });
+    return true;
+  }
+
+  if (pathname === '/api/saas/releases/download-token' && method === 'POST') {
+    if (req.authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: SaaS Owner privileges required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const list = db.getReleases() || [];
+    const rel = list.find(r => String(r.version) === String(body.version) || String(r.id) === String(body.id)) || list[0];
+    if (!rel || rel.status === 'Disabled') {
+      sendJson(res, 404, { ok: false, message: 'No active release available for download.' });
+      return true;
+    }
+    const exp = Math.floor(Date.now() / 1000) + 300; // 5-min short-lived signed token
+    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+    const payloadB64 = Buffer.from(JSON.stringify({ version: rel.version, actor: req.authSession.email, exp })).toString('base64url');
+    const sig = crypto.createHmac('sha256', secret).update('dl:' + payloadB64).digest('base64url');
+    supportRbacService.recordAuditLog({
+      actorName: req.authSession?.email || 'SaaS Owner',
+      action: 'DESKTOP_INSTALLER_DOWNLOAD_AUTHORIZED',
+      targetResource: rel.version,
+      details: { sha256: rel.sha256 || null }
+    });
+    sendJson(res, 200, {
+      ok: true,
+      version: rel.version,
+      expiresAt: new Date(exp * 1000).toISOString(),
+      downloadToken: `${payloadB64}.${sig}`,
+      release: rel
+    });
     return true;
   }
 

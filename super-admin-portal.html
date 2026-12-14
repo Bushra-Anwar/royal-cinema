@@ -1347,16 +1347,8 @@ input:focus, select:focus, textarea:focus {
               <th>Action</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td><strong>v0.3.0 (Production)</strong></td>
-              <td>17 Nov 2026</td>
-              <td>Windows (x64 / exe)</td>
-              <td>84.2 MB</td>
-              <td><code>e8088aaa-acd7-4e16-af62-dd361d877a49</code></td>
-              <td><span class="badge-status active">Current Stable</span></td>
-              <td><a href="Royal Cinema ERP-0.3.0.exe" class="act-btn">Direct Download</a></td>
-            </tr>
+          <tbody id="releasesTableBody">
+            <tr><td colspan="7" style="text-align:center;padding:16px;color:#64748b;">Loading releases...</td></tr>
           </tbody>
         </table>
       </div>
@@ -1495,6 +1487,11 @@ async function loadData() {
 
     loadSaaSClients(1);
     loadSaasDeviceRequests();
+    loadSaasReleases();
+    const urlView = new URLSearchParams(window.location.search).get('view');
+    if (urlView && document.getElementById(urlView)) {
+      showView(urlView, null);
+    }
     let tickRes = await fetch('/api/admin/support/tickets', { headers: getSaAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => ({}));
     if (!tickRes || !tickRes.ok) {
       tickRes = await fetch('/api/support/tickets', { headers: getSaAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => ({}));
@@ -2283,6 +2280,64 @@ function openCreateAdModal() {
       </div>`;
   }
 })();
+async function loadSaasReleases() {
+  const tbody = document.getElementById('releasesTableBody');
+  if (!tbody) return;
+  try {
+    const res = await fetch('/api/saas/releases', { headers: getSaAuthHeaders(), credentials: 'include' });
+    const data = await res.json();
+    const list = Array.isArray(data?.releases) ? data.releases : [];
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:16px;color:#64748b;">No desktop releases configured.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(r => {
+      const isAct = r.status !== 'Disabled';
+      return `<tr>
+        <td><strong>${r.version || 'v0.3.0'}</strong></td>
+        <td>${r.releaseDate || '—'}</td>
+        <td>${r.platform || 'Windows (x64 / exe)'}</td>
+        <td>${r.size || '—'}</td>
+        <td><code>${r.sha256 || '—'}</code></td>
+        <td><span class="badge-status ${isAct ? 'active' : 'suspended'}">${r.status || 'Active'}</span></td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="top-btn" onclick="toggleSaasRelease('${r.version || r.id}')">${isAct ? 'Disable' : 'Publish'}</button>
+          <button type="button" class="top-btn primary" onclick="authorizedDownloadRelease('${r.version || r.id}')" ${isAct ? '' : 'disabled'}>Download</button>
+        </td>
+      </tr>`;
+    }).join('');
+  } catch (_) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:16px;color:#dc2626;">Unable to load releases.</td></tr>';
+  }
+}
+
+async function toggleSaasRelease(version) {
+  const res = await fetch('/api/saas/releases/toggle', {
+    method: 'POST',
+    headers: getSaAuthHeaders({ 'Content-Type': 'application/json' }),
+    credentials: 'include',
+    body: JSON.stringify({ version })
+  });
+  const data = await res.json();
+  if (data && data.ok) loadSaasReleases();
+  else alert(data?.message || 'Unable to update release.');
+}
+
+async function authorizedDownloadRelease(version) {
+  const res = await fetch('/api/saas/releases/download-token', {
+    method: 'POST',
+    headers: getSaAuthHeaders({ 'Content-Type': 'application/json' }),
+    credentials: 'include',
+    body: JSON.stringify({ version })
+  });
+  const data = await res.json();
+  if (data && data.ok && data.downloadToken) {
+    alert(`Authorized Installer Token Generated (expires ${data.expiresAt}).\nVersion: ${data.version}`);
+  } else {
+    alert(data?.message || 'Download authorization failed.');
+  }
+}
+
 async function loadSaasDeviceRequests() {
   const tbody = document.getElementById('saasDeviceRequestsBody');
   if (!tbody) return;
@@ -2399,6 +2454,11 @@ async function recoverSaaSClients() {
     if (data && data.ok) {
       loadSaaSClients(1);
     loadSaasDeviceRequests();
+    loadSaasReleases();
+    const urlView = new URLSearchParams(window.location.search).get('view');
+    if (urlView && document.getElementById(urlView)) {
+      showView(urlView, null);
+    }
     }
   } catch (_) {}
 }
@@ -2502,6 +2562,11 @@ async function saasTenantLifecycleAction(companyId, action, clientId) {
   if (data && data.ok) {
     loadSaaSClients(1);
     loadSaasDeviceRequests();
+    loadSaasReleases();
+    const urlView = new URLSearchParams(window.location.search).get('view');
+    if (urlView && document.getElementById(urlView)) {
+      showView(urlView, null);
+    }
     openSaaSClientDetails(clientId);
   } else {
     alert(data.message || 'Action failed.');
@@ -2521,6 +2586,11 @@ async function saasProcessCancel(requestId, decision, clientId) {
   if (data && data.ok) {
     loadSaaSClients(1);
     loadSaasDeviceRequests();
+    loadSaasReleases();
+    const urlView = new URLSearchParams(window.location.search).get('view');
+    if (urlView && document.getElementById(urlView)) {
+      showView(urlView, null);
+    }
     openSaaSClientDetails(clientId);
   } else {
     alert(data.message || 'Failed to process cancellation.');

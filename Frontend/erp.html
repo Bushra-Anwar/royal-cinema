@@ -2417,7 +2417,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         <button class="header-action-btn" id="branchSelectorBtn" onclick="openBranchSelectorModal()" title="Switch Cinema Branch">
           <i data-lucide="building-2" style="width:14px;height:14px;"></i> <span id="currentBranchDisplay">Ahmedabad</span> <i data-lucide="chevron-down" style="width:13px;height:13px;"></i>
         </button>
-        <button class="header-action-btn" id="btnInstallDesktopApp" onclick="installDesktopApp()" title="Download & Install Desktop App">
+        <button class="header-action-btn hidden" id="btnInstallDesktopApp" onclick="installDesktopApp()" title="SaaS Owner Desktop Release Management" style="display:none !important;">
           <i data-lucide="download" style="width:14px;height:14px;"></i> <span>Desktop App</span>
         </button>
         <button class="header-action-btn" id="supportModalBtn" onclick="openSupportModal()" title="Raise Ticket or Call Request">
@@ -3884,6 +3884,16 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       }
       const saasBtn = $('headerSaasConsoleBtn');
       if (saasBtn) saasBtn.classList.toggle('hidden', isDesktopMode);
+      const desktopBtn = $('btnInstallDesktopApp');
+      if (desktopBtn) {
+        if (isDesktopMode) {
+          desktopBtn.classList.add('hidden');
+          desktopBtn.style.setProperty('display', 'none', 'important');
+        } else {
+          desktopBtn.classList.remove('hidden');
+          desktopBtn.style.removeProperty('display');
+        }
+      }
       renderAdminNav();
       const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
       const isGateUnlocked = _saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1' || localStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
@@ -3903,6 +3913,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       if (platformSection) { platformSection.classList.add('hidden'); platformSection.style.display = 'none'; }
       const saasBtn = $('headerSaasConsoleBtn');
       if (saasBtn) saasBtn.classList.add('hidden');
+      const desktopBtn = $('btnInstallDesktopApp');
+      if (desktopBtn) { desktopBtn.classList.add('hidden'); desktopBtn.style.setProperty('display', 'none', 'important'); }
       renderAdminNav();
       const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
       const isGateUnlocked = _saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1' || localStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
@@ -5458,19 +5470,12 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         e.preventDefault();
         deferredInstallPrompt = e;
       });
-      window.installDesktopApp = async function () {
-        if (deferredInstallPrompt) {
-          deferredInstallPrompt.prompt();
-          try { await deferredInstallPrompt.userChoice; } catch (_) {}
-          deferredInstallPrompt = null;
+      window.installDesktopApp = function () {
+        if (!isSaasOwnerUser(currentUser)) {
+          if (typeof showToast === 'function') showToast('Desktop App management is restricted to the SaaS Owner.');
           return;
         }
-        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
-        if (isStandalone) {
-          if (typeof showToast === 'function') showToast('Royal Cinema Desktop App is already installed & running!');
-          return;
-        }
-        alert('To install Royal Cinema Desktop App:\n\n1. Click the Install (Monitor/Download) icon in your browser address bar, OR\n2. Open Browser Menu (⋮) → "Install Royal Cinema ERP".\n\nOnce installed, it opens directly on the Customer Kiosk view!');
+        window.open('/super-admin-portal.html?view=releasesView', '_blank', 'noopener');
       };
       const applyDesktopAppMode = () => {
         const isElectron = /Electron/i.test(navigator.userAgent || '') || Boolean(window.royalDesktop || window.royalAPI);

@@ -539,9 +539,6 @@ body {
       </a>
 
       <div class="cp-nav-group-label cp-hide">System &amp; Support</div>
-      <a class="nav-item" onclick="switchPortalTab('downloads', this)">
-        <i data-lucide="download" class="nav-icon"></i> <span class="cp-hide">Downloads</span>
-      </a>
       <a class="nav-item" onclick="switchPortalTab('devices', this)">
         <i data-lucide="shield-check" class="nav-icon"></i> <span class="cp-hide">License &amp; Devices</span>
       </a>
@@ -1027,37 +1024,6 @@ body {
               </table>
             </div>
           </div>
-        </div>
-      </section>
-
-      <!-- ================= VIEW 5: DOWNLOADS ================= -->
-      <section id="tab-downloads" class="portal-tab-content" style="display:none">
-        <div class="view-title-row">
-          <div>
-            <h1 class="view-title">Desktop Application Downloads</h1>
-            <p class="view-sub">Download the official Royal Cinema ERP desktop client for Box Office Cashier terminals and manager PCs.</p>
-          </div>
-        </div>
-
-        <div class="portal-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
-          <div>
-            <span style="font-size:11px; font-weight:800; background:#ecfdf5; color:#047857; padding:3px 10px; border-radius:99px;">LATEST STABLE BUILD</span>
-            <h3 style="font-size:20px; font-weight:800; margin:8px 0 4px">Royal Cinema ERP for Windows (64-bit)</h3>
-            <p style="font-size:13px; color:var(--ink-500)">Version 0.3.0 · Released 15 Nov 2026 · 142 MB · SHA-256 Verified</p>
-          </div>
-          <button onclick="downloadDesktopInstaller()" class="btn-sm-primary" style="padding:12px 24px; font-size:14px">
-            <span>⬇️ Download Windows Installer (v0.3.0)</span>
-          </button>
-        </div>
-
-        <div class="portal-card">
-          <h4 style="font-size:15px; font-weight:800; margin-bottom:12px">System Requirements &amp; Thermal Printer Compatibility</h4>
-          <ul style="list-style:none; display:flex; flex-direction:column; gap:8px; font-size:13px; color:var(--ink-700)">
-            <li><i data-lucide="check-circle-2" class="bullet-icon"></i> <strong>Operating System:</strong> Windows 10 or Windows 11 (64-bit recommended)</li>
-            <li><i data-lucide="check-circle-2" class="bullet-icon"></i> <strong>Hardware:</strong> 4GB RAM minimum (8GB recommended for 4-Screen multiplexes)</li>
-            <li><i data-lucide="check-circle-2" class="bullet-icon"></i> <strong>Thermal Printers:</strong> Epson TM-T82, TVS RP3200, Posiflex, NGX, and all standard 80mm ESC/POS USB/LAN printers</li>
-            <li><i data-lucide="check-circle-2" class="bullet-icon"></i> <strong>Cash Drawers:</strong> RJ11 interface auto-trigger compatible</li>
-          </ul>
         </div>
       </section>
 
@@ -1621,7 +1587,6 @@ body {
         schedules: 'Movies & Schedules',
         billing: 'Billing & Invoices',
         ebill: 'E-Bill Management',
-        downloads: 'Desktop App Downloads',
         devices: 'License & Devices',
         support: 'Help & Support Hub',
         settings: 'Account Settings',
@@ -2280,9 +2245,7 @@ body {
       switchPortalTab('support');
     }
 
-    function downloadDesktopInstaller() {
-      alert('Downloading Royal-Cinema-ERP-Setup-0.3.0.exe (142 MB)...\\n\\nLicense verification: Approved for active branches.');
-    }
+    // Downloads removed from Client Portal (SaaS Owner exclusive)
 
     function refreshPortalData() {
       loadPortalData();
