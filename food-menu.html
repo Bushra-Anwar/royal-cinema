@@ -2697,7 +2697,7 @@
                             ? '🎟️ <strong>Seat QR Detected:</strong> ' + fmEsc(data.seat.branchName) + ' · ' + fmEsc(data.seat.screenName) + ' · Seat <strong>' + fmEsc(data.seat.seatLabel) + '</strong>.<br><span style="opacity:0.85;">Please sign in with your registered Email or Mobile to order food to your seat.</span>'
                             : '🎟️ <strong>Seat QR Detected:</strong> Sign in with your registered account to restore your seat and order food.';
                     }
-                    document.getElementById('fmLoginModal')?.classList.add('open');
+                    openFmLoginModal();
                     return;
                 }
                 if (qrBanner) qrBanner.style.display = 'none';
@@ -2714,7 +2714,7 @@
                         qrBanner.style.display = 'block';
                         qrBanner.textContent = '🎟️ Seat QR Detected — Sign in to continue ordering to your seat.';
                     }
-                    document.getElementById('fmLoginModal')?.classList.add('open');
+                    openFmLoginModal();
                 }
             }
         }
@@ -2746,6 +2746,23 @@
 
         const fmLoginModal = document.getElementById('fmLoginModal');
         const fmAccountDropdown = document.getElementById('fmAccountDropdown');
+        function applyFmLoginTheme() {
+            if (!fmLoginModal) return;
+            const cat = activeItem && activeItem.category ? String(activeItem.category) : '';
+            const t = activeItem && activeItem.theme ? activeItem.theme : null;
+            const badge = document.getElementById('fmLoginThemeBadge');
+            if (t && cat && cat !== 'ALL') {
+                fmLoginModal.style.background = 'radial-gradient(circle at 22% 18%, rgba(251,191,36,0.16), transparent 46%), radial-gradient(circle at 50% 45%, ' + t.inner + ' 0%, ' + t.mid + ' 52%, ' + t.outer + ' 100%)';
+                if (badge) badge.textContent = (cat === 'DRINKS' ? '🥤 Chilled Drinks · ' : '🍿 ' + cat + ' · ') + (activeItem.name || 'Royal Concessions');
+            } else {
+                fmLoginModal.style.background = 'radial-gradient(circle at 24% 20%, rgba(16,185,129,0.34), transparent 48%), radial-gradient(circle at 80% 80%, rgba(245,158,11,0.20), transparent 45%), linear-gradient(135deg, #042f2e 0%, #064e3b 50%, #022c22 100%)';
+                if (badge) badge.textContent = '✨ Royal Cinema · Royal Concessions';
+            }
+        }
+        function openFmLoginModal() {
+            applyFmLoginTheme();
+            fmLoginModal?.classList.add('open');
+        }
         async function fmDoLogout() {
             await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
             fmCurrentUser = null;
@@ -2763,7 +2780,7 @@
                     fmAccountDropdown.style.display = fmAccountDropdown.style.display === 'block' ? 'none' : 'block';
                 }
             } else if (fmLoginModal) {
-                fmLoginModal.classList.add('open');
+                openFmLoginModal();
             }
         });
         document.addEventListener('click', (e) => {
@@ -2776,7 +2793,7 @@
             if (!btn) return;
             const act = btn.getAttribute('data-fm-action');
             fmAccountDropdown.style.display = 'none';
-            if (act === 'profile') fmLoginModal?.classList.add('open');
+            if (act === 'profile') openFmLoginModal();
             else if (act === 'tickets') window.location.href = '/workspaces/customer-ticket-booking.html?tab=my-tickets';
             else if (act === 'orders') openMyOrdersModal();
             else if (act === 'tracking') openMyOrdersModal(fmMyOrdersCache[0]?.order?.id || activeConfirmedOrder?.order?.id);
@@ -2840,20 +2857,78 @@
         </div>
     </div>
 
-    <!-- Customer Login Modal -->
+    <!-- Customer Login Modal (Dynamic Royal Concessions Glass Experience) -->
+    <style>
+        #fmLoginModal {
+            transition: background 0.8s ease;
+            overflow: hidden;
+        }
+        #fmLoginModal .fm-login-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(70px);
+            pointer-events: none;
+            opacity: 0.45;
+            animation: fmOrbFloat 9s ease-in-out infinite alternate;
+        }
+        @keyframes fmOrbFloat {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(18px, -16px) scale(1.08); }
+        }
+        #fmLoginModal .fm-glass-card {
+            position: relative;
+            z-index: 2;
+            max-width: 420px;
+            width: 92%;
+            background: rgba(10, 22, 20, 0.72);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            border: 1px solid rgba(251, 191, 36, 0.28);
+            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.6), 0 0 40px rgba(16, 185, 129, 0.16);
+            border-radius: 22px;
+            padding: 1.55rem 1.5rem;
+        }
+        #fmLoginModal .order-field input {
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        #fmLoginModal .order-field input:focus {
+            outline: none;
+            border-color: #fbbf24;
+            box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18);
+        }
+        #fmLoginSubmitBtn {
+            border-radius: 12px;
+            background: linear-gradient(135deg, #10b981 0%, #059669 55%, #d97706 130%);
+            box-shadow: 0 10px 26px rgba(16, 185, 129, 0.28);
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        #fmLoginSubmitBtn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 14px 30px rgba(251, 191, 36, 0.26);
+        }
+    </style>
     <div class="order-modal-backdrop" id="fmLoginModal" style="z-index:10050;">
-        <div class="order-modal" style="max-width:390px;">
-            <div class="order-modal-header">
-                <h3 class="order-modal-title">Customer Sign In</h3>
-                <button type="button" class="order-close" id="fmLoginCloseBtn">&times;</button>
+        <div class="fm-login-orb" style="width:280px;height:280px;background:#10b981;top:-60px;left:-60px;"></div>
+        <div class="fm-login-orb" style="width:240px;height:240px;background:#f59e0b;bottom:-50px;right:-40px;animation-delay:2.5s;"></div>
+        <div class="order-modal fm-glass-card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.85rem;">
+                <div>
+                    <span id="fmLoginThemeBadge" style="display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(251,191,36,0.16);border:1px solid rgba(251,191,36,0.35);color:#fde68a;font-size:0.68rem;font-weight:700;letter-spacing:0.04em;margin-bottom:0.4rem;">✨ Royal Cinema · Royal Concessions</span>
+                    <h3 class="order-modal-title" style="margin:0;font-size:1.35rem;color:#fff;">Welcome Back</h3>
+                    <p style="margin:3px 0 0;font-size:0.76rem;color:rgba(255,255,255,0.72);">Sign in to sync your cinema seat, cart, and live food orders.</p>
+                </div>
+                <button type="button" class="order-close" id="fmLoginCloseBtn" aria-label="Close">&times;</button>
             </div>
-            <div id="fmQrPendingBanner" style="display:none;margin-bottom:0.75rem;padding:0.65rem 0.75rem;border-radius:10px;background:rgba(234,88,12,0.16);border:1px solid rgba(234,88,12,0.42);font-size:0.76rem;color:#fed7aa;line-height:1.4;"></div>
-            <div id="fmLoggedInSummary" style="display:none;padding:0.8rem;border-radius:12px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);margin-bottom:0.8rem;font-size:0.82rem;">
+            <div id="fmQrPendingBanner" style="display:none;margin-bottom:0.75rem;padding:0.65rem 0.75rem;border-radius:12px;background:rgba(234,88,12,0.18);border:1px solid rgba(251,191,36,0.42);font-size:0.76rem;color:#fed7aa;line-height:1.4;"></div>
+            <div id="fmLoggedInSummary" style="display:none;padding:0.85rem;border-radius:12px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.38);margin-bottom:0.8rem;font-size:0.82rem;">
                 <div style="font-weight:700;color:#6ee7b7;" id="fmLoggedInName">Signed In</div>
                 <div style="color:rgba(255,255,255,0.75);font-size:0.75rem;margin-top:2px;" id="fmLoggedInEmail"></div>
-                <button type="button" id="fmLogoutBtn" style="margin-top:0.65rem;width:100%;padding:0.5rem;border-radius:8px;border:1px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.15);color:#fca5a5;font-weight:700;cursor:pointer;">Sign Out</button>
+                <button type="button" id="fmLogoutBtn" style="margin-top:0.65rem;width:100%;padding:0.5rem;border-radius:10px;border:1px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.15);color:#fca5a5;font-weight:700;cursor:pointer;">Sign Out</button>
             </div>
-            <form id="fmLoginForm" style="display:grid;gap:0.65rem;">
+            <form id="fmLoginForm" style="display:grid;gap:0.75rem;">
                 <div class="order-field" style="margin-bottom:0;">
                     <label for="fmLoginUser">Registered Email / Mobile Number</label>
                     <input type="text" id="fmLoginUser" placeholder="e.g. customer@gmail.com or 9876543210" required>
@@ -2861,7 +2936,7 @@
                 <div class="order-field" style="margin-bottom:0;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                         <label for="fmLoginPass">Password</label>
-                        <a href="/login.html?forgot=1" style="font-size:0.7rem;color:#fbcfe8;text-decoration:none;opacity:0.85;">Forgot Password?</a>
+                        <a href="/login.html?forgot=1" style="font-size:0.7rem;color:#fde68a;text-decoration:none;opacity:0.9;">Forgot Password?</a>
                     </div>
                     <input type="password" id="fmLoginPass" placeholder="Enter password" required>
                 </div>
