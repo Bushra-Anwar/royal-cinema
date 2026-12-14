@@ -1855,11 +1855,12 @@
     .royal-main-nav { display:flex; align-items:center; justify-content:center; gap:clamp(18px,3vw,42px); flex:1; }
     .royal-main-nav a { color:var(--text-muted); text-decoration:none; cursor:pointer; font-size:13px; font-weight:700; transition:color .18s ease; }
     .royal-main-nav a:hover,.royal-main-nav a:focus-visible { color:var(--red); }
-    .royal-customer-actions { margin-left:0; gap:10px; flex-shrink:0; }
-    .royal-location-btn { border-radius:14px; padding:10px 14px; }
-    .royal-profile-button { width:44px;height:44px;border-radius:14px; }
+    .royal-customer-actions { margin-left:0; gap:10px; flex-shrink:0; align-items:center; }
+    .royal-customer-actions .header-btn,
+    .royal-location-btn,
+    .royal-tickets-btn { height:38px; min-height:38px; padding:0 14px; border-radius:10px; font-size:12px; display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; }
+    .royal-profile-button { width:38px; height:38px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
     #tabNavCounter { display:none !important; }
-    .royal-tickets-btn { min-height:44px; padding:0 17px; border-radius:14px; }
     .royal-tickets-btn,.royal-book-featured { display:inline-flex;align-items:center;justify-content:center;gap:8px; }
     .royal-action-icon { width:16px;height:16px;flex:0 0 auto;display:block; }
     .step-stepper { display:none; }
@@ -1874,8 +1875,8 @@
     .royal-hero h1 em { color:transparent; font-style:normal; -webkit-text-stroke:1px var(--text-muted); opacity:.72; }
     .royal-hero-copy>p { max-width:520px; color:var(--text-muted); font-size:15px; line-height:1.8; }
     .royal-hero-actions { display:flex; align-items:center; gap:18px; margin-top:28px; flex-wrap:wrap; }
-    .royal-book-featured { min-height:52px; padding:0 22px; border-radius:14px; font-size:14px; }
-    .royal-watch-featured { border:0;background:transparent;color:var(--text);font-weight:700;display:flex;align-items:center;gap:11px;cursor:pointer;padding:8px; }
+    .royal-book-featured { width:auto !important; min-width:190px; height:46px; min-height:46px; padding:0 24px; border-radius:12px; font-size:13px; }
+    .royal-watch-featured { border:0;background:transparent;color:var(--text);font-weight:700;display:inline-flex;align-items:center;gap:11px;cursor:pointer;height:46px;padding:0 10px; }
     .royal-play-icon { width:40px;height:40px;border:1px solid var(--border);border-radius:50%;display:grid;place-items:center;font-size:11px; }
     .royal-watch-featured:hover .royal-play-icon { color:var(--red);border-color:var(--red); }
     .royal-tech-notes { display:flex;align-items:center;gap:24px;margin-top:50px; }
@@ -1911,6 +1912,7 @@
     .movie-card-body { padding:16px; }
     .movie-card-body h3 { font-size:17px; }
     .royal-promo-strip { scroll-margin-top:96px; margin:28px 0 52px;padding:clamp(24px,4vw,48px);border:1px solid var(--border);border-radius:26px;background:linear-gradient(110deg,var(--aubergine-dark),var(--aubergine-surface));color:#fff;display:flex;align-items:center;justify-content:space-between;gap:28px; }
+    .royal-promo-strip .btn-action-primary { width:auto; min-height:44px; padding:0 22px; border-radius:12px; flex-shrink:0; }
     .royal-promo-strip h2 { margin:10px 0;font-size:clamp(22px,3vw,34px); }
     .royal-promo-strip p { color:#c5b8cb;line-height:1.7;font-size:13px; }
     .royal-experience { scroll-margin-top:96px;margin:0 0 54px;padding:clamp(26px,4vw,54px);border:1px solid var(--border);border-radius:26px;background:linear-gradient(130deg,var(--aubergine-dark),var(--aubergine));display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:14px;align-items:stretch;color:#fff; }
