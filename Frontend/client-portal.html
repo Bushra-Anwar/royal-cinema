@@ -1605,7 +1605,12 @@ body {
       document.querySelectorAll('.portal-tab-content').forEach(sec => sec.style.display = 'none');
       const target = document.getElementById('tab-' + tabKey);
       if (target) target.style.display = 'block';
-      try { localStorage.setItem('royal_client_portal_tab', tabKey); } catch (_) {}
+      try {
+        localStorage.setItem('royal_client_portal_tab', tabKey);
+        if (window.location.hash !== '#tab=' + tabKey) {
+          history.replaceState({ tab: tabKey }, '', '#tab=' + tabKey);
+        }
+      } catch (_) {}
 
       const breadcrumbMap = {
         overview: 'Overview Dashboard',
@@ -1825,6 +1830,7 @@ body {
         const data = await res.json();
         if (data && data.ok) {
           document.getElementById('cpCancelSubModal').style.display = 'none';
+          if (window.RoyalLiveSync) window.RoyalLiveSync.emit('subscriptions', { action: 'cancel_request' });
           alert('Cancellation request submitted and recorded.');
           loadPortalData();
         } else {
@@ -1845,7 +1851,10 @@ body {
         });
         const data = await res.json();
         alert(data.message || (data.ok ? 'Auto-renewal disabled.' : 'Failed to disable auto-renewal.'));
-        if (data && data.ok) loadPortalData();
+        if (data && data.ok) {
+          if (window.RoyalLiveSync) window.RoyalLiveSync.emit('subscriptions', { action: 'disable_autorenew' });
+          loadPortalData();
+        }
       } catch (err) {
         alert('Error: ' + err.message);
       }
@@ -2139,6 +2148,7 @@ body {
         pendingDeviceAction = null;
         closeModals();
         if (typeof loadPortalData === 'function') await loadPortalData();
+        if (window.RoyalLiveSync) window.RoyalLiveSync.emit('device_requests', { action, entityId: deviceId });
         alert(data.message || `Device updated successfully.`);
       } catch (err) {
         if (errEl) errEl.textContent = 'Network error: ' + (err.message || 'Could not reach server.');
@@ -2812,6 +2822,30 @@ body {
   </script>
   <script src="/assets/js/royal-icons.js" defer></script>
   <script src="/assets/js/royal-responsive.js" defer></script>
+  <script src="/assets/js/royal-live-sync.js" defer></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!window.RoyalLiveSync) return;
+      window.RoyalLiveSync.on('device_requests', () => {
+        if (typeof loadPortalData === 'function') loadPortalData();
+      });
+      window.RoyalLiveSync.on('subscriptions', () => {
+        if (typeof loadPortalData === 'function') loadPortalData();
+      });
+      const portalPoller = window.RoyalLiveSync.createPoller({
+        intervalMs: 15000,
+        shouldPoll: () => {
+          const activeTab = localStorage.getItem('royal_client_portal_tab') || 'overview';
+          const hasPendingDev = (globalBranches || []).some(b =>
+            (b.devices || []).some(d => d.pendingApprovalRequest && d.pendingApprovalRequest.status === 'Pending Approval')
+          );
+          return (activeTab === 'devices' && hasPendingDev) || activeTab === 'subscriptions';
+        },
+        fn: () => (typeof loadPortalData === 'function' ? loadPortalData() : Promise.resolve())
+      });
+      portalPoller.start();
+    });
+  </script>
   <script id="rc-seat-layout-builder-js">
     let portalScreensList = [];
     let portalScreenEnt = { maxScreens: 1, usedScreens: 0, remainingScreens: 1 };

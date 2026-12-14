@@ -2336,6 +2336,7 @@ async function processSaasDeviceRequest(requestId, decision) {
   });
   const data = await res.json();
   if (data && data.ok) {
+    if (window.RoyalLiveSync) window.RoyalLiveSync.emit('device_requests', { action: decision, entityId: requestId });
     loadSaasDeviceRequests();
     loadData();
   } else {
@@ -2554,5 +2555,23 @@ window.addEventListener('DOMContentLoaded', () => {
 </script>
   <script src="/assets/js/royal-icons.js" defer></script>
   <script src="/assets/js/royal-responsive.js" defer></script>
+  <script src="/assets/js/royal-live-sync.js" defer></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!window.RoyalLiveSync) return;
+      window.RoyalLiveSync.on('device_requests', () => {
+        if (typeof loadSaasDeviceRequests === 'function') loadSaasDeviceRequests();
+      });
+      window.RoyalLiveSync.on('subscriptions', () => {
+        if (typeof loadSaaSClients === 'function') loadSaaSClients(1);
+      });
+      const saasPoller = window.RoyalLiveSync.createPoller({
+        intervalMs: 20000,
+        shouldPoll: () => Boolean(document.getElementById('saasDeviceRequestsBody')),
+        fn: () => (typeof loadSaasDeviceRequests === 'function' ? loadSaasDeviceRequests() : Promise.resolve())
+      });
+      saasPoller.start();
+    });
+  </script>
 </body>
 </html>
