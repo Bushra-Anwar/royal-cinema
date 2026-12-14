@@ -1605,6 +1605,7 @@ body {
       document.querySelectorAll('.portal-tab-content').forEach(sec => sec.style.display = 'none');
       const target = document.getElementById('tab-' + tabKey);
       if (target) target.style.display = 'block';
+      try { localStorage.setItem('royal_client_portal_tab', tabKey); } catch (_) {}
 
       const breadcrumbMap = {
         overview: 'Overview Dashboard',
@@ -2797,9 +2798,14 @@ body {
       if (window.lucide) lucide.createIcons();
       resetEBillForm();
       const qTab = new URLSearchParams(window.location.search).get('tab');
-      if (qTab && document.getElementById('tab-' + qTab)) {
-        const navMatch = Array.from(document.querySelectorAll('.nav-item')).find(el => (el.getAttribute('onclick') || '').includes("'" + qTab + "'"));
-        switchPortalTab(qTab, navMatch || null);
+      let savedTab = null;
+      try { savedTab = localStorage.getItem('royal_client_portal_tab'); } catch (_) {}
+      const initialTab = (qTab && document.getElementById('tab-' + qTab))
+        ? qTab
+        : (savedTab && document.getElementById('tab-' + savedTab) ? savedTab : null);
+      if (initialTab) {
+        const navMatch = Array.from(document.querySelectorAll('.nav-item')).find(el => (el.getAttribute('onclick') || '').includes("'" + initialTab + "'"));
+        switchPortalTab(initialTab, navMatch || null);
       }
       loadPortalData();
     });

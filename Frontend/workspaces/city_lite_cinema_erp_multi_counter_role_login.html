@@ -1858,6 +1858,8 @@ table tbody td {
         localStorage.removeItem('royal_erp_token');
         localStorage.removeItem('royal_erp_session');
         localStorage.removeItem('royal_current_user');
+        localStorage.removeItem('rc_bo_active_module');
+        localStorage.removeItem('rc_bo_active_subfilter');
         sessionStorage.removeItem('royal_erp_token');
       } catch {}
       window.location.href = '/index.html';
@@ -1926,6 +1928,10 @@ table tbody td {
       if (clickedItem && Array.isArray(clickedItem.subItems) && clickedItem.subItems.length > 0) {
         state.expandedSidebarGroup = moduleId;
       }
+      try {
+        localStorage.setItem('rc_bo_active_module', moduleId);
+        localStorage.setItem('rc_bo_active_subfilter', state.activeSubFilter || '');
+      } catch (_) {}
       if (subFilter === 'Daily Collection (DCR)' || subFilter === 'Printable DCR (PDF)') {
         window.open('/dcr-report.html', '_blank');
       } else if (subFilter === 'Full Food POS Portal') {
@@ -5693,6 +5699,8 @@ table tbody td {
     try {
       localStorage.removeItem('cl_session');
       localStorage.removeItem('royal_current_user');
+      localStorage.removeItem('rc_bo_active_module');
+      localStorage.removeItem('rc_bo_active_subfilter');
       sessionStorage.clear();
     } catch (_) {}
     try {
@@ -5807,6 +5815,17 @@ table tbody td {
 
   <script src="/assets/js/royal-icons.js" defer></script>
   <script src="/assets/js/royal-responsive.js" defer></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const savedMod = localStorage.getItem('rc_bo_active_module');
+        const savedSub = localStorage.getItem('rc_bo_active_subfilter') || null;
+        if (savedMod && savedMod !== 'owner' && typeof window.openModule === 'function') {
+          window.openModule(savedMod, savedSub || null);
+        }
+      } catch (_) {}
+    });
+  </script>
 </body>
 </html>
 
