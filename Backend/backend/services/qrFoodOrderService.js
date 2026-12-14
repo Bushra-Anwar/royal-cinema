@@ -170,10 +170,27 @@ function lookupBookingForSeat(refOrPhone) {
   };
 }
 
-function verifyBookingForSeatDelivery(refOrPhone) {
+function verifyBookingForSeatDelivery(refOrPhone, { qrToken = null } = {}) {
   const res = lookupBookingForSeat(refOrPhone);
   if (!res.ok) return res;
   const bk = res.booking;
+
+  if (qrToken) {
+    const qrRes = resolveQrSeat(qrToken, { recordScan: false });
+    if (!qrRes.ok) return qrRes;
+    const scannedLabel = String(qrRes.seat.seatLabel || '').trim().toUpperCase();
+    const bookedSeats = Array.isArray(bk.seats) && bk.seats.length
+      ? bk.seats.map(s => String(s).trim().toUpperCase())
+      : [String(bk.seatLabel || '').trim().toUpperCase()];
+    if (scannedLabel && !bookedSeats.includes(scannedLabel)) {
+      return {
+        ok: false,
+        statusCode: 409,
+        code: 'SEAT_MISMATCH',
+        error: `Booking ${bk.bookingId} is for seat(s) ${bookedSeats.join(', ')}, which does not match scanned seat QR (${scannedLabel}).`
+      };
+    }
+  }
   const companies = db.getCompanies ? (db.getCompanies() || []) : [];
   const comp = companies.find(c => c && c.id === bk.companyId) || companies[0] || { id: 'comp-citylite', name: 'Royal Cinema' };
 

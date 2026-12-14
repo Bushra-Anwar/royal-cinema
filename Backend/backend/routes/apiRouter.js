@@ -574,12 +574,26 @@ async function handleApiRequestInner(req, res) {
     }
 
     const permissions = roleRbacService.getPermissionsForRole(liveRole);
-    const allowedWorkspaces = roleRbacService.getAllowedWorkspacesForRole(liveRole);
+    let allowedWorkspaces = roleRbacService.getAllowedWorkspacesForRole(liveRole);
     const canAccessPlatformPortals = liveRole === roleRbacService.ROLES.SERVICE_PROVIDER;
+    const subSt = String(liveSubscription?.status || '').toLowerCase();
+    const hasActiveSub = liveRole === roleRbacService.ROLES.SERVICE_PROVIDER ||
+      (Boolean(liveCompanyId) && !['expired', 'cancelled', 'suspended', 'payment failed', 'payment_failed', 'unsubscribed'].includes(subSt));
+    if (liveRole === roleRbacService.ROLES.MANAGER && !hasActiveSub) {
+      allowedWorkspaces = [];
+    }
+    const accountCategory =
+      liveRole === roleRbacService.ROLES.SERVICE_PROVIDER ? 'SAAS_OWNER' :
+      liveRole === roleRbacService.ROLES.BUSINESS_USER || (liveRole === roleRbacService.ROLES.MANAGER && !hasActiveSub) ? 'NEW_CINEMA_OWNER' :
+      liveRole === roleRbacService.ROLES.MANAGER && liveBranchId ? 'BRANCH_MANAGER' :
+      liveRole === roleRbacService.ROLES.MANAGER ? 'SUBSCRIBED_CINEMA_OWNER' :
+      liveRole === roleRbacService.ROLES.CASHIER ? 'CASHIER' :
+      liveRole === roleRbacService.ROLES.FOOD_PROVIDER ? 'FOOD_STAFF' : 'CUSTOMER';
 
     sendJson(res, 200, {
       ok: true,
       user: liveUserObj,
+      accountCategory,
       role: liveRole,
       companyId: liveCompanyId,
       branchId: liveBranchId,
@@ -3068,7 +3082,7 @@ async function handleApiRequestInner(req, res) {
   if (pathname === '/api/qr-seats/verify-by-booking' && method === 'POST') {
     const body = await readBody(req);
     const ref = body.ref || body.bookingRef || body.bookingId || body.phone || '';
-    const out = qrFoodOrderService.verifyBookingForSeatDelivery(ref);
+    const out = qrFoodOrderService.verifyBookingForSeatDelivery(ref, { qrToken: body.qrToken || body.seatToken || null });
     sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
     return true;
   }
