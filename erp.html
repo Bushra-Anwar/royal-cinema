@@ -2350,7 +2350,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         </nav>
       </div>
 
-      <div id="platformPortalsSection">
+      <div id="platformPortalsSection" class="hidden">
         <div class="sb-group-label sb-hide">Platform &amp; Portals</div>
         <div style="display:flex;flex-direction:column;gap:4px;">
           <button type="button" id="platformSubscriptionBtn" class="tab-btn" data-tab="overview" onclick="selectTab('overview')" title="Subscription &amp; Billing">
@@ -3806,7 +3806,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     function isSaasOwnerUser(user) {
       if (!user) return false;
       const r = String(user.role || '').trim().toUpperCase();
-      return user.isSuperAdmin === true || r === 'SERVICE_PROVIDER' || r === 'SAAS_OWNER' || r === 'SUPERADMIN' || r === 'SUPER_ADMIN';
+      return r === 'SERVICE_PROVIDER' || r === 'SAAS_OWNER' || r === 'PROVIDER';
     }
 
     // Role Separation: Food Provider, Customer, Cashier, and Unsubscribed Business Users
@@ -4052,7 +4052,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   function selectTab(tabKey) {
     if (tabKey === 'manager' || tabKey === 'subscription') tabKey = 'overview';
     const rUpper = String(currentUser?.role || '').trim().toUpperCase();
-    const isSaasOwner = Boolean(currentUser && (currentUser.isSuperAdmin === true || rUpper === 'SERVICE_PROVIDER' || rUpper === 'SAAS_OWNER' || rUpper === 'SUPERADMIN' || rUpper === 'SUPER_ADMIN'));
+    const isSaasOwner = Boolean(currentUser && (rUpper === 'SERVICE_PROVIDER' || rUpper === 'SAAS_OWNER' || rUpper === 'PROVIDER'));
     if (tabKey === 'overview' && !isSaasOwner) {
       if (typeof showToast === 'function') showToast('Access Denied: Subscription & Platform settings are restricted to SaaS Owner.');
       tabKey = 'booking';
@@ -4130,14 +4130,6 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       let savedToken = '';
       try {
         savedToken = localStorage.getItem('royal_erp_token') || '';
-        const cached = localStorage.getItem('royal_current_user') || localStorage.getItem('royal_erp_session');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (parsed && (parsed.email || parsed.username || parsed.name)) {
-            currentUser = parsed;
-            openAppShell();
-          }
-        }
       } catch (_) {}
       const hdrs = savedToken ? { 'Authorization': 'Bearer ' + savedToken } : {};
       const sRes = await fetch('/api/auth/session', { credentials: 'include', headers: hdrs });
@@ -4161,7 +4153,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     currentUser = null;
     _saasGateUnlocked = false;
     try {
-      fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
       localStorage.removeItem('royal_erp_token');
       localStorage.removeItem('royal_erp_session');
       localStorage.removeItem('cl_session');

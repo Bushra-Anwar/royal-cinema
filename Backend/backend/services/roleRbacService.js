@@ -20,10 +20,10 @@ const ROLES = {
 // Normalized role alias resolver
 function normalizeRole(role) {
   const r = String(role || '').trim().toUpperCase();
-  if (r === 'SUPERADMIN' || r === 'SUPER_ADMIN' || r === 'SERVICE_PROVIDER' || r === 'SAAS_OWNER' || r === 'PROVIDER') {
+  if (r === 'SERVICE_PROVIDER' || r === 'SAAS_OWNER' || r === 'PROVIDER') {
     return ROLES.SERVICE_PROVIDER;
   }
-  if (r === 'ADMIN' || r === 'CINEMA_ADMIN' || r === 'MANAGER' || r === 'BRANCH_MANAGER') {
+  if (r === 'ADMIN' || r === 'CINEMA_ADMIN' || r === 'SUPERADMIN' || r === 'SUPER_ADMIN' || r === 'MANAGER' || r === 'BRANCH_MANAGER') {
     return ROLES.MANAGER;
   }
   if (r === 'CASHIER' || r === 'TICKET' || r === 'TICKET_STAFF' || r === 'BOX_OFFICE') {
@@ -86,10 +86,31 @@ function verifyRoleAccess(req, allowedRoles = []) {
   return normalizedAllowed.includes(normRole);
 }
 
+function getPermissionsForRole(userRole) {
+  const norm = normalizeRole(userRole);
+  return Object.keys(PERMISSIONS).filter(k => PERMISSIONS[k].includes(norm));
+}
+
+function getAllowedWorkspacesForRole(userRole) {
+  const norm = normalizeRole(userRole);
+  if (norm === ROLES.SERVICE_PROVIDER || norm === ROLES.MANAGER) {
+    return ['booking', 'food', 'foodMenu', 'ticket', 'clientPortal'];
+  }
+  if (norm === ROLES.CASHIER) {
+    return ['ticket', 'booking'];
+  }
+  if (norm === ROLES.FOOD_PROVIDER) {
+    return ['food'];
+  }
+  return [];
+}
+
 module.exports = {
   ROLES,
   normalizeRole,
   PERMISSIONS,
   hasPermission,
+  getPermissionsForRole,
+  getAllowedWorkspacesForRole,
   verifyRoleAccess
 };

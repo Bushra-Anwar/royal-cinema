@@ -628,7 +628,7 @@
           currentSessionUser = data.user;
           document.getElementById('userSessionPill').textContent = `${data.user.name || data.user.email} (${data.user.role})`;
           const r = String(data.user.role || '').toUpperCase();
-          if (r === 'SERVICE_PROVIDER' || r === 'SAAS_OWNER' || r === 'SUPERADMIN' || data.user.isSuperAdmin === true) {
+          if (r === 'SERVICE_PROVIDER' || r === 'SAAS_OWNER' || r === 'PROVIDER') {
             document.getElementById('adminLegalTabBtn').classList.remove('hidden');
             loadAdminPanel();
           }

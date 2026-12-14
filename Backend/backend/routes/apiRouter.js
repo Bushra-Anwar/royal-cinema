@@ -45,6 +45,7 @@ function resolveAuthenticatedSession(req) {
       name: jwtClaims.name,
       role: roleRbacService.normalizeRole(jwtClaims.role),
       companyId: jwtClaims.companyId || null,
+      branchId: jwtClaims.branchId || null,
       user: jwtClaims
     };
   }
@@ -376,10 +377,16 @@ async function handleApiRequestInner(req, res) {
       return true;
     }
 
-    // Enforce tenant isolation on query.companyId for non-Service-Provider accounts
+    // Enforce tenant & branch isolation on query parameters for non-Service-Provider accounts
     if (!isServiceProvider && parsedUrl.query.companyId && authSession.companyId) {
       if (String(parsedUrl.query.companyId).trim() !== String(authSession.companyId).trim()) {
         sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant access denied.' });
+        return true;
+      }
+    }
+    if (!isServiceProvider && parsedUrl.query.branchId && authSession.branchId) {
+      if (String(parsedUrl.query.branchId).trim() !== String(authSession.branchId).trim()) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-branch access denied.' });
         return true;
       }
     }
@@ -517,7 +524,7 @@ async function handleApiRequestInner(req, res) {
     }
   }
 
-  // Active Session Hydration Endpoint
+  // Active Session Hydration Endpoint (re-validates live role, tenant, branch, subscription & permissions from DB)
   if (pathname === '/api/auth/session' && method === 'GET') {
     const session = req.authSession || resolveAuthenticatedSession(req);
 
@@ -526,11 +533,60 @@ async function handleApiRequestInner(req, res) {
       return true;
     }
 
+    let liveRole = session.role;
+    let liveCompanyId = session.companyId || null;
+    let liveBranchId = session.branchId || null;
+    let liveSubscription = session.user?.subscription || null;
+    let liveUserObj = { ...(session.user || {}) };
+
+    if (liveRole !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      const users = db.getUsers ? (db.getUsers() || []) : [];
+      const dbUser = users.find(u =>
+        (session.userId && u.id === session.userId) ||
+        (session.email && String(u.email || '').toLowerCase() === String(session.email).toLowerCase())
+      );
+      if (dbUser) {
+        if (dbUser.status && dbUser.status !== 'active') {
+          sendJson(res, 403, { ok: false, message: 'Account is deactivated.' });
+          return true;
+        }
+        liveRole = roleRbacService.normalizeRole(dbUser.role);
+        liveCompanyId = dbUser.companyId || null;
+        liveBranchId = dbUser.branchId || null;
+        liveUserObj = {
+          ...liveUserObj,
+          id: dbUser.id,
+          name: dbUser.name,
+          email: dbUser.email,
+          role: liveRole,
+          companyId: liveCompanyId,
+          branchId: liveBranchId
+        };
+      }
+      if (liveCompanyId && db.getCompanies) {
+        const cmp = (db.getCompanies() || []).find(c => c.id === liveCompanyId);
+        if (cmp) {
+          liveSubscription = cmp.subscription || null;
+          liveUserObj.companyName = cmp.name;
+          liveUserObj.subscription = liveSubscription;
+        }
+      }
+    }
+
+    const permissions = roleRbacService.getPermissionsForRole(liveRole);
+    const allowedWorkspaces = roleRbacService.getAllowedWorkspacesForRole(liveRole);
+    const canAccessPlatformPortals = liveRole === roleRbacService.ROLES.SERVICE_PROVIDER;
+
     sendJson(res, 200, {
       ok: true,
-      user: session.user,
-      role: session.role,
-      companyId: session.companyId
+      user: liveUserObj,
+      role: liveRole,
+      companyId: liveCompanyId,
+      branchId: liveBranchId,
+      subscription: liveSubscription,
+      permissions,
+      allowedWorkspaces,
+      canAccessPlatformPortals
     });
     return true;
   }
@@ -592,7 +648,8 @@ async function handleApiRequestInner(req, res) {
       email: result.user?.email,
       name: result.user?.name,
       role: result.user?.role || result.role,
-      companyId: result.user?.companyId || null
+      companyId: result.user?.companyId || null,
+      branchId: result.user?.branchId || null
     });
 
     const isHttps = req.headers['x-forwarded-proto'] === 'https' || (req.headers.host && !req.headers.host.startsWith('localhost') && !req.headers.host.startsWith('127.0.0.1'));

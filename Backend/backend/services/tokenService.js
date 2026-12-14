@@ -28,6 +28,7 @@ function signSessionToken(payload, ttlSeconds = 86400) {
     name: payload.name || null,
     role: payload.role,
     companyId: payload.companyId || null,
+    branchId: payload.branchId || null,
     iat: now,
     exp: now + ttlSeconds
   };
