@@ -1486,6 +1486,10 @@ body {
         <div><span style="color:var(--ink-500);">Device Name:</span> <strong id="deviceActionName">—</strong></div>
         <div><span style="color:var(--ink-500);">Branch Location:</span> <strong id="deviceActionBranch">—</strong></div>
       </div>
+      <div style="margin-bottom:12px;">
+        <label for="deviceActionReason" style="display:block; font-size:12px; font-weight:700; color:var(--ink-700); margin-bottom:4px;">Reason / Note for SaaS Owner (Optional)</label>
+        <input type="text" id="deviceActionReason" placeholder="e.g., Terminal hardware replaced / shifting counter" style="width:100%; height:36px; border:1px solid #cbd5e1; border-radius:8px; padding:0 10px; font-size:12.5px;">
+      </div>
       <div id="deviceActionError" style="font-size:12px; color:#dc2626; font-weight:700; min-height:16px; margin-bottom:10px;"></div>
       <div class="rc-modal-footer">
         <button type="button" onclick="closeModals()" class="rc-btn-secondary rc-btn-sm">Cancel</button>
@@ -2014,6 +2018,10 @@ body {
       (branches || []).forEach(b => {
         (b.devices || []).forEach(d => {
           const isActive = String(d.status || 'Active') === 'Active';
+          const isPendingApproval = Boolean(d.pendingApprovalRequest && d.pendingApprovalRequest.status === 'Pending Approval');
+          const rejectionNote = d.lastRequestRejection && d.lastRequestRejection.reason
+            ? `<div style="font-size:11px; color:#dc2626; margin-top:3px;">Rejected: ${escapeHtml(d.lastRequestRejection.reason)}</div>`
+            : '';
           const safeBranchId = escapeHtml(b.id).replace(/'/g, "\\'");
           const safeDeviceId = escapeHtml(d.id).replace(/'/g, "\\'");
           const safeDeviceName = escapeHtml(d.name || d.id).replace(/'/g, "\\'");
@@ -2024,12 +2032,19 @@ body {
               <td>${escapeHtml(d.name)}</td>
               <td>${escapeHtml(b.name)}</td>
               <td>${escapeHtml(d.lastActive || '—')}</td>
-              <td><span class="rc-pill ${isActive ? 'rc-pill-ok' : 'rc-pill-danger'}">● ${escapeHtml(isActive ? 'Active' : 'Inactive')}</span></td>
+              <td>
+                <span class="rc-pill ${isActive ? 'rc-pill-ok' : 'rc-pill-danger'}">● ${escapeHtml(isActive ? 'Active' : 'Inactive')}</span>
+                ${isPendingApproval ? `<span class="rc-pill" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;margin-left:4px;">Approval Pending</span>` : ''}
+                ${rejectionNote}
+              </td>
               <td>
                 <div class="rc-table-actions">
-                  ${isActive
-                    ? `<button type="button" onclick="toggleDevice('${safeBranchId}', '${safeDeviceId}', '${safeDeviceName}', '${safeBranchName}', 'deactivate')" class="rc-btn-danger rc-btn-xs" title="Deactivate ${escapeHtml(d.name || d.id)}">Deactivate</button>`
-                    : `<button type="button" onclick="toggleDevice('${safeBranchId}', '${safeDeviceId}', '${safeDeviceName}', '${safeBranchName}', 'activate')" class="rc-btn-success rc-btn-xs" title="Activate ${escapeHtml(d.name || d.id)}">Activate</button>`
+                  ${isPendingApproval
+                    ? `<button type="button" disabled class="rc-btn-secondary rc-btn-xs" title="Awaiting SaaS Owner approval">Approval Pending</button>`
+                    : (isActive
+                      ? `<button type="button" onclick="toggleDevice('${safeBranchId}', '${safeDeviceId}', '${safeDeviceName}', '${safeBranchName}', 'deactivate')" class="rc-btn-danger rc-btn-xs" title="Request deactivation from SaaS Owner">Deactivate</button>`
+                      : `<button type="button" onclick="toggleDevice('${safeBranchId}', '${safeDeviceId}', '${safeDeviceName}', '${safeBranchName}', 'activate')" class="rc-btn-success rc-btn-xs" title="Request activation from SaaS Owner">Activate</button>`
+                    )
                   }
                 </div>
               </td>
@@ -2060,25 +2075,27 @@ body {
       const errEl = document.getElementById('deviceActionError');
       const btn = document.getElementById('deviceActionConfirmBtn');
 
+      const reasonInp = document.getElementById('deviceActionReason');
+      if (reasonInp) reasonInp.value = '';
       if (errEl) errEl.textContent = '';
       if (idEl) idEl.textContent = deviceId;
       if (nameEl) nameEl.textContent = resolvedName;
       if (brEl) brEl.textContent = resolvedBranch;
 
       if (resolvedAction === 'deactivate') {
-        if (titleEl) titleEl.textContent = 'Deactivate Device';
-        if (descEl) descEl.textContent = 'Are you sure you want to deactivate this device? Access for this terminal will be revoked until reactivated.';
+        if (titleEl) titleEl.textContent = 'Request Device Deactivation';
+        if (descEl) descEl.textContent = 'Send a deactivation request to the SaaS Owner. This terminal will remain Active until the SaaS Owner approves your request.';
         if (btn) {
           btn.className = 'rc-btn-danger-solid rc-btn-sm';
-          btn.textContent = 'Deactivate Device';
+          btn.textContent = 'Send Deactivation Request';
           btn.disabled = false;
         }
       } else {
-        if (titleEl) titleEl.textContent = 'Activate Device';
-        if (descEl) descEl.textContent = 'Are you sure you want to activate this device? It will occupy 1 active device seat in this branch.';
+        if (titleEl) titleEl.textContent = 'Request Device Activation';
+        if (descEl) descEl.textContent = 'Send an activation request to the SaaS Owner. This terminal will remain Inactive until the SaaS Owner approves your request.';
         if (btn) {
           btn.className = 'rc-btn-success rc-btn-sm';
-          btn.textContent = 'Activate Device';
+          btn.textContent = 'Send Activation Request';
           btn.disabled = false;
         }
       }
@@ -2092,17 +2109,18 @@ body {
       const btn = document.getElementById('deviceActionConfirmBtn');
       const errEl = document.getElementById('deviceActionError');
       if (errEl) errEl.textContent = '';
+      const reason = (document.getElementById('deviceActionReason')?.value || '').trim();
       if (btn) {
         btn.disabled = true;
         btn.classList.add('is-loading');
-        btn.textContent = action === 'deactivate' ? 'Deactivating...' : 'Activating...';
+        btn.textContent = 'Sending Request...';
       }
       try {
         const res = await fetch('/api/client/branch/device/toggle', {
           method: 'POST',
           credentials: 'include',
-          headers: getPortalHeaders(),
-          body: JSON.stringify({ companyId: currentCompanyId, branchId, deviceId, action })
+          headers: getPortalHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ companyId: currentCompanyId, branchId, deviceId, action, reason })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) {
@@ -2127,7 +2145,7 @@ body {
         if (btn) {
           btn.disabled = false;
           btn.classList.remove('is-loading');
-          btn.textContent = action === 'deactivate' ? 'Deactivate Device' : 'Activate Device';
+          btn.textContent = action === 'deactivate' ? 'Send Deactivation Request' : 'Send Activation Request';
         }
       }
     };

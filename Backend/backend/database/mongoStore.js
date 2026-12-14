@@ -24,6 +24,7 @@ const ARRAY_COLLECTIONS = {
   'cinema_screens.json': 'cinema_screens',
   'cinema_movie_schedules.json': 'cinema_movie_schedules',
   'devices.json': 'devices',
+  'device_approval_requests.json': 'device_approval_requests',
   'chat_messages.json': 'chat_messages',
   'notifications.json': 'notifications',
   'saas_website_ads.json': 'saas_website_ads',
@@ -90,7 +91,7 @@ async function ensureCollectionsAndIndexes(db) {
     'companies', 'clients', 'subscriptions', 'cancellation_requests', 'users', 'bookings', 'demo_enquiries', 'contact_enquiries',
     'tickets', 'support_tickets', 'support_attachments', 'call_requests', 'invoices', 'ebills', 'releases',
     'food_orders', 'food_products', 'qr_seats', 'food_payments',
-    'cinema_screens', 'cinema_movie_schedules', 'notifications',
+    'cinema_screens', 'cinema_movie_schedules', 'device_approval_requests', 'notifications',
     'saas_website_ads', 'saas_staff', 'audit_logs', 'offline_journal', 'seat_leases', 'revoked_tokens',
     'legal_documents', 'legal_consents', 'legal_grievances', 'legal_compliance_matrix'
   ];

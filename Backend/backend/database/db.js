@@ -144,6 +144,15 @@ function saveCancellationRequests(requests) {
   return writeJson(path.join(getDataDir(), 'cancellation_requests.json'), Array.isArray(requests) ? requests : []);
 }
 
+function getDeviceApprovalRequests() {
+  const list = readJson(path.join(getDataDir(), 'device_approval_requests.json'));
+  return Array.isArray(list) ? list : [];
+}
+
+function saveDeviceApprovalRequests(requests) {
+  return writeJson(path.join(getDataDir(), 'device_approval_requests.json'), Array.isArray(requests) ? requests : []);
+}
+
 function getUsers() {
   return readJson(getUsersFile()) || [];
 }
@@ -597,6 +606,8 @@ module.exports = {
   saveSubscriptions,
   getCancellationRequests,
   saveCancellationRequests,
+  getDeviceApprovalRequests,
+  saveDeviceApprovalRequests,
   getUsers,
   saveUsers,
   getBookings,

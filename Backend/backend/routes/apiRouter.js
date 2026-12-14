@@ -298,6 +298,8 @@ async function handleApiRequestInner(req, res) {
       pathname === '/api/saas/tenant/suspend' ||
       pathname === '/api/saas/tenant/deactivate' ||
       pathname === '/api/saas/tenant/reactivate' ||
+      pathname === '/api/saas/device-requests' ||
+      pathname === '/api/saas/device-requests/process' ||
       pathname === '/api/saas-staff/list' ||
       pathname === '/api/saas/clients/features' ||
       pathname === '/api/saas/access-code/update' ||
@@ -1231,20 +1233,52 @@ async function handleApiRequestInner(req, res) {
       return true;
     }
     const companyId = resolveTenantCompanyId(req.authSession, body.companyId || parsedUrl.query.companyId);
-    const result = branchService.toggleBranchDevice(companyId, String(body.branchId), String(body.deviceId), {
-      action: body.action || '',
-      actorName: req.authSession?.name || req.authSession?.username || 'Admin'
-    });
+    const isDirectSaasToggle = role === roleRbacService.ROLES.SERVICE_PROVIDER && body.direct === true;
+    const actorName = req.authSession?.name || req.authSession?.email || req.authSession?.username || 'Admin';
+    const result = isDirectSaasToggle
+      ? branchService.toggleBranchDevice(companyId, String(body.branchId), String(body.deviceId), {
+          action: body.action || '',
+          actorName
+        })
+      : branchService.requestDeviceStatusChange(companyId, String(body.branchId), String(body.deviceId), {
+          action: body.action || '',
+          reason: body.reason || '',
+          actorName
+        });
+
     if (result && result.ok) {
       if (db.flushWrites) await db.flushWrites();
       supportRbacService.recordAuditLog({
-        actorName: req.authSession?.name || req.authSession?.username || 'Admin',
-        action: result.device?.status === 'Inactive' ? 'DEVICE_DEACTIVATED' : 'DEVICE_ACTIVATED',
+        actorName,
+        action: result.pendingApproval ? 'DEVICE_APPROVAL_REQUESTED' : (result.device?.status === 'Inactive' ? 'DEVICE_DEACTIVATED' : 'DEVICE_ACTIVATED'),
         targetResource: `${body.branchId}/${body.deviceId}`,
-        details: { deviceName: result.device?.name, status: result.device?.status }
+        details: {
+          deviceName: result.device?.name,
+          status: result.device?.status,
+          requestId: result.request?.id || null,
+          requestedAction: result.request?.requestedAction || body.action
+        }
       });
+      if (result.pendingApproval && !result.duplicate) {
+        notificationService.dispatchNotification({
+          eventType: 'device_approval_requested',
+          title: `Device ${result.request?.requestedAction || 'change'} Approval Requested`,
+          message: `${actorName} requested to ${result.request?.requestedAction} "${result.device?.name || body.deviceId}" (${result.request?.branchName || body.branchId}).`,
+          priority: 'high',
+          recipient: { companyId },
+          meta: { requestId: result.request?.id, deviceId: body.deviceId }
+        }).catch(() => {});
+      }
     }
     sendJson(res, result && result.ok ? 200 : (result?.statusCode || 400), result);
+    return true;
+  }
+
+  // 18c. List Device Approval Requests (Tenant-Isolated for Client Portal)
+  if (pathname === '/api/client/branch/device/requests' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(req.authSession, parsedUrl.query.companyId);
+    const requests = branchService.listDeviceApprovalRequests({ companyId });
+    sendJson(res, 200, { ok: true, requests });
     return true;
   }
 
@@ -2258,6 +2292,52 @@ async function handleApiRequestInner(req, res) {
     });
     if (out.ok && db.flushWrites) await db.flushWrites();
     sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/saas/device-requests' && method === 'GET') {
+    if (req.authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: SaaS Owner privileges required.' });
+      return true;
+    }
+    const requests = branchService.listDeviceApprovalRequests({
+      companyId: parsedUrl.query.companyId || null,
+      status: parsedUrl.query.status || ''
+    });
+    sendJson(res, 200, { ok: true, requests });
+    return true;
+  }
+
+  if (pathname === '/api/saas/device-requests/process' && method === 'POST') {
+    if (req.authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: SaaS Owner privileges required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const actor = req.authSession?.email || req.authSession?.name || 'SaaS Owner';
+    const out = branchService.processDeviceApprovalRequest(String(body.requestId || ''), {
+      decision: body.decision,
+      adminNotes: body.adminNotes || '',
+      actor
+    });
+    if (out && out.ok) {
+      if (db.flushWrites) await db.flushWrites();
+      supportRbacService.recordAuditLog({
+        actorName: actor,
+        action: out.request?.status === 'Approved' ? 'DEVICE_REQUEST_APPROVED' : 'DEVICE_REQUEST_REJECTED',
+        targetResource: `${out.request?.branchId}/${out.request?.deviceId}`,
+        details: { requestId: out.request?.id, decision: body.decision, deviceStatus: out.device?.status }
+      });
+      notificationService.dispatchNotification({
+        eventType: out.request?.status === 'Approved' ? 'device_request_approved' : 'device_request_rejected',
+        title: `Device Request ${out.request?.status}: ${out.request?.deviceName}`,
+        message: out.message,
+        priority: 'high',
+        recipient: { companyId: out.request?.companyId },
+        meta: { requestId: out.request?.id, status: out.request?.status }
+      }).catch(() => {});
+    }
+    sendJson(res, out && out.ok ? 200 : (out?.statusCode || 400), out);
     return true;
   }
 

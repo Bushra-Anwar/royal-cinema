@@ -435,6 +435,195 @@ function toggleBranchDevice(companyId, branchId, deviceId, options = {}) {
   };
 }
 
+function requestDeviceStatusChange(companyId, branchId, deviceId, options = {}) {
+  const db = require('../database/db');
+  const companies = getCompanies();
+  const c = companies.find(x => x.id === companyId);
+  if (!c) return { ok: false, statusCode: 404, message: 'Company not found.' };
+
+  const b = (c.branches || []).find(br => br.id === branchId);
+  if (!b) return { ok: false, statusCode: 404, message: 'Branch not found.' };
+
+  const devices = Array.isArray(b.devices) ? b.devices : [];
+  const d = devices.find(dev => dev.id === deviceId);
+  if (!d) return { ok: false, statusCode: 404, message: 'Device not found in this branch.' };
+
+  const currentStatus = String(d.status || 'Active');
+  const requestedAction = String(options.action || '').toLowerCase() === 'activate'
+    ? 'activate'
+    : (String(options.action || '').toLowerCase() === 'deactivate'
+      ? 'deactivate'
+      : (currentStatus === 'Active' ? 'deactivate' : 'activate'));
+  const targetStatus = requestedAction === 'activate' ? 'Active' : 'Inactive';
+
+  if (currentStatus === targetStatus) {
+    return { ok: false, statusCode: 409, message: `Device "${d.name || d.id}" is already ${targetStatus}.` };
+  }
+
+  const requests = db.getDeviceApprovalRequests ? (db.getDeviceApprovalRequests() || []) : [];
+  const existingPending = requests.find(r =>
+    r.companyId === companyId &&
+    r.branchId === branchId &&
+    r.deviceId === deviceId &&
+    r.status === 'Pending Approval'
+  );
+  if (existingPending) {
+    return {
+      ok: true,
+      pendingApproval: true,
+      duplicate: true,
+      message: `An approval request is already pending with the SaaS Owner for "${d.name || d.id}".`,
+      request: existingPending,
+      device: { ...d }
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const reqId = 'devreq-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const reqRecord = {
+    id: reqId,
+    companyId: c.id,
+    companyName: c.name || '',
+    branchId: b.id,
+    branchName: b.name || '',
+    deviceId: d.id,
+    deviceName: d.name || d.id,
+    currentStatus,
+    requestedAction,
+    targetStatus,
+    reason: String(options.reason || '').trim(),
+    requestedBy: options.actorName || 'Client Manager',
+    status: 'Pending Approval',
+    adminNotes: '',
+    processedBy: null,
+    processedAt: null,
+    createdAt: nowIso,
+    updatedAt: nowIso
+  };
+
+  requests.unshift(reqRecord);
+  db.saveDeviceApprovalRequests(requests);
+
+  // Mark pending approval metadata on device WITHOUT changing d.status
+  d.pendingApprovalRequest = {
+    requestId: reqId,
+    requestedAction,
+    targetStatus,
+    status: 'Pending Approval',
+    requestedAt: nowIso
+  };
+  d.lastRequestRejection = null;
+  saveCompanies(companies);
+
+  return {
+    ok: true,
+    pendingApproval: true,
+    message: `Approval request (${requestedAction}) sent to SaaS Owner for "${d.name || d.id}". Device remains ${currentStatus} until approved.`,
+    request: reqRecord,
+    device: { ...d }
+  };
+}
+
+function listDeviceApprovalRequests({ companyId = null, status = '' } = {}) {
+  const db = require('../database/db');
+  let list = db.getDeviceApprovalRequests ? (db.getDeviceApprovalRequests() || []) : [];
+  if (companyId) {
+    list = list.filter(r => r.companyId === companyId);
+  }
+  if (status && status !== 'all') {
+    list = list.filter(r => String(r.status || '').toLowerCase() === String(status).toLowerCase());
+  }
+  return list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+}
+
+function processDeviceApprovalRequest(requestId, { decision, adminNotes = '', actor = 'SaaS Owner' } = {}) {
+  const db = require('../database/db');
+  const requests = db.getDeviceApprovalRequests ? (db.getDeviceApprovalRequests() || []) : [];
+  const rIdx = requests.findIndex(r => r.id === requestId);
+  if (rIdx === -1) return { ok: false, statusCode: 404, message: 'Device approval request not found.' };
+
+  const reqRec = requests[rIdx];
+  if (reqRec.status !== 'Pending Approval') {
+    return { ok: false, statusCode: 409, message: `Request is already ${reqRec.status}.` };
+  }
+
+  const dec = String(decision || '').toLowerCase();
+  if (!['approve', 'reject'].includes(dec)) {
+    return { ok: false, statusCode: 400, message: 'Decision must be approve or reject.' };
+  }
+
+  const nowIso = new Date().toISOString();
+
+  if (dec === 'approve') {
+    const toggleRes = toggleBranchDevice(reqRec.companyId, reqRec.branchId, reqRec.deviceId, {
+      action: reqRec.requestedAction,
+      actorName: actor
+    });
+    if (!toggleRes || !toggleRes.ok) {
+      return toggleRes || { ok: false, statusCode: 400, message: 'Failed to update device status.' };
+    }
+    const companies = getCompanies();
+    const c = companies.find(x => x.id === reqRec.companyId);
+    const b = c && (c.branches || []).find(br => br.id === reqRec.branchId);
+    const d = b && (b.devices || []).find(dev => dev.id === reqRec.deviceId);
+    if (d) {
+      d.pendingApprovalRequest = null;
+      d.lastRequestRejection = null;
+      saveCompanies(companies);
+    }
+
+    requests[rIdx] = {
+      ...reqRec,
+      status: 'Approved',
+      adminNotes: String(adminNotes || '').trim(),
+      processedBy: actor,
+      processedAt: nowIso,
+      updatedAt: nowIso
+    };
+    db.saveDeviceApprovalRequests(requests);
+
+    return {
+      ok: true,
+      message: `Approved ${reqRec.requestedAction} for "${reqRec.deviceName}". Device is now ${toggleRes.device.status}.`,
+      request: requests[rIdx],
+      device: toggleRes.device
+    };
+  }
+
+  // Reject: keep device status unchanged, clear pending state, record rejection
+  const companies = getCompanies();
+  const c = companies.find(x => x.id === reqRec.companyId);
+  const b = c && (c.branches || []).find(br => br.id === reqRec.branchId);
+  const d = b && (b.devices || []).find(dev => dev.id === reqRec.deviceId);
+  if (d) {
+    d.pendingApprovalRequest = null;
+    d.lastRequestRejection = {
+      requestId: reqRec.id,
+      requestedAction: reqRec.requestedAction,
+      reason: String(adminNotes || 'Rejected by SaaS Owner').trim(),
+      rejectedAt: nowIso
+    };
+    saveCompanies(companies);
+  }
+
+  requests[rIdx] = {
+    ...reqRec,
+    status: 'Rejected',
+    adminNotes: String(adminNotes || '').trim(),
+    processedBy: actor,
+    processedAt: nowIso,
+    updatedAt: nowIso
+  };
+  db.saveDeviceApprovalRequests(requests);
+
+  return {
+    ok: true,
+    message: `Rejected ${reqRec.requestedAction} request for "${reqRec.deviceName}". Device remains ${d ? d.status : reqRec.currentStatus}.`,
+    request: requests[rIdx],
+    device: d ? { ...d } : null
+  };
+}
+
 module.exports = {
   getCompanyBranches,
   addBranch,
@@ -442,5 +631,8 @@ module.exports = {
   upgradeBranchPlan,
   checkBranchAccess,
   registerCompanyWithBranch,
-  toggleBranchDevice
+  toggleBranchDevice,
+  requestDeviceStatusChange,
+  listDeviceApprovalRequests,
+  processDeviceApprovalRequest
 };

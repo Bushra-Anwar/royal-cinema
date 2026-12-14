@@ -858,6 +858,35 @@ input:focus, select:focus, textarea:focus {
       </div>
     </div>
 
+    <!-- Device Activation / Deactivation Approval Requests (SaaS Owner Only) -->
+    <div class="card-table" style="margin-bottom:20px;">
+      <div class="table-head-bar">
+        <div>
+          <h3><i data-lucide="shield-check" class="section-icon"></i> Device Activation &amp; Deactivation Approval Requests</h3>
+          <p style="font-size:12px;color:#64748b;margin-top:2px;">Client device changes take effect only after SaaS Owner approval.</p>
+        </div>
+        <button type="button" class="top-btn" onclick="loadSaasDeviceRequests()"><i data-lucide="refresh-cw" class="btn-icon"></i> Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Request ID</th>
+              <th>Company / Branch</th>
+              <th>Device</th>
+              <th>Requested Action</th>
+              <th>Reason</th>
+              <th>Status</th>
+              <th>SaaS Owner Action</th>
+            </tr>
+          </thead>
+          <tbody id="saasDeviceRequestsBody">
+            <tr><td colspan="7" style="text-align:center;padding:16px;color:#64748b;">Loading device approval requests...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Registered Cinema Clients & Subscriptions (MongoDB Persisted) -->
     <div class="card-table" style="margin-bottom:20px;">
       <div class="table-head-bar" style="flex-wrap:wrap;gap:10px;">
@@ -1465,6 +1494,7 @@ async function loadData() {
     }
 
     loadSaaSClients(1);
+    loadSaasDeviceRequests();
     let tickRes = await fetch('/api/admin/support/tickets', { headers: getSaAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => ({}));
     if (!tickRes || !tickRes.ok) {
       tickRes = await fetch('/api/support/tickets', { headers: getSaAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => ({}));
@@ -2253,6 +2283,66 @@ function openCreateAdModal() {
       </div>`;
   }
 })();
+async function loadSaasDeviceRequests() {
+  const tbody = document.getElementById('saasDeviceRequestsBody');
+  if (!tbody) return;
+  try {
+    const res = await fetch('/api/saas/device-requests', { headers: getSaAuthHeaders(), credentials: 'include' });
+    const data = await res.json();
+    if (!data || !data.ok) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:16px;color:#dc2626;">Unable to load device requests.</td></tr>';
+      return;
+    }
+    const list = Array.isArray(data.requests) ? data.requests : [];
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:16px;color:#64748b;">No device approval requests yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(r => {
+      const isPending = r.status === 'Pending Approval';
+      return `<tr>
+        <td><strong>${r.id}</strong></td>
+        <td><strong>${r.companyName || r.companyId}</strong><br><small style="color:#64748b;">${r.branchName || r.branchId}</small></td>
+        <td><strong>${r.deviceName}</strong><br><small style="color:#64748b;font-family:monospace;">${r.deviceId} (${r.currentStatus})</small></td>
+        <td><strong>${String(r.requestedAction || '').toUpperCase()}</strong> &rarr; ${r.targetStatus}</td>
+        <td>${r.reason || '—'}</td>
+        <td><span class="status-pill">${r.status}</span></td>
+        <td>${isPending
+          ? `<div style="display:flex;gap:6px;">
+              <button type="button" class="top-btn primary" onclick="processSaasDeviceRequest('${r.id}','approve')">Approve</button>
+              <button type="button" class="top-btn" style="color:#dc2626;" onclick="processSaasDeviceRequest('${r.id}','reject')">Reject</button>
+            </div>`
+          : `<small style="color:#64748b;">${r.processedBy || 'SaaS Owner'}</small>`
+        }</td>
+      </tr>`;
+    }).join('');
+  } catch (_) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:16px;color:#dc2626;">Error loading device requests.</td></tr>';
+  }
+}
+
+async function processSaasDeviceRequest(requestId, decision) {
+  let adminNotes = '';
+  if (decision === 'reject') {
+    adminNotes = prompt('Enter rejection reason (optional):') || 'Rejected by SaaS Owner';
+  } else if (!confirm('Approve this device status change?')) {
+    return;
+  }
+  const res = await fetch('/api/saas/device-requests/process', {
+    method: 'POST',
+    headers: getSaAuthHeaders({ 'Content-Type': 'application/json' }),
+    credentials: 'include',
+    body: JSON.stringify({ requestId, decision, adminNotes })
+  });
+  const data = await res.json();
+  if (data && data.ok) {
+    loadSaasDeviceRequests();
+    loadData();
+  } else {
+    alert(data.message || 'Failed to process device request.');
+  }
+}
+
 async function loadSaaSClients(page = 1) {
   const tbody = document.getElementById('saasClientsTableBody');
   const kpiStrip = document.getElementById('saasClientsKpiStrip');
@@ -2307,6 +2397,7 @@ async function recoverSaaSClients() {
     const data = await res.json();
     if (data && data.ok) {
       loadSaaSClients(1);
+    loadSaasDeviceRequests();
     }
   } catch (_) {}
 }
@@ -2409,6 +2500,7 @@ async function saasTenantLifecycleAction(companyId, action, clientId) {
   const data = await res.json();
   if (data && data.ok) {
     loadSaaSClients(1);
+    loadSaasDeviceRequests();
     openSaaSClientDetails(clientId);
   } else {
     alert(data.message || 'Action failed.');
@@ -2427,6 +2519,7 @@ async function saasProcessCancel(requestId, decision, clientId) {
   const data = await res.json();
   if (data && data.ok) {
     loadSaaSClients(1);
+    loadSaasDeviceRequests();
     openSaaSClientDetails(clientId);
   } else {
     alert(data.message || 'Failed to process cancellation.');
