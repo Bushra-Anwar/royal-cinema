@@ -548,6 +548,9 @@ body {
       <a class="nav-item" onclick="switchPortalTab('settings', this)">
         <i data-lucide="settings" class="nav-icon"></i> <span class="cp-hide">Account Settings</span>
       </a>
+      <a class="nav-item" onclick="switchPortalTab('about', this)">
+        <i data-lucide="info" class="nav-icon"></i> <span class="cp-hide">About</span>
+      </a>
     </nav>
 
     <div class="cp-hide" style="padding:14px 16px; border-top:1px solid var(--border); background:var(--surface-warm);">
@@ -1100,20 +1103,65 @@ body {
             <h1 class="view-title">Account Settings</h1>
             <p class="view-sub">Company profile, statutory GST details, and security settings.</p>
           </div>
-          <button onclick="alert('Account settings saved successfully!')" class="btn-sm-primary">Save Changes</button>
+          <button type="button" onclick="savePortalAccountSettings()" class="btn-sm-primary">Save Changes</button>
         </div>
 
-        <div class="portal-card">
+        <div class="portal-card" style="margin-bottom:16px;">
           <h4 style="font-size:15px; font-weight:800; margin-bottom:14px">Company &amp; Tax Information</h4>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px;">
             <div>
               <label style="font-size:11.5px; font-weight:750; color:var(--ink-500)">Company Name</label>
-              <input type="text" id="setCompanyName" value="Royal Cinema Palanpur" style="width:100%; height:40px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+              <input type="text" id="setCompanyName" value="" placeholder="Company Name" style="width:100%; height:40px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
             </div>
             <div>
               <label style="font-size:11.5px; font-weight:750; color:var(--ink-500)">GSTIN (SAC 999632)</label>
-              <input type="text" id="setGstin" value="24AAAPC1234H1ZV" style="width:100%; height:40px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+              <input type="text" id="setGstin" value="" placeholder="Optional GSTIN" style="width:100%; height:40px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
             </div>
+            <div>
+              <label style="font-size:11.5px; font-weight:750; color:var(--ink-500)">Owner Name</label>
+              <input type="text" id="setOwnerName" value="" readonly style="width:100%; height:40px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px; background:var(--surface-warm);">
+            </div>
+            <div>
+              <label style="font-size:11.5px; font-weight:750; color:var(--ink-500)">Registered Email</label>
+              <input type="text" id="setEmail" value="" readonly style="width:100%; height:40px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px; background:var(--surface-warm);">
+            </div>
+            <div>
+              <label style="font-size:11.5px; font-weight:750; color:var(--ink-500)">Mobile Number</label>
+              <input type="text" id="setMobile" value="" placeholder="Mobile Number" style="width:100%; height:40px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+            </div>
+            <div>
+              <label style="font-size:11.5px; font-weight:750; color:var(--ink-500)">Address</label>
+              <input type="text" id="setAddress" value="" placeholder="Cinema Address" style="width:100%; height:40px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 8B: ABOUT ROYAL CINEMA ERP ================= -->
+      <section id="tab-about" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">About Royal Cinema ERP</h1>
+            <p class="view-sub">Platform architecture, version details, compliance &amp; support information.</p>
+          </div>
+          <a href="/legal-centre.html" target="_blank" class="btn-sm-primary" style="text-decoration:none;">Legal &amp; Compliance Centre</a>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px;">
+          <div class="portal-card">
+            <h4 style="font-size:15px; font-weight:800; margin-bottom:10px;">Platform Overview</h4>
+            <p style="font-size:13px; color:var(--ink-600); line-height:1.6;">
+              <strong>Royal Cinema ERP v1.2</strong> is an India-first multi-tenant cinema management SaaS covering Box Office POS, Customer Kiosk, Food &amp; Beverage POS, Kitchen Display System (KDS), QR Seat Delivery, and E-Bill &amp; GST (SAC 999632) invoicing.
+            </p>
+          </div>
+          <div class="portal-card">
+            <h4 style="font-size:15px; font-weight:800; margin-bottom:10px;">System &amp; Compliance</h4>
+            <ul style="font-size:13px; color:var(--ink-600); line-height:1.8; padding-left:18px; margin:0;">
+              <li>Primary Database: MongoDB Atlas</li>
+              <li>Billing &amp; Tax: GST Compliant (SAC 999632)</li>
+              <li>Legal Framework: DPDP Act 2023, IT Act 2000, CGST Act 2017</li>
+              <li>Support: <a href="javascript:void(0)" onclick="switchPortalTab('support')" style="color:var(--brand-orange); font-weight:700;">Help &amp; Support Hub</a></li>
+            </ul>
           </div>
         </div>
       </section>
@@ -1523,7 +1571,8 @@ body {
         downloads: 'Desktop App Downloads',
         devices: 'License & Devices',
         support: 'Help & Support Hub',
-        settings: 'Account Settings'
+        settings: 'Account Settings',
+        about: 'About Royal Cinema ERP'
       };
       document.getElementById('breadcrumbCurrent').textContent = breadcrumbMap[tabKey] || tabKey;
       if (tabKey === 'ebill') loadEBills();
@@ -1618,6 +1667,13 @@ body {
         if (c.companyName) {
           setTxt('clientCompanyName', c.companyName);
         }
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+        setVal('setCompanyName', c.companyName);
+        setVal('setGstin', c.gstin);
+        setVal('setOwnerName', c.ownerName);
+        setVal('setEmail', c.email);
+        setVal('setMobile', c.mobile);
+        setVal('setAddress', [c.address, c.city, c.state].filter(Boolean).join(', '));
       }
 
       if (sub) {
@@ -1666,6 +1722,10 @@ body {
         }
       }
       window.__cpCurrentSub = sub;
+    }
+
+    function savePortalAccountSettings() {
+      alert('Account settings updated locally. Contact support or use SaaS Console for statutory GSTIN/company legal changes.');
     }
 
     function openCancelSubscriptionModal() {
