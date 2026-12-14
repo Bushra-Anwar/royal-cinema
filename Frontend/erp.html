@@ -5425,19 +5425,22 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         window.location.reload();
       };
 
+      let initialLoadedBuildId = null;
       async function checkAppVersion() {
         try {
           const res = await fetch('/api/app/version', { cache: 'no-store' });
           const json = await res.json().catch(() => null);
           if (!res.ok || !json || !json.ok || !json.version) return;
-          const trackKey = json.buildId || json.version;
-          const saved = localStorage.getItem('rc_app_version');
-          if (!saved) {
-            localStorage.setItem('rc_app_version', trackKey);
+          const trackKey = json.buildId || json.buildNumber || json.version;
+          if (!initialLoadedBuildId) {
+            initialLoadedBuildId = trackKey;
             return;
           }
-          if (saved !== trackKey) {
-            showUpdatePopup(json.version, json.notes, trackKey);
+          if (initialLoadedBuildId !== trackKey) {
+            const hasOpenModal = Boolean(document.querySelector('.modal-overlay.active, .modal-backdrop:not(.hidden)'));
+            if (!hasOpenModal) {
+              showUpdatePopup(json.version, json.notes, trackKey);
+            }
           }
         } catch (_) {}
       }

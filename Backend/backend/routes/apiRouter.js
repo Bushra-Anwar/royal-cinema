@@ -2430,10 +2430,19 @@ async function handleApiRequestInner(req, res) {
   if (pathname === '/api/app/version' && method === 'GET') {
     const appVer = process.env.ROYAL_APP_VERSION || '1.2';
     const commitSha = process.env.VERCEL_GIT_COMMIT_SHA || process.env.RAILWAY_GIT_COMMIT_SHA || appVer;
+    const environment = process.env.VERCEL_ENV || process.env.NODE_ENV || 'development';
+    const deployedAt = process.env.ROYAL_DEPLOYED_AT || process.env.VERCEL_GIT_COMMIT_AUTHOR_DATE || new Date().toISOString();
+    res.setHeader('Cache-Control', 'no-store, private');
     sendJson(res, 200, {
       ok: true,
       version: String(appVer),
+      buildNumber: String(commitSha).slice(0, 12),
       buildId: String(commitSha).slice(0, 12),
+      commitSha: String(commitSha),
+      deployedAt,
+      environment,
+      backendVersion: '1.0.0',
+      desktopLatestVersion: '0.3.0',
       notes: 'New website & Kiosk updates are available.'
     });
     return true;

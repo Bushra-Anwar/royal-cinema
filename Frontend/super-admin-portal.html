@@ -1329,6 +1329,20 @@ input:focus, select:focus, textarea:focus {
 
   <!-- VIEW 5: RELEASES -->
   <div id="releasesView" class="content-view">
+    <div id="saDiagnosticsCard" class="card-table" style="margin-bottom:16px;padding:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h4 style="margin:0;font-size:15px;">Deployment &amp; Version Diagnostics</h4>
+        <button type="button" class="top-btn" onclick="loadSaasVersionDiagnostics()">Refresh Version</button>
+      </div>
+      <div id="saDiagnosticsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;font-size:12.5px;color:#334155;">
+        <div><small style="color:#64748b;">Web Version</small><div id="diagWebVer" style="font-weight:700;">—</div></div>
+        <div><small style="color:#64748b;">Build Number</small><div id="diagBuildNo" style="font-weight:700;font-family:monospace;">—</div></div>
+        <div><small style="color:#64748b;">Environment</small><div id="diagEnv" style="font-weight:700;">—</div></div>
+        <div><small style="color:#64748b;">Backend / API</small><div id="diagApiVer" style="font-weight:700;">—</div></div>
+        <div><small style="color:#64748b;">Desktop Latest</small><div id="diagDesktopVer" style="font-weight:700;">—</div></div>
+        <div><small style="color:#64748b;">Deployed Timestamp</small><div id="diagDeployedAt" style="font-weight:600;">—</div></div>
+      </div>
+    </div>
     <div class="card-table">
       <div class="table-head-bar">
         <h3><i data-lucide="package" class="section-icon"></i> Desktop App Releases &amp; OTA Updates</h3>
@@ -2280,7 +2294,23 @@ function openCreateAdModal() {
       </div>`;
   }
 })();
+async function loadSaasVersionDiagnostics() {
+  try {
+    const res = await fetch('/api/app/version', { cache: 'no-store' });
+    const d = await res.json();
+    if (!d || !d.ok) return;
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v || '—'; };
+    set('diagWebVer', d.version);
+    set('diagBuildNo', d.buildNumber || d.buildId);
+    set('diagEnv', d.environment);
+    set('diagApiVer', d.backendVersion);
+    set('diagDesktopVer', d.desktopLatestVersion);
+    set('diagDeployedAt', d.deployedAt ? String(d.deployedAt).slice(0, 19).replace('T', ' ') : '—');
+  } catch (_) {}
+}
+
 async function loadSaasReleases() {
+  loadSaasVersionDiagnostics();
   const tbody = document.getElementById('releasesTableBody');
   if (!tbody) return;
   try {

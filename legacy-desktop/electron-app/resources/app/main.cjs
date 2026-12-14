@@ -64,6 +64,10 @@ ipcMain.handle('booking:confirm', async (_event, data) => {
   return backend.services.booking.confirmBooking(data);
 });
 
+ipcMain.handle('desktop:get-version', async () => {
+  return { ok: true, appVersion: app.getVersion(), platform: process.platform };
+});
+
 // ═══════════════════════════════════════════════════════════
 // ELECTRON WINDOW CREATION & LIFECYCLE
 // ═══════════════════════════════════════════════════════════
