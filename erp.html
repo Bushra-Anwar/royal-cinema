@@ -826,14 +826,18 @@ body.rc-desktop-app #platformPortalsSection { display: none !important; }
 .topbar .user-info .name{font-size:12px;font-weight:800;color:#161212}
 .topbar .user-info .company{font-size:10px;color:#64748b}
 .logout{
-  height:34px;
+  height:36px;
   padding:0 14px;
   border:1px solid #fecaca;
-  border-radius:8px;
+  border-radius:9px;
   background:#ffffff;
   color:#dc2626;
-  font-size:11px;
+  font-size:12px;
   font-weight:750;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
   cursor:pointer;
   transition:all .18s;
 }
@@ -3906,8 +3910,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       btn.addEventListener('click', () => selectTab(t.id));
       nav.appendChild(btn);
     });
-    if (window.lucide) {
-      setTimeout(() => lucide.createIcons(), 10);
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      setTimeout(() => { if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); }, 10);
     }
   }
 
@@ -3931,8 +3935,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       btn.addEventListener('click', () => selectTab(t.id));
       nav.appendChild(btn);
     });
-    if (window.lucide) {
-      setTimeout(() => lucide.createIcons(), 10);
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      setTimeout(() => { if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); }, 10);
     }
   }
 
