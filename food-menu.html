@@ -2918,7 +2918,7 @@
                 </div>
                 <div style="display:flex;align-items:center;gap:0.45rem;">
                     <button type="button" id="myOrdersRefreshBtn" style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);color:#fff;padding:0.35rem 0.65rem;border-radius:8px;font-size:0.72rem;font-weight:700;cursor:pointer;">↻ Refresh</button>
-                    <button type="button" class="order-close" id="myOrdersCloseBtn">&times;</button>
+                    <button type="button" class="close-modal-btn" id="myOrdersCloseBtn" aria-label="Close My Food Orders" title="Close" onclick="window.closeMyOrdersModal && window.closeMyOrdersModal()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
                 </div>
             </div>
             <div id="myOrdersModalList" style="overflow-y:auto;display:grid;gap:0.75rem;padding-right:4px;"></div>
@@ -3155,7 +3155,7 @@
         <div class="order-modal" style="max-width:440px;">
             <div class="order-modal-header">
                 <h3 class="order-modal-title">My Profile</h3>
-                <button type="button" class="order-close" id="fmProfileCloseBtn">&times;</button>
+                <button type="button" class="close-modal-btn" id="fmProfileCloseBtn" aria-label="Close My Profile" title="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
             </div>
             <form id="fmProfileForm" style="display:grid;gap:0.75rem;">
                 <div class="order-field" style="margin:0;">
@@ -3184,7 +3184,7 @@
                     <h3 class="order-modal-title" style="margin:0;">My Movie Tickets</h3>
                     <div style="font-size:0.72rem;color:rgba(255,255,255,0.68);margin-top:2px;">Confirmed bookings linked to your account &amp; verified mobile</div>
                 </div>
-                <button type="button" class="order-close" id="fmTicketsCloseBtn">&times;</button>
+                <button type="button" class="close-modal-btn" id="fmTicketsCloseBtn" aria-label="Close My Tickets" title="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
             </div>
             <div id="fmTicketsList" style="overflow-y:auto;display:grid;gap:0.75rem;padding-right:4px;"></div>
         </div>
@@ -3323,6 +3323,54 @@
                 }
             };
             document.getElementById('fmTicketsCloseBtn')?.addEventListener('click', () => document.getElementById('fmTicketsModal')?.classList.remove('open'));
+            document.getElementById('fmProfileModal')?.addEventListener('click', (e) => {
+                if (e.target.id === 'fmProfileModal') e.target.classList.remove('open');
+            });
+            document.getElementById('fmTicketsModal')?.addEventListener('click', (e) => {
+                if (e.target.id === 'fmTicketsModal') e.target.classList.remove('open');
+            });
+
+            window.closeMyOrdersModal = function() {
+                const m = document.getElementById('myOrdersModal');
+                if (m) m.classList.remove('open');
+                if (typeof fmOrdersPollTimer !== 'undefined' && fmOrdersPollTimer) {
+                    clearInterval(fmOrdersPollTimer);
+                    fmOrdersPollTimer = null;
+                }
+            };
+
+            document.getElementById('myOrdersCloseBtn')?.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                window.closeMyOrdersModal();
+            });
+            document.getElementById('myOrdersRefreshBtn')?.addEventListener('click', async () => {
+                if (typeof fetchAllMyFoodOrders === 'function') await fetchAllMyFoodOrders();
+                if (typeof renderMyOrdersModalList === 'function') renderMyOrdersModalList();
+            });
+            document.getElementById('myOrdersModal')?.addEventListener('click', (e) => {
+                if (e.target.id === 'myOrdersModal') window.closeMyOrdersModal();
+            });
+            document.getElementById('myOrdersModalList')?.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-order-act]');
+                if (!btn) return;
+                const act = btn.getAttribute('data-order-act');
+                const id = btn.getAttribute('data-order-id');
+                if (act === 'details' && typeof window.toggleMyOrderDetails === 'function') window.toggleMyOrderDetails(id);
+                else if (act === 'track' && typeof window.trackMyFoodOrder === 'function') window.trackMyFoodOrder(id);
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape') return;
+                const myOrd = document.getElementById('myOrdersModal');
+                if (myOrd && myOrd.classList.contains('open')) { window.closeMyOrdersModal(); return; }
+                const prof = document.getElementById('fmProfileModal');
+                if (prof && prof.classList.contains('open')) { prof.classList.remove('open'); return; }
+                const tix = document.getElementById('fmTicketsModal');
+                if (tix && tix.classList.contains('open')) { tix.classList.remove('open'); return; }
+                const login = document.getElementById('fmLoginModal');
+                if (login && login.classList.contains('open')) { login.classList.remove('open'); }
+            });
         })();
     </script>
 </body>
