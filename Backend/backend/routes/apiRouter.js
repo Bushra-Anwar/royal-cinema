@@ -1717,6 +1717,16 @@ async function handleApiRequestInner(req, res) {
       db.saveUsers(existingUsers);
     }
 
+    if (Array.isArray(body.legalConsents) && body.legalConsents.length > 0) {
+      await legalService.recordConsent({
+        authSession: { userId: cleanEmail, email: cleanEmail, companyId: orgId },
+        consents: body.legalConsents,
+        context: 'checkout',
+        ipAddress: String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim(),
+        userAgent: req.headers['user-agent'] || ''
+      }).catch(() => {});
+    }
+
     // Generate Invoice
     const invoices = db.getInvoices();
     const invoiceNum = 'RC-INV-' + Date.now().toString().slice(-6);

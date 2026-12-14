@@ -265,6 +265,17 @@ body {
           </div>
         </div>
 
+        <div style="display:grid;gap:8px;margin-top:12px;padding:12px;border-radius:12px;border:1px solid #eadfce;background:#fffaf3;font-size:12.5px;color:#44403c;">
+          <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="chkLegalTerms" style="margin-top:3px;">
+            <span>I agree to the <a href="/legal-centre.html?doc=saas-terms" target="_blank" style="color:#ea580c;font-weight:600;">SaaS Terms &amp; Conditions</a>, <a href="/legal-centre.html?doc=subscription-trial-policy" target="_blank" style="color:#ea580c;font-weight:600;">Subscription Policy</a>, <a href="/legal-centre.html?doc=dpa" target="_blank" style="color:#ea580c;font-weight:600;">DPA</a>, and <a href="/legal-centre.html?doc=privacy-policy" target="_blank" style="color:#ea580c;font-weight:600;">Privacy Policy</a>.</span>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="chkOptionalAnalytics" style="margin-top:3px;">
+            <span>Optional: I consent to product analytics &amp; promotional updates (can be withdrawn anytime in Legal Centre).</span>
+          </label>
+        </div>
+
         <div class="btn-row">
           <a href="saas-website.html" class="btn-back">&larr; Back to Website</a>
           <button type="button" class="btn-primary" onclick="goToStage(2)">
@@ -313,6 +324,17 @@ body {
             <div class="plan-opt-price" id="priceTagEnterprise">₹24,999/yr</div>
             <div class="plan-opt-desc">4 Screens Pro · Command Center · Multi-branch dashboard · 8 Devices</div>
           </div>
+        </div>
+
+        <div style="display:grid;gap:8px;margin-top:12px;padding:12px;border-radius:12px;border:1px solid #eadfce;background:#fffaf3;font-size:12.5px;color:#44403c;">
+          <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="chkLegalTerms" style="margin-top:3px;">
+            <span>I agree to the <a href="/legal-centre.html?doc=saas-terms" target="_blank" style="color:#ea580c;font-weight:600;">SaaS Terms &amp; Conditions</a>, <a href="/legal-centre.html?doc=subscription-trial-policy" target="_blank" style="color:#ea580c;font-weight:600;">Subscription Policy</a>, <a href="/legal-centre.html?doc=dpa" target="_blank" style="color:#ea580c;font-weight:600;">DPA</a>, and <a href="/legal-centre.html?doc=privacy-policy" target="_blank" style="color:#ea580c;font-weight:600;">Privacy Policy</a>.</span>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="chkOptionalAnalytics" style="margin-top:3px;">
+            <span>Optional: I consent to product analytics &amp; promotional updates (can be withdrawn anytime in Legal Centre).</span>
+          </label>
         </div>
 
         <div class="btn-row">
@@ -370,6 +392,17 @@ body {
         <div style="background:#ecfdf5; border:1px solid #86efac; border-radius:12px; padding:12px; font-size:12px; color:#065f46; display:flex; align-items:center; gap:8px;">
           <span>⚡</span>
           <span>Instant Payment Simulation: Clicking below simulates successful gateway payment and unlocks your Client Portal &amp; Desktop installer immediately.</span>
+        </div>
+
+        <div style="display:grid;gap:8px;margin-top:12px;padding:12px;border-radius:12px;border:1px solid #eadfce;background:#fffaf3;font-size:12.5px;color:#44403c;">
+          <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="chkLegalTerms" style="margin-top:3px;">
+            <span>I agree to the <a href="/legal-centre.html?doc=saas-terms" target="_blank" style="color:#ea580c;font-weight:600;">SaaS Terms &amp; Conditions</a>, <a href="/legal-centre.html?doc=subscription-trial-policy" target="_blank" style="color:#ea580c;font-weight:600;">Subscription Policy</a>, <a href="/legal-centre.html?doc=dpa" target="_blank" style="color:#ea580c;font-weight:600;">DPA</a>, and <a href="/legal-centre.html?doc=privacy-policy" target="_blank" style="color:#ea580c;font-weight:600;">Privacy Policy</a>.</span>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="chkOptionalAnalytics" style="margin-top:3px;">
+            <span>Optional: I consent to product analytics &amp; promotional updates (can be withdrawn anytime in Legal Centre).</span>
+          </label>
         </div>
 
         <div class="btn-row">
@@ -521,6 +554,12 @@ body {
     }
 
     async function submitFinalCheckout() {
+      const legalChk = document.getElementById('chkLegalTerms');
+      if (legalChk && !legalChk.checked) {
+        alert('Please accept the SaaS Terms & Conditions, Subscription Policy, DPA, and Privacy Policy before proceeding.');
+        return;
+      }
+      const optAnalytics = Boolean(document.getElementById('chkOptionalAnalytics')?.checked);
       const btn = document.getElementById('btnPayNow');
       btn.disabled = true;
       btn.innerHTML = '<span>⏳ Processing Payment &amp; Activating Branch...</span>';
@@ -536,7 +575,14 @@ body {
         planName: selectedPlan,
         billingCycle: document.getElementById('billingCycle').value,
         gstin: document.getElementById('billingGstin').value.trim(),
-        address: document.getElementById('billingAddress').value.trim()
+        address: document.getElementById('billingAddress').value.trim(),
+        legalConsents: [
+          { documentSlug: 'saas-terms', consentType: 'mandatory_terms', accepted: true },
+          { documentSlug: 'subscription-trial-policy', consentType: 'mandatory_terms', accepted: true },
+          { documentSlug: 'dpa', consentType: 'mandatory_terms', accepted: true },
+          { documentSlug: 'privacy-policy', consentType: 'mandatory_terms', accepted: true },
+          { documentSlug: 'privacy-policy', consentType: 'optional_analytics', accepted: optAnalytics }
+        ]
       };
 
       try {
