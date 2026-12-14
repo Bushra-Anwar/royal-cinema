@@ -8,6 +8,7 @@ node_modules/
 out/
 build/
 dist/
+dist-modern/
 .vercel/
 
 # Binaries & Large Electron artifacts (exceeds GitHub 100MB limit)
