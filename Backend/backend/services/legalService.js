@@ -758,6 +758,20 @@ async function adminUpdateLegalSettings({ actor, settings }) {
   return { ok: true, settings: updated };
 }
 
+function getOutstandingReacceptance(authSession) {
+  if (!authSession || !(authSession.userId || authSession.id)) {
+    return { ok: false, statusCode: 401, error: 'Authentication required.' };
+  }
+  const { docs } = ensureSeeded();
+  const userId = String(authSession.userId || authSession.id);
+  const userConsents = (db.getLegalConsents() || []).filter(c => String(c.userId) === userId && c.accepted === true);
+  const outstanding = docs
+    .filter(d => d.published !== false && d.requiresReacceptance === true)
+    .filter(d => !userConsents.some(c => c.documentSlug === d.slug && c.documentVersion === d.version))
+    .map(({ contentHtml, ...meta }) => meta);
+  return { ok: true, outstanding };
+}
+
 module.exports = {
   DEFAULT_LEGAL_SETTINGS,
   listPublishedDocuments,
@@ -767,6 +781,7 @@ module.exports = {
   recordConsent,
   getMyConsents,
   withdrawOptionalConsent,
+  getOutstandingReacceptance,
   submitGrievanceOrDataRequest,
   getMyGrievances,
   adminListDocuments,

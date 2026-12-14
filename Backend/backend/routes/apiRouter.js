@@ -631,6 +631,32 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  // Account Disconnection / OAuth Revocation Endpoint (Google API User Data Compliance)
+  if (pathname === '/api/auth/oauth/disconnect' && method === 'POST') {
+    if (!authSession) {
+      sendJson(res, 401, { ok: false, error: 'Authentication required.' });
+      return true;
+    }
+    const users = db.getUsers ? (db.getUsers() || []) : [];
+    const uid = String(authSession.userId || authSession.id || '');
+    const uIdx = users.findIndex(u => String(u.id) === uid || (authSession.email && String(u.email || '').toLowerCase() === String(authSession.email).toLowerCase()));
+    if (uIdx >= 0) {
+      delete users[uIdx].googleEmail;
+      delete users[uIdx].oauthProvider;
+      delete users[uIdx].oauthSub;
+      users[uIdx].oauthDisconnectedAt = new Date().toISOString();
+      db.saveUsers(users);
+    }
+    supportRbacService.recordAuditLog({
+      actorName: authSession.name || authSession.email || 'User',
+      action: 'OAUTH_ACCOUNT_DISCONNECTED',
+      targetResource: uid
+    });
+    await db.flushWrites();
+    sendJson(res, 200, { ok: true, message: 'External OAuth account disconnected from Royal Cinema profile.' });
+    return true;
+  }
+
   // 0. Health / Readiness Endpoint (No credentials exposed)
   if (pathname === '/api/health' && method === 'GET') {
     const mem = process.memoryUsage();
@@ -3260,6 +3286,11 @@ async function handleApiRequestInner(req, res) {
   }
   if (pathname === '/api/legal/my-consents' && method === 'GET') {
     const out = legalService.getMyConsents(authSession);
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
+    return true;
+  }
+  if (pathname === '/api/legal/outstanding' && method === 'GET') {
+    const out = legalService.getOutstandingReacceptance(authSession);
     sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
     return true;
   }
