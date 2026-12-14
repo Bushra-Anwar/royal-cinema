@@ -852,6 +852,51 @@ input:focus, select:focus, textarea:focus {
       </div>
     </div>
 
+    <!-- Registered Cinema Clients & Subscriptions (MongoDB Persisted) -->
+    <div class="card-table" style="margin-bottom:20px;">
+      <div class="table-head-bar" style="flex-wrap:wrap;gap:10px;">
+        <div>
+          <h3><i data-lucide="users" class="section-icon"></i> Registered Cinema Clients &amp; Subscriptions</h3>
+          <div id="saasClientsKpiStrip" style="font-size:12px;color:#64748b;margin-top:4px;">Loading client subscription metrics...</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="text" id="saasClientSearch" placeholder="Search client, company, email..." oninput="loadSaaSClients(1)" style="height:34px;padding:0 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;">
+          <select id="saasClientStatusFilter" onchange="loadSaaSClients(1)" style="height:34px;padding:0 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;">
+            <option value="all">All Statuses</option>
+            <option value="Active">Active</option>
+            <option value="Trial">Trial</option>
+            <option value="Pending Payment">Pending Payment</option>
+            <option value="Payment Failed">Payment Failed</option>
+            <option value="Expired">Expired</option>
+            <option value="Cancelled">Cancelled</option>
+            <option value="Suspended">Suspended</option>
+          </select>
+          <input type="date" id="saasClientDateFrom" onchange="loadSaaSClients(1)" title="From registration date" style="height:34px;padding:0 8px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;">
+          <input type="date" id="saasClientDateTo" onchange="loadSaaSClients(1)" title="To registration date" style="height:34px;padding:0 8px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;">
+          <button class="top-btn" type="button" onclick="recoverSaaSClients()"><i data-lucide="refresh-cw" class="btn-icon"></i> Sync Records</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Client ID</th>
+              <th>Company / Owner</th>
+              <th>Contact</th>
+              <th>Plan &amp; Screens</th>
+              <th>Amount</th>
+              <th>Expiry</th>
+              <th>Status</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="saasClientsTableBody">
+            <tr><td colspan="8" style="text-align:center;padding:20px;color:#64748b;">Loading clients...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Organizations Quick Summary -->
     <div class="card-table">
       <div class="table-head-bar">
@@ -1413,6 +1458,7 @@ async function loadData() {
       renderBranches([]);
     }
 
+    loadSaaSClients(1);
     let tickRes = await fetch('/api/admin/support/tickets', { headers: getSaAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => ({}));
     if (!tickRes || !tickRes.ok) {
       tickRes = await fetch('/api/support/tickets', { headers: getSaAuthHeaders(), credentials: 'include' }).then(r => r.json()).catch(() => ({}));
@@ -2158,6 +2204,122 @@ function openCreateAdModal() {
     window.location.replace('/login.html');
   }
 })();
+async function loadSaaSClients(page = 1) {
+  const tbody = document.getElementById('saasClientsTableBody');
+  const kpiStrip = document.getElementById('saasClientsKpiStrip');
+  if (!tbody) return;
+  const search = (document.getElementById('saasClientSearch')?.value || '').trim();
+  const status = (document.getElementById('saasClientStatusFilter')?.value || 'all').trim();
+  const dateFrom = (document.getElementById('saasClientDateFrom')?.value || '').trim();
+  const dateTo = (document.getElementById('saasClientDateTo')?.value || '').trim();
+  const qs = new URLSearchParams({ page: String(page), limit: '25', status });
+  if (search) qs.set('search', search);
+  if (dateFrom) qs.set('dateFrom', dateFrom);
+  if (dateTo) qs.set('dateTo', dateTo);
+
+  try {
+    const res = await fetch('/api/saas/clients?' + qs.toString(), { headers: getSaAuthHeaders(), credentials: 'include' });
+    const data = await res.json();
+    if (!data || !data.ok) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:18px;color:#dc2626;">Unable to load clients.</td></tr>';
+      return;
+    }
+    const k = data.kpis || {};
+    if (kpiStrip) {
+      kpiStrip.textContent = `Total Clients: ${k.totalClients || 0} · Active: ${k.activeSubscribers || 0} · Trial: ${k.trialClients || 0} · Expired: ${k.expiredSubscriptions || 0} · Pending: ${k.pendingPayments || 0} · Failed: ${k.failedPayments || 0} · Cancelled: ${k.cancelledSubscriptions || 0}`;
+    }
+    const rows = Array.isArray(data.clients) ? data.clients : [];
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:20px;color:#64748b;">No registered clients match the current filters.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(c => {
+      const sub = c.currentSubscription || {};
+      const st = c.subscriptionStatus || c.accountStatus || 'Pending';
+      return `<tr style="cursor:pointer;" onclick="openSaaSClientDetails('${c.id}')">
+        <td><strong>${c.id}</strong></td>
+        <td><strong>${c.companyName || '—'}</strong><br><small style="color:#64748b;">${c.ownerName || '—'}</small></td>
+        <td>${c.email || '—'}<br><small style="color:#64748b;">${c.mobile || '—'}</small></td>
+        <td>${sub.planName || 'No Plan'}<br><small style="color:#64748b;">${sub.screensCount || 0} Screens · ${sub.billingCycle || '—'}</small></td>
+        <td>₹${Number(sub.finalPayableAmount || sub.subscriptionAmount || 0).toLocaleString('en-IN')}</td>
+        <td>${sub.expiryDate || '—'}</td>
+        <td><span class="status-pill">${st}</span></td>
+        <td><button type="button" class="top-btn" onclick="event.stopPropagation(); openSaaSClientDetails('${c.id}')">View</button></td>
+      </tr>`;
+    }).join('');
+  } catch (err) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:18px;color:#dc2626;">Error loading clients.</td></tr>';
+  }
+}
+
+async function recoverSaaSClients() {
+  try {
+    const res = await fetch('/api/saas/clients/recover', { method: 'POST', headers: getSaAuthHeaders(), credentials: 'include' });
+    const data = await res.json();
+    if (data && data.ok) {
+      loadSaaSClients(1);
+    }
+  } catch (_) {}
+}
+
+async function openSaaSClientDetails(clientId) {
+  let modal = document.getElementById('saasClientDetailsModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'saasClientDetailsModal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:20px;';
+    modal.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:860px;width:100%;max-height:88vh;overflow:auto;padding:24px;box-shadow:0 24px 64px rgba(0,0,0,0.22);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 id="scdTitle" style="margin:0;font-size:18px;">Client Details &amp; Subscription History</h3>
+        <button type="button" onclick="document.getElementById('saasClientDetailsModal').style.display='none'" style="border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:700;">Close</button>
+      </div>
+      <div id="scdBody" style="font-size:13px;color:#334155;">Loading...</div>
+    </div>`;
+    document.body.appendChild(modal);
+  }
+  modal.style.display = 'flex';
+  const bodyEl = document.getElementById('scdBody');
+  bodyEl.innerHTML = 'Loading client & subscription history...';
+  try {
+    const res = await fetch('/api/saas/client-details?clientId=' + encodeURIComponent(clientId), { headers: getSaAuthHeaders(), credentials: 'include' });
+    const data = await res.json();
+    if (!data || !data.ok) {
+      bodyEl.innerHTML = '<div style="color:#dc2626;">Failed to load client details.</div>';
+      return;
+    }
+    const c = data.client || {};
+    const hist = Array.isArray(data.subscriptionHistory) ? data.subscriptionHistory : [];
+    bodyEl.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;padding:14px;background:#f8fafc;border-radius:12px;margin-bottom:16px;">
+        <div><strong>Company:</strong> ${c.companyName || '—'}</div>
+        <div><strong>Owner:</strong> ${c.ownerName || '—'}</div>
+        <div><strong>Email:</strong> ${c.email || '—'}</div>
+        <div><strong>Mobile:</strong> ${c.mobile || '—'}</div>
+        <div><strong>Address:</strong> ${[c.address, c.city, c.state].filter(Boolean).join(', ') || '—'}</div>
+        <div><strong>GSTIN:</strong> ${c.gstin || 'Not provided'}</div>
+        <div><strong>Registered:</strong> ${c.registrationDate ? String(c.registrationDate).slice(0, 10) : '—'}</div>
+        <div><strong>Account Status:</strong> ${c.accountStatus || '—'}</div>
+      </div>
+      <h4 style="margin:0 0 8px;">Subscription History (${hist.length})</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;">
+        <thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">ID</th><th style="padding:8px;">Plan</th><th style="padding:8px;">Screens</th><th style="padding:8px;">Total</th><th style="padding:8px;">Period</th><th style="padding:8px;">Payment</th><th style="padding:8px;">Status</th></tr></thead>
+        <tbody>${hist.length ? hist.map(s => `
+          <tr style="border-bottom:1px solid #e2e8f0;">
+            <td style="padding:8px;">${s.id}<br><small>${s.eventType || ''}</small></td>
+            <td style="padding:8px;">${s.planName} (${s.billingCycle})</td>
+            <td style="padding:8px;">${s.screensCount}</td>
+            <td style="padding:8px;">₹${Number(s.finalPayableAmount || s.subscriptionAmount || 0).toLocaleString('en-IN')}</td>
+            <td style="padding:8px;">${s.startDate || '—'} → ${s.expiryDate || '—'}</td>
+            <td style="padding:8px;">${s.paymentMethod || '—'} (${s.paymentVerificationStatus || 'Pending'})</td>
+            <td style="padding:8px;"><strong>${s.status}</strong></td>
+          </tr>`).join('') : '<tr><td colspan="7" style="padding:14px;text-align:center;color:#64748b;">No subscriptions recorded.</td></tr>'}
+        </tbody>
+      </table>`;
+  } catch (_) {
+    bodyEl.innerHTML = '<div style="color:#dc2626;">Error loading client details.</div>';
+  }
+}
+
 if (window.lucide) {
   lucide.createIcons();
 }

@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const { getCompanies, saveCompanies, getUsers } = require('../database/db');
 const { hashPassword } = require('./passwordService');
+const clientSubscriptionService = require('./clientSubscriptionService');
 const env = require('../config/env');
 
 const RESERVED_USERNAMES = new Set(['superadmin', 'super_admin', 'service_provider', 'saas_owner', 'provider']);
@@ -64,6 +65,31 @@ async function onboardCompany(data) {
   companies.push(newCompany);
   saveCompanies(companies);
 
+  try {
+    clientSubscriptionService.createSubscriptionRecord({
+      companyId: newCompany.id,
+      companyName: newCompany.name,
+      ownerName: data.ownerName || adminUsername,
+      email: cleanEmail,
+      mobile: newCompany.phone,
+      address: newCompany.address,
+      gstin: data.gstin || '',
+      planName: newCompany.subscription.planName,
+      billingCycle: newCompany.subscription.billingCycle,
+      screensCount: parseInt(data.screensCount, 10) || 1,
+      subscriptionAmount: newCompany.subscription.amountPaid,
+      gstAmount: 0,
+      finalPayableAmount: newCompany.subscription.amountPaid,
+      startDate: newCompany.subscription.paidDate,
+      expiryDate: newCompany.subscription.validTill,
+      paymentMethod: newCompany.subscription.paymentMethod,
+      paymentVerificationStatus: 'Verified',
+      status: 'Active',
+      eventType: 'initial',
+      registrationDate: newCompany.createdAt
+    });
+  } catch (_) {}
+
   return {
     ok: true,
     message: 'Subscription activated & cinema client onboarded successfully!',
@@ -109,6 +135,14 @@ function toggleCompanyStatus(companyId) {
 
   c.status = (c.status === 'active' || !c.status) ? 'suspended' : 'active';
   saveCompanies(companies);
+  try {
+    clientSubscriptionService.ensureClientRecord({
+      companyId: c.id,
+      companyName: c.name,
+      email: c.adminEmail,
+      accountStatus: c.status === 'suspended' ? 'Suspended' : 'Active'
+    });
+  } catch (_) {}
   return { ok: true, status: c.status };
 }
 
@@ -131,6 +165,29 @@ function renewCompanySubscription(companyId, renewData) {
   c.status = 'active';
 
   saveCompanies(companies);
+  try {
+    clientSubscriptionService.createSubscriptionRecord({
+      companyId: c.id,
+      companyName: c.name,
+      email: c.adminEmail || '',
+      mobile: c.phone || '',
+      address: c.address || '',
+      gstin: c.gstin || '',
+      planName: c.subscription.planName,
+      billingCycle: c.subscription.billingCycle,
+      screensCount: (Array.isArray(c.branches) && c.branches[0] && (c.branches[0].screensCount || c.branches[0].screens)) || 1,
+      subscriptionAmount: c.subscription.amountPaid,
+      gstAmount: 0,
+      finalPayableAmount: c.subscription.amountPaid,
+      startDate: c.subscription.paidDate,
+      expiryDate: c.subscription.validTill,
+      paymentId: renewData.paymentId || null,
+      paymentMethod: c.subscription.paymentMethod,
+      paymentVerificationStatus: 'Verified',
+      status: 'Active',
+      eventType: 'renewal'
+    });
+  } catch (_) {}
   return { ok: true, subscription: c.subscription };
 }
 

@@ -337,6 +337,22 @@ async function registerUser({ name, email, password, role = 'CUSTOMER', accountT
   users.push(newUser);
   db.saveUsers(users);
 
+  if (isBusiness) {
+    try {
+      const clientSubscriptionService = require('./clientSubscriptionService');
+      clientSubscriptionService.ensureClientRecord({
+        ownerName: cleanName,
+        email: normEmail,
+        mobile: newUser.phone,
+        accountStatus: 'Pending Subscription',
+        registrationDate: newUser.createdAt,
+        createdAt: newUser.createdAt
+      });
+    } catch (err) {
+      console.error('[otpService] ensureClientRecord error:', err);
+    }
+  }
+
   let otpDispatch = null;
   if (!emailVerified && sendVerificationEmail && emailService.isGmailConfigured()) {
     otpDispatch = await sendEmailOtp({

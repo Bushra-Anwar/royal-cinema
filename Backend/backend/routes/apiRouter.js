@@ -28,6 +28,7 @@ const ownerAnalyticsService = require('../services/ownerAnalyticsService');
 const boxOfficeService = require('../services/boxOfficeService');
 const fnbPosService = require('../services/fnbPosService');
 const moviesScheduleService = require('../services/moviesScheduleService');
+const clientSubscriptionService = require('../services/clientSubscriptionService');
 const rateLimitService = require('../services/rateLimitService');
 const legalService = require('../services/legalService');
 const env = require('../config/env');
@@ -289,6 +290,9 @@ async function handleApiRequestInner(req, res) {
       pathname === '/api/company/toggleStatus' ||
       pathname === '/api/company/renew' ||
       pathname === '/api/saas/analytics' ||
+      pathname === '/api/saas/clients' ||
+      pathname === '/api/saas/client-details' ||
+      pathname === '/api/saas/clients/recover' ||
       pathname === '/api/saas-staff/list' ||
       pathname === '/api/saas/clients/features' ||
       pathname === '/api/saas/access-code/update' ||
@@ -1276,6 +1280,14 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  // 22A. Client Portal Summary (Client Info, Current Subscription, Subscription History, Invoices)
+  if (pathname === '/api/client/portal-summary' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(req.authSession, parsedUrl.query.companyId);
+    const summary = clientSubscriptionService.getClientPortalProfile(companyId, req.authSession);
+    sendJson(res, 200, summary);
+    return true;
+  }
+
   // ═══════════════════════════════════════════════════════════
   // 22B. E-BILL (ELECTRONIC BILLING) MANAGEMENT APIs
   // ═══════════════════════════════════════════════════════════
@@ -1749,9 +1761,9 @@ async function handleApiRequestInner(req, res) {
       adminEmail: cleanEmail,
       adminSalt,
       adminHash,
-      address: address || 'Main Road',
+      address: address || '',
       phone: mobile || '',
-      gstin: gstin || '24AAAPC1234H1ZV',
+      gstin: gstin ? String(gstin).trim() : '',
       status: 'active',
       createdAt: new Date().toISOString(),
       subscription: {
@@ -1840,32 +1852,77 @@ async function handleApiRequestInner(req, res) {
       }).catch(() => {});
     }
 
-    // Generate Invoice
-    const invoices = db.getInvoices();
+    // Generate Invoice & Persist Client + Subscription Records
+    const baseNumeric = parseFloat(amount.replace(/[^0-9.]/g, '')) || 0;
+    const gstAmt = Math.round(baseNumeric * 0.18 * 100) / 100;
+    const finalPayable = Math.round((baseNumeric + gstAmt) * 100) / 100;
     const invoiceNum = 'RC-INV-' + Date.now().toString().slice(-6);
+    const paymentId = body.razorpay_payment_id || body.paymentId || null;
+
+    const subRecordRes = clientSubscriptionService.createSubscriptionRecord({
+      companyId: orgId,
+      companyName: newCompany.name,
+      ownerName: ownerName.trim(),
+      email: cleanEmail,
+      mobile: mobile || '',
+      address: address || '',
+      gstin: gstin ? String(gstin).trim() : '',
+      branchId,
+      branchName: branchName.trim(),
+      assignedBranches: [{ id: branchId, name: branchName.trim(), city: (address || '').split(',')[0].trim() }],
+      planName: selectedPlan,
+      billingCycle: cycle,
+      screensCount: numScreens,
+      subscriptionAmount: baseNumeric,
+      gstAmount: gstAmt,
+      finalPayableAmount: finalPayable,
+      startDate: new Date().toISOString().slice(0, 10),
+      expiryDate: validTill,
+      paymentId,
+      paymentRef: invoiceNum,
+      paymentMethod: body.razorpay_payment_id ? 'Razorpay Online Checkout' : 'Verified Checkout',
+      paymentVerificationStatus: 'Verified',
+      status: 'Active',
+      eventType: 'initial',
+      idempotencyKey: paymentId || body.checkoutOrderToken || `chk_${orgId}_${invoiceNum}`,
+      registrationDate: newCompany.createdAt
+    });
+
+    const invoices = db.getInvoices();
     invoices.unshift({
       invoiceNumber: invoiceNum,
+      clientId: subRecordRes.client ? subRecordRes.client.id : null,
+      subscriptionId: subRecordRes.subscription ? subRecordRes.subscription.id : null,
+      companyId: orgId,
       companyName: newCompany.name,
       branchName: branchName.trim(),
       branchId: branchId,
       date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
       dueDate: validTill,
-      plan: `${selectedPlan} (${screensCount || pInfo.screens} Screens)`,
+      plan: `${selectedPlan} (${numScreens} Screens)`,
       cycle,
-      total: parseFloat(amount.replace(/[^0-9.]/g, '')),
+      subtotal: baseNumeric,
+      gstAmount: gstAmt,
+      total: finalPayable,
       status: 'Paid',
-      paymentMethod: 'Instant Online Checkout (UPI / Card)',
+      paymentId,
+      paymentMethod: body.razorpay_payment_id ? 'Razorpay Online Checkout' : 'Verified Checkout',
       sacCode: '999632',
-      gstin: gstin || '24AAAPC1234H1ZV'
+      gstin: gstin ? String(gstin).trim() : ''
     });
     db.saveInvoices(invoices);
+    if (db.flushWrites) await db.flushWrites();
 
     sendJson(res, 200, {
       ok: true,
       orgId,
+      clientId: subRecordRes.client ? subRecordRes.client.id : null,
+      subscriptionId: subRecordRes.subscription ? subRecordRes.subscription.id : null,
       branchId,
       invoiceNumber: invoiceNum,
       company: newCompany,
+      client: subRecordRes.client || null,
+      subscription: subRecordRes.subscription || null,
       validTill,
       message: `Congratulations! ${companyName} (${branchName}) has been onboarded successfully under ${selectedPlan} plan!`
     });
@@ -2078,6 +2135,47 @@ async function handleApiRequestInner(req, res) {
     const body = await readBody(req);
     const result = saasBusinessService.updateCompanyFeatures(body.companyId, body.features);
     sendJson(res, result.ok ? 200 : 400, result);
+    return true;
+  }
+
+  // 42h-2. SaaS Owner Clients Directory & Subscription Management (Exclusive to SERVICE_PROVIDER)
+  if (pathname === '/api/saas/clients' && method === 'GET') {
+    if (req.authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: SaaS Owner privileges required.' });
+      return true;
+    }
+    const out = clientSubscriptionService.getSaaSClientsDirectory({
+      search: parsedUrl.query.search,
+      companyId: parsedUrl.query.companyId,
+      status: parsedUrl.query.status,
+      dateFrom: parsedUrl.query.dateFrom,
+      dateTo: parsedUrl.query.dateTo,
+      page: parsedUrl.query.page,
+      limit: parsedUrl.query.limit
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+
+  if (pathname === '/api/saas/client-details' && method === 'GET') {
+    if (req.authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: SaaS Owner privileges required.' });
+      return true;
+    }
+    const id = parsedUrl.query.clientId || parsedUrl.query.companyId || '';
+    const out = clientSubscriptionService.getSaaSClientDetails(id);
+    sendJson(res, out.ok ? 200 : (out.statusCode || 404), out);
+    return true;
+  }
+
+  if (pathname === '/api/saas/clients/recover' && method === 'POST') {
+    if (req.authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: SaaS Owner privileges required.' });
+      return true;
+    }
+    const out = clientSubscriptionService.recoverAndBackfillRecords();
+    if (db.flushWrites) await db.flushWrites();
+    sendJson(res, 200, out);
     return true;
   }
 
@@ -3410,6 +3508,46 @@ async function handleApiRequestInner(req, res) {
     let payload = {};
     try { payload = JSON.parse(rawBody || '{}'); } catch { payload = {}; }
     const signature = req.headers['x-razorpay-signature'] || '';
+    const rzpWebhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET || '';
+    const event = String(payload.event || '');
+    const payEntity = payload.payload?.payment?.entity || {};
+    const notes = payEntity.notes || {};
+    if (notes && (notes.kind === 'subscription' || notes.subscriptionId || notes.clientId)) {
+      if (!rzpWebhookSecret || !signature) {
+        sendJson(res, 401, { ok: false, message: 'Missing Razorpay webhook signature or secret.' });
+        return true;
+      }
+      const expected = crypto.createHmac('sha256', rzpWebhookSecret).update(rawBody).digest('hex');
+      const a = Buffer.from(String(signature), 'utf8');
+      const b = Buffer.from(expected, 'utf8');
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        sendJson(res, 401, { ok: false, message: 'Invalid Razorpay webhook signature.' });
+        return true;
+      }
+      if (event === 'payment.captured') {
+        const resUpd = clientSubscriptionService.updateSubscriptionByPayment({
+          paymentId: payEntity.id,
+          paymentRef: notes.subscriptionId || payEntity.order_id,
+          status: 'Active',
+          paymentVerificationStatus: 'Verified'
+        });
+        if (db.flushWrites) await db.flushWrites();
+        sendJson(res, 200, { ok: true, handled: 'subscription_captured', ...resUpd });
+        return true;
+      }
+      if (event === 'payment.failed') {
+        const resFail = clientSubscriptionService.updateSubscriptionByPayment({
+          paymentId: payEntity.id,
+          paymentRef: notes.subscriptionId || payEntity.order_id,
+          status: 'Payment Failed',
+          paymentVerificationStatus: 'Failed',
+          failureReason: payEntity.error_description || payEntity.error_reason || 'Payment failed'
+        });
+        if (db.flushWrites) await db.flushWrites();
+        sendJson(res, 200, { ok: true, handled: 'subscription_failed', ...resFail });
+        return true;
+      }
+    }
     const out = await qrFoodOrderService.handleRazorpayWebhook({ rawBody, signature, payload });
     sendJson(res, out.ok ? 200 : (out.statusCode || 400), out);
     return true;

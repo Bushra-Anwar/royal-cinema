@@ -154,9 +154,11 @@ function renewBranchSubscription(companyId, branchId, renewData = {}) {
   saveCompanies(companies);
 
   // Generate Renewal Invoice
+  const invoiceNum = 'RC-INV-' + Date.now().toString().slice(-6);
   const invoices = getInvoices();
   invoices.unshift({
-    invoiceNumber: 'RC-INV-' + Date.now().toString().slice(-6),
+    invoiceNumber: invoiceNum,
+    companyId: c.id,
     companyName: c.name,
     branchName: b.name,
     branchId: b.id,
@@ -168,9 +170,34 @@ function renewBranchSubscription(companyId, branchId, renewData = {}) {
     status: 'Paid',
     paymentMethod: 'Instant Renewal (UPI / Card)',
     sacCode: '999632',
-    gstin: '24AAAPC1234H1ZV'
+    gstin: c.gstin || ''
   });
   saveInvoices(invoices);
+
+  try {
+    const clientSubscriptionService = require('./clientSubscriptionService');
+    clientSubscriptionService.createSubscriptionRecord({
+      companyId: c.id,
+      companyName: c.name,
+      email: c.adminEmail || '',
+      branchId: b.id,
+      branchName: b.name,
+      planName: b.subscription.planName,
+      billingCycle: cycle,
+      screensCount: parseInt(b.screensCount, 10) || 1,
+      subscriptionAmount: b.subscription.amountPaid || '9999',
+      gstAmount: 0,
+      finalPayableAmount: b.subscription.amountPaid || '9999',
+      startDate: b.subscription.paidDate,
+      expiryDate: newValidTill,
+      paymentId: renewData.paymentId || null,
+      paymentRef: invoiceNum,
+      paymentMethod: 'Instant Renewal (UPI / Card)',
+      paymentVerificationStatus: 'Verified',
+      status: 'Active',
+      eventType: 'renewal'
+    });
+  } catch (_) {}
 
   return {
     ok: true,
@@ -201,6 +228,29 @@ function upgradeBranchPlan(companyId, branchId, newPlanName) {
   b.screens = Array.from({ length: target.screens }, (_, i) => `Audi ${i + 1}`);
 
   saveCompanies(companies);
+
+  try {
+    const clientSubscriptionService = require('./clientSubscriptionService');
+    clientSubscriptionService.createSubscriptionRecord({
+      companyId: c.id,
+      companyName: c.name,
+      email: c.adminEmail || '',
+      branchId: b.id,
+      branchName: b.name,
+      planName: newPlanName,
+      billingCycle: b.subscription?.billingCycle || 'Yearly',
+      screensCount: target.screens,
+      subscriptionAmount: target.amountYearly,
+      gstAmount: 0,
+      finalPayableAmount: target.amountYearly,
+      startDate: new Date().toISOString().slice(0, 10),
+      expiryDate: b.subscription?.validTill || new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().slice(0, 10),
+      paymentMethod: 'Plan Upgrade',
+      paymentVerificationStatus: 'Verified',
+      status: 'Active',
+      eventType: 'upgrade'
+    });
+  } catch (_) {}
 
   return {
     ok: true,

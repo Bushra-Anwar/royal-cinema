@@ -1,4 +1,5 @@
-const { getCompanies, saveCompanies } = require('../database/db');
+const { getCompanies, saveCompanies, getSubscriptions, saveSubscriptions, getClients, saveClients } = require('../database/db');
+const clientSubscriptionService = require('./clientSubscriptionService');
 
 function getSubscription(companyId) {
   const companies = getCompanies();
@@ -51,6 +52,37 @@ function updateSubscription(companyId, updateData) {
   };
 
   saveCompanies(companies);
+
+  try {
+    const cmp = companies[targetIdx];
+    const sub = cmp.subscription;
+    clientSubscriptionService.createSubscriptionRecord({
+      companyId: cmp.id,
+      companyName: cmp.name || '',
+      ownerName: cmp.ownerName || cmp.adminUsername || '',
+      email: cmp.adminEmail || '',
+      mobile: cmp.phone || '',
+      address: cmp.address || '',
+      gstin: cmp.gstin || '',
+      planName: sub.planName,
+      billingCycle: sub.billingCycle,
+      screensCount: (Array.isArray(cmp.branches) && cmp.branches[0] && (cmp.branches[0].screensCount || cmp.branches[0].screens)) || 1,
+      subscriptionAmount: 0,
+      gstAmount: 0,
+      finalPayableAmount: 0,
+      startDate: todayStr,
+      expiryDate: expiryStr,
+      trialStartDate: todayStr,
+      trialEndDate: expiryStr,
+      paymentMethod: sub.paymentMethod,
+      paymentVerificationStatus: 'Verified',
+      status: 'Trial',
+      isFreeTrial: true,
+      eventType: 'trial',
+      idempotencyKey: `trial_${cmp.id}_${todayStr}`
+    });
+  } catch (_) {}
+
   return { ok: true, subscription: companies[targetIdx].subscription };
 }
 
@@ -97,6 +129,37 @@ function activateFreeTrial(companyId, options = {}) {
   };
 
   saveCompanies(companies);
+
+  try {
+    const cmp = companies[targetIdx];
+    const sub = cmp.subscription;
+    clientSubscriptionService.createSubscriptionRecord({
+      companyId: cmp.id,
+      companyName: cmp.name || '',
+      ownerName: cmp.ownerName || cmp.adminUsername || '',
+      email: cmp.adminEmail || '',
+      mobile: cmp.phone || '',
+      address: cmp.address || '',
+      gstin: cmp.gstin || '',
+      planName: sub.planName,
+      billingCycle: sub.billingCycle,
+      screensCount: (Array.isArray(cmp.branches) && cmp.branches[0] && (cmp.branches[0].screensCount || cmp.branches[0].screens)) || 1,
+      subscriptionAmount: 0,
+      gstAmount: 0,
+      finalPayableAmount: 0,
+      startDate: todayStr,
+      expiryDate: expiryStr,
+      trialStartDate: todayStr,
+      trialEndDate: expiryStr,
+      paymentMethod: sub.paymentMethod,
+      paymentVerificationStatus: 'Verified',
+      status: 'Trial',
+      isFreeTrial: true,
+      eventType: 'trial',
+      idempotencyKey: `trial_${cmp.id}_${todayStr}`
+    });
+  } catch (_) {}
+
   return { ok: true, subscription: companies[targetIdx].subscription };
 }
 
@@ -160,6 +223,28 @@ function cancelSubscription(companyId, options = {}) {
   };
 
   saveCompanies(companies);
+
+  try {
+    const cmp = companies[targetIdx];
+    const subs = getSubscriptions();
+    const sIdx = subs.findIndex(s => s.companyId === cmp.id && (s.status === 'Active' || s.status === 'Trial'));
+    if (sIdx >= 0) {
+      subs[sIdx] = {
+        ...subs[sIdx],
+        status: 'Cancelled',
+        updatedAt: nowIso
+      };
+      saveSubscriptions(subs);
+      const clients = getClients();
+      const cIdx = clients.findIndex(c => c.companyId === cmp.id);
+      if (cIdx >= 0) {
+        clients[cIdx].accountStatus = 'Cancelled';
+        clients[cIdx].updatedAt = nowIso;
+        saveClients(clients);
+      }
+    }
+  } catch (_) {}
+
   return {
     ok: true,
     message: 'Subscription deactivated. Historical payment & invoice records have been preserved.',

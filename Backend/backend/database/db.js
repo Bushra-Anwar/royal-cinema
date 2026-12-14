@@ -117,6 +117,24 @@ function saveCompanies(companies) {
   return writeJson(getCompaniesFile(), companies);
 }
 
+function getClients() {
+  const list = readJson(path.join(getDataDir(), 'clients.json'));
+  return Array.isArray(list) ? list : [];
+}
+
+function saveClients(clients) {
+  return writeJson(path.join(getDataDir(), 'clients.json'), Array.isArray(clients) ? clients : []);
+}
+
+function getSubscriptions() {
+  const list = readJson(path.join(getDataDir(), 'subscriptions.json'));
+  return Array.isArray(list) ? list : [];
+}
+
+function saveSubscriptions(subscriptions) {
+  return writeJson(path.join(getDataDir(), 'subscriptions.json'), Array.isArray(subscriptions) ? subscriptions : []);
+}
+
 function getUsers() {
   return readJson(getUsersFile()) || [];
 }
@@ -564,6 +582,10 @@ module.exports = {
   writeJson,
   getCompanies,
   saveCompanies,
+  getClients,
+  saveClients,
+  getSubscriptions,
+  saveSubscriptions,
   getUsers,
   saveUsers,
   getBookings,

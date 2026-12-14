@@ -628,6 +628,40 @@ body {
           </button>
         </div>
 
+        <!-- CLIENT PROFILE & CURRENT SUBSCRIPTION (MongoDB Persisted) -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px; margin-bottom:20px;">
+          <div class="portal-card" id="clientProfileCard">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <strong style="font-size:15px;">Client Information</strong>
+              <span class="badge-pill" id="cpAccountStatusBadge">—</span>
+            </div>
+            <div id="cpClientInfoGrid" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:12.5px;">
+              <div><small style="color:var(--ink-400);">Company Name</small><div id="cpInfoCompany" style="font-weight:700;">—</div></div>
+              <div><small style="color:var(--ink-400);">Owner Name</small><div id="cpInfoOwner" style="font-weight:700;">—</div></div>
+              <div><small style="color:var(--ink-400);">Email</small><div id="cpInfoEmail" style="font-weight:600; word-break:break-all;">—</div></div>
+              <div><small style="color:var(--ink-400);">Mobile</small><div id="cpInfoMobile" style="font-weight:600;">—</div></div>
+              <div><small style="color:var(--ink-400);">Address</small><div id="cpInfoAddress" style="font-weight:600;">—</div></div>
+              <div><small style="color:var(--ink-400);">Registration Date</small><div id="cpInfoRegDate" style="font-weight:600;">—</div></div>
+              <div><small style="color:var(--ink-400);">GSTIN</small><div id="cpInfoGstin" style="font-weight:600;">—</div></div>
+            </div>
+          </div>
+
+          <div class="portal-card" id="clientSubscriptionCard">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <strong style="font-size:15px;">Current Subscription</strong>
+              <span class="badge-pill" id="cpSubStatusBadge">—</span>
+            </div>
+            <div id="cpSubInfoGrid" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:12.5px;">
+              <div><small style="color:var(--ink-400);">Plan</small><div id="cpSubPlan" style="font-weight:700;">—</div></div>
+              <div><small style="color:var(--ink-400);">Screens / Per-Screen</small><div id="cpSubScreens" style="font-weight:700;">—</div></div>
+              <div><small style="color:var(--ink-400);">Subscription Amount</small><div id="cpSubAmount" style="font-weight:600;">—</div></div>
+              <div><small style="color:var(--ink-400);">GST / Total</small><div id="cpSubTotal" style="font-weight:700; color:var(--brand-orange);">—</div></div>
+              <div><small style="color:var(--ink-400);">Start Date</small><div id="cpSubStart" style="font-weight:600;">—</div></div>
+              <div><small style="color:var(--ink-400);">Expiry Date</small><div id="cpSubExpiry" style="font-weight:600;">—</div></div>
+            </div>
+          </div>
+        </div>
+
         <!-- RECENT BRANCHES OVERVIEW -->
         <div class="portal-card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
@@ -665,7 +699,7 @@ body {
           <button onclick="openAddBranchModal()" class="btn-sm-primary">+ Purchase New Branch License</button>
         </div>
 
-        <div class="portal-card" style="padding:0; overflow:hidden">
+        <div class="portal-card" style="padding:0; overflow:hidden; margin-bottom:20px;">
           <table class="custom-table" id="subscriptionsTable">
             <thead>
               <tr>
@@ -679,6 +713,28 @@ body {
             </thead>
             <tbody id="subscriptionsTableBody">
               <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+
+        <div class="portal-card" style="padding:0; overflow:hidden">
+          <div style="padding:16px 20px; border-bottom:1px solid var(--border-subtle); display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:15px;">Subscription &amp; Payment History</strong>
+            <small style="color:var(--ink-400);">Complete historical record from MongoDB</small>
+          </div>
+          <table class="custom-table" id="subscriptionHistoryTable">
+            <thead>
+              <tr>
+                <th>Subscription ID</th>
+                <th>Plan &amp; Screens</th>
+                <th>Amount / GST / Total</th>
+                <th>Period</th>
+                <th>Payment</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="subscriptionHistoryBody">
+              <tr><td colspan="6" style="text-align:center; padding:24px; color:var(--ink-400);">Loading subscription history...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1464,6 +1520,20 @@ body {
       }
 
       try {
+        // Load persisted client profile & subscription history from MongoDB
+        const sumUrl = currentCompanyId
+          ? '/api/client/portal-summary?companyId=' + encodeURIComponent(currentCompanyId)
+          : '/api/client/portal-summary';
+        const sumRes = await fetch(sumUrl, { headers: getPortalHeaders() });
+        const sumData = await sumRes.json();
+        if (sumData && sumData.ok) {
+          renderClientSummaryAndHistory(sumData);
+        }
+      } catch (err) {
+        console.error('Portal summary load error:', err);
+      }
+
+      try {
         // Load Invoices
         const invRes = await fetch('/api/client/invoices', { headers: getPortalHeaders() });
         const invoices = await invRes.json();
@@ -1480,6 +1550,57 @@ body {
         renderTickets(tickets);
       } catch (err) {
         console.error('Tickets load error:', err);
+      }
+    }
+
+    function renderClientSummaryAndHistory(sumData) {
+      const c = sumData.client || null;
+      const sub = sumData.currentSubscription || null;
+      const history = Array.isArray(sumData.subscriptionHistory) ? sumData.subscriptionHistory : [];
+
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val || '—'; };
+      if (c) {
+        setTxt('cpInfoCompany', c.companyName || '—');
+        setTxt('cpInfoOwner', c.ownerName || '—');
+        setTxt('cpInfoEmail', c.email || '—');
+        setTxt('cpInfoMobile', c.mobile || '—');
+        setTxt('cpInfoAddress', [c.address, c.city, c.state].filter(Boolean).join(', ') || '—');
+        setTxt('cpInfoRegDate', c.registrationDate ? String(c.registrationDate).slice(0, 10) : '—');
+        setTxt('cpInfoGstin', c.gstin || 'Not provided');
+        const stBadge = document.getElementById('cpAccountStatusBadge');
+        if (stBadge) stBadge.textContent = c.accountStatus || 'Active';
+        if (c.companyName) {
+          setTxt('clientCompanyName', c.companyName);
+        }
+      }
+
+      if (sub) {
+        setTxt('cpSubPlan', `${sub.planName || '—'} (${sub.billingCycle || '—'})`);
+        setTxt('cpSubScreens', `${sub.screensCount || 1} Screens · ₹${Number(sub.perScreenPrice || 0).toLocaleString('en-IN')}/screen`);
+        setTxt('cpSubAmount', `₹${Number(sub.subscriptionAmount || 0).toLocaleString('en-IN')}`);
+        setTxt('cpSubTotal', `GST ₹${Number(sub.gstAmount || 0).toLocaleString('en-IN')} · Total ₹${Number(sub.finalPayableAmount || 0).toLocaleString('en-IN')}`);
+        setTxt('cpSubStart', sub.startDate || (sub.trialStartDate || '—'));
+        setTxt('cpSubExpiry', sub.expiryDate || (sub.trialEndDate || '—'));
+        const subBadge = document.getElementById('cpSubStatusBadge');
+        if (subBadge) subBadge.textContent = sub.status || '—';
+      }
+
+      const tbody = document.getElementById('subscriptionHistoryBody');
+      if (tbody) {
+        if (!history.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--ink-400);">No subscription history records found yet.</td></tr>';
+        } else {
+          tbody.innerHTML = history.map(item => `
+            <tr>
+              <td><strong>${item.id}</strong><br><small style="color:var(--ink-400);">${item.eventType || 'initial'}</small></td>
+              <td><strong>${item.planName || '—'}</strong><br><small style="color:var(--ink-400);">${item.screensCount || 1} Screens · ${item.billingCycle || '—'}</small></td>
+              <td>₹${Number(item.subscriptionAmount || 0).toLocaleString('en-IN')} + GST ₹${Number(item.gstAmount || 0).toLocaleString('en-IN')}<br><strong>Total: ₹${Number(item.finalPayableAmount || 0).toLocaleString('en-IN')}</strong></td>
+              <td>${item.startDate || '—'} &rarr; ${item.expiryDate || '—'}</td>
+              <td>${item.paymentMethod || '—'}<br><small style="color:var(--ink-400);">${item.paymentVerificationStatus || 'Pending'}${item.paymentRef ? ' · ' + item.paymentRef : ''}</small></td>
+              <td><span class="badge-pill">${item.status || '—'}</span></td>
+            </tr>
+          `).join('');
+        }
       }
     }
 
