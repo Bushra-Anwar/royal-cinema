@@ -1660,7 +1660,7 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
       `;
       document.getElementById('modalFooter').innerHTML = `
         <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-[#e2d8d8] text-xs font-mono">CANCEL</button>
-        <a href="/dcr-report.html" target="_blank" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-ink-900 hover:bg-black text-white text-xs font-mono font-bold inline-flex items-center">OPEN PRINTABLE DCR (PDF)</a>
+        <a href="/dcr-report.html" onclick="event.preventDefault(); closeModal(); openInlineDcrReport();" class="px-4 py-2 rounded-xl bg-ink-900 hover:bg-black text-white text-xs font-mono font-bold inline-flex items-center">OPEN PRINTABLE DCR (PDF)</a>
         <button onclick="downloadCsvReport(); closeModal();" class="px-5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-mono font-bold">DOWNLOAD DCR CSV / EXCEL</button>
       `;
       openModal();
@@ -1938,7 +1938,7 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
         localStorage.setItem('rc_bo_active_subfilter', state.activeSubFilter || '');
       } catch (_) {}
       if (subFilter === 'Daily Collection (DCR)' || subFilter === 'Printable DCR (PDF)') {
-        window.open('/dcr-report.html', '_blank');
+        openInlineDcrReport();
       } else if (subFilter === 'Full Food POS Portal') {
         window.open('/workspaces/city_lite_f_b_counter_pos_role_login.html', '_blank');
       } else if (subFilter === 'Export Stock CSV') {
@@ -2113,22 +2113,185 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
       lucide.createIcons();
     }
 
-    function renderMergedCommandCenterModule(container, moduleId, subTitle) {
-      const item = sidebarConfig.operational.find(i => i.id === moduleId);
-      const baseNum = CC_PAGE_INDEX_MAP[moduleId] || 1;
-      const subIdx = (item && Array.isArray(item.subItems) && subTitle) ? item.subItems.indexOf(subTitle) : 0;
-      const pageNum = baseNum + (subIdx >= 0 ? subIdx : 0);
-      const existingFrame = document.getElementById('ccMergedFrame');
-      if (existingFrame && existingFrame.contentWindow) {
-        try {
-          existingFrame.contentWindow.postMessage({ type: 'rc-cc-goto', page: pageNum }, '*');
-          return;
-        } catch (_) {}
+    function openInlineDcrReport() {
+      const container = document.getElementById('view-dynamic-module');
+      const ownerView = document.getElementById('view-owner');
+      const breadcrumb = document.getElementById('subViewBreadcrumb');
+      const tag = document.getElementById('activeModuleTag');
+      if (ownerView) ownerView.classList.add('hidden');
+      if (container) {
+        container.classList.remove('hidden');
+        container.innerHTML = `
+          <section class="bg-white rounded-2xl border border-[#e8dfdf] shadow-card overflow-hidden">
+            <div class="px-4 py-3 border-b border-[#eee6e6] flex flex-wrap items-center justify-between gap-2 bg-[#faf7f7]">
+              <div>
+                <div class="text-xs font-bold text-ink-900">Distributor Collection Report (DCR)</div>
+                <div class="text-[11px] text-ink-500">Select Branch, Screen, Movie, Date &rarr; click Generate Report, Download PDF, Print or Export CSV</div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <a href="/dcr-report.html" target="_blank" class="px-3 py-1.5 rounded-lg border border-[#d6d0cc] bg-white text-ink-900 text-xs font-semibold">Open in New Tab</a>
+                <button type="button" onclick="downloadCsvReport()" class="px-3 py-1.5 rounded-lg bg-crimson-600 text-white text-xs font-semibold">Download CSV</button>
+              </div>
+            </div>
+            <iframe title="Distributor Collection Report" src="/dcr-report.html" style="display:block;width:100%;height:calc(100vh - 170px);min-height:680px;border:0;background:#fff"></iframe>
+          </section>`;
       }
-      const targetSrc = `../royal_cinema_erp_merged_command_center.html?embed=1#${pageNum}`;
-      container.innerHTML = `<section class="bg-white rounded-2xl border border-[#e8dfdf] shadow-card overflow-hidden">
-        <iframe id="ccMergedFrame" title="Royal Cinema Command Center" src="${targetSrc}" style="display:block;width:100%;height:calc(100vh - 150px);min-height:760px;border:0;background:#fff"></iframe>
-      </section>`;
+      if (breadcrumb) { breadcrumb.classList.remove('hidden'); breadcrumb.classList.add('flex'); }
+      if (tag) tag.textContent = 'REPORTS • DCR REPORT';
+    }
+
+    function downloadBookingsCsvReport() {
+      const list = (boState.bootstrap && Array.isArray(boState.bootstrap.bookings)) ? boState.bootstrap.bookings : [];
+      const rows = [
+        ['Booking Ref', 'Movie', 'Screen', 'Showtime', 'Seats', 'Customer', 'Payment Mode', 'Amount (INR)', 'Date']
+      ];
+      list.forEach(b => {
+        const seats = Array.isArray(b.seats) ? b.seats.join(' ') : String(b.seat || '');
+        rows.push([
+          b.bookingReference || b.id || '',
+          `"${String(b.movieTitle || b.movie || '').replace(/"/g, '""')}"`,
+          `"${String(b.screenName || b.screen || '').replace(/"/g, '""')}"`,
+          `"${String(b.showtime || b.showTime || '').replace(/"/g, '""')}"`,
+          `"${seats}"`,
+          `"${String(b.customerName || 'Guest').replace(/"/g, '""')}"`,
+          b.paymentMethod || b.paymentMode || 'PAID',
+          Number(b.totalAmount || 0).toFixed(2),
+          String(b.confirmedAt || b.createdAt || '').slice(0, 10)
+        ]);
+      });
+      const csvContent = 'data:text/csv;charset=utf-8,' + rows.map(r => r.join(',')).join('\n');
+      const link = document.createElement('a');
+      link.setAttribute('href', encodeURI(csvContent));
+      link.setAttribute('download', `Royal_Cinema_Bookings_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      showToast('Bookings CSV Exported', `${list.length} booking record(s) downloaded.`, 'emerald');
+    }
+
+    function renderMergedCommandCenterModule(container, moduleId, subTitle) {
+      const ticketRev = Number(state.grossBoxOffice || 0);
+      const fnbRev = Number(state.fnbRevenue || 0);
+      const totalRev = ticketRev + fnbRev;
+      const bookings = (boState.bootstrap && Array.isArray(boState.bootstrap.bookings)) ? boState.bootstrap.bookings : [];
+      const screens = Array.isArray(state.screens) ? state.screens : [];
+      const stocks = Array.isArray(state.stockItems) ? state.stockItems : [];
+      const heading = subTitle || (moduleId === 'cc_reports' ? 'Reports & Downloads Center' : moduleId.replace('cc_', '').toUpperCase() + ' Dashboard');
+
+      const reportActionsBar = `
+        <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-[10px] font-mono uppercase tracking-wider text-crimson-700 font-bold">LIVE ERP REPORTS &amp; EXPORTS</div>
+            <div class="text-sm font-bold text-ink-900 mt-0.5">${boEsc(heading)}</div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="openInlineDcrReport()" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-ink-900 hover:bg-black text-white text-xs font-semibold whitespace-nowrap">Open Printable DCR (PDF)</button>
+            <button type="button" onclick="downloadCsvReport()" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-semibold whitespace-nowrap">Download DCR CSV</button>
+            <button type="button" onclick="downloadBookingsCsvReport()" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-white border border-[#d6d0cc] hover:bg-[#faf6f2] text-ink-900 text-xs font-semibold whitespace-nowrap">Export Bookings CSV</button>
+            <button type="button" onclick="downloadGstrJson()" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-white border border-[#d6d0cc] hover:bg-[#faf6f2] text-ink-900 text-xs font-semibold whitespace-nowrap">Download GSTR-1 JSON</button>
+          </div>
+        </div>`;
+
+      const kpiStrip = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">TICKET REVENUE</div>
+            <div class="text-2xl font-extrabold text-ink-900 mt-1">${formatINR(ticketRev)}</div>
+            <div class="text-xs text-ink-500 mt-1">${bookings.length} active bookings</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">F&amp;B / FOOD REVENUE</div>
+            <div class="text-2xl font-extrabold text-emerald-700 mt-1">${formatINR(fnbRev)}</div>
+            <div class="text-xs text-ink-500 mt-1">Food POS &amp; QR Seat Orders</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">TOTAL GROSS REVENUE</div>
+            <div class="text-2xl font-extrabold text-crimson-700 mt-1">${formatINR(totalRev)}</div>
+            <div class="text-xs text-ink-500 mt-1">Cash: ${formatINR(state.drawer1Cash || 0)} · Digital: ${formatINR(state.drawer2Cash || 0)}</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">ACTIVE SCREENS &amp; ALERTS</div>
+            <div class="text-2xl font-extrabold text-ink-900 mt-1">${screens.length} Screens</div>
+            <div class="text-xs text-ink-500 mt-1">${stocks.length} low-stock F&amp;B items</div>
+          </div>
+        </div>`;
+
+      let detailSection = '';
+      if (moduleId === 'cc_occupancy') {
+        detailSection = `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${screens.map(s => {
+              const pct = s.capacity > 0 ? Math.min(100, Math.round((Number(s.occupied || 0) / Number(s.capacity || 1)) * 100)) : 0;
+              return `
+                <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <div class="font-bold text-sm text-ink-900">${boEsc(s.badge || s.name)}</div>
+                    <span class="px-2 py-0.5 rounded-full bg-crimson-50 text-crimson-700 text-xs font-bold">${pct}% Occupied</span>
+                  </div>
+                  <div class="text-xs text-ink-500 mb-3">${boEsc(s.movie || 'Active Show')} · ${Number(s.occupied || 0)} / ${Number(s.capacity || 0)} seats</div>
+                  <div class="w-full h-2 bg-[#f3efef] rounded-full overflow-hidden">
+                    <div class="h-full bg-crimson-600 rounded-full" style="width:${pct}%"></div>
+                  </div>
+                </div>`;
+            }).join('') || '<div class="p-6 bg-white rounded-2xl border border-[#e8dfdf] text-xs text-ink-500">No screens configured yet.</div>'}
+          </div>`;
+      } else if (moduleId === 'cc_alerts') {
+        detailSection = `
+          <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm space-y-2.5">
+            <div class="text-sm font-bold text-ink-900 mb-2">Low Stock &amp; Operational Alerts</div>
+            ${stocks.length ? stocks.map(st => `
+              <div class="p-3 rounded-xl bg-[#faf6f2] border border-[#ede7e4] flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold text-ink-900">${boEsc(st.name)}</div>
+                  <div class="text-[11px] text-ink-500">${boEsc(st.sub)}</div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${st.critical ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}">${boEsc(st.qtyText)} · ${boEsc(st.status)}</span>
+              </div>`).join('') : '<div class="text-xs text-emerald-700 font-semibold">All F&amp;B inventory &amp; POS systems healthy.</div>'}
+          </div>`;
+      } else {
+        detailSection = `
+          <div class="bg-white rounded-2xl border border-[#e8dfdf] shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-[#eee6e6] flex flex-wrap items-center justify-between gap-2">
+              <div class="text-sm font-bold text-ink-900">Recent Ticket Bookings &amp; Transactions</div>
+              <button type="button" onclick="openModule('boxoffice', 'New Ticket Booking')" class="px-3 py-1.5 rounded-lg bg-crimson-600 text-white text-xs font-semibold">+ New Counter Booking</button>
+            </div>
+            <div class="overflow-x-auto w-full">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#faf7f7] text-ink-500 uppercase text-[10px]">
+                  <tr>
+                    <th class="px-4 py-2.5">Ref</th>
+                    <th class="px-4 py-2.5">Movie</th>
+                    <th class="px-4 py-2.5">Screen &amp; Time</th>
+                    <th class="px-4 py-2.5">Seats</th>
+                    <th class="px-4 py-2.5">Mode</th>
+                    <th class="px-4 py-2.5 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#f1ece8]">
+                  ${bookings.slice(0, 20).map(b => `
+                    <tr>
+                      <td class="px-4 py-2.5 font-mono font-semibold text-ink-900">${boEsc(b.bookingReference || b.id || '-')}</td>
+                      <td class="px-4 py-2.5 font-semibold text-ink-900">${boEsc(b.movieTitle || b.movie || '-')}</td>
+                      <td class="px-4 py-2.5 text-ink-600">${boEsc(b.screenName || b.screen || 'Screen 1')} · ${boEsc(b.showtime || b.showTime || '-')}</td>
+                      <td class="px-4 py-2.5">${boEsc(Array.isArray(b.seats) ? b.seats.join(', ') : (b.seat || '-'))}</td>
+                      <td class="px-4 py-2.5">${boEsc(b.paymentMethod || b.paymentMode || 'PAID')}</td>
+                      <td class="px-4 py-2.5 text-right font-bold text-ink-900">${formatINR(b.totalAmount || 0)}</td>
+                    </tr>`).join('') || '<tr><td colspan="6" class="px-4 py-6 text-center text-ink-500">No bookings recorded yet.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+      }
+
+      container.innerHTML = `<div class="space-y-4">${reportActionsBar}${kpiStrip}${detailSection}</div>`;
+      if (!boState.bootstrap && typeof loadBoBootstrap === 'function') {
+        loadBoBootstrap(true).then(() => {
+          if (state.activeModule === moduleId) {
+            renderMergedCommandCenterModule(container, moduleId, subTitle);
+          }
+        }).catch(() => {});
+      }
+      if (window.lucide) lucide.createIcons();
     }
 
     function renderCustomerTicketBookingModule(container) {
