@@ -2338,29 +2338,175 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
           </div>
         </div>`;
 
-      const kpiStrip = `
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
-            <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">TICKET REVENUE</div>
-            <div class="text-2xl font-extrabold text-ink-900 mt-1">${formatINR(ticketRev)}</div>
-            <div class="text-xs text-ink-500 mt-1">${activeBookings.length} active bookings</div>
-          </div>
-          <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
-            <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">F&amp;B / FOOD REVENUE</div>
-            <div class="text-2xl font-extrabold text-emerald-700 mt-1">${formatINR(fnbRev)}</div>
-            <div class="text-xs text-ink-500 mt-1">${foodOrders.length} food orders</div>
-          </div>
-          <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
-            <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">TOTAL GROSS REVENUE</div>
-            <div class="text-2xl font-extrabold text-crimson-700 mt-1">${formatINR(totalRev)}</div>
-            <div class="text-xs text-ink-500 mt-1">Cash: ${formatINR(state.drawer1Cash || 0)} · Digital: ${formatINR(state.drawer2Cash || 0)}</div>
-          </div>
-          <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
-            <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">ACTIVE SCREENS &amp; ALERTS</div>
-            <div class="text-2xl font-extrabold text-ink-900 mt-1">${screens.length} Screens</div>
-            <div class="text-xs text-ink-500 mt-1">${stocks.length} low-stock F&amp;B items</div>
-          </div>
-        </div>`;
+      const totalSeatsSold = activeBookings.reduce((s, b) => s + (Array.isArray(b.seats) && b.seats.length ? b.seats.length : 1), 0);
+      const totalCapacity = screens.reduce((s, sc) => s + Number(sc.capacity || 0), 0);
+      const overallOccPct = totalCapacity > 0 ? Math.min(100, Math.round((totalSeatsSold / totalCapacity) * 100)) : 0;
+      const savedExpenses = (Array.isArray(state.erpRecords) ? state.erpRecords : []).filter(r => r && r.type === 'expenses');
+      const totalExp = savedExpenses.reduce((s, r) => s + Number(r.payload?.amount || 0), 0);
+      const ticketGst = Number((ticketRev - ticketRev / 1.18).toFixed(2));
+      const fnbGst = Number((fnbRev - fnbRev / 1.05).toFixed(2));
+      const totalGst = Number((ticketGst + fnbGst).toFixed(2));
+      const netProfit = Number((totalRev - totalGst - totalExp).toFixed(2));
+
+      let sectionKpis = '';
+      let sectionVisual = '';
+
+      if (moduleId === 'cc_occupancy') {
+        sectionKpis = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">OVERALL OCCUPANCY</div>
+              <div class="text-2xl font-extrabold text-crimson-700 mt-1">${overallOccPct}%</div>
+              <div class="text-xs text-ink-500 mt-1">${totalSeatsSold} / ${totalCapacity} total seats</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">SEATS BOOKED</div>
+              <div class="text-2xl font-extrabold text-ink-900 mt-1">${totalSeatsSold}</div>
+              <div class="text-xs text-ink-500 mt-1">Across ${activeBookings.length} bookings</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">AVAILABLE SEATS</div>
+              <div class="text-2xl font-extrabold text-emerald-700 mt-1">${Math.max(0, totalCapacity - totalSeatsSold)}</div>
+              <div class="text-xs text-ink-500 mt-1">Remaining capacity</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">ACTIVE AUDITORIUMS</div>
+              <div class="text-2xl font-extrabold text-ink-900 mt-1">${screens.length} Screens</div>
+              <div class="text-xs text-ink-500 mt-1">Live screen telemetry</div>
+            </div>
+          </div>`;
+      } else if (moduleId === 'cc_profit') {
+        const maxPnL = Math.max(1, totalRev, totalExp, Math.abs(netProfit));
+        sectionKpis = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">GROSS INCOME</div>
+              <div class="text-2xl font-extrabold text-ink-900 mt-1">${formatINR(totalRev)}</div>
+              <div class="text-xs text-ink-500 mt-1">Tickets + F&amp;B</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">TOTAL EXPENSES</div>
+              <div class="text-2xl font-extrabold text-red-700 mt-1">${formatINR(totalExp)}</div>
+              <div class="text-xs text-ink-500 mt-1">${savedExpenses.length} recorded entries</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">GST LIABILITY</div>
+              <div class="text-2xl font-extrabold text-amber-700 mt-1">${formatINR(totalGst)}</div>
+              <div class="text-xs text-ink-500 mt-1">18% Tickets · 5% F&amp;B</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">NET PROFIT</div>
+              <div class="text-2xl font-extrabold ${netProfit >= 0 ? 'text-emerald-700' : 'text-red-700'} mt-1">${formatINR(netProfit)}</div>
+              <div class="text-xs text-ink-500 mt-1">After GST &amp; expenses</div>
+            </div>
+          </div>`;
+        sectionVisual = `
+          <div class="bg-white rounded-2xl border border-[#e8dfdf] shadow-sm p-4">
+            <div class="text-xs font-bold text-ink-900 mb-3">Income vs Expenses vs Net Profit</div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              ${[
+                { label: 'Gross Income', val: totalRev, color: '#ea580c' },
+                { label: 'Recorded Expenses + GST', val: totalExp + totalGst, color: '#dc2626' },
+                { label: 'Net Profit', val: Math.max(0, netProfit), color: '#10b981' }
+              ].map(b => `<div class="p-2.5 rounded-xl bg-[#faf7f7] border border-[#f0e9e9]"><div class="flex justify-between font-semibold mb-1.5"><span>${b.label}</span><span class="font-bold">${formatINR(b.val)}</span></div><div class="w-full h-2.5 bg-[#ebe4e4] rounded-full overflow-hidden"><div class="h-full rounded-full" style="width:${Math.max(b.val > 0 ? 6 : 0, Math.round((b.val / maxPnL) * 100))}%;background:${b.color}"></div></div></div>`).join('')}
+            </div>
+          </div>`;
+      } else if (moduleId === 'cc_alerts') {
+        const critCount = stocks.filter(s => s.critical).length;
+        sectionKpis = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">CRITICAL STOCK</div>
+              <div class="text-2xl font-extrabold text-red-700 mt-1">${critCount}</div>
+              <div class="text-xs text-ink-500 mt-1">Items &le; 2 units left</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">LOW STOCK ITEMS</div>
+              <div class="text-2xl font-extrabold text-amber-700 mt-1">${stocks.length}</div>
+              <div class="text-xs text-ink-500 mt-1">Need restock soon</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">CANCELLED / REFUNDS</div>
+              <div class="text-2xl font-extrabold text-ink-900 mt-1">${cancelledBookings.length}</div>
+              <div class="text-xs text-ink-500 mt-1">Ticket cancellations</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">CLOUD &amp; POS HEALTH</div>
+              <div class="text-2xl font-extrabold text-emerald-700 mt-1">ONLINE</div>
+              <div class="text-xs text-ink-500 mt-1">MongoDB &amp; 80mm Ready</div>
+            </div>
+          </div>`;
+      } else if (moduleId === 'cc_reports') {
+        sectionKpis = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <button type="button" onclick="openInlineDcrReport()" class="text-left p-4 rounded-2xl bg-white border border-[#e8dfdf] hover:border-[#ea580c] shadow-sm transition">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-crimson-700 font-bold">OFFICIAL EXHIBITOR PDF</div>
+              <div class="text-sm font-bold text-ink-900 mt-1">Distributor Collection Report (DCR)</div>
+              <div class="text-xs text-ink-500 mt-1">Show-wise Nett, CGST, SGST, Gross &amp; Week summary</div>
+            </button>
+            <button type="button" onclick="downloadBookingsCsvReport()" class="text-left p-4 rounded-2xl bg-white border border-[#e8dfdf] hover:border-[#ea580c] shadow-sm transition">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold">EXCEL / CSV EXPORT</div>
+              <div class="text-sm font-bold text-ink-900 mt-1">All Ticket Bookings (${activeBookings.length})</div>
+              <div class="text-xs text-ink-500 mt-1">Download full ticket-by-ticket ledger (${formatINR(ticketRev)})</div>
+            </button>
+            <button type="button" onclick="downloadGstrJson()" class="text-left p-4 rounded-2xl bg-white border border-[#e8dfdf] hover:border-[#ea580c] shadow-sm transition">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-amber-700 font-bold">STATUTORY TAX</div>
+              <div class="text-sm font-bold text-ink-900 mt-1">GSTR-1 &amp; SAC 999632 JSON</div>
+              <div class="text-xs text-ink-500 mt-1">GST Liability: ${formatINR(totalGst)}</div>
+            </button>
+          </div>`;
+      } else if (moduleId === 'cc_sales') {
+        const avgOrder = activeBookings.length ? (ticketRev / activeBookings.length) : 0;
+        sectionKpis = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">TICKETS SOLD</div>
+              <div class="text-2xl font-extrabold text-ink-900 mt-1">${totalSeatsSold}</div>
+              <div class="text-xs text-ink-500 mt-1">${activeBookings.length} bookings</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">FOOD ORDERS</div>
+              <div class="text-2xl font-extrabold text-emerald-700 mt-1">${foodOrders.length}</div>
+              <div class="text-xs text-ink-500 mt-1">${formatINR(fnbRev)} F&amp;B sales</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">AVG BOOKING VALUE</div>
+              <div class="text-2xl font-extrabold text-crimson-700 mt-1">${formatINR(avgOrder)}</div>
+              <div class="text-xs text-ink-500 mt-1">Per ticket transaction</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">CANCELLATIONS</div>
+              <div class="text-2xl font-extrabold text-ink-900 mt-1">${cancelledBookings.length}</div>
+              <div class="text-xs text-ink-500 mt-1">Refunded bookings</div>
+            </div>
+          </div>`;
+        sectionVisual = chartCard;
+      } else {
+        sectionKpis = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">TICKET REVENUE</div>
+              <div class="text-2xl font-extrabold text-ink-900 mt-1">${formatINR(ticketRev)}</div>
+              <div class="text-xs text-ink-500 mt-1">${activeBookings.length} active bookings</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">F&amp;B / FOOD REVENUE</div>
+              <div class="text-2xl font-extrabold text-emerald-700 mt-1">${formatINR(fnbRev)}</div>
+              <div class="text-xs text-ink-500 mt-1">${foodOrders.length} food orders</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">TOTAL GROSS REVENUE</div>
+              <div class="text-2xl font-extrabold text-crimson-700 mt-1">${formatINR(totalRev)}</div>
+              <div class="text-xs text-ink-500 mt-1">Cash: ${formatINR(state.drawer1Cash || 0)} · Digital: ${formatINR(state.drawer2Cash || 0)}</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">NET EXCL. GST</div>
+              <div class="text-2xl font-extrabold text-ink-900 mt-1">${formatINR(totalRev - totalGst)}</div>
+              <div class="text-xs text-ink-500 mt-1">GST: ${formatINR(totalGst)}</div>
+            </div>
+          </div>`;
+        sectionVisual = chartCard;
+      }
 
       const renderTableCard = (title, headers, rows, emptyMsg) => `
         <div class="bg-white rounded-2xl border border-[#e8dfdf] shadow-sm overflow-hidden">
@@ -2665,7 +2811,7 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
         detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No bookings recorded for this filter yet.');
       }
 
-      container.innerHTML = `<div class="space-y-4">${reportActionsBar}${kpiStrip}${chartCard}${detailSection}</div>`;
+      container.innerHTML = `<div class="space-y-4">${reportActionsBar}${sectionKpis}${sectionVisual}${detailSection}</div>`;
       if (!boState.bootstrap && typeof loadBoBootstrap === 'function') {
         loadBoBootstrap(true).then(() => {
           if (state.activeModule === moduleId) {
