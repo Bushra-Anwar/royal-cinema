@@ -2199,6 +2199,37 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
       showToast('Bookings CSV Exported', `${list.length} booking record(s) downloaded.`, 'emerald');
     }
 
+    async function saveErpExpense(ev) {
+      if (ev) ev.preventDefault();
+      const cat = (document.getElementById('expCatInput')?.value || 'Operating Expenses').trim();
+      const desc = (document.getElementById('expDescInput')?.value || '').trim();
+      const amt = Number(document.getElementById('expAmtInput')?.value || 0);
+      const dt = (document.getElementById('expDateInput')?.value || new Date().toISOString().slice(0, 10)).trim();
+      if (!desc || amt <= 0) {
+        showToast('Invalid Expense', 'Please enter description and amount > 0.', 'amber');
+        return;
+      }
+      try {
+        const res = await fetch('/api/client/erp-records', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'expenses',
+            payload: { category: cat, description: desc, amount: amt, date: dt, status: 'RECORDED' }
+          })
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.ok) throw new Error(data?.error || 'Could not save expense');
+        if (!Array.isArray(state.erpRecords)) state.erpRecords = [];
+        state.erpRecords.unshift(data.record);
+        showToast('Expense Saved', `${desc} (${formatINR(amt)}) saved to MongoDB.`, 'emerald');
+        renderMergedCommandCenterModule(document.getElementById('view-dynamic-module'), state.activeModule, state.activeSubFilter);
+      } catch (err) {
+        showToast('Save Failed', err.message || 'Could not save expense.', 'crimson');
+      }
+    }
+
     function downloadSubReportCsv(title, headers, rows) {
       const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const lines = [headers.map(escCsv).join(','), ...rows.map(r => r.map(escCsv).join(','))];
@@ -2398,7 +2429,25 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
         csvHeaders = ['Ref / KOT', 'Type', 'Details', 'Customer / Seat', 'Mode', 'Date & Time (IST)', 'Amount (INR)'];
         csvRows = combined.map(x => [x.ref, x.type, x.details, x.customer, x.mode, fmtDateTime(x.at), x.amt.toFixed(2)]);
         detailSection = renderTableCard(heading + ' (Tickets + Food Orders)', csvHeaders, csvRows, 'No ticket or food transactions recorded yet.');
-      } else if (subLower.includes('food') || subLower.includes('f&b') || subLower.includes('combo') || subLower.includes('beverage')) {
+      } else if (subLower.includes('food product') || subLower.includes('food category') || subLower.includes('combo')) {
+        const prodMap = new Map();
+        const isCatMode = subLower.includes('category');
+        foodOrders.forEach(o => {
+          (Array.isArray(o.items) ? o.items : []).forEach(it => {
+            const key = isCatMode ? (it.category || 'Concessions') : (it.name || 'Item');
+            const cur = prodMap.get(key) || { qty: 0, rev: 0, orders: 0 };
+            const qty = Math.max(1, Number(it.qty || it.quantity || 1));
+            const line = Number(it.lineTotal ?? (qty * Number(it.price || it.unitPrice || 0)));
+            cur.qty += qty;
+            cur.rev += line;
+            cur.orders += 1;
+            prodMap.set(key, cur);
+          });
+        });
+        csvHeaders = [isCatMode ? 'Food Category' : 'Product Name', 'Orders', 'Units Sold', 'Revenue (INR)'];
+        csvRows = Array.from(prodMap.entries()).map(([k, v]) => [k, v.orders, v.qty, v.rev.toFixed(2)]);
+        detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No food item sales recorded yet.');
+      } else if (subLower.includes('food') || subLower.includes('f&b') || subLower.includes('beverage')) {
         csvHeaders = ['Order ID / KOT', 'Customer', 'Seat / Pickup', 'Items', 'Payment Mode', 'Status', 'Order Time (IST)', 'Total (INR)'];
         csvRows = foodOrders.map(o => [
           o.kotNumber || o.kotId || o.id || '-',
@@ -2458,7 +2507,29 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
           String(b.cancelledAt || b.createdAt || '').slice(0, 10)
         ]);
         detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No cancelled or refunded bookings.');
-      } else if (moduleId === 'cc_occupancy') {
+      } else if (subLower.includes('inventory')) {
+        const menuList = Array.isArray(state.fnbMenu) ? state.fnbMenu : [];
+        csvHeaders = ['Item Name', 'Category', 'Unit Price (INR)', 'Stock Left', 'Stock Value (INR)', 'Status'];
+        csvRows = menuList.map(p => [
+          p.name,
+          p.category || 'F&B',
+          Number(p.price || 0).toFixed(2),
+          Number(p.stock || 0),
+          (Number(p.price || 0) * Number(p.stock || 0)).toFixed(2),
+          Number(p.stock || 0) <= 0 ? 'OUT OF STOCK' : (Number(p.stock || 0) <= 5 ? 'LOW STOCK' : 'IN STOCK')
+        ]);
+        detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No F&B inventory products configured.');
+      } else if (subLower.includes('gst') || subLower.includes('tax')) {
+        const ticketGst = Number((ticketRev - ticketRev / 1.18).toFixed(2));
+        const fnbGst = Number((fnbRev - fnbRev / 1.05).toFixed(2));
+        csvHeaders = ['SAC / HSN', 'Supply Category', 'Taxable Value (INR)', 'CGST (INR)', 'SGST (INR)', 'Total Tax (INR)', 'Gross (INR)'];
+        csvRows = [
+          ['999632', 'Theatrical Admission (18% GST)', (ticketRev - ticketGst).toFixed(2), (ticketGst / 2).toFixed(2), (ticketGst / 2).toFixed(2), ticketGst.toFixed(2), ticketRev.toFixed(2)],
+          ['996331', 'F&B Concessions (5% GST)', (fnbRev - fnbGst).toFixed(2), (fnbGst / 2).toFixed(2), (fnbGst / 2).toFixed(2), fnbGst.toFixed(2), fnbRev.toFixed(2)],
+          ['TOTAL', 'Combined GST Liability', (totalRev - ticketGst - fnbGst).toFixed(2), ((ticketGst + fnbGst) / 2).toFixed(2), ((ticketGst + fnbGst) / 2).toFixed(2), (ticketGst + fnbGst).toFixed(2), totalRev.toFixed(2)]
+        ];
+        detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No GST records yet.');
+      } else if (moduleId === 'cc_occupancy' || subLower.includes('occupancy')) {
         if (subLower.includes('movie')) {
           const byMovie = new Map();
           activeBookings.forEach(b => {
@@ -2472,23 +2543,49 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
           csvHeaders = ['Movie Title', 'Bookings', 'Seats Sold', 'Gross Revenue (INR)'];
           csvRows = Array.from(byMovie.entries()).map(([mv, v]) => [mv, v.bookings, v.seats, v.gross.toFixed(2)]);
           detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No movie occupancy data yet.');
+        } else if (subLower.includes('show') || subLower.includes('peak') || subLower.includes('weekday')) {
+          const bySlot = new Map();
+          activeBookings.forEach(b => {
+            let key = `${b.movieTitle || b.movie || 'Movie'} · ${b.showtime || b.showTime || 'Show'}`;
+            if (subLower.includes('weekday')) {
+              const dt = new Date(b.confirmedAt || b.createdAt || Date.now());
+              const day = dt.getDay();
+              key = (day === 0 || day === 5 || day === 6) ? 'Weekend (Fri–Sun)' : 'Weekday (Mon–Thu)';
+            } else if (subLower.includes('peak')) {
+              key = b.showtime || b.showTime || 'Evening Show';
+            }
+            const cur = bySlot.get(key) || { txns: 0, seats: 0, gross: 0 };
+            cur.txns += 1;
+            cur.seats += Array.isArray(b.seats) ? b.seats.length : 1;
+            cur.gross += Number(b.totalAmount || 0);
+            bySlot.set(key, cur);
+          });
+          csvHeaders = ['Show / Time Segment', 'Bookings', 'Seats Sold', 'Gross Revenue (INR)'];
+          csvRows = Array.from(bySlot.entries()).map(([k, v]) => [k, v.txns, v.seats, v.gross.toFixed(2)]);
+          detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No show occupancy data yet.');
         } else {
-          csvHeaders = ['Screen', 'Active Movie', 'Occupied Seats', 'Capacity', 'Occupancy %', 'Gross (INR)'];
+          csvHeaders = ['Screen', 'Active Movie', 'Occupied Seats', 'Available Seats', 'Capacity', 'Occupancy %', 'Gross (INR)'];
           csvRows = screens.map(s => {
-            const pct = s.capacity > 0 ? Math.min(100, Math.round((Number(s.occupied || 0) / Number(s.capacity || 1)) * 100)) : 0;
-            return [s.badge || s.name, s.movie || 'Active Show', s.occupied || 0, s.capacity || 0, `${pct}%`, Number(s.gross || 0).toFixed(2)];
+            const occ = Number(s.occupied || 0);
+            const cap = Number(s.capacity || 0);
+            const avail = Math.max(0, cap - occ);
+            const pct = cap > 0 ? Math.min(100, Math.round((occ / cap) * 100)) : 0;
+            return [s.badge || s.name, s.movie || 'Active Show', occ, avail, cap, `${pct}%`, Number(s.gross || 0).toFixed(2)];
           });
           detailSection = `
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               ${screens.map(s => {
-                const pct = s.capacity > 0 ? Math.min(100, Math.round((Number(s.occupied || 0) / Number(s.capacity || 1)) * 100)) : 0;
+                const occ = Number(s.occupied || 0);
+                const cap = Number(s.capacity || 0);
+                const avail = Math.max(0, cap - occ);
+                const pct = cap > 0 ? Math.min(100, Math.round((occ / cap) * 100)) : 0;
                 return `
                   <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
                     <div class="flex items-center justify-between gap-2 mb-2">
                       <div class="font-bold text-sm text-ink-900">${boEsc(s.badge || s.name)}</div>
                       <span class="px-2 py-0.5 rounded-full bg-crimson-50 text-crimson-700 text-xs font-bold">${pct}% Occupied</span>
                     </div>
-                    <div class="text-xs text-ink-500 mb-3">${boEsc(s.movie || 'Active Show')} · ${Number(s.occupied || 0)} / ${Number(s.capacity || 0)} seats · ${formatINR(s.gross || 0)}</div>
+                    <div class="text-xs text-ink-500 mb-3">${boEsc(s.movie || 'Active Show')} · ${occ} sold / ${avail} avail (${cap} total) · ${formatINR(s.gross || 0)}</div>
                     <div class="w-full h-2 bg-[#f3efef] rounded-full overflow-hidden">
                       <div class="h-full bg-crimson-600 rounded-full" style="width:${pct}%"></div>
                     </div>
@@ -2496,31 +2593,56 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
               }).join('') || '<div class="p-6 bg-white rounded-2xl border border-[#e8dfdf] text-xs text-ink-500">No screens configured yet.</div>'}
             </div>`;
         }
-      } else if (moduleId === 'cc_profit') {
+      } else if (moduleId === 'cc_profit' || subLower.includes('profit') || subLower.includes('expense')) {
         const ticketGst = Number((ticketRev - ticketRev / 1.18).toFixed(2));
         const fnbGst = Number((fnbRev - fnbRev / 1.05).toFixed(2));
+        const savedExpenses = (Array.isArray(state.erpRecords) ? state.erpRecords : []).filter(r => r && r.type === 'expenses');
+        const totalExp = savedExpenses.reduce((s, r) => s + Number(r.payload?.amount || 0), 0);
         const netExclTax = Number((totalRev - ticketGst - fnbGst).toFixed(2));
-        csvHeaders = ['Category', 'Gross (INR)', 'GST (INR)', 'Net Excl. Tax (INR)'];
-        csvRows = [
-          ['Box Office Ticket Sales', ticketRev.toFixed(2), ticketGst.toFixed(2), (ticketRev - ticketGst).toFixed(2)],
-          ['Food & Beverage Concessions', fnbRev.toFixed(2), fnbGst.toFixed(2), (fnbRev - fnbGst).toFixed(2)],
-          ['Total Combined', totalRev.toFixed(2), (ticketGst + fnbGst).toFixed(2), netExclTax.toFixed(2)]
-        ];
-        detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No profit records yet.');
+        const netProfit = Number((netExclTax - totalExp).toFixed(2));
+        csvHeaders = ['Date', 'Category', 'Description', 'Amount (INR)', 'Status'];
+        csvRows = savedExpenses.length
+          ? savedExpenses.map(r => [r.payload?.date || String(r.createdAt || '').slice(0, 10), r.payload?.category || 'Expense', r.payload?.description || '-', Number(r.payload?.amount || 0).toFixed(2), r.payload?.status || 'RECORDED'])
+          : [['-', 'Summary: Net Excl. Tax', 'Ticket + F&B Net', netExclTax.toFixed(2), 'LIVE']];
+        const addExpenseForm = `
+          <form onsubmit="saveErpExpense(event)" class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-sm font-bold text-ink-900">Profit &amp; Expenses Summary (Net Profit: <span class="${netProfit >= 0 ? 'text-emerald-700' : 'text-red-700'}">${formatINR(netProfit)}</span>)</div>
+              <span class="text-xs text-ink-500">Total Expenses: <strong>${formatINR(totalExp)}</strong> · GST: <strong>${formatINR(ticketGst + fnbGst)}</strong></span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              <select id="expCatInput" class="h-10 px-3 rounded-xl border border-[#d6d0cc] text-xs bg-white">
+                <option>Staff &amp; Salary Expenses</option>
+                <option>Operating Expenses</option>
+                <option>Distributor &amp; Movie Costs</option>
+                <option>Utility &amp; Maintenance</option>
+                <option>Tax &amp; GST Expenses</option>
+              </select>
+              <input id="expDescInput" type="text" placeholder="Expense description..." class="h-10 px-3 rounded-xl border border-[#d6d0cc] text-xs" required>
+              <input id="expAmtInput" type="number" min="1" step="0.01" placeholder="Amount (INR)" class="h-10 px-3 rounded-xl border border-[#d6d0cc] text-xs" required>
+              <input id="expDateInput" type="date" value="${new Date().toISOString().slice(0, 10)}" class="h-10 px-3 rounded-xl border border-[#d6d0cc] text-xs">
+              <button type="submit" class="h-10 px-4 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold whitespace-nowrap">+ Save Expense</button>
+            </div>
+          </form>`;
+        detailSection = addExpenseForm + renderTableCard(heading + ' Ledger', csvHeaders, csvRows, 'No expenses recorded yet. Add one above to persist to MongoDB.');
       } else if (moduleId === 'cc_alerts') {
-        csvHeaders = ['Item', 'Category & Price', 'Stock Left', 'Status'];
-        csvRows = stocks.map(st => [st.name, st.sub, st.qtyText, st.status]);
+        const alertRows = [
+          ...stocks.map(st => ({ title: st.name, detail: `${st.sub} · ${st.qtyText}`, badge: st.status, critical: st.critical })),
+          ...cancelledBookings.slice(0, 10).map(b => ({ title: `Cancelled: ${b.movieTitle || b.movie || 'Ticket'}`, detail: `${b.bookingReference || ''} · ${formatINR(b.totalAmount || 0)}`, badge: 'REFUND / CANCEL', critical: false }))
+        ];
+        csvHeaders = ['Alert', 'Details', 'Severity'];
+        csvRows = alertRows.map(a => [a.title, a.detail, a.badge]);
         detailSection = `
           <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm space-y-2.5">
-            <div class="text-sm font-bold text-ink-900 mb-2">Low Stock &amp; Operational Alerts</div>
-            ${stocks.length ? stocks.map(st => `
+            <div class="text-sm font-bold text-ink-900 mb-2">${boEsc(heading)}</div>
+            ${alertRows.length ? alertRows.map(a => `
               <div class="p-3 rounded-xl bg-[#faf6f2] border border-[#ede7e4] flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div class="text-xs font-bold text-ink-900">${boEsc(st.name)}</div>
-                  <div class="text-[11px] text-ink-500">${boEsc(st.sub)}</div>
+                  <div class="text-xs font-bold text-ink-900">${boEsc(a.title)}</div>
+                  <div class="text-[11px] text-ink-500">${boEsc(a.detail)}</div>
                 </div>
-                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${st.critical ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}">${boEsc(st.qtyText)} · ${boEsc(st.status)}</span>
-              </div>`).join('') : '<div class="text-xs text-emerald-700 font-semibold">All F&amp;B inventory &amp; POS systems healthy.</div>'}
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${a.critical ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}">${boEsc(a.badge)}</span>
+              </div>`).join('') : '<div class="text-xs text-emerald-700 font-semibold">All F&amp;B inventory, payments &amp; POS systems healthy.</div>'}
           </div>`;
       } else {
         let filteredList = activeBookings;
