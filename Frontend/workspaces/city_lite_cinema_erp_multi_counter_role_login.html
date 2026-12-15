@@ -2199,25 +2199,61 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
       showToast('Bookings CSV Exported', `${list.length} booking record(s) downloaded.`, 'emerald');
     }
 
+    function downloadSubReportCsv(title, headers, rows) {
+      const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [headers.map(escCsv).join(','), ...rows.map(r => r.map(escCsv).join(','))];
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${String(title || 'Royal_Cinema_Report').replace(/[^A-Za-z0-9_-]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Report Exported', `${rows.length} row(s) downloaded as Excel CSV.`, 'emerald');
+    }
+
     function renderMergedCommandCenterModule(container, moduleId, subTitle) {
       const ticketRev = Number(state.grossBoxOffice || 0);
       const fnbRev = Number(state.fnbRevenue || 0);
       const totalRev = ticketRev + fnbRev;
-      const bookings = (boState.bootstrap && Array.isArray(boState.bootstrap.bookings)) ? boState.bootstrap.bookings : [];
+      const bookings = Array.isArray(state.bookings) && state.bookings.length
+        ? state.bookings
+        : ((boState.bootstrap && Array.isArray(boState.bootstrap.bookings)) ? boState.bootstrap.bookings : []);
+      const activeBookings = bookings.filter(b => String(b.status || '').toUpperCase() !== 'CANCELLED' && String(b.status || '').toUpperCase() !== 'RELEASED');
+      const cancelledBookings = bookings.filter(b => String(b.status || '').toUpperCase() === 'CANCELLED');
+      const foodOrders = Array.isArray(state.kdsLiveOrders) ? state.kdsLiveOrders : [];
       const screens = Array.isArray(state.screens) ? state.screens : [];
       const stocks = Array.isArray(state.stockItems) ? state.stockItems : [];
+      const subLower = String(subTitle || '').toLowerCase();
       const heading = subTitle || (moduleId === 'cc_reports' ? 'Reports & Downloads Center' : moduleId.replace('cc_', '').toUpperCase() + ' Dashboard');
+
+      let csvTitle = heading;
+      let csvHeaders = ['Booking Ref', 'Movie', 'Screen', 'Showtime', 'Seats', 'Customer', 'Mode', 'Amount (INR)', 'Date'];
+      let csvRows = activeBookings.map(b => [
+        b.bookingReference || b.id || '-',
+        b.movieTitle || b.movie || '-',
+        b.screenName || b.screen || 'Screen 1',
+        b.showtime || b.showTime || '-',
+        Array.isArray(b.seats) ? b.seats.join(' ') : (b.seat || '-'),
+        b.customerName || 'Guest',
+        b.paymentMethod || b.paymentMode || 'PAID',
+        Number(b.totalAmount || 0).toFixed(2),
+        String(b.confirmedAt || b.createdAt || '').slice(0, 10)
+      ]);
+
+      window.__rcCurrentSubReport = () => downloadSubReportCsv(csvTitle, csvHeaders, csvRows);
 
       const reportActionsBar = `
         <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div class="text-[10px] font-mono uppercase tracking-wider text-crimson-700 font-bold">LIVE ERP REPORTS &amp; EXPORTS</div>
+            <div class="text-[10px] font-mono uppercase tracking-wider text-crimson-700 font-bold">LIVE CLIENT ERP DATA • ${boEsc(moduleId.replace('cc_', '').toUpperCase())}</div>
             <div class="text-sm font-bold text-ink-900 mt-0.5">${boEsc(heading)}</div>
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" onclick="openInlineDcrReport()" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-ink-900 hover:bg-black text-white text-xs font-semibold whitespace-nowrap">Open Printable DCR (PDF)</button>
-            <button type="button" onclick="downloadCsvReport()" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-semibold whitespace-nowrap">Download DCR CSV</button>
-            <button type="button" onclick="downloadBookingsCsvReport()" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-white border border-[#d6d0cc] hover:bg-[#faf6f2] text-ink-900 text-xs font-semibold whitespace-nowrap">Export Bookings CSV</button>
+            <button type="button" onclick="window.__rcCurrentSubReport && window.__rcCurrentSubReport()" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-semibold whitespace-nowrap">Download This Report (Excel CSV)</button>
             <button type="button" onclick="downloadGstrJson()" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-white border border-[#d6d0cc] hover:bg-[#faf6f2] text-ink-900 text-xs font-semibold whitespace-nowrap">Download GSTR-1 JSON</button>
           </div>
         </div>`;
@@ -2227,12 +2263,12 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
           <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
             <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">TICKET REVENUE</div>
             <div class="text-2xl font-extrabold text-ink-900 mt-1">${formatINR(ticketRev)}</div>
-            <div class="text-xs text-ink-500 mt-1">${bookings.length} active bookings</div>
+            <div class="text-xs text-ink-500 mt-1">${activeBookings.length} active bookings</div>
           </div>
           <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
             <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">F&amp;B / FOOD REVENUE</div>
             <div class="text-2xl font-extrabold text-emerald-700 mt-1">${formatINR(fnbRev)}</div>
-            <div class="text-xs text-ink-500 mt-1">Food POS &amp; QR Seat Orders</div>
+            <div class="text-xs text-ink-500 mt-1">${foodOrders.length} food orders</div>
           </div>
           <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
             <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">TOTAL GROSS REVENUE</div>
@@ -2246,26 +2282,137 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
           </div>
         </div>`;
 
+      const renderTableCard = (title, headers, rows, emptyMsg) => `
+        <div class="bg-white rounded-2xl border border-[#e8dfdf] shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-[#eee6e6] flex flex-wrap items-center justify-between gap-2">
+            <div class="text-sm font-bold text-ink-900">${boEsc(title)}</div>
+            <span class="text-xs font-semibold text-ink-500">${rows.length} record(s)</span>
+          </div>
+          <div class="overflow-x-auto w-full">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#faf7f7] text-ink-500 uppercase text-[10px]">
+                <tr>${headers.map(h => `<th class="px-4 py-2.5 whitespace-nowrap">${boEsc(h)}</th>`).join('')}</tr>
+              </thead>
+              <tbody class="divide-y divide-[#f1ece8]">
+                ${rows.length ? rows.map(r => `<tr>${r.map((cell, idx) => `<td class="px-4 py-2.5 ${idx === r.length - 1 ? 'font-bold text-ink-900' : 'text-ink-700'}">${boEsc(cell)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}" class="px-4 py-6 text-center text-ink-500">${boEsc(emptyMsg)}</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+
       let detailSection = '';
-      if (moduleId === 'cc_occupancy') {
-        detailSection = `
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            ${screens.map(s => {
-              const pct = s.capacity > 0 ? Math.min(100, Math.round((Number(s.occupied || 0) / Number(s.capacity || 1)) * 100)) : 0;
-              return `
-                <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
-                  <div class="flex items-center justify-between gap-2 mb-2">
-                    <div class="font-bold text-sm text-ink-900">${boEsc(s.badge || s.name)}</div>
-                    <span class="px-2 py-0.5 rounded-full bg-crimson-50 text-crimson-700 text-xs font-bold">${pct}% Occupied</span>
-                  </div>
-                  <div class="text-xs text-ink-500 mb-3">${boEsc(s.movie || 'Active Show')} · ${Number(s.occupied || 0)} / ${Number(s.capacity || 0)} seats</div>
-                  <div class="w-full h-2 bg-[#f3efef] rounded-full overflow-hidden">
-                    <div class="h-full bg-crimson-600 rounded-full" style="width:${pct}%"></div>
-                  </div>
-                </div>`;
-            }).join('') || '<div class="p-6 bg-white rounded-2xl border border-[#e8dfdf] text-xs text-ink-500">No screens configured yet.</div>'}
-          </div>`;
+      if (subLower.includes('food') || subLower.includes('f&b') || subLower.includes('combo') || subLower.includes('beverage')) {
+        csvHeaders = ['Order ID / KOT', 'Customer', 'Seat / Pickup', 'Items', 'Payment Mode', 'Status', 'Total (INR)', 'Date'];
+        csvRows = foodOrders.map(o => [
+          o.kotNumber || o.kotId || o.id || '-',
+          o.customerName || 'Guest',
+          o.seatLabel || (o.row && o.seatNumber ? `${o.row}${o.seatNumber}` : 'Counter'),
+          Array.isArray(o.items) ? o.items.map(i => `${i.qty || i.quantity || 1}x ${i.name}`).join('; ') : '-',
+          o.paymentMethod || o.paymentMode || 'PAID',
+          o.paymentStatus || o.kdsStatus || 'PAID',
+          Number(o.totalAmount ?? o.totalAmt ?? 0).toFixed(2),
+          String(o.createdAt || '').slice(0, 10)
+        ]);
+        detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No F&B / Food orders recorded yet.');
+      } else if (subLower.includes('payment mode')) {
+        const modeTotals = new Map();
+        activeBookings.forEach(b => {
+          const m = String(b.paymentMethod || b.paymentMode || 'Cash').toUpperCase();
+          const cur = modeTotals.get(m) || { count: 0, ticket: 0, food: 0 };
+          cur.count += 1; cur.ticket += Number(b.totalAmount || 0);
+          modeTotals.set(m, cur);
+        });
+        foodOrders.forEach(o => {
+          const m = String(o.paymentMethod || o.paymentMode || 'Cash').toUpperCase();
+          const cur = modeTotals.get(m) || { count: 0, ticket: 0, food: 0 };
+          cur.count += 1; cur.food += Number(o.totalAmount ?? o.totalAmt ?? 0);
+          modeTotals.set(m, cur);
+        });
+        csvHeaders = ['Payment Mode', 'Transactions', 'Ticket Revenue (INR)', 'F&B Revenue (INR)', 'Total (INR)'];
+        csvRows = Array.from(modeTotals.entries()).map(([m, v]) => [m, v.count, v.ticket.toFixed(2), v.food.toFixed(2), (v.ticket + v.food).toFixed(2)]);
+        detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No payment transactions yet.');
+      } else if (subLower.includes('daily') || subLower.includes('monthly') || subLower.includes('trend')) {
+        const byDate = new Map();
+        activeBookings.forEach(b => {
+          const d = String(b.confirmedAt || b.createdAt || '').slice(0, 10) || 'Today';
+          const cur = byDate.get(d) || { tickets: 0, tRev: 0, fRev: 0 };
+          cur.tickets += Array.isArray(b.seats) ? b.seats.length : 1;
+          cur.tRev += Number(b.totalAmount || 0);
+          byDate.set(d, cur);
+        });
+        foodOrders.forEach(o => {
+          const d = String(o.createdAt || '').slice(0, 10) || 'Today';
+          const cur = byDate.get(d) || { tickets: 0, tRev: 0, fRev: 0 };
+          cur.fRev += Number(o.totalAmount ?? o.totalAmt ?? 0);
+          byDate.set(d, cur);
+        });
+        csvHeaders = ['Date', 'Tickets Sold', 'Ticket Revenue (INR)', 'F&B Revenue (INR)', 'Combined Total (INR)'];
+        csvRows = Array.from(byDate.entries()).map(([d, v]) => [d, v.tickets, v.tRev.toFixed(2), v.fRev.toFixed(2), (v.tRev + v.fRev).toFixed(2)]);
+        detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No daily revenue records yet.');
+      } else if (subLower.includes('refund') || subLower.includes('cancel')) {
+        csvHeaders = ['Booking Ref', 'Movie', 'Seats', 'Customer', 'Refund Amount (INR)', 'Status', 'Date'];
+        csvRows = cancelledBookings.map(b => [
+          b.bookingReference || b.id || '-',
+          b.movieTitle || b.movie || '-',
+          Array.isArray(b.seats) ? b.seats.join(' ') : (b.seat || '-'),
+          b.customerName || 'Guest',
+          Number(b.refundAmount || b.totalAmount || 0).toFixed(2),
+          b.status || 'CANCELLED',
+          String(b.cancelledAt || b.createdAt || '').slice(0, 10)
+        ]);
+        detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No cancelled or refunded bookings.');
+      } else if (moduleId === 'cc_occupancy') {
+        if (subLower.includes('movie')) {
+          const byMovie = new Map();
+          activeBookings.forEach(b => {
+            const mv = b.movieTitle || b.movie || 'Movie';
+            const cur = byMovie.get(mv) || { bookings: 0, seats: 0, gross: 0 };
+            cur.bookings += 1;
+            cur.seats += Array.isArray(b.seats) ? b.seats.length : 1;
+            cur.gross += Number(b.totalAmount || 0);
+            byMovie.set(mv, cur);
+          });
+          csvHeaders = ['Movie Title', 'Bookings', 'Seats Sold', 'Gross Revenue (INR)'];
+          csvRows = Array.from(byMovie.entries()).map(([mv, v]) => [mv, v.bookings, v.seats, v.gross.toFixed(2)]);
+          detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No movie occupancy data yet.');
+        } else {
+          csvHeaders = ['Screen', 'Active Movie', 'Occupied Seats', 'Capacity', 'Occupancy %', 'Gross (INR)'];
+          csvRows = screens.map(s => {
+            const pct = s.capacity > 0 ? Math.min(100, Math.round((Number(s.occupied || 0) / Number(s.capacity || 1)) * 100)) : 0;
+            return [s.badge || s.name, s.movie || 'Active Show', s.occupied || 0, s.capacity || 0, `${pct}%`, Number(s.gross || 0).toFixed(2)];
+          });
+          detailSection = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ${screens.map(s => {
+                const pct = s.capacity > 0 ? Math.min(100, Math.round((Number(s.occupied || 0) / Number(s.capacity || 1)) * 100)) : 0;
+                return `
+                  <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                      <div class="font-bold text-sm text-ink-900">${boEsc(s.badge || s.name)}</div>
+                      <span class="px-2 py-0.5 rounded-full bg-crimson-50 text-crimson-700 text-xs font-bold">${pct}% Occupied</span>
+                    </div>
+                    <div class="text-xs text-ink-500 mb-3">${boEsc(s.movie || 'Active Show')} · ${Number(s.occupied || 0)} / ${Number(s.capacity || 0)} seats · ${formatINR(s.gross || 0)}</div>
+                    <div class="w-full h-2 bg-[#f3efef] rounded-full overflow-hidden">
+                      <div class="h-full bg-crimson-600 rounded-full" style="width:${pct}%"></div>
+                    </div>
+                  </div>`;
+              }).join('') || '<div class="p-6 bg-white rounded-2xl border border-[#e8dfdf] text-xs text-ink-500">No screens configured yet.</div>'}
+            </div>`;
+        }
+      } else if (moduleId === 'cc_profit') {
+        const ticketGst = Number((ticketRev - ticketRev / 1.18).toFixed(2));
+        const fnbGst = Number((fnbRev - fnbRev / 1.05).toFixed(2));
+        const netExclTax = Number((totalRev - ticketGst - fnbGst).toFixed(2));
+        csvHeaders = ['Category', 'Gross (INR)', 'GST (INR)', 'Net Excl. Tax (INR)'];
+        csvRows = [
+          ['Box Office Ticket Sales', ticketRev.toFixed(2), ticketGst.toFixed(2), (ticketRev - ticketGst).toFixed(2)],
+          ['Food & Beverage Concessions', fnbRev.toFixed(2), fnbGst.toFixed(2), (fnbRev - fnbGst).toFixed(2)],
+          ['Total Combined', totalRev.toFixed(2), (ticketGst + fnbGst).toFixed(2), netExclTax.toFixed(2)]
+        ];
+        detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No profit records yet.');
       } else if (moduleId === 'cc_alerts') {
+        csvHeaders = ['Item', 'Category & Price', 'Stock Left', 'Status'];
+        csvRows = stocks.map(st => [st.name, st.sub, st.qtyText, st.status]);
         detailSection = `
           <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm space-y-2.5">
             <div class="text-sm font-bold text-ink-900 mb-2">Low Stock &amp; Operational Alerts</div>
@@ -2279,38 +2426,24 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
               </div>`).join('') : '<div class="text-xs text-emerald-700 font-semibold">All F&amp;B inventory &amp; POS systems healthy.</div>'}
           </div>`;
       } else {
-        detailSection = `
-          <div class="bg-white rounded-2xl border border-[#e8dfdf] shadow-sm overflow-hidden">
-            <div class="px-4 py-3 border-b border-[#eee6e6] flex flex-wrap items-center justify-between gap-2">
-              <div class="text-sm font-bold text-ink-900">Recent Ticket Bookings &amp; Transactions</div>
-              <button type="button" onclick="openModule('boxoffice', 'New Ticket Booking')" class="px-3 py-1.5 rounded-lg bg-crimson-600 text-white text-xs font-semibold">+ New Counter Booking</button>
-            </div>
-            <div class="overflow-x-auto w-full">
-              <table class="w-full text-left text-xs">
-                <thead class="bg-[#faf7f7] text-ink-500 uppercase text-[10px]">
-                  <tr>
-                    <th class="px-4 py-2.5">Ref</th>
-                    <th class="px-4 py-2.5">Movie</th>
-                    <th class="px-4 py-2.5">Screen &amp; Time</th>
-                    <th class="px-4 py-2.5">Seats</th>
-                    <th class="px-4 py-2.5">Mode</th>
-                    <th class="px-4 py-2.5 text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-[#f1ece8]">
-                  ${bookings.slice(0, 20).map(b => `
-                    <tr>
-                      <td class="px-4 py-2.5 font-mono font-semibold text-ink-900">${boEsc(b.bookingReference || b.id || '-')}</td>
-                      <td class="px-4 py-2.5 font-semibold text-ink-900">${boEsc(b.movieTitle || b.movie || '-')}</td>
-                      <td class="px-4 py-2.5 text-ink-600">${boEsc(b.screenName || b.screen || 'Screen 1')} · ${boEsc(b.showtime || b.showTime || '-')}</td>
-                      <td class="px-4 py-2.5">${boEsc(Array.isArray(b.seats) ? b.seats.join(', ') : (b.seat || '-'))}</td>
-                      <td class="px-4 py-2.5">${boEsc(b.paymentMethod || b.paymentMode || 'PAID')}</td>
-                      <td class="px-4 py-2.5 text-right font-bold text-ink-900">${formatINR(b.totalAmount || 0)}</td>
-                    </tr>`).join('') || '<tr><td colspan="6" class="px-4 py-6 text-center text-ink-500">No bookings recorded yet.</td></tr>'}
-                </tbody>
-              </table>
-            </div>
-          </div>`;
+        let filteredList = activeBookings;
+        if (subLower.includes('box office') || subLower.includes('counter')) {
+          filteredList = activeBookings.filter(b => String(b.channel || b.bookingChannel || '').toUpperCase().includes('BOX') || String(b.bookingChannel || '').toUpperCase().includes('COUNTER'));
+        } else if (subLower.includes('online')) {
+          filteredList = activeBookings.filter(b => !String(b.channel || '').toUpperCase().includes('BOX'));
+        }
+        csvRows = filteredList.map(b => [
+          b.bookingReference || b.id || '-',
+          b.movieTitle || b.movie || '-',
+          b.screenName || b.screen || 'Screen 1',
+          b.showtime || b.showTime || '-',
+          Array.isArray(b.seats) ? b.seats.join(' ') : (b.seat || '-'),
+          b.customerName || 'Guest',
+          b.paymentMethod || b.paymentMode || 'PAID',
+          Number(b.totalAmount || 0).toFixed(2),
+          String(b.confirmedAt || b.createdAt || '').slice(0, 10)
+        ]);
+        detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No bookings recorded for this filter yet.');
       }
 
       container.innerHTML = `<div class="space-y-4">${reportActionsBar}${kpiStrip}${detailSection}</div>`;
@@ -5838,6 +5971,28 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
         }
         if (bkRes && bkRes.ok && Array.isArray(bkRes.bookings)) {
           state.bookings = bkRes.bookings;
+          if (Array.isArray(state.screens) && state.screens.length > 0) {
+            const activeB = bkRes.bookings.filter(b => String(b.status || '').toUpperCase() !== 'CANCELLED' && String(b.status || '').toUpperCase() !== 'RELEASED');
+            state.screens.forEach(s => { s.occupied = 0; s.gross = 0; });
+            activeB.forEach(b => {
+              const bScr = String(b.screenName || b.screen || b.screenId || '').toLowerCase();
+              const bNum = (bScr.match(/\d+/) || [])[0] || '';
+              let target = state.screens.find(s =>
+                (b.screenId && s.backendId === b.screenId) ||
+                (s.badge && s.badge.toLowerCase() === bScr) ||
+                (bNum && String(s.id) === bNum)
+              ) || state.screens[0];
+              if (target) {
+                const cnt = Array.isArray(b.seats) && b.seats.length ? b.seats.length : 1;
+                target.occupied = Number(target.occupied || 0) + cnt;
+                target.gross = Number(target.gross || 0) + Number(b.totalAmount || 0);
+                if (b.movieTitle || b.movie) target.movie = b.movieTitle || b.movie;
+                if (Array.isArray(b.seats) && target.bookedSeats instanceof Set) {
+                  b.seats.forEach(st => target.bookedSeats.add(st));
+                }
+              }
+            });
+          }
         }
         if (erpRes && erpRes.ok && Array.isArray(erpRes.records)) {
           state.erpRecords = erpRes.records;
