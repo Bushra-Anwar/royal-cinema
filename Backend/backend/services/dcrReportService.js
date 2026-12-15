@@ -111,9 +111,10 @@ function buildDistributorCollectionReport(params = {}) {
   const branches = Array.isArray(company.branches) ? company.branches : [];
   const branch = (params.branchId && branches.find(b => b.id === params.branchId)) || branches[0] || {};
 
-  const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(String(params.date || ''))
-    ? String(params.date)
-    : new Date().toISOString().slice(0, 10);
+  const hasDateFilter = /^\d{4}-\d{2}-\d{2}$/.test(String(params.date || '').trim());
+  const targetDate = hasDateFilter
+    ? String(params.date).trim()
+    : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
   const screenFilter = String(params.screen || 'ALL').trim();
   const movieFilter = String(params.movie || '').trim();
@@ -155,12 +156,10 @@ function buildDistributorCollectionReport(params = {}) {
   });
   const availableMovies = Array.from(movieSet);
 
-  const selectedMovie = movieFilter || availableMovies[0] || 'All Movies';
+  const selectedMovie = movieFilter || 'All Movies';
   const filteredBookings = movieFilter
     ? allTenantBookings.filter(b => String(b.movieTitle || b.movie || '').toLowerCase() === movieFilter.toLowerCase())
-    : (selectedMovie !== 'All Movies'
-        ? allTenantBookings.filter(b => String(b.movieTitle || b.movie || '').toLowerCase() === selectedMovie.toLowerCase())
-        : allTenantBookings);
+    : allTenantBookings;
 
   const matchingSchedule = schedules.find(s => String(s.movieTitle || s.movie || '').toLowerCase() === selectedMovie.toLowerCase()) || schedules[0] || {};
   const distributorName = distributorOverride || matchingSchedule.distributor || '-';
@@ -201,7 +200,18 @@ function buildDistributorCollectionReport(params = {}) {
     const rawShow = String(b.showDate || '').trim();
     if (/^\d{4}-\d{2}-\d{2}/.test(rawShow)) return rawShow.slice(0, 10);
     const rawCreated = String(b.date || b.confirmedAt || b.createdAt || '').trim();
+    if (!rawCreated) return '';
+    try {
+      const dt = new Date(rawCreated);
+      if (!Number.isNaN(dt.getTime())) {
+        return dt.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      }
+    } catch (_) {}
     return rawCreated.slice(0, 10);
+  };
+  const extractScreenNum = (txt) => {
+    const m = String(txt || '').match(/\d+/);
+    return m ? m[0] : '';
   };
 
   const housefullPerShow = screenEntries.reduce((sum, sc) => sum + getScreenHousefullNet(sc), 0);
@@ -223,13 +233,25 @@ function buildDistributorCollectionReport(params = {}) {
   let runningTicketNo = 1001;
   const shows = [];
 
-  for (const scrObj of screenEntries) {
+  for (let scrIdx = 0; scrIdx < screenEntries.length; scrIdx++) {
+    const scrObj = screenEntries[scrIdx];
     const scrName = scrObj.name || `Screen ${scrObj.screenNumber || 1}`;
+    const scrNum = extractScreenNum(scrName) || String(scrObj.screenNumber || '');
     for (const slot of showSlots) {
       const slotBookings = filteredBookings.filter(b => {
-        if (bookingDateOf(b) !== targetDate) return false;
-        const bScreen = b.screenName || b.screen || b.screenId || 'Screen 1';
-        if (screenEntries.length > 1 && bScreen !== scrName) return false;
+        if (hasDateFilter && bookingDateOf(b) !== targetDate) return false;
+        const bScreen = String(b.screenName || b.screen || b.screenId || 'Screen 1').trim();
+        if (screenEntries.length > 1) {
+          const exactMatch = bScreen.toLowerCase() === scrName.toLowerCase();
+          const bNum = extractScreenNum(bScreen);
+          const numMatch = Boolean(scrNum && bNum && bNum === scrNum);
+          const anyScreenMatches = screenEntries.some(se => {
+            const seNm = String(se.name || '').toLowerCase();
+            const seNum = extractScreenNum(se.name) || String(se.screenNumber || '');
+            return seNm === bScreen.toLowerCase() || (seNum && bNum && seNum === bNum);
+          });
+          if (!exactMatch && !numMatch && (anyScreenMatches || scrIdx !== 0)) return false;
+        }
         const bTime = String(b.showTime || b.showtime || b.slot || '').trim();
         if (scheduleSlots.length > 0 && bTime) {
           return bTime.toLowerCase() === slot.time.toLowerCase() || classifyShowSlot(bTime).key === slot.matchKey;

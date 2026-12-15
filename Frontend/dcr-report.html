@@ -301,7 +301,8 @@
     const fmt = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-    document.getElementById('fDate').value = new Date().toISOString().slice(0, 10);
+    // Default empty date shows ALL booked tickets; picking a date filters to that date
+    document.getElementById('fDate').value = '';
 
     async function loadDcrReport() {
       const sheet = document.getElementById('dcrSheet');

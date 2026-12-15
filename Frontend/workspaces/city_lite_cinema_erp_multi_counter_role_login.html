@@ -1666,19 +1666,49 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
       openModal();
     }
 
-    function downloadCsvReport() {
+    async function downloadCsvReport() {
+      let bookings = (boState.bootstrap && Array.isArray(boState.bootstrap.bookings)) ? boState.bootstrap.bookings : [];
+      if (!bookings.length) {
+        try {
+          const r = await fetch('/api/bookings', { credentials: 'include' });
+          const d = await r.json().catch(() => null);
+          if (d && Array.isArray(d.bookings)) bookings = d.bookings;
+        } catch (_) {}
+      }
+      const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const csvRows = [
-        ['Screen', 'Movie', 'Occupied', 'Capacity', 'Current Gross (INR)', 'Distributor Share %'],
-        ...state.screens.map(s => [s.badge, s.movie, s.occupied, s.capacity, s.gross, s.sharePct + '%'])
+        ['Booking Ref', 'Movie', 'Screen', 'Showtime', 'Seats', 'Ticket Count', 'Customer', 'Payment Mode', 'Gross Amount (INR)', 'Date']
       ];
+      if (bookings.length > 0) {
+        bookings.forEach(b => {
+          const seatsArr = Array.isArray(b.seats) ? b.seats : (b.seat ? String(b.seat).split(',') : []);
+          const seatCount = seatsArr.length || 1;
+          csvRows.push([
+            csvEscape(b.bookingReference || b.id || '-'),
+            csvEscape(b.movieTitle || b.movie || '-'),
+            csvEscape(b.screenName || b.screen || 'Screen 1'),
+            csvEscape(b.showtime || b.showTime || '-'),
+            csvEscape(seatsArr.join(' ') || '-'),
+            seatCount,
+            csvEscape(b.customerName || 'Walk-in Guest'),
+            csvEscape(b.paymentMethod || b.paymentMode || 'PAID'),
+            Number(b.totalAmount || 0).toFixed(2),
+            csvEscape(String(b.confirmedAt || b.createdAt || '').slice(0, 10))
+          ]);
+        });
+      } else {
+        state.screens.forEach(s => {
+          csvRows.push([csvEscape(s.badge), csvEscape(s.movie), csvEscape(s.badge), '-', '-', s.occupied || 0, '-', '-', Number(s.gross || 0).toFixed(2), new Date().toISOString().slice(0, 10)]);
+        });
+      }
       const csvContent = 'data:text/csv;charset=utf-8,' + csvRows.map(e => e.join(',')).join('\n');
       const link = document.createElement('a');
       link.setAttribute('href', encodeURI(csvContent));
-      link.setAttribute('download', 'CityLite_Palanpur_DCR_Report.csv');
+      link.setAttribute('download', `Royal_Cinema_DCR_Bookings_${new Date().toISOString().slice(0, 10)}.csv`);
       document.body.appendChild(link);
       link.click();
       link.remove();
-      showToast('DCR Report Exported', 'CityLite_Palanpur_DCR_Report.csv downloaded.', 'emerald');
+      showToast('DCR Report Exported', `${bookings.length} booking record(s) exported to CSV.`, 'emerald');
     }
 
     function openGstrDispatchModal() {
