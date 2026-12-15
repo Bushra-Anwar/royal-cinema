@@ -4369,6 +4369,7 @@
       const clientBookingRef = `RC${Date.now().toString().slice(-9)}${Math.floor(10 + Math.random() * 90)}`;
       const bookingPayload = {
         bookingReference: clientBookingRef,
+        companyId: activeBranch.companyId || activeScreen.companyId || '',
         branchId: activeBranch.id,
         branchName: activeBranch.name,
         screenId: activeScreen.id,
@@ -4387,6 +4388,12 @@
         customerName: currentUser.name || 'Walk-in Guest',
         customerMobile: currentUser.mobile || '+91 98765 43210',
         phone: currentUser.mobile || '+91 98765 43210',
+        ticketSubtotal: inv.subtotal,
+        convenienceFee: inv.convenience,
+        cgst: inv.cgst,
+        sgst: inv.sgst,
+        foodItems: Array.from(foodOrder.values()).map(item => ({ id: item.id, name: item.name, quantity: item.quantity, price: item.price })),
+        foodTotal: inv.foodSubtotal,
         totalAmount: inv.total,
         paymentMethod: activePaymentMode,
         cashierVerified: true,
