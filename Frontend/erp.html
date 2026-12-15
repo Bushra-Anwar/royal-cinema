@@ -2085,8 +2085,25 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     font-size: 11px !important;
     white-space: nowrap !important;
   }
-  .sub-banner { padding: 16px !important; }
-  .sub-metrics-grid { grid-template-columns: 1fr !important; }
+  .sub-banner { padding: 14px !important; border-radius: 14px !important; }
+  .sub-banner-header { flex-direction: column !important; align-items: stretch !important; gap: 12px !important; }
+  .sub-title { font-size: 15px !important; flex-wrap: wrap !important; gap: 6px !important; line-height: 1.3 !important; }
+  .sub-plan-badge { font-size: 10.5px !important; padding: 3px 9px !important; white-space: nowrap !important; }
+  .sub-banner-header .add-btn,
+  #superAdminConsole .add-btn {
+    min-height: 40px !important;
+    padding: 8px 12px !important;
+    font-size: 12px !important;
+    border-radius: 10px !important;
+    justify-content: center !important;
+    width: 100% !important;
+    white-space: nowrap !important;
+  }
+  .sub-metrics-grid { grid-template-columns: 1fr !important; gap: 10px !important; }
+  .sub-box { padding: 12px 14px !important; border-radius: 12px !important; }
+  .sub-box-label { font-size: 10px !important; letter-spacing: 0.6px !important; }
+  .sub-box-val { font-size: 20px !important; margin-top: 2px !important; }
+  .sub-box-sub { font-size: 11px !important; }
   .form-side { padding: 24px 18px !important; }
   .erp-settings-grid { grid-template-columns: 1fr !important; }
 }

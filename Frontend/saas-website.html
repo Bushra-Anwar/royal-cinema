@@ -941,6 +941,117 @@ button { font-family: inherit; cursor: pointer; }
   color: #786f6f;
 }
 
+/* MOBILE-FIRST RESPONSIVE POLISH (SAAS WEBSITE) */
+html, body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+.site-header .header-inner {
+  min-height: 68px;
+  height: auto;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  gap: 12px;
+}
+.brand-logo {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.logo-text-title {
+  white-space: nowrap;
+  font-size: clamp(14px, 3vw, 17px);
+}
+.logo-text-sub {
+  white-space: nowrap;
+  font-size: clamp(8.5px, 1.8vw, 10px);
+  letter-spacing: 0.08em;
+}
+.rc-hamburger-btn { display: none !important; }
+.saas-mobile-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid rgba(197, 148, 58, 0.35);
+  background: #ffffff;
+  color: var(--ink-900);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.saas-mobile-drawer {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px 16px;
+  background: rgba(255, 253, 249, 0.98);
+  border-top: 1px solid rgba(197, 148, 58, 0.2);
+}
+.saas-mobile-drawer.open {
+  display: flex;
+}
+.saas-mobile-drawer a {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-800);
+}
+.saas-mobile-drawer a:hover {
+  background: var(--brand-soft);
+  color: var(--brand-orange);
+}
+@media (max-width: 1024px) {
+  .nav-links { display: none !important; }
+  .header-actions { display: none !important; }
+  .rc-hamburger-btn { display: none !important; }
+.saas-mobile-menu-btn { display: inline-flex !important; }
+}
+@media (max-width: 640px) {
+  .hero-sec { padding: 36px 0 32px !important; }
+  .hero-badge-wrap { margin-bottom: 14px !important; }
+  .hero-title {
+    font-size: clamp(26px, 7.5vw, 34px) !important;
+    line-height: 1.15 !important;
+    letter-spacing: -0.5px !important;
+  }
+  .hero-description {
+    font-size: 14.5px !important;
+    line-height: 1.6 !important;
+    margin: 14px auto 22px !important;
+  }
+  .hero-cta-group {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    max-width: 340px !important;
+    margin: 0 auto !important;
+    gap: 10px !important;
+  }
+  .hero-cta-group .btn-hero-lg {
+    width: 100% !important;
+    min-height: 46px !important;
+    justify-content: center !important;
+    padding: 12px 18px !important;
+    font-size: 14px !important;
+    white-space: nowrap !important;
+  }
+  .features-grid,
+  .pillars-grid,
+  .pricing-grid,
+  .solutions-grid,
+  .steps-grid,
+  .footer-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .price-val { font-size: 34px !important; }
+  .info-card, .feature-card, .pricing-card, .step-card { padding: 20px !important; }
+}
+
 /* POLICY MODALS */
 .policy-modal-overlay {
   position: fixed;
@@ -1291,7 +1402,25 @@ button { font-family: inherit; cursor: pointer; }
           <span>Book a Free Demo</span>
         </a>
       </div>
+
+      <button type="button" class="saas-mobile-menu-btn" id="saasMobileMenuBtn" aria-label="Toggle navigation" onclick="document.getElementById('saasMobileDrawer').classList.toggle('open')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
     </div>
+    <nav id="saasMobileDrawer" class="saas-mobile-drawer" aria-label="Mobile Navigation" onclick="if(event.target.tagName==='A')this.classList.remove('open')">
+      <a href="#home">Home</a>
+      <a href="#solutions">Solutions</a>
+      <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#how-it-works">How It Works</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+      <a href="#faq">FAQ</a>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;padding-top:10px;border-top:1px solid rgba(197,148,58,0.2);">
+        <a href="/login" class="btn-login" style="justify-content:center;min-height:44px;">Client Login &rarr;</a>
+        <a href="#demo" class="btn-demo-primary" style="justify-content:center;min-height:44px;">Book a Free Demo</a>
+      </div>
+    </nav>
   </header>
 
   <!-- ==================== HERO SECTION ==================== -->
