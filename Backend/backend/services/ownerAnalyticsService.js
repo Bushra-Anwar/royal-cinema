@@ -104,7 +104,11 @@ function buildOwnerAnalytics(params = {}) {
   const cancelledBookings = allBookings.filter(b => String(b.status || '').toUpperCase() === 'CANCELLED');
 
   const foodOrders = (db.getFoodOrders ? (db.getFoodOrders() || []) : []).filter(o => {
-    if (!o || o.paymentStatus !== 'PAID') return false;
+    if (!o) return false;
+    const pStat = String(o.paymentStatus || '').toUpperCase();
+    const kStat = String(o.kdsStatus || o.status || '').toUpperCase();
+    const isCollected = pStat === 'PAID' || pStat === 'PAID_AT_SEAT' || (pStat === 'PENDING_COLLECTION' && kStat === 'DELIVERED');
+    if (!isCollected) return false;
     if (companyId && o.companyId && o.companyId !== companyId) return false;
     if (branchId && o.branchId && o.branchId !== branchId) return false;
     if (paymentFilter && !String(o.paymentMethod || o.paymentMode || '').toLowerCase().includes(paymentFilter)) return false;
@@ -248,7 +252,7 @@ function buildOwnerAnalytics(params = {}) {
   const fnbByCounter = new Map();
 
   foodOrders.forEach(o => {
-    const gross = Number(o.totalAmount || 0);
+    const gross = Number(o.totalAmount ?? o.totalAmt ?? 0);
     const base = round2(gross / 1.05);
     const tax = round2(gross - base);
     const mode = o.paymentMethod || o.paymentMode || 'Cash';

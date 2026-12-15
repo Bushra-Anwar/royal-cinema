@@ -2720,7 +2720,11 @@ async function handleApiRequestInner(req, res) {
     const cancelledBookings = allBookings.filter(b => String(b.status || '').toUpperCase() === 'CANCELLED');
 
     const foodOrders = (db.getFoodOrders ? (db.getFoodOrders() || []) : []).filter(o => {
-      if (o.paymentStatus !== 'PAID') return false;
+      if (!o) return false;
+      const pStat = String(o.paymentStatus || '').toUpperCase();
+      const kStat = String(o.kdsStatus || o.status || '').toUpperCase();
+      const isCollected = pStat === 'PAID' || pStat === 'PAID_AT_SEAT' || (pStat === 'PENDING_COLLECTION' && kStat === 'DELIVERED');
+      if (!isCollected) return false;
       if (companyId && o.companyId && o.companyId !== companyId) return false;
       if (branchId && o.branchId && o.branchId !== branchId) return false;
       if (dateFilter && !String(o.createdAt || '').startsWith(dateFilter)) return false;
@@ -2748,7 +2752,7 @@ async function handleApiRequestInner(req, res) {
 
     let foodRevenue = 0;
     foodOrders.forEach(o => {
-      const amt = Number(o.totalAmount || 0);
+      const amt = Number(o.totalAmount ?? o.totalAmt ?? 0);
       foodRevenue += amt;
       addMode(o.paymentMethod || o.paymentMode, amt);
     });

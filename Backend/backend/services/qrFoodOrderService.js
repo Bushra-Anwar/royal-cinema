@@ -884,6 +884,7 @@ async function createCheckoutOrder({ qrToken, manualVerificationToken, items, cu
     sgst,
     taxAmount,
     totalAmt,
+    totalAmount: totalAmt,
     paymentMethod: isDirectSeatPay ? directPayLabel : 'Razorpay Online',
     paymentStatus: isDirectSeatPay ? (normalizedPayMode === 'PAY_AT_SEAT' ? 'PENDING_COLLECTION' : 'PAID') : 'PENDING',
     paymentOrderId: isDirectSeatPay ? ('seat_' + normalizedPayMode.toLowerCase() + '_' + Date.now()) : gwRes.gatewayOrder.id,
