@@ -91,6 +91,13 @@ img, svg, video, canvas, model-viewer {
 
 /* Tablet & Below (<= 1024px): Collapsible Sidebar & Responsive Grids */
 @media (max-width: 1024px) {
+  .portal-header,
+  .topbar {
+    height: auto !important;
+    min-height: 54px;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
   body {
     height: auto !important;
     min-height: 100vh;
@@ -177,26 +184,43 @@ img, svg, video, canvas, model-viewer {
     gap: 12px !important;
   }
 
-  .header-right {
+  .header-right,
+  .topbar-actions,
+  .topbar-right,
+  .action-row,
+  .btn-row,
+  .cta-group,
+  .hero-cta-group {
     width: 100%;
     justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 8px !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
   }
 
-  /* Touch-friendly controls & prevent iOS input zoom */
+  /* Compact, adjustable buttons on mobile so they never overlap or look oversized */
   button,
   .btn-sm-primary,
   .btn-sm-secondary,
-  input,
-  select,
-  textarea {
-    min-height: 40px;
+  .btn-sm-outline,
+  .action-btn,
+  .rc-btn,
+  .rc-btn-primary,
+  .rc-btn-secondary,
+  .rc-btn-outline,
+  .rc-btn-ghost,
+  .rc-btn-danger {
+    min-height: 32px !important;
+    padding: 5px 10px !important;
+    font-size: 11.5px !important;
+    line-height: 1.2 !important;
+    max-width: 100%;
+    white-space: nowrap;
   }
 
   input,
   select,
   textarea {
+    min-height: 38px;
     font-size: 16px !important;
   }
 
@@ -228,7 +252,22 @@ img, svg, video, canvas, model-viewer {
 @media (max-width: 430px) {
   .portal-header,
   .topbar {
-    padding: 10px 12px !important;
+    padding: 8px 10px !important;
+  }
+
+  button,
+  .btn-sm-primary,
+  .btn-sm-secondary,
+  .btn-sm-outline,
+  .action-btn,
+  .rc-btn,
+  .rc-btn-primary,
+  .rc-btn-secondary,
+  .rc-btn-outline {
+    min-height: 30px !important;
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+    border-radius: 8px !important;
   }
 
   .view-viewport {
@@ -248,8 +287,8 @@ img, svg, video, canvas, model-viewer {
 
   .btn-sm-primary,
   .btn-sm-secondary {
-    padding: 7px 11px !important;
-    font-size: 12px !important;
+    padding: 4px 8px !important;
+    font-size: 10.5px !important;
   }
 }
 

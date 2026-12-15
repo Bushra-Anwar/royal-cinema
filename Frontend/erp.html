@@ -1454,6 +1454,29 @@ body.rc-desktop-app #btnInstallDesktopApp { display: none !important; }
   background: #ffffff !important;
   flex-shrink: 0 !important;
 }
+@media (max-width: 1024px) {
+  .topbar {
+    height: auto !important;
+    min-height: 54px !important;
+    flex-wrap: wrap !important;
+    padding: 8px 12px !important;
+  }
+  .topbar .user-info {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px !important;
+  }
+}
+@media (max-width: 767px) {
+  .topbar button,
+  .topbar a,
+  .topbar select {
+    min-height: 30px !important;
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+  }
+}
 .topbar-left {
   display: flex !important;
   align-items: center !important;

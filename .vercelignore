@@ -1,6 +1,8 @@
 # Vercel Ignore file - keep deployment lean and under 100MB
 
 # Desktop legacy binaries & quarantine
+archive/
+docs/
 legacy-desktop/
 tools/
 enterprise-production/

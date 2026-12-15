@@ -51,6 +51,7 @@ legacy-desktop/**/.env
 !Backend/.env.example
 
 # Temporary test scripts, scratch & migration quarantine
+archive/
 scratch/
 tools/migration/
 enterprise-production/
