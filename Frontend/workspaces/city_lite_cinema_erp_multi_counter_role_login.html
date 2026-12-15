@@ -2351,6 +2351,71 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
       let sectionKpis = '';
       let sectionVisual = '';
 
+      const buildSvgBarChart = (title, subtitle, items, valuePrefix = '₹') => {
+        const list = (items && items.length) ? items.slice(0, 6) : [{ label: 'No Data', val: 0, color: '#cbd5e1' }];
+        const maxV = Math.max(1, ...list.map(i => Number(i.val || 0)));
+        const w = 520, h = 190, padL = 18, padR = 18, padT = 26, padB = 38;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+        const slotW = plotW / list.length;
+        const barW = Math.min(46, Math.max(20, slotW * 0.52));
+        const bars = list.map((it, idx) => {
+          const val = Number(it.val || 0);
+          const bh = val > 0 ? Math.max(8, Math.round((val / maxV) * plotH)) : 4;
+          const x = padL + idx * slotW + (slotW - barW) / 2;
+          const y = padT + (plotH - bh);
+          const lbl = String(it.label || '').slice(0, 12);
+          const valTxt = valuePrefix === '₹' ? `₹${Math.round(val).toLocaleString('en-IN')}` : `${val}${valuePrefix}`;
+          return `
+            <g>
+              <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh}" rx="6" fill="${it.color || '#ea580c'}" />
+              <text x="${(x + barW / 2).toFixed(1)}" y="${Math.max(14, y - 6).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#181412">${boEsc(valTxt)}</text>
+              <text x="${(x + barW / 2).toFixed(1)}" y="${h - 14}" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">${boEsc(lbl)}</text>
+            </g>`;
+        }).join('');
+        return `
+          <div class="bg-white rounded-2xl border border-[#e8dfdf] shadow-sm p-4">
+            <div class="mb-2">
+              <div class="text-xs font-bold text-ink-900">${boEsc(title)}</div>
+              <div class="text-[11px] text-ink-500">${boEsc(subtitle)}</div>
+            </div>
+            <svg viewBox="0 0 ${w} ${h}" class="w-full h-44 block" role="img" aria-label="${boEsc(title)}">
+              <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="#e8dfdf" stroke-width="1.5" />
+              ${bars}
+            </svg>
+          </div>`;
+      };
+
+      const buildSvgDonutChart = (title, centerLabel, centerVal, slices) => {
+        const total = slices.reduce((s, x) => s + Math.max(0, Number(x.val || 0)), 0);
+        const r = 48, cx = 64, cy = 64, circ = 2 * Math.PI * r;
+        let offset = 0;
+        const arcs = total > 0 ? slices.map(sl => {
+          const v = Math.max(0, Number(sl.val || 0));
+          const dash = (v / total) * circ;
+          const arc = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${sl.color}" stroke-width="16" stroke-dasharray="${dash.toFixed(2)} ${(circ - dash).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})" />`;
+          offset += dash;
+          return arc;
+        }).join('') : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ebe4e4" stroke-width="16" />`;
+        const legend = slices.map(sl => `
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="flex items-center gap-2 text-ink-700 font-medium"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${sl.color}"></span>${boEsc(sl.label)}</span>
+            <span class="font-bold text-ink-900">${boEsc(sl.display || formatINR(sl.val || 0))}</span>
+          </div>`).join('');
+        return `
+          <div class="bg-white rounded-2xl border border-[#e8dfdf] shadow-sm p-4 flex flex-col justify-between">
+            <div class="text-xs font-bold text-ink-900 mb-2">${boEsc(title)}</div>
+            <div class="flex flex-wrap items-center gap-4">
+              <svg width="128" height="128" viewBox="0 0 128 128" class="shrink-0">
+                ${arcs}
+                <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="9" font-weight="700" fill="#64748b">${boEsc(centerLabel)}</text>
+                <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="12" font-weight="800" fill="#181412">${boEsc(centerVal)}</text>
+              </svg>
+              <div class="flex-1 min-w-[140px] space-y-2">${legend}</div>
+            </div>
+          </div>`;
+      };
+
       if (moduleId === 'cc_occupancy') {
         sectionKpis = `
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -2375,8 +2440,20 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
               <div class="text-xs text-ink-500 mt-1">Live screen telemetry</div>
             </div>
           </div>`;
+        const scrBars = screens.map((s, i) => {
+          const cap = Number(s.capacity || 0);
+          const pct = cap > 0 ? Math.min(100, Math.round((Number(s.occupied || 0) / cap) * 100)) : 0;
+          return { label: s.badge || `Screen ${i + 1}`, val: pct, color: i % 2 === 0 ? '#ea580c' : '#10b981' };
+        });
+        sectionVisual = `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            ${buildSvgBarChart('Screen Occupancy % Graph', 'Live seat utilization across auditoriums', scrBars, '%')}
+            ${buildSvgDonutChart('Seat Utilization Split', 'FILLED', `${overallOccPct}%`, [
+              { label: 'Booked Seats', val: totalSeatsSold, color: '#ea580c', display: `${totalSeatsSold} seats` },
+              { label: 'Available Seats', val: Math.max(0, totalCapacity - totalSeatsSold), color: '#10b981', display: `${Math.max(0, totalCapacity - totalSeatsSold)} seats` }
+            ])}
+          </div>`;
       } else if (moduleId === 'cc_profit') {
-        const maxPnL = Math.max(1, totalRev, totalExp, Math.abs(netProfit));
         sectionKpis = `
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
@@ -2401,15 +2478,18 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
             </div>
           </div>`;
         sectionVisual = `
-          <div class="bg-white rounded-2xl border border-[#e8dfdf] shadow-sm p-4">
-            <div class="text-xs font-bold text-ink-900 mb-3">Income vs Expenses vs Net Profit</div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-              ${[
-                { label: 'Gross Income', val: totalRev, color: '#ea580c' },
-                { label: 'Recorded Expenses + GST', val: totalExp + totalGst, color: '#dc2626' },
-                { label: 'Net Profit', val: Math.max(0, netProfit), color: '#10b981' }
-              ].map(b => `<div class="p-2.5 rounded-xl bg-[#faf7f7] border border-[#f0e9e9]"><div class="flex justify-between font-semibold mb-1.5"><span>${b.label}</span><span class="font-bold">${formatINR(b.val)}</span></div><div class="w-full h-2.5 bg-[#ebe4e4] rounded-full overflow-hidden"><div class="h-full rounded-full" style="width:${Math.max(b.val > 0 ? 6 : 0, Math.round((b.val / maxPnL) * 100))}%;background:${b.color}"></div></div></div>`).join('')}
-            </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            ${buildSvgBarChart('Profit & Loss Comparison Graph', 'Gross Income vs Expenses vs GST vs Net Profit', [
+              { label: 'Gross Income', val: totalRev, color: '#ea580c' },
+              { label: 'Expenses', val: totalExp, color: '#dc2626' },
+              { label: 'GST Tax', val: totalGst, color: '#f59e0b' },
+              { label: 'Net Profit', val: Math.max(0, netProfit), color: '#10b981' }
+            ])}
+            ${buildSvgDonutChart('Income Allocation', 'GROSS', formatINR(totalRev), [
+              { label: 'Net Profit', val: Math.max(0, netProfit), color: '#10b981' },
+              { label: 'Expenses', val: totalExp, color: '#dc2626' },
+              { label: 'GST Liability', val: totalGst, color: '#f59e0b' }
+            ])}
           </div>`;
       } else if (moduleId === 'cc_alerts') {
         const critCount = stocks.filter(s => s.critical).length;
@@ -2436,6 +2516,12 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
               <div class="text-xs text-ink-500 mt-1">MongoDB &amp; 80mm Ready</div>
             </div>
           </div>`;
+        sectionVisual = buildSvgBarChart('Operational Alerts Distribution', 'Live stock, refund, and system alert counts', [
+          { label: 'Critical Stock', val: critCount, color: '#dc2626' },
+          { label: 'Low Stock', val: stocks.length, color: '#f59e0b' },
+          { label: 'Refunds', val: cancelledBookings.length, color: '#2563eb' },
+          { label: 'Active Screens', val: screens.length, color: '#10b981' }
+        ], '');
       } else if (moduleId === 'cc_reports') {
         sectionKpis = `
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -2455,8 +2541,24 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
               <div class="text-xs text-ink-500 mt-1">GST Liability: ${formatINR(totalGst)}</div>
             </button>
           </div>`;
+        sectionVisual = buildSvgBarChart('Report Summary Chart', 'Tickets vs F&B vs Tax vs Expenses', [
+          { label: 'Tickets', val: ticketRev, color: '#ea580c' },
+          { label: 'F&B Sales', val: fnbRev, color: '#10b981' },
+          { label: 'GST Tax', val: totalGst, color: '#f59e0b' },
+          { label: 'Expenses', val: totalExp, color: '#dc2626' }
+        ]);
       } else if (moduleId === 'cc_sales') {
         const avgOrder = activeBookings.length ? (ticketRev / activeBookings.length) : 0;
+        const movieSalesMap = new Map();
+        activeBookings.forEach(b => {
+          const mv = b.movieTitle || b.movie || 'Movie';
+          movieSalesMap.set(mv, (movieSalesMap.get(mv) || 0) + Number(b.totalAmount || 0));
+        });
+        const movieBars = Array.from(movieSalesMap.entries()).map(([label, val], i) => ({
+          label,
+          val,
+          color: ['#ea580c', '#f59e0b', '#10b981', '#2563eb'][i % 4]
+        }));
         sectionKpis = `
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
@@ -2480,7 +2582,14 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
               <div class="text-xs text-ink-500 mt-1">Refunded bookings</div>
             </div>
           </div>`;
-        sectionVisual = chartCard;
+        sectionVisual = `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            ${buildSvgBarChart('Movie-wise Sales Graph', 'Live gross sales per movie title', movieBars)}
+            ${buildSvgDonutChart('Ticket vs F&B Sales Mix', 'TOTAL', formatINR(totalRev), [
+              { label: `Tickets (${totalSeatsSold})`, val: ticketRev, color: '#ea580c' },
+              { label: `Food Orders (${foodOrders.length})`, val: fnbRev, color: '#10b981' }
+            ])}
+          </div>`;
       } else {
         sectionKpis = `
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -2505,7 +2614,19 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
               <div class="text-xs text-ink-500 mt-1">GST: ${formatINR(totalGst)}</div>
             </div>
           </div>`;
-        sectionVisual = chartCard;
+        sectionVisual = `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            ${buildSvgBarChart('Revenue & Collection Graph', 'Tickets vs F&B vs Cash vs Digital', [
+              { label: 'Tickets', val: ticketRev, color: '#ea580c' },
+              { label: 'F&B Food', val: fnbRev, color: '#10b981' },
+              { label: 'Cash', val: Number(state.drawer1Cash || 0), color: '#f59e0b' },
+              { label: 'Digital', val: Number(state.drawer2Cash || 0), color: '#2563eb' }
+            ])}
+            ${buildSvgDonutChart('Revenue Split', 'GROSS', formatINR(totalRev), [
+              { label: 'Box Office Tickets', val: ticketRev, color: '#ea580c' },
+              { label: 'F&B Concessions', val: fnbRev, color: '#10b981' }
+            ])}
+          </div>`;
       }
 
       const renderTableCard = (title, headers, rows, emptyMsg) => `
