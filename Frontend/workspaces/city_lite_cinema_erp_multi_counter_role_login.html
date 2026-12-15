@@ -276,7 +276,11 @@ table tbody td {
 }
 @media (max-width: 640px) {
   .bo-header-telemetry { display: none !important; }
+  body { overflow-x: hidden !important; }
+  main { padding: 12px !important; }
 }
+#boSidebarBackdrop { display: none; position: fixed; inset: 0; background: rgba(24,20,18,0.45); z-index: 55; }
+body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
 @media print {
   .no-print, #sidebar, header, #toastContainer, #subViewBreadcrumb { display: none !important; }
 }
@@ -288,7 +292,8 @@ table tbody td {
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
 
   <!-- MAIN WRAPPER -->
-  <div class="flex min-h-screen relative">
+  <div id="boSidebarBackdrop" onclick="document.body.classList.remove('rc-bo-drawer-open')"></div>
+  <div class="flex min-h-screen relative overflow-x-hidden w-full">
 
     <!-- ================= LEFT FLOATING / FIXED SIDEBAR ================= -->
     <aside id="sidebar" class="w-[248px] shrink-0 bg-white/95 backdrop-blur-md border-r border-[#ebe4e4] shadow-sidebar flex flex-col justify-between sticky top-0 h-screen z-30 select-none transition-all duration-300">
@@ -358,26 +363,26 @@ table tbody td {
         </div>
 
         <!-- Right Clock, LIVE Badge & Executive Owner Profile -->
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2 sm:gap-3 flex-wrap justify-end min-w-0">
           <!-- Live IST Clock Pill -->
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#e6dede] shadow-sm text-[10.5px] font-mono text-ink-700" title="Real-time Indian Standard Time (Asia/Kolkata)">
-            <i data-lucide="clock" class="w-3 h-3 text-crimson-600"></i>
+          <div class="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-white border border-[#e6dede] shadow-sm text-[10.5px] font-mono text-ink-700 whitespace-nowrap" title="Real-time Indian Standard Time (Asia/Kolkata)">
+            <i data-lucide="clock" class="w-3 h-3 text-crimson-600 shrink-0"></i>
             <span id="liveIstClock" class="tabular-nums font-medium">IST --:--:--</span>
           </div>
 
           <!-- Interactive LIVE / ERP Mode Switch -->
-          <div class="inline-flex items-center bg-white border border-[#e6dede] rounded-full p-0.5 shadow-sm" role="group" aria-label="Workspace Mode Toggle">
+          <div class="inline-flex items-center bg-white border border-[#e6dede] rounded-full p-0.5 shadow-sm shrink-0" role="group" aria-label="Workspace Mode Toggle">
             <button type="button" id="btnModeLive" onclick="switchNavbarWorkspaceMode('live')" class="px-2.5 py-0.5 rounded-full bg-white text-ink-500 text-[9.5px] font-mono font-bold uppercase tracking-wider transition cursor-pointer">LIVE</button>
             <button type="button" id="btnModeErp" onclick="switchNavbarWorkspaceMode('erp')" class="px-2.5 py-0.5 rounded-full bg-crimson-600 text-white text-[9.5px] font-mono font-bold uppercase tracking-wider transition cursor-pointer">ERP</button>
           </div>
 
           <!-- Logged-in Operator / Owner Profile -->
-          <div class="flex items-center gap-2.5 pl-2 border-l border-[#e5dddd]">
-            <div class="text-right leading-tight">
-              <div id="navProfileName" class="text-[12px] font-bold text-ink-900">Cinema Operator</div>
-              <div id="navProfileRole" class="text-[9px] font-mono uppercase tracking-wider text-ink-400">AUTHENTICATED SESSION</div>
+          <div class="flex items-center gap-2 sm:gap-2.5 pl-0 sm:pl-2 border-l-0 sm:border-l border-[#e5dddd] min-w-0">
+            <div class="text-right leading-tight min-w-0">
+              <div id="navProfileName" class="text-[11.5px] sm:text-[12px] font-bold text-ink-900 truncate max-w-[130px] sm:max-w-[180px]">Cinema Operator</div>
+              <div id="navProfileRole" class="text-[9px] font-mono uppercase tracking-wider text-ink-400 truncate">AUTHENTICATED SESSION</div>
             </div>
-            <button onclick="showOwnerProfileModal()" title="Account &amp; Cinema Profile" class="w-8 h-8 rounded-full bg-[#7f1d1d] text-white flex items-center justify-center shadow-sm hover:ring-2 hover:ring-crimson-500/40 transition cursor-pointer">
+            <button onclick="showOwnerProfileModal()" title="Account &amp; Cinema Profile" class="w-8 h-8 shrink-0 rounded-full bg-[#7f1d1d] text-white flex items-center justify-center shadow-sm hover:ring-2 hover:ring-crimson-500/40 transition cursor-pointer">
               <i data-lucide="user" class="w-4 h-4"></i>
             </button>
           </div>
@@ -388,13 +393,13 @@ table tbody td {
       <main class="flex-1 px-6 py-6 max-w-[1260px] w-full mx-auto space-y-6">
 
         <!-- VIEW SWITCHBANNER (Visible only when browsing sub-modules so user can return to exact Command Center screenshot in 1 click) -->
-        <div id="subViewBreadcrumb" class="hidden items-center justify-between bg-white px-4 py-2.5 rounded-xl border border-[#e8dfdf] shadow-sm">
-          <div class="flex items-center gap-2.5">
-            <span class="px-2.5 py-1 rounded-md bg-crimson-50 text-crimson-700 font-mono text-[10px] font-bold uppercase tracking-wider" id="activeModuleTag">TERMINAL MODULE</span>
-            <span class="text-xs text-ink-500">All transactions made here update the <strong class="text-ink-900">Cinema Owner Command Center</strong> ledger in real time.</span>
+        <div id="subViewBreadcrumb" class="hidden flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-4 py-3 rounded-xl border border-[#e8dfdf] shadow-sm">
+          <div class="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+            <span class="px-2.5 py-1 rounded-md bg-crimson-50 text-crimson-700 font-mono text-[10px] font-bold uppercase tracking-wider shrink-0" id="activeModuleTag">TERMINAL MODULE</span>
+            <span class="text-xs text-ink-500 leading-relaxed min-w-0">All transactions made here update the <strong class="text-ink-900">Cinema Owner Command Center</strong> ledger in real time.</span>
           </div>
-          <button onclick="openModule('owner')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-semibold shadow-sm transition">
-            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i>
+          <button onclick="openModule('owner')" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] w-full sm:w-auto shrink-0 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap">
+            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5 shrink-0"></i>
             <span>Return to Owner Command Center</span>
           </button>
         </div>
