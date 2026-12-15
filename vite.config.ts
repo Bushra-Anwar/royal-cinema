@@ -12,6 +12,16 @@ export default defineConfig({
     rollupOptions: {
       input: {
         modern: path.resolve(__dirname, 'Frontend/modern.html')
+      },
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/') || id.includes('node_modules/react-router')) {
+            return 'react-vendor';
+          }
+          if (id.includes('node_modules/lucide-react')) {
+            return 'ui-icons';
+          }
+        }
       }
     }
   },

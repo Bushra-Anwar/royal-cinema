@@ -881,11 +881,18 @@ button { font-family: inherit; cursor: pointer; }
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  white-space: normal !important;
+  line-height: 1.45;
+}
+.faq-question > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .faq-icon {
   font-size: 18px;
   transition: transform 0.2s;
   color: var(--brand-orange);
+  flex-shrink: 0;
 }
 .faq-answer {
   display: none;
@@ -1050,6 +1057,15 @@ html, body {
   }
   .price-val { font-size: 34px !important; }
   .info-card, .feature-card, .pricing-card, .step-card { padding: 20px !important; }
+  .preview-container { padding: 14px !important; border-radius: 16px !important; overflow: hidden !important; }
+  .preview-nav { gap: 8px !important; padding-bottom: 12px !important; margin-bottom: 16px !important; }
+  .preview-tab-btn { padding: 8px 12px !important; font-size: 12px !important; min-height: 40px !important; }
+  .preview-content-grid { gap: 18px !important; }
+  .preview-content-grid > * { min-width: 0 !important; }
+  .preview-screen-mockup { padding: 12px !important; min-width: 0 !important; overflow: hidden !important; }
+  .mockup-header { flex-wrap: wrap !important; gap: 6px !important; }
+  .faq-question { padding: 14px 16px !important; font-size: 13.5px !important; }
+  .faq-answer { padding: 0 16px 14px !important; font-size: 13px !important; }
 }
 
 /* POLICY MODALS */
@@ -1578,7 +1594,7 @@ html, body {
                     <span style="font-size:10px; font-weight:800; color:#10b981; background:#ecfdf5; padding:3px 8px; border-radius:4px">PRINTER READY</span>
                   </div>
                 </div>
-                <div style="display:grid; grid-template-columns:repeat(8, 1fr); gap:6px; margin:16px 0; background:#fbf8f5; padding:12px; border-radius:10px; text-align:center; font-size:10px; font-weight:700;">
+                <div style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; margin:16px 0; background:#fbf8f5; padding:10px; border-radius:10px; text-align:center; font-size:10px; font-weight:700;">
                   <div style="background:#ea580c; color:#fff; padding:6px 0; border-radius:4px">A1 ✓</div>
                   <div style="background:#ea580c; color:#fff; padding:6px 0; border-radius:4px">A2 ✓</div>
                   <div style="background:#fff; border:1px solid #d1d5db; padding:6px 0; border-radius:4px">A3</div>
@@ -1588,9 +1604,9 @@ html, body {
                   <div style="background:#fff; border:1px solid #d1d5db; padding:6px 0; border-radius:4px">B3</div>
                   <div style="background:#fff; border:1px solid #d1d5db; padding:6px 0; border-radius:4px">B4</div>
                 </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px dashed #e5e7eb; padding-top:12px;">
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; border-top:1px dashed #e5e7eb; padding-top:12px;">
                   <div><strong>Total: ₹442.50</strong> <small style="color:var(--ink-400)">(Incl. CGST+SGST)</small></div>
-                  <button style="padding:6px 14px; border-radius:8px; background:var(--brand-gradient); color:#fff; border:none; font-weight:800; font-size:12px">💵 Cash Tendered &amp; Issue 80mm Slip</button>
+                  <button style="padding:8px 14px; min-height:40px; border-radius:8px; background:var(--brand-gradient); color:#fff; border:none; font-weight:800; font-size:12px; white-space:nowrap;">💵 Cash Tendered &amp; Issue 80mm Slip</button>
                 </div>
               </div>
             </div>

@@ -1,7 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { royalFetch } from '../../api/royalApiClient';
 import { Button, Container, Modal, Navbar } from '../../components/ui';
-import { Product3DViewer } from './Product3DViewer';
+
+const Product3DViewer = lazy(() =>
+  import('./Product3DViewer').then(m => ({ default: m.Product3DViewer }))
+);
 
 interface FoodProduct {
   id: string;
@@ -306,12 +309,20 @@ export const FoodMenuPage: React.FC = () => {
 
           <section className="grid grid-cols-1 lg:grid-cols-2 items-center gap-8 lg:gap-12 rounded-2xl bg-white border border-royal-border p-5 sm:p-8 shadow-xs mb-10">
             <div className="order-first lg:order-last w-full">
-              <Product3DViewer
-                onCanvasReady={renderInteractiveStage}
-                posterUrl={activeProduct.image}
-                alt={activeProduct.name}
-                badgeText={`360° 3D · ${activeProduct.name}`}
-              />
+              <Suspense
+                fallback={
+                  <div className="relative w-full aspect-square sm:aspect-[4/3] lg:aspect-[16/10] max-h-[550px] rounded-2xl bg-royal-cream-warm border border-royal-border animate-pulse flex items-center justify-center text-xs font-semibold text-royal-ink-muted">
+                    Loading 3D Food Showcase...
+                  </div>
+                }
+              >
+                <Product3DViewer
+                  onCanvasReady={renderInteractiveStage}
+                  posterUrl={activeProduct.image}
+                  alt={activeProduct.name}
+                  badgeText={`360° 3D · ${activeProduct.name}`}
+                />
+              </Suspense>
             </div>
 
             <div className="flex flex-col items-start gap-4">
