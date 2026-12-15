@@ -2048,14 +2048,47 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   .sb-collapse-btn { display: none !important; }
   .mobile-menu-btn { display: inline-flex !important; }
   .dash-content { padding: 18px 16px !important; }
-  .erp-main-col .topbar { padding: 0 14px !important; }
+  .erp-main-col .topbar {
+    height: auto !important;
+    min-height: 54px !important;
+    flex-wrap: wrap !important;
+    padding: 8px 12px !important;
+    gap: 8px !important;
+  }
+  .erp-main-col .topbar .topbar-left {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .erp-main-col .topbar .topbar-ws-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .erp-main-col .topbar .user-info {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
+    margin-left: 0 !important;
+  }
 }
 @media (max-width: 640px) {
   .user-details { display: none !important; }
   #headerRoleBadge { display: none !important; }
+  .erp-main-col .topbar button,
+  .erp-main-col .topbar a,
+  .erp-main-col .topbar select,
+  #cloudSyncStatusBadge {
+    min-height: 32px !important;
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+  }
   .sub-banner { padding: 16px !important; }
   .sub-metrics-grid { grid-template-columns: 1fr !important; }
   .form-side { padding: 24px 18px !important; }
+  .erp-settings-grid { grid-template-columns: 1fr !important; }
 }
 </style>
 </head>
@@ -2433,7 +2466,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         <span class="role-badge admin hidden" id="headerRoleBadge" style="display:none !important;"></span>
       </div>
 
-      <div class="user-info" style="gap:8px;display:flex;align-items:center;flex-shrink:0;">
+      <div class="user-info" style="gap:8px;display:flex;align-items:center;min-width:0;">
         <span id="cloudSyncStatusBadge" title="Centralized MongoDB Cloud Sync Status" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;">
           <span style="width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block;"></span> Cloud Synced
         </span>
@@ -2630,6 +2663,96 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     <!-- View 2: Live Embedded Workspaces (Food POS, Ticket POS, Command Center, Booking) -->
     <div id="workspaceFrameContainer" class="workspace-frame-container hidden">
       <iframe id="activeWorkspaceFrame" title="Cinema Workstation"></iframe>
+    </div>
+
+    <!-- View 3: Native ERP Settings -->
+    <div id="erpSettingsView" class="dash-content hidden" style="max-width:960px;width:100%;margin:0 auto;">
+      <div style="background:#ffffff;border:1px solid #ede7e4;border-radius:16px;padding:20px;box-shadow:0 4px 18px rgba(24,20,18,0.04);">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid #f1ece8;">
+          <div>
+            <h2 style="font-size:20px;font-weight:800;color:#181412;margin:0;">Workspace &amp; POS Settings</h2>
+            <p style="font-size:13px;color:#64748b;margin:4px 0 0;">Configure cinema display name, GST invoicing mode, and terminal print alerts.</p>
+          </div>
+          <span id="erpSettingsSavedBadge" class="hidden" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;">Settings Saved</span>
+        </div>
+
+        <div class="erp-settings-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;">
+          <div>
+            <label for="erpSetCinemaName" style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">Cinema Display Name</label>
+            <input id="erpSetCinemaName" type="text" placeholder="Royal Cinema" style="width:100%;min-height:42px;border:1px solid #d6d0cc;border-radius:10px;padding:0 12px;font-size:13.5px;box-sizing:border-box;">
+          </div>
+          <div>
+            <label for="erpSetBranchName" style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">Default Active Branch</label>
+            <input id="erpSetBranchName" type="text" placeholder="Ahmedabad" style="width:100%;min-height:42px;border:1px solid #d6d0cc;border-radius:10px;padding:0 12px;font-size:13.5px;box-sizing:border-box;">
+          </div>
+          <div>
+            <label for="erpSetCurrency" style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">Currency Format</label>
+            <select id="erpSetCurrency" style="width:100%;min-height:42px;border:1px solid #d6d0cc;border-radius:10px;padding:0 12px;font-size:13.5px;background:#fff;box-sizing:border-box;">
+              <option value="INR">INR (₹) — Indian Rupee</option>
+              <option value="USD">USD ($) — US Dollar</option>
+            </select>
+          </div>
+          <div>
+            <label for="erpSetGstMode" style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">Default GST Mode (F&amp;B / Tickets)</label>
+            <select id="erpSetGstMode" style="width:100%;min-height:42px;border:1px solid #d6d0cc;border-radius:10px;padding:0 12px;font-size:13.5px;background:#fff;box-sizing:border-box;">
+              <option value="inclusive">GST Inclusive (5% F&amp;B / 18% Tickets)</option>
+              <option value="exclusive">GST Exclusive (Added at Checkout)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top:16px;display:flex;flex-direction:column;gap:10px;">
+          <label style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #ede7e4;border-radius:10px;background:#faf6f2;cursor:pointer;font-size:13px;font-weight:600;color:#181412;">
+            <input id="erpSetThermalPrint" type="checkbox" checked style="width:18px;height:18px;accent-color:#ea580c;">
+            <span>Auto-print 80mm Thermal Receipt &amp; Kitchen KOT on order tender</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #ede7e4;border-radius:10px;background:#faf6f2;cursor:pointer;font-size:13px;font-weight:600;color:#181412;">
+            <input id="erpSetOrderAlerts" type="checkbox" checked style="width:18px;height:18px;accent-color:#ea580c;">
+            <span>Play sound &amp; badge alert for incoming QR seat food orders</span>
+          </label>
+        </div>
+
+        <div style="margin-top:18px;display:flex;flex-wrap:wrap;gap:10px;">
+          <button type="button" onclick="saveErpSettings()" style="min-height:44px;padding:0 20px;border-radius:10px;background:#ea580c;color:#ffffff;border:none;font-size:13.5px;font-weight:700;cursor:pointer;">Save Settings</button>
+          <button type="button" onclick="selectTab('booking')" style="min-height:44px;padding:0 18px;border-radius:10px;background:#ffffff;color:#181412;border:1px solid #d6d0cc;font-size:13.5px;font-weight:600;cursor:pointer;">Back to Workspace</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- View 4: Native ERP About -->
+    <div id="erpAboutView" class="dash-content hidden" style="max-width:960px;width:100%;margin:0 auto;">
+      <div style="background:#ffffff;border:1px solid #ede7e4;border-radius:16px;padding:20px;box-shadow:0 4px 18px rgba(24,20,18,0.04);">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #f1ece8;">
+          <div>
+            <span style="display:inline-block;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;margin-bottom:6px;">ROYAL CINEMA ERP v1.2</span>
+            <h2 style="font-size:20px;font-weight:800;color:#181412;margin:0;">About Royal Cinema ERP</h2>
+          </div>
+          <a href="/legal-centre.html" target="_blank" style="min-height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;background:#faf6f2;color:#ea580c;border:1px solid #fed7aa;font-size:12.5px;font-weight:700;text-decoration:none;white-space:nowrap;">Legal &amp; Compliance</a>
+        </div>
+
+        <p style="font-size:13.5px;line-height:1.65;color:#475569;margin:0 0 16px;">
+          <strong>Royal Cinema ERP</strong> is a unified cloud &amp; desktop cinema operations platform built for multiplexes and single-screen theatres. All ticketing, concessions, seat QR orders, and GST e-bills sync in real time with MongoDB Atlas.
+        </p>
+
+        <div class="erp-settings-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
+          <div style="padding:14px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:13.5px;font-weight:800;color:#181412;margin-bottom:4px;">Box Office &amp; Customer Kiosk</div>
+            <div style="font-size:12.5px;color:#64748b;line-height:1.5;">Live seat map booking, counter ticketing, thermal 80mm printing, and daily collection reports (DCR).</div>
+          </div>
+          <div style="padding:14px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:13.5px;font-weight:800;color:#181412;margin-bottom:4px;">Food POS, 3D QR Menu &amp; KDS</div>
+            <div style="font-size:12.5px;color:#64748b;line-height:1.5;">Interactive seat QR food ordering, live Kitchen Display System stream, and low-stock inventory alerts.</div>
+          </div>
+          <div style="padding:14px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:13.5px;font-weight:800;color:#181412;margin-bottom:4px;">E-Bill &amp; Client Portal</div>
+            <div style="font-size:12.5px;color:#64748b;line-height:1.5;">Multi-branch screen management, GST invoice generation, and device license approval controls.</div>
+          </div>
+          <div style="padding:14px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:13.5px;font-weight:800;color:#181412;margin-bottom:4px;">Cloud &amp; Desktop Sync</div>
+            <div style="font-size:12.5px;color:#64748b;line-height:1.5;">Persistent session authentication across web browsers and the Windows Desktop ERP terminal.</div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
   </div>
@@ -3520,8 +3643,6 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     foodMenu: { title: 'Food Menu (QR)', file: 'food-menu.html', role: 'COUNTER_STAFF', rootLevel: true },
     ticket: { title: 'Box Office Ticketing', file: 'city_lite_cinema_erp_multi_counter_role_login.html', role: 'SUPER_ADMIN' },
     clientPortal: { title: 'E-Bill & Client Portal', file: 'client-portal.html', role: 'SUPER_ADMIN', rootLevel: true },
-    settings: { title: 'Account Settings', file: 'client-portal.html?tab=settings', role: 'MANAGER', rootLevel: true },
-    about: { title: 'About Royal Cinema ERP', file: 'client-portal.html?tab=about', role: 'CUSTOMER', rootLevel: true },
     booking: { title: '📱 Customer Booking App', file: 'customer-ticket-booking.html', role: 'CUSTOMER' }
   };
 
@@ -3920,7 +4041,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       renderAdminNav();
       const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
       const isGateUnlocked = _saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1' || localStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
-      const initialTab = (savedTab && (!isDesktopMode || savedTab !== 'overview') && (savedTab === 'overview' || WORKSPACES[savedTab]) && (isGateUnlocked || !['ticket', 'clientPortal'].includes(savedTab)))
+      const initialTab = (savedTab && (!isDesktopMode || savedTab !== 'overview') && (savedTab === 'overview' || savedTab === 'settings' || savedTab === 'about' || WORKSPACES[savedTab]) && (isGateUnlocked || !['ticket', 'clientPortal'].includes(savedTab)))
         ? savedTab
         : 'booking';
       if (!wasAlreadyOpen) selectTab(initialTab);
@@ -3941,7 +4062,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       renderAdminNav();
       const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
       const isGateUnlocked = _saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1' || localStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
-      const initialTab = (savedTab && savedTab !== 'overview' && WORKSPACES[savedTab] && (isGateUnlocked || !['ticket', 'clientPortal'].includes(savedTab)))
+      const initialTab = (savedTab && savedTab !== 'overview' && (savedTab === 'settings' || savedTab === 'about' || WORKSPACES[savedTab]) && (isGateUnlocked || !['ticket', 'clientPortal'].includes(savedTab)))
         ? savedTab
         : 'booking';
       if (!wasAlreadyOpen) selectTab(initialTab);
@@ -4146,19 +4267,57 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
     $('adminMasterPanel').classList.add('hidden');
     $('workspaceFrameContainer').classList.add('hidden');
+    if ($('erpSettingsView')) $('erpSettingsView').classList.add('hidden');
+    if ($('erpAboutView')) $('erpAboutView').classList.add('hidden');
 
-    const titleMap = { overview: 'Subscription & Billing', food: 'Food Counter POS', foodMenu: 'Food Menu (QR)', ticket: 'Box Office Ticketing', clientPortal: 'E-Bill & Client Portal', booking: 'Customer Kiosk' };
+    const titleMap = { overview: 'Subscription & Billing', food: 'Food Counter POS', foodMenu: 'Food Menu (QR)', ticket: 'Box Office Ticketing', clientPortal: 'E-Bill & Client Portal', booking: 'Customer Kiosk', settings: 'Settings', about: 'About Royal Cinema ERP' };
     const tt = document.getElementById('topbarWorkspaceTitle');
     if (tt) tt.textContent = titleMap[tabKey] || 'Workspace';
     if (typeof window.toggleMobileSidebar === 'function') window.toggleMobileSidebar(false);
     if (tabKey === 'overview') {
       $('adminMasterPanel').classList.remove('hidden');
       if (typeof loadSubscription === 'function') loadSubscription();
+    } else if (tabKey === 'settings') {
+      if ($('erpSettingsView')) $('erpSettingsView').classList.remove('hidden');
+      if (typeof loadErpSettings === 'function') loadErpSettings();
+    } else if (tabKey === 'about') {
+      if ($('erpAboutView')) $('erpAboutView').classList.remove('hidden');
     } else if (WORKSPACES[tabKey]) {
       $('workspaceFrameContainer').classList.remove('hidden');
       loadWorkspaceIframe(tabKey);
     }
   }
+
+  function loadErpSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('rc_erp_settings') || '{}');
+      if ($('erpSetCinemaName')) $('erpSetCinemaName').value = saved.cinemaName || currentUser?.companyName || 'Royal Cinema';
+      if ($('erpSetBranchName')) $('erpSetBranchName').value = saved.branchName || ($('currentBranchDisplay')?.textContent || 'Ahmedabad');
+      if ($('erpSetCurrency')) $('erpSetCurrency').value = saved.currency || 'INR';
+      if ($('erpSetGstMode')) $('erpSetGstMode').value = saved.gstMode || 'inclusive';
+      if ($('erpSetThermalPrint')) $('erpSetThermalPrint').checked = saved.thermalPrint !== false;
+      if ($('erpSetOrderAlerts')) $('erpSetOrderAlerts').checked = saved.orderAlerts !== false;
+    } catch (_) {}
+  }
+
+  window.saveErpSettings = function() {
+    const payload = {
+      cinemaName: $('erpSetCinemaName')?.value?.trim() || 'Royal Cinema',
+      branchName: $('erpSetBranchName')?.value?.trim() || 'Ahmedabad',
+      currency: $('erpSetCurrency')?.value || 'INR',
+      gstMode: $('erpSetGstMode')?.value || 'inclusive',
+      thermalPrint: Boolean($('erpSetThermalPrint')?.checked),
+      orderAlerts: Boolean($('erpSetOrderAlerts')?.checked)
+    };
+    try { localStorage.setItem('rc_erp_settings', JSON.stringify(payload)); } catch (_) {}
+    if ($('currentBranchDisplay')) $('currentBranchDisplay').textContent = payload.branchName;
+    const badge = $('erpSettingsSavedBadge');
+    if (badge) {
+      badge.classList.remove('hidden');
+      setTimeout(() => badge.classList.add('hidden'), 2500);
+    }
+    if (typeof showToast === 'function') showToast('Workspace settings saved.');
+  };
 
   function loadWorkspaceIframe(wsKey) {
     const ws = WORKSPACES[wsKey];

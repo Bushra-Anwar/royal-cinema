@@ -477,13 +477,17 @@ body {
   .ebill-builder-grid { grid-template-columns: 1fr !important; }
 }
 @media (max-width: 640px) {
+  .portal-header { gap: 8px !important; }
+  .header-breadcrumbs { min-width: 0 !important; flex: 1 1 auto !important; overflow: hidden; }
+  .header-breadcrumbs strong { font-size: 13.5px !important; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-right { flex-shrink: 0 !important; }
   .header-right a.btn-sm-secondary { display: none !important; }
-  .header-right .btn-sm-primary { height: 34px !important; padding: 0 10px !important; font-size: 11.5px !important; }
-  .header-breadcrumbs strong { font-size: 13.5px !important; }
+  .header-right .btn-sm-primary { height: 34px !important; padding: 0 10px !important; font-size: 11.5px !important; white-space: nowrap !important; }
   .kpi-grid { grid-template-columns: 1fr !important; }
   .branches-grid { grid-template-columns: 1fr !important; }
   .ebill-field-grid { grid-template-columns: 1fr !important; }
   .portal-card { padding: 16px !important; }
+  .sched-form-grid { grid-template-columns: 1fr !important; }
 }
 </style>
 </head>
@@ -1243,12 +1247,12 @@ body {
         </div>
         <div class="portal-card" style="margin-bottom:16px;">
           <h4 style="font-size:14px; font-weight:800; margin-bottom:10px;">Add Show Schedule (Published Screens Only)</h4>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
-            <select id="schedScreenSelect" style="height:38px; border:1px solid var(--border); border-radius:8px; padding:0 10px;"></select>
-            <input id="schedMovieTitle" type="text" placeholder="Movie Title" style="height:38px; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
-            <input id="schedDate" type="date" style="height:38px; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
-            <input id="schedTime" type="text" placeholder="Showtime (e.g. 07:30 PM)" style="height:38px; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
-            <button type="button" onclick="createNewSchedule()" class="btn-sm-primary" style="height:38px;">Publish Show</button>
+          <div class="sched-form-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+            <select id="schedScreenSelect" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;"></select>
+            <input id="schedMovieTitle" type="text" placeholder="Movie Title" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
+            <input id="schedDate" type="date" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
+            <input id="schedTime" type="text" placeholder="Showtime (e.g. 07:30 PM)" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
+            <button type="button" onclick="createNewSchedule()" class="btn-sm-primary" style="height:38px; width:100%;">Publish Show</button>
           </div>
         </div>
         <div class="portal-card">
