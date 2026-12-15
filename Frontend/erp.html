@@ -4062,7 +4062,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         ? savedTab
         : 'booking';
       if (!wasAlreadyOpen) selectTab(initialTab);
-      document.getElementById('superAdminConsole').classList.remove('hidden');
+      document.getElementById('superAdminConsole').classList.toggle('hidden', isDesktopMode);
       if (window.lucide) setTimeout(() => lucide.createIcons(), 20);
       loadSuperAdminClients();
       loadSubscription();
@@ -4266,8 +4266,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     if (tabKey === 'manager' || tabKey === 'subscription') tabKey = 'overview';
     const rUpper = String(currentUser?.role || '').trim().toUpperCase();
     const isSaasOwner = Boolean(currentUser && (rUpper === 'SERVICE_PROVIDER' || rUpper === 'SAAS_OWNER' || rUpper === 'PROVIDER'));
-    if (tabKey === 'overview' && !isSaasOwner) {
-      if (typeof showToast === 'function') showToast('Access Denied: Subscription & Platform settings are restricted to SaaS Owner.');
+    const isDesktopMode = document.body.classList.contains('rc-desktop-app');
+    if (tabKey === 'overview' && (isDesktopMode || !isSaasOwner)) {
+      if (!isDesktopMode && typeof showToast === 'function') showToast('Access Denied: Subscription & Platform settings are restricted to SaaS Owner.');
       tabKey = 'booking';
     }
     if (OWNER_CODE_PROTECTED_TABS.has(tabKey)) {
@@ -4352,12 +4353,15 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     }
 
     const company = currentUser?.companyName || 'Royal Cinema';
+    const companyId = currentUser?.companyId || currentUser?.tenantId || '';
     const cleanPlan = currentSubscription?.planName || currentUser?.subscription?.planName || '4 Screen Multiplex Pro';
     const session = {
       name: currentUser?.name || 'Admin',
       email: currentUser?.email || 'admin@royalcinema.in',
       role: ws.role,
       company: company,
+      companyId: companyId,
+      tenantId: companyId,
       screens: screenCount,
       plan: cleanPlan
     };
@@ -4366,6 +4370,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       plan: cleanPlan,
       company: company
     });
+    if (companyId) params.set('companyId', companyId);
     const prefix = ws.rootLevel ? '' : 'workspaces/';
     const frame = $('activeWorkspaceFrame');
     if (frame) {

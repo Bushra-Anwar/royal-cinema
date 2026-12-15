@@ -92,13 +92,21 @@ function createWindow() {
   const cloudUrl = process.env.ROYAL_CLOUD_URL || 'https://royalcinema.in/erp?desktop=1';
   const cloudOrigin = (() => { try { return new URL(cloudUrl).origin; } catch (_) { return 'https://royalcinema.in'; } })();
 
-  // Restrict external navigation and popup windows in Electron renderer
+  // Restrict external navigation, platform/marketing redirects, and popup windows in Electron renderer
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event, targetUrl) => {
     const u = String(targetUrl || '');
     if (!u.startsWith('file://') && !u.startsWith(cloudOrigin)) {
       event.preventDefault();
+      return;
     }
+    try {
+      const parsed = new URL(u);
+      const blockedDesktopPaths = ['/saas', '/saas-website', '/website', '/subscription-plans', '/admin', '/super-admin', '/super-admin-portal'];
+      if (blockedDesktopPaths.some(p => parsed.pathname === p || parsed.pathname.startsWith(p + '.'))) {
+        event.preventDefault();
+      }
+    } catch (_) {}
   });
 
   win.loadURL(cloudUrl).catch(() => {
