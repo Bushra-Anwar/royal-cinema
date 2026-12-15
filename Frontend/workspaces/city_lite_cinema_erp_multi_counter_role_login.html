@@ -1667,13 +1667,16 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
     }
 
     async function downloadCsvReport() {
-      let bookings = (boState.bootstrap && Array.isArray(boState.bootstrap.bookings)) ? boState.bootstrap.bookings : [];
+      let bookings = [];
+      try {
+        const r = await fetch('/api/bookings', { credentials: 'include', cache: 'no-store' });
+        const d = await r.json().catch(() => null);
+        if (d && Array.isArray(d.bookings)) bookings = d.bookings;
+      } catch (_) {}
       if (!bookings.length) {
-        try {
-          const r = await fetch('/api/bookings', { credentials: 'include' });
-          const d = await r.json().catch(() => null);
-          if (d && Array.isArray(d.bookings)) bookings = d.bookings;
-        } catch (_) {}
+        bookings = Array.isArray(state.bookings) && state.bookings.length
+          ? state.bookings
+          : ((boState.bootstrap && Array.isArray(boState.bootstrap.bookings)) ? boState.bootstrap.bookings : []);
       }
       const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const csvRows = [
@@ -2080,6 +2083,7 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
         breadcrumb.classList.add('hidden');
         breadcrumb.classList.remove('flex');
         updateOwnerDashboardKPIs();
+        if (typeof scheduleLiveHydrateRefresh === 'function') scheduleLiveHydrateRefresh();
         lucide.createIcons();
         return;
       }
@@ -2105,6 +2109,7 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
         case 'cc_alerts':
         case 'cc_reports':
           renderMergedCommandCenterModule(dynamicView, moduleId, state.activeSubFilter);
+          if (typeof scheduleLiveHydrateRefresh === 'function') scheduleLiveHydrateRefresh();
           break;
         case 'boxoffice':
           renderBoxOfficePosModule(dynamicView, subFilter);
@@ -6341,19 +6346,28 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
       } catch (_) {}
     }
 
-    async function hydrateLiveTenantData() {
+    let _lastHydrateAt = 0;
+    function scheduleLiveHydrateRefresh() {
+      const now = Date.now();
+      if (now - _lastHydrateAt < 5000) return;
+      _lastHydrateAt = now;
+      if (typeof hydrateLiveTenantData === 'function') hydrateLiveTenantData(true);
+    }
+
+    async function hydrateLiveTenantData(isRefresh = false) {
+      _lastHydrateAt = Date.now();
       try {
         const [meRes, zRes, menuRes, scrRes, schedRes, ebRes, audRes, foRes, bkRes, erpRes] = await Promise.all([
-          fetch('/api/auth/me', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/client/z-report', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/client/food-menu', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/client/screens', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/client/schedules', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/ebills', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/audit-logs/list', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/food-orders', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/bookings', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/client/erp-records', { credentials: 'include' }).then(r => r.ok ? r.json() : null).catch(() => null)
+          fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/client/z-report', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/client/food-menu', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/client/screens', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/client/schedules', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/ebills', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/audit-logs/list', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/food-orders', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/bookings', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch('/api/client/erp-records', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)
         ]);
 
         if (meRes && meRes.ok && meRes.user) {
