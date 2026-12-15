@@ -52,6 +52,10 @@
       "destination": "/Frontend/workspaces/$1"
     },
     {
+      "source": "/(checkout|client-portal|dcr-report|e-invoice|erp|food-menu|legal-centre|saas-website|subscription-plans|super-admin-portal|royal_cinema_erp_merged_command_center)",
+      "destination": "/Frontend/$1"
+    },
+    {
       "source": "/(checkout|client-portal|dcr-report|e-invoice|erp|food-menu|legal-centre|saas-website|subscription-plans|super-admin-portal|royal_cinema_erp_merged_command_center)\\.html",
       "destination": "/Frontend/$1.html"
     },
