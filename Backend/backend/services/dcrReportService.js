@@ -136,23 +136,30 @@ function buildDistributorCollectionReport(params = {}) {
   });
 
   const allTenantBookings = (db.getBookings ? (db.getBookings() || []) : []).filter(b => {
-    if (!b || String(b.status || '').toUpperCase() === 'CANCELLED') return false;
+    if (!b || String(b.status || '').toUpperCase() === 'CANCELLED' || String(b.status || '').toUpperCase() === 'RELEASED') return false;
     if (company.id && b.companyId && b.companyId !== company.id) return false;
-    if (branch.id && b.branchId && b.branchId !== branch.id) return false;
-    if (screenFilter !== 'ALL' && b.screenName && b.screenName !== screenFilter && b.screenId !== screenFilter) return false;
+    if (branch.id && b.branchId && b.branchId !== branch.id) {
+      const bNameMatch = branch.name && b.branchName && String(branch.name).toLowerCase() === String(b.branchName).toLowerCase();
+      if (!bNameMatch && branches.length > 1) return false;
+    }
+    const bScr = String(b.screenName || b.screen || b.screenId || '').trim();
+    if (screenFilter !== 'ALL' && bScr && bScr !== screenFilter && b.screenId !== screenFilter) return false;
     return true;
   });
 
   const movieSet = new Set();
   schedules.forEach(s => { if (s.movieTitle || s.movie) movieSet.add(s.movieTitle || s.movie); });
-  allTenantBookings.forEach(b => { if (b.movie) movieSet.add(b.movie); });
+  allTenantBookings.forEach(b => {
+    const mv = b.movieTitle || b.movie;
+    if (mv) movieSet.add(mv);
+  });
   const availableMovies = Array.from(movieSet);
 
   const selectedMovie = movieFilter || availableMovies[0] || 'All Movies';
   const filteredBookings = movieFilter
-    ? allTenantBookings.filter(b => String(b.movie || '').toLowerCase() === movieFilter.toLowerCase())
+    ? allTenantBookings.filter(b => String(b.movieTitle || b.movie || '').toLowerCase() === movieFilter.toLowerCase())
     : (selectedMovie !== 'All Movies'
-        ? allTenantBookings.filter(b => String(b.movie || '').toLowerCase() === selectedMovie.toLowerCase())
+        ? allTenantBookings.filter(b => String(b.movieTitle || b.movie || '').toLowerCase() === selectedMovie.toLowerCase())
         : allTenantBookings);
 
   const matchingSchedule = schedules.find(s => String(s.movieTitle || s.movie || '').toLowerCase() === selectedMovie.toLowerCase()) || schedules[0] || {};
@@ -190,7 +197,12 @@ function buildDistributorCollectionReport(params = {}) {
 
   const { days: weekDays, weekDayNum, dayName } = getCinemaWeekBounds(targetDate);
   const weekStartIso = weekDays[0].iso;
-  const bookingDateOf = (b) => String(b.showDate || b.date || b.createdAt || '').slice(0, 10);
+  const bookingDateOf = (b) => {
+    const rawShow = String(b.showDate || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(rawShow)) return rawShow.slice(0, 10);
+    const rawCreated = String(b.date || b.confirmedAt || b.createdAt || '').trim();
+    return rawCreated.slice(0, 10);
+  };
 
   const housefullPerShow = screenEntries.reduce((sum, sc) => sum + getScreenHousefullNet(sc), 0);
 
@@ -216,9 +228,9 @@ function buildDistributorCollectionReport(params = {}) {
     for (const slot of showSlots) {
       const slotBookings = filteredBookings.filter(b => {
         if (bookingDateOf(b) !== targetDate) return false;
-        const bScreen = b.screenName || b.screenId || 'Screen 1';
+        const bScreen = b.screenName || b.screen || b.screenId || 'Screen 1';
         if (screenEntries.length > 1 && bScreen !== scrName) return false;
-        const bTime = String(b.showTime || b.slot || '').trim();
+        const bTime = String(b.showTime || b.showtime || b.slot || '').trim();
         if (scheduleSlots.length > 0 && bTime) {
           return bTime.toLowerCase() === slot.time.toLowerCase() || classifyShowSlot(bTime).key === slot.matchKey;
         }
