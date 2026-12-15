@@ -2258,6 +2258,55 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
           </div>
         </div>`;
 
+      const fmtDateTime = (iso) => {
+        if (!iso) return '-';
+        try {
+          return new Date(iso).toLocaleString('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true
+          });
+        } catch (_) {
+          return String(iso).slice(0, 16);
+        }
+      };
+
+      const maxBarVal = Math.max(1, ticketRev, fnbRev, Number(state.drawer1Cash || 0), Number(state.drawer2Cash || 0));
+      const chartCard = `
+        <div class="bg-white rounded-2xl border border-[#e8dfdf] shadow-sm p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <div class="text-xs font-bold text-ink-900">Revenue &amp; Collection Graph</div>
+              <div class="text-[11px] text-ink-500">Live comparison across Ticket Sales, F&amp;B Orders, Cash &amp; Digital</div>
+            </div>
+            <span class="text-xs font-bold text-crimson-700">Total: ${formatINR(totalRev)}</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            ${[
+              { label: 'Ticket Revenue', val: ticketRev, color: '#ea580c' },
+              { label: 'Food & Beverage (POS + QR)', val: fnbRev, color: '#10b981' },
+              { label: 'Cash Collected', val: Number(state.drawer1Cash || 0), color: '#f59e0b' },
+              { label: 'UPI / Card / Online', val: Number(state.drawer2Cash || 0), color: '#2563eb' }
+            ].map(bar => {
+              const pct = Math.max(bar.val > 0 ? 6 : 0, Math.round((bar.val / maxBarVal) * 100));
+              return `
+                <div class="p-2.5 rounded-xl bg-[#faf7f7] border border-[#f0e9e9]">
+                  <div class="flex justify-between font-semibold mb-1.5">
+                    <span class="text-ink-700">${bar.label}</span>
+                    <span class="text-ink-900 font-bold">${formatINR(bar.val)}</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-[#ebe4e4] rounded-full overflow-hidden">
+                    <div class="h-full rounded-full" style="width:${pct}%;background:${bar.color}"></div>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+
       const kpiStrip = `
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
@@ -2301,8 +2350,56 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
         </div>`;
 
       let detailSection = '';
-      if (subLower.includes('food') || subLower.includes('f&b') || subLower.includes('combo') || subLower.includes('beverage')) {
-        csvHeaders = ['Order ID / KOT', 'Customer', 'Seat / Pickup', 'Items', 'Payment Mode', 'Status', 'Total (INR)', 'Date'];
+      if (subLower.includes('counter-wise') || subLower.includes('cashier-wise')) {
+        const byCounter = new Map();
+        activeBookings.forEach(b => {
+          const ch = b.counterName || b.cashierName || b.bookingChannel || b.channel || 'Box Office / Online';
+          const cur = byCounter.get(ch) || { txns: 0, seats: 0, amt: 0, lastAt: '' };
+          cur.txns += 1;
+          cur.seats += Array.isArray(b.seats) ? b.seats.length : 1;
+          cur.amt += Number(b.totalAmount || 0);
+          const dt = b.confirmedAt || b.createdAt || '';
+          if (dt > cur.lastAt) cur.lastAt = dt;
+          byCounter.set(ch, cur);
+        });
+        foodOrders.forEach(o => {
+          const ch = o.source === 'COUNTER_POS' ? 'Food POS Counter' : 'Seat QR Food Menu';
+          const cur = byCounter.get(ch) || { txns: 0, seats: 0, amt: 0, lastAt: '' };
+          cur.txns += 1;
+          cur.amt += Number(o.totalAmount ?? o.totalAmt ?? 0);
+          const dt = o.createdAt || '';
+          if (dt > cur.lastAt) cur.lastAt = dt;
+          byCounter.set(ch, cur);
+        });
+        csvHeaders = ['Counter / Channel', 'Orders / Bookings', 'Tickets', 'Last Activity (IST)', 'Total Revenue (INR)'];
+        csvRows = Array.from(byCounter.entries()).map(([ch, v]) => [ch, v.txns, v.seats, fmtDateTime(v.lastAt), v.amt.toFixed(2)]);
+        detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No counter sales recorded yet.');
+      } else if (subLower.includes('order & transaction') || subLower.includes('sales dashboard') || subLower.includes('revenue dashboard') || subLower.includes('total revenue')) {
+        const combined = [
+          ...activeBookings.map(b => ({
+            ref: b.bookingReference || b.id || '-',
+            type: 'TICKET',
+            details: `${b.movieTitle || b.movie || 'Movie'} (${Array.isArray(b.seats) ? b.seats.join(', ') : (b.seat || 'Seat')})`,
+            customer: b.customerName || 'Guest',
+            mode: b.paymentMethod || b.paymentMode || 'PAID',
+            at: b.confirmedAt || b.createdAt || '',
+            amt: Number(b.totalAmount || 0)
+          })),
+          ...foodOrders.map(o => ({
+            ref: o.kotNumber || o.kotId || o.id || '-',
+            type: 'FOOD',
+            details: Array.isArray(o.items) ? o.items.map(i => `${i.qty || i.quantity || 1}x ${i.name}`).join(', ') : 'Food Order',
+            customer: `${o.customerName || 'Guest'} (${o.seatLabel || (o.row && o.seatNumber ? o.row + o.seatNumber : 'Counter')})`,
+            mode: o.paymentMethod || o.paymentMode || 'PAID',
+            at: o.createdAt || '',
+            amt: Number(o.totalAmount ?? o.totalAmt ?? 0)
+          }))
+        ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+        csvHeaders = ['Ref / KOT', 'Type', 'Details', 'Customer / Seat', 'Mode', 'Date & Time (IST)', 'Amount (INR)'];
+        csvRows = combined.map(x => [x.ref, x.type, x.details, x.customer, x.mode, fmtDateTime(x.at), x.amt.toFixed(2)]);
+        detailSection = renderTableCard(heading + ' (Tickets + Food Orders)', csvHeaders, csvRows, 'No ticket or food transactions recorded yet.');
+      } else if (subLower.includes('food') || subLower.includes('f&b') || subLower.includes('combo') || subLower.includes('beverage')) {
+        csvHeaders = ['Order ID / KOT', 'Customer', 'Seat / Pickup', 'Items', 'Payment Mode', 'Status', 'Order Time (IST)', 'Total (INR)'];
         csvRows = foodOrders.map(o => [
           o.kotNumber || o.kotId || o.id || '-',
           o.customerName || 'Guest',
@@ -2310,8 +2407,8 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
           Array.isArray(o.items) ? o.items.map(i => `${i.qty || i.quantity || 1}x ${i.name}`).join('; ') : '-',
           o.paymentMethod || o.paymentMode || 'PAID',
           o.paymentStatus || o.kdsStatus || 'PAID',
-          Number(o.totalAmount ?? o.totalAmt ?? 0).toFixed(2),
-          String(o.createdAt || '').slice(0, 10)
+          fmtDateTime(o.createdAt),
+          Number(o.totalAmount ?? o.totalAmt ?? 0).toFixed(2)
         ]);
         detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No F&B / Food orders recorded yet.');
       } else if (subLower.includes('payment mode')) {
@@ -2446,7 +2543,7 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
         detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No bookings recorded for this filter yet.');
       }
 
-      container.innerHTML = `<div class="space-y-4">${reportActionsBar}${kpiStrip}${detailSection}</div>`;
+      container.innerHTML = `<div class="space-y-4">${reportActionsBar}${kpiStrip}${chartCard}${detailSection}</div>`;
       if (!boState.bootstrap && typeof loadBoBootstrap === 'function') {
         loadBoBootstrap(true).then(() => {
           if (state.activeModule === moduleId) {

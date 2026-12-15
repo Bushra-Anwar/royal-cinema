@@ -139,12 +139,17 @@ function buildDistributorCollectionReport(params = {}) {
   const allTenantBookings = (db.getBookings ? (db.getBookings() || []) : []).filter(b => {
     if (!b || String(b.status || '').toUpperCase() === 'CANCELLED' || String(b.status || '').toUpperCase() === 'RELEASED') return false;
     if (company.id && b.companyId && b.companyId !== company.id) return false;
-    if (branch.id && b.branchId && b.branchId !== branch.id) {
+    if (params.branchId && branch.id && b.branchId && b.branchId !== branch.id) {
+      const bKnownBranch = branches.some(br => br.id === b.branchId);
       const bNameMatch = branch.name && b.branchName && String(branch.name).toLowerCase() === String(b.branchName).toLowerCase();
-      if (!bNameMatch && branches.length > 1) return false;
+      if (bKnownBranch && !bNameMatch) return false;
     }
     const bScr = String(b.screenName || b.screen || b.screenId || '').trim();
-    if (screenFilter !== 'ALL' && bScr && bScr !== screenFilter && b.screenId !== screenFilter) return false;
+    if (screenFilter !== 'ALL' && bScr && bScr !== screenFilter && b.screenId !== screenFilter) {
+      const bNum = (bScr.match(/\d+/) || [])[0];
+      const fNum = (screenFilter.match(/\d+/) || [])[0];
+      if (!bNum || !fNum || bNum !== fNum) return false;
+    }
     return true;
   });
 
