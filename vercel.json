@@ -2,8 +2,6 @@
   "version": 2,
   "cleanUrls": true,
   "trailingSlash": false,
-  "buildCommand": "npm run build:modern",
-  "outputDirectory": ".",
   "git": {
     "deploymentEnabled": {
       "main": true,
@@ -18,19 +16,19 @@
       ]
     },
     {
-      "source": "/modern-assets/(.*)",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
-      ]
-    },
-    {
       "source": "/assets/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=3600, must-revalidate" }
       ]
     },
     {
-      "source": "/(erp|login|signin|portal|client-portal|admin|super-admin|super-admin-portal|booking|movies|shows|food-menu|menu|counter|pos|food|dcr-report|e-invoice|legal|legal-centre|checkout|saas|saas-website|website|subscription-plans)?",
+      "source": "/(.*\\.html)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/(erp|login|signin|portal|client-portal|admin|super-admin|booking|movies|shows|food-menu|menu|counter|food|legal|legal-centre|checkout|saas|saas-website|website|subscription-plans)?",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
       ]
@@ -46,12 +44,20 @@
       "destination": "/api/index.js"
     },
     {
-      "source": "/modern-assets/(.*)",
-      "destination": "/dist-modern/modern-assets/$1"
-    },
-    {
       "source": "/assets/(.*)",
       "destination": "/Frontend/assets/$1"
+    },
+    {
+      "source": "/workspaces/(.*)",
+      "destination": "/Frontend/workspaces/$1"
+    },
+    {
+      "source": "/(checkout|client-portal|dcr-report|e-invoice|erp|food-menu|legal-centre|saas-website|subscription-plans|super-admin-portal|royal_cinema_erp_merged_command_center)",
+      "destination": "/Frontend/$1"
+    },
+    {
+      "source": "/(checkout|client-portal|dcr-report|e-invoice|erp|food-menu|legal-centre|saas-website|subscription-plans|super-admin-portal|royal_cinema_erp_merged_command_center)\\.html",
+      "destination": "/Frontend/$1.html"
     },
     {
       "source": "/favicon.svg",
@@ -102,20 +108,92 @@
       "destination": "/Frontend/lucide.min.js"
     },
     {
-      "source": "/",
-      "destination": "/dist-modern/modern"
+      "source": "/booking",
+      "destination": "/Frontend/workspaces/customer-ticket-booking"
     },
     {
-      "source": "/(erp|login|signin|manager|command-center|portal|client-portal|admin|super-admin|super-admin-portal|booking|movies|shows|food-menu|menu|counter|pos|food|concessions|kitchen|dcr-report|e-invoice|legal|legal-centre|checkout|saas|saas-website|website|subscription-plans)",
-      "destination": "/dist-modern/modern"
+      "source": "/movies",
+      "destination": "/Frontend/workspaces/customer-ticket-booking"
     },
     {
-      "source": "/(erp|login|signin|manager|command-center|portal|client-portal|admin|super-admin|super-admin-portal|booking|movies|shows|food-menu|menu|counter|pos|food|concessions|kitchen|dcr-report|e-invoice|legal|legal-centre|checkout|saas|saas-website|website|subscription-plans)\\.html",
-      "destination": "/dist-modern/modern"
+      "source": "/shows",
+      "destination": "/Frontend/workspaces/customer-ticket-booking"
     },
     {
-      "source": "/workspaces/(.*)",
-      "destination": "/dist-modern/modern"
+      "source": "/saas",
+      "destination": "/Frontend/saas-website"
+    },
+    {
+      "source": "/saas-website",
+      "destination": "/Frontend/saas-website"
+    },
+    {
+      "source": "/website",
+      "destination": "/Frontend/saas-website"
+    },
+    {
+      "source": "/subscription-plans",
+      "destination": "/Frontend/subscription-plans"
+    },
+    {
+      "source": "/portal",
+      "destination": "/Frontend/client-portal"
+    },
+    {
+      "source": "/client-portal",
+      "destination": "/Frontend/client-portal"
+    },
+    {
+      "source": "/admin",
+      "destination": "/Frontend/super-admin-portal"
+    },
+    {
+      "source": "/super-admin",
+      "destination": "/Frontend/super-admin-portal"
+    },
+    {
+      "source": "/checkout",
+      "destination": "/Frontend/checkout"
+    },
+    {
+      "source": "/login",
+      "destination": "/Frontend/erp"
+    },
+    {
+      "source": "/signin",
+      "destination": "/Frontend/erp"
+    },
+    {
+      "source": "/erp",
+      "destination": "/Frontend/erp"
+    },
+    {
+      "source": "/manager",
+      "destination": "/Frontend/erp"
+    },
+    {
+      "source": "/counter",
+      "destination": "/Frontend/workspaces/city_lite_cinema_erp_multi_counter_role_login"
+    },
+    {
+      "source": "/food",
+      "destination": "/Frontend/workspaces/city_lite_f_b_counter_pos_role_login"
+    },
+    {
+      "source": "/food-menu",
+      "destination": "/Frontend/food-menu"
+    },
+    {
+      "source": "/menu",
+      "destination": "/Frontend/food-menu"
+    },
+    {
+      "source": "/legal",
+      "destination": "/Frontend/legal-centre"
+    },
+    {
+      "source": "/legal-centre",
+      "destination": "/Frontend/legal-centre"
     }
   ]
 }

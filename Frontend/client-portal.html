@@ -1,0 +1,3268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="alternate icon" href="/favicon.ico">
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Royal Cinema ERP — Client Portal (account.royalcinemaerp.com)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+</noscript>
+<style>
+:root {
+  --bg-app: #f8f6f3;
+  --bg-surface: #ffffff;
+  --ink-900: #140f0f;
+  --ink-700: #382e2e;
+  --ink-500: #6b5e5e;
+  --ink-400: #9e9191;
+  --border: #ebdcd0;
+  --border-subtle: #f4eae1;
+  --brand-orange: #ea580c;
+  --brand-gradient: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+  --brand-soft: #fff4ec;
+  --emerald-green: #10b981;
+  --emerald-soft: #ecfdf5;
+  --red-alert: #ef4444;
+  --red-soft: #fef2f2;
+  --amber-alert: #f59e0b;
+  --amber-soft: #fffbeb;
+  --sidebar-w: 260px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  background-color: var(--bg-app);
+  color: var(--ink-900);
+  line-height: 1.5;
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* SIDEBAR */
+.portal-sidebar {
+  width: var(--sidebar-w);
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.sidebar-brand {
+  padding: 22px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.brand-logo-icon {
+  width: 40px; height: 40px; border-radius: 11px; background: var(--brand-gradient);
+  color: #fff; font-family: 'Space Grotesk', sans-serif; font-weight: 900; font-size: 20px;
+  display: grid; place-items: center; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);
+}
+.sidebar-nav {
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  flex-grow: 1;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: var(--ink-700);
+  font-size: 13.5px;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.nav-item:hover { background: var(--bg-app); color: var(--brand-orange); }
+.nav-item.active {
+  background: var(--brand-soft);
+  color: var(--brand-orange);
+  font-weight: 800;
+  border-left: 3px solid var(--brand-orange);
+}
+.nav-badge {
+  margin-left: auto; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 99px;
+  background: #fed7aa; color: #9a3412;
+}
+
+/* MAIN CONTENT AREA */
+.portal-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.portal-header {
+  height: 70px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px;
+  flex-shrink: 0;
+}
+.header-breadcrumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-500); }
+.header-breadcrumbs strong { color: var(--ink-900); font-weight: 800; font-size: 15px; }
+
+.header-right { display: flex; align-items: center; gap: 14px; }
+.btn-sm-primary {
+  padding: 8px 16px; border-radius: 8px; border: none; background: var(--brand-gradient);
+  color: #fff; font-size: 12.5px; font-weight: 800; cursor: pointer; display: inline-flex;
+  align-items: center; gap: 6px; box-shadow: 0 3px 10px rgba(234, 88, 12, 0.24);
+}
+.btn-sm-secondary {
+  padding: 7px 14px; border-radius: 8px; border: 1.5px solid var(--border); background: #fff;
+  color: var(--ink-900); font-size: 12.5px; font-weight: 750; cursor: pointer; text-decoration: none;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.btn-sm-secondary:hover { border-color: var(--brand-orange); color: var(--brand-orange); }
+
+.view-viewport {
+  flex: 1;
+  overflow-y: auto;
+  padding: 26px 28px 40px;
+}
+
+/* SECTION HEADINGS */
+.view-title-row {
+  display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; flex-wrap: wrap; gap: 12px;
+}
+.view-title { font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700; color: var(--ink-900); }
+.view-sub { font-size: 13px; color: var(--ink-500); }
+
+/* METRICS GRID */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px;
+}
+.kpi-box {
+  background: var(--bg-surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.02);
+}
+.kpi-label { font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--ink-400); }
+.kpi-value { font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 800; color: var(--ink-900); margin: 4px 0; }
+.kpi-sub { font-size: 11.5px; color: var(--ink-500); }
+
+/* CARDS */
+.portal-card {
+  background: var(--bg-surface); border: 1px solid var(--border); border-radius: 18px; padding: 24px;
+  margin-bottom: 22px; box-shadow: 0 4px 16px rgba(0,0,0,0.02);
+}
+
+/* BRANCH CARDS GRID */
+.branches-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px;
+}
+.branch-card {
+  background: #ffffff; border: 1.5px solid var(--border); border-radius: 16px; padding: 22px;
+  transition: all 0.2s; position: relative;
+}
+.branch-card:hover { border-color: var(--brand-orange); transform: translateY(-2px); }
+.branch-status-badge {
+  display: inline-block; font-size: 10px; font-weight: 800; text-transform: uppercase;
+  padding: 3px 10px; border-radius: 99px; letter-spacing: 0.8px;
+}
+.branch-status-badge.active { background: var(--emerald-soft); color: #047857; border: 1px solid #a7f3d0; }
+.branch-status-badge.expired { background: var(--red-soft); color: #b91c1c; border: 1px solid #fecaca; }
+
+/* DATA TABLES */
+.custom-table {
+  width: 100%; border-collapse: collapse; font-size: 13px; text-align: left;
+}
+.custom-table th {
+  padding: 12px 16px; background: #faf6f2; color: var(--ink-500); font-size: 11px;
+  font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; border-bottom: 1px solid var(--border);
+}
+.custom-table td {
+  padding: 14px 16px; border-bottom: 1px solid var(--border-subtle); color: var(--ink-700);
+}
+.custom-table tr:hover td { background: #fffcf9; }
+
+/* MODALS */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-overlay.active { display: flex; }
+.modal-box {
+  background: #ffffff; border-radius: 20px; max-width: 640px; width: 100%; padding: 30px;
+  box-shadow: 0 25px 60px rgba(0,0,0,0.25); max-height: 90vh; overflow-y: auto; position: relative;
+}
+.modal-close {
+  position: absolute; top: 20px; right: 20px; width: 32px; height: 32px; border-radius: 50%;
+  border: 1px solid var(--border); background: #fff; font-size: 14px; cursor: pointer;
+  display: grid; place-items: center;
+}
+</style>
+  <script src="lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    .lucide { stroke-width: 1.85px; display: inline-block; vertical-align: middle; }
+    .nav-icon { width: 18px; height: 18px; margin-right: 8px; stroke: currentColor; }
+    .btn-icon { width: 15px; height: 15px; margin-right: 6px; stroke: currentColor; display: inline-block; vertical-align: -2px; }
+    .bullet-icon { width: 16px; height: 16px; margin-right: 6px; stroke: #10b981; display: inline-block; vertical-align: -2px; }
+    .modal-close-icon { width: 18px; height: 18px; stroke: currentColor; }
+    .pin-icon { width: 13px; height: 13px; margin-right: 3px; stroke: currentColor; display: inline-block; vertical-align: -1px; }
+    .badge-icon { width: 13px; height: 13px; margin-right: 3px; stroke: currentColor; display: inline-block; vertical-align: -1px; }
+    .warning-icon { width: 18px; height: 18px; margin-right: 6px; stroke: #f59e0b; display: inline-block; vertical-align: -3px; }
+
+    /* E-BILL MANAGEMENT SYSTEM STYLES */
+    .ebill-subtabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+    .ebill-subtab-btn {
+      padding: 9px 18px; border-radius: 10px; border: 1.5px solid var(--border);
+      background: #fff; color: var(--ink-700); font-size: 13px; font-weight: 750;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all 0.15s;
+    }
+    .ebill-subtab-btn.active {
+      background: var(--brand-soft); border-color: var(--brand-orange); color: var(--brand-orange);
+    }
+    .ebill-builder-grid {
+      display: grid; grid-template-columns: 1.55fr 1fr; gap: 20px; align-items: start;
+    }
+    .ebill-field-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 16px;
+    }
+    .ebill-label { display: block; font-size: 11.5px; font-weight: 800; color: var(--ink-700); margin-bottom: 5px; }
+    .ebill-input, .ebill-select {
+      width: 100%; height: 40px; border: 1.5px solid var(--border); border-radius: 9px;
+      padding: 0 12px; font-family: inherit; font-size: 13px; color: var(--ink-900); background: #fff;
+    }
+    .ebill-input:focus, .ebill-select:focus { outline: none; border-color: var(--brand-orange); }
+    .ebill-items-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    .ebill-items-table th {
+      text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px;
+      color: var(--ink-500); padding: 8px; border-bottom: 1.5px solid var(--border);
+    }
+    .ebill-items-table td { padding: 8px 6px; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
+    .ebill-summary-row {
+      display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-700); padding: 6px 0;
+    }
+    .ebill-summary-total {
+      display: flex; justify-content: space-between; font-size: 18px; font-weight: 900;
+      color: var(--ink-900); padding-top: 12px; margin-top: 8px; border-top: 2px dashed var(--border);
+    }
+    .ebill-status-pill {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800;
+      padding: 3px 10px; border-radius: 99px; white-space: nowrap;
+    }
+    .ebill-status-pill.paid { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .ebill-status-pill.unpaid { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+    .ebill-status-pill.partial { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    .ebill-filter-bar {
+      display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 10px; align-items: end; margin-bottom: 18px;
+    }
+    .ebill-sheet {
+      border: 1.5px solid var(--border); border-radius: 14px; padding: 24px; background: #fff;
+    }
+    .table-scroll-wrap { width: 100%; overflow-x: auto; }
+    @media (max-width: 960px) {
+      body { flex-direction: column; height: auto; overflow: auto; }
+      .portal-sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      .sidebar-nav { flex-direction: row; flex-wrap: wrap; padding: 10px; }
+      .ebill-builder-grid { grid-template-columns: 1fr; }
+      .ebill-filter-bar { grid-template-columns: 1fr; }
+    }
+    @media print {
+      body * { visibility: hidden !important; }
+      #ebillPrintArea, #ebillPrintArea * { visibility: visible !important; }
+      #ebillPrintArea {
+        position: fixed !important; left: 0 !important; top: 0 !important; width: 100% !important;
+        padding: 20px !important; background: #fff !important; border: none !important; box-shadow: none !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+  <link rel="stylesheet" href="/assets/css/royal-erp-ds.css">
+  <link rel="stylesheet" href="/assets/css/royal-responsive.css">
+
+<style id="rc-cp-redesign">
+:root {
+  --bg-app: #FAF6F2;
+  --surface-warm: #F8F6F3;
+  --bg-surface: #FFFFFF;
+  --ink-900: #181412;
+  --ink-700: #3D3530;
+  --ink-500: #786F6A;
+  --ink-400: #A39A94;
+  --border: #EDE4DC;
+  --border-subtle: #F3ECE5;
+  --brand-orange: #EA580C;
+  --brand-amber: #F59E0B;
+  --brand-gradient: linear-gradient(135deg, #F59E0B 0%, #EA580C 100%);
+  --brand-soft: #FFF7ED;
+  --sidebar-w: 260px;
+}
+
+body {
+  background: var(--bg-app) !important;
+  color: var(--ink-900) !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== SIDEBAR & MOBILE DRAWER ===== */
+.portal-sidebar {
+  width: var(--sidebar-w) !important;
+  background: #FFFFFF !important;
+  border-right: 1px solid var(--border) !important;
+  transition: width 0.2s ease, transform 0.24s ease;
+  z-index: 45;
+}
+.portal-sidebar.collapsed { width: 74px !important; }
+.portal-sidebar.collapsed .cp-hide { display: none !important; }
+.portal-sidebar.collapsed .nav-item { justify-content: center; padding: 10px 0 !important; }
+.portal-sidebar.collapsed .nav-badge { display: none !important; }
+
+.sidebar-brand {
+  height: 68px;
+  padding: 0 18px !important;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border) !important;
+}
+.cp-collapse-btn {
+  width: 28px; height: 28px; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--surface-warm);
+  color: var(--ink-500); display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; flex-shrink: 0;
+}
+.cp-collapse-btn:hover { color: var(--brand-orange); border-color: #FED7AA; }
+
+.cp-nav-group-label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--ink-400);
+  padding: 10px 12px 4px;
+}
+.sidebar-nav { padding: 12px !important; gap: 3px !important; }
+.nav-item {
+  height: 40px; padding: 0 12px !important; border-radius: 10px !important;
+  font-size: 13px !important; font-weight: 600 !important; color: var(--ink-700) !important;
+  border: 1px solid transparent;
+}
+.nav-item:hover { background: var(--surface-warm) !important; color: var(--brand-orange) !important; }
+.nav-item.active {
+  background: var(--brand-soft) !important;
+  color: var(--brand-orange) !important;
+  border-color: #FED7AA !important;
+  border-left: none !important;
+  box-shadow: inset 3px 0 0 var(--brand-orange) !important;
+  font-weight: 700 !important;
+}
+
+.cp-mobile-menu-btn {
+  display: none;
+  width: 38px; height: 38px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--surface-warm);
+  color: var(--ink-900); align-items: center; justify-content: center; cursor: pointer;
+}
+.cp-backdrop {
+  display: none; position: fixed; inset: 0;
+  background: rgba(24, 20, 18, 0.45); z-index: 40;
+}
+.cp-backdrop.open { display: block; }
+
+/* ===== TOP HEADER ===== */
+.portal-header {
+  height: 68px !important;
+  padding: 0 28px !important;
+  background: #FFFFFF !important;
+  border-bottom: 1px solid var(--border) !important;
+  gap: 12px;
+}
+.btn-sm-primary {
+  height: 36px; padding: 0 14px !important; border-radius: 9px !important;
+  background: var(--brand-gradient) !important;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.22) !important;
+}
+.btn-sm-secondary {
+  height: 36px; padding: 0 12px !important; border-radius: 9px !important;
+  border: 1px solid var(--border) !important; background: var(--surface-warm) !important;
+  color: var(--ink-700) !important; font-weight: 600 !important;
+}
+.btn-sm-secondary:hover { background: var(--brand-soft) !important; border-color: #FED7AA !important; color: var(--brand-orange) !important; }
+
+/* ===== VIEWPORT, KPIs & CARDS ===== */
+.view-viewport { padding: 28px 32px 48px !important; }
+.view-title { font-size: 22px !important; letter-spacing: -0.3px; }
+.kpi-box {
+  background: #FFFFFF !important;
+  border: 1px solid var(--border) !important;
+  border-top: 3px solid var(--brand-orange) !important;
+  border-radius: 14px !important;
+  padding: 18px 20px !important;
+  box-shadow: 0 1px 3px rgba(24, 20, 18, 0.04) !important;
+}
+.kpi-box:nth-child(2) { border-top-color: #10B981 !important; }
+.kpi-box:nth-child(3) { border-top-color: var(--brand-amber) !important; }
+.kpi-box:nth-child(4) { border-top-color: var(--ink-700) !important; }
+.kpi-value { font-size: 26px !important; }
+
+.portal-card {
+  background: #FFFFFF !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 16px !important;
+  padding: 22px 24px !important;
+  box-shadow: 0 1px 4px rgba(24, 20, 18, 0.04) !important;
+}
+
+/* ===== TABLES & E-BILL ===== */
+.custom-table th, .ebill-items-table th {
+  background: var(--surface-warm) !important;
+  color: var(--ink-500) !important;
+  font-size: 11px !important;
+  letter-spacing: 0.5px !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+.custom-table td, .ebill-items-table td {
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+.ebill-input, .ebill-select {
+  height: 40px;
+  border: 1.5px solid #DFD3C8 !important;
+  border-radius: 9px !important;
+  background: var(--surface-warm) !important;
+}
+.ebill-input:focus, .ebill-select:focus {
+  background: #FFFFFF !important;
+  border-color: var(--brand-orange) !important;
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.12) !important;
+  outline: none;
+}
+.ebill-subtabs {
+  background: var(--surface-warm);
+  border: 1px solid var(--border);
+  padding: 4px; border-radius: 11px; display: inline-flex; gap: 4px; margin-bottom: 18px;
+}
+.ebill-subtab-btn {
+  border-radius: 8px !important; border: none !important;
+  background: transparent !important; color: var(--ink-700) !important;
+  padding: 8px 14px !important; font-weight: 600 !important;
+}
+.ebill-subtab-btn.active {
+  background: var(--brand-gradient) !important; color: #FFFFFF !important;
+  box-shadow: 0 3px 10px rgba(234, 88, 12, 0.22) !important;
+}
+.ebill-summary-total {
+  font-size: 19px !important; font-weight: 800 !important;
+  padding-top: 10px; border-top: 1.5px dashed var(--border);
+}
+
+/* ===== RESPONSIVE ===== */
+.rc-hamburger-btn { display: none !important; }
+@media (max-width: 1024px) {
+  body { display: block !important; height: auto !important; overflow: auto !important; }
+  .portal-sidebar {
+    position: fixed !important; top: 0; left: 0; bottom: 0;
+    transform: translateX(-100%); width: 260px !important;
+    box-shadow: 0 20px 50px rgba(24, 20, 18, 0.22);
+  }
+  .portal-sidebar.open { transform: translateX(0); }
+  .cp-collapse-btn { display: none !important; }
+  .cp-mobile-menu-btn { display: inline-flex !important; }
+  .sidebar-nav { flex-direction: column !important; flex-wrap: nowrap !important; padding: 12px !important; }
+  .portal-header { min-height: 60px !important; height: auto !important; padding: 10px 14px !important; position: sticky !important; top: 0; z-index: 30 !important; flex-wrap: wrap; }
+  .view-viewport { padding: 18px 16px 36px !important; }
+  .ebill-builder-grid { grid-template-columns: 1fr !important; }
+}
+@media (max-width: 640px) {
+  .portal-header { gap: 8px !important; }
+  .header-breadcrumbs { min-width: 0 !important; flex: 1 1 auto !important; overflow: hidden; }
+  .header-breadcrumbs strong { font-size: 13.5px !important; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-right { flex-shrink: 0 !important; }
+  .header-right a.btn-sm-secondary { display: none !important; }
+  .header-right .btn-sm-primary { height: 34px !important; padding: 0 10px !important; font-size: 11.5px !important; white-space: nowrap !important; }
+  .kpi-grid { grid-template-columns: 1fr !important; }
+  .branches-grid { grid-template-columns: 1fr !important; }
+  .ebill-field-grid { grid-template-columns: 1fr !important; }
+  .portal-card { padding: 16px !important; }
+  .sched-form-grid { grid-template-columns: 1fr !important; }
+}
+</style>
+</head>
+<body>
+
+  <div id="cpBackdrop" class="cp-backdrop" onclick="toggleCpMobileMenu(false)"></div>
+  <!-- ==================== SIDEBAR ==================== -->
+  <aside id="cpSidebar" class="portal-sidebar">
+    <div class="sidebar-brand">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <img src="/royal-cinema-logo.svg" alt="Royal Cinema" style="width:32px;height:32px;flex-shrink:0;">
+        <div class="cp-hide">
+          <strong style="font-family:'Space Grotesk',sans-serif;font-size:14px;display:block;line-height:1.2;">ROYAL CINEMA</strong>
+          <small style="display:block;font-size:10px;color:var(--brand-orange);font-weight:800;letter-spacing:0.9px;">CLIENT PORTAL</small>
+        </div>
+      </div>
+      <button type="button" id="cpCollapseBtn" class="cp-collapse-btn" onclick="toggleCpCollapse()" title="Collapse Sidebar">
+        <i data-lucide="panel-left-close" style="width:15px;height:15px;"></i>
+      </button>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="cp-nav-group-label cp-hide">Workspace</div>
+      <a class="nav-item active" onclick="switchPortalTab('overview', this)">
+        <i data-lucide="layout-dashboard" class="nav-icon"></i> <span class="cp-hide">Overview</span>
+      </a>
+      <a class="nav-item" onclick="switchPortalTab('company', this)">
+        <i data-lucide="building" class="nav-icon"></i> <span class="cp-hide">My Company</span>
+      </a>
+      <a class="nav-item" onclick="switchPortalTab('branches', this)">
+        <i data-lucide="building-2" class="nav-icon"></i> <span class="cp-hide">My Branches</span>
+        <span class="nav-badge" id="sidebarBranchCount">3</span>
+      </a>
+      <a class="nav-item" onclick="switchPortalTab('subscriptions', this)">
+        <i data-lucide="credit-card" class="nav-icon"></i> <span class="cp-hide">Subscriptions</span>
+      </a>
+
+      <div class="cp-nav-group-label cp-hide">Cinema Configuration</div>
+      <a class="nav-item" onclick="switchPortalTab('screens', this)">
+        <i data-lucide="armchair" class="nav-icon"></i> <span class="cp-hide">Screens &amp; Seat Layout</span>
+      </a>
+      <a class="nav-item" onclick="switchPortalTab('schedules', this)">
+        <i data-lucide="film" class="nav-icon"></i> <span class="cp-hide">Movies &amp; Schedules</span>
+      </a>
+
+      <div class="cp-nav-group-label cp-hide">Financials</div>
+      <a class="nav-item" onclick="switchPortalTab('billing', this)">
+        <i data-lucide="receipt" class="nav-icon"></i> <span class="cp-hide">Billing &amp; Invoices</span>
+      </a>
+      <a class="nav-item" onclick="switchPortalTab('ebill', this)">
+        <i data-lucide="file-text" class="nav-icon"></i> <span class="cp-hide">E-Bill</span>
+        <span class="nav-badge" style="background:#ecfdf5;color:#047857;">DIGITAL</span>
+      </a>
+
+      <div class="cp-nav-group-label cp-hide">System &amp; Support</div>
+      <a class="nav-item" onclick="switchPortalTab('devices', this)">
+        <i data-lucide="shield-check" class="nav-icon"></i> <span class="cp-hide">License &amp; Devices</span>
+      </a>
+      <a class="nav-item" onclick="switchPortalTab('support', this)">
+        <i data-lucide="headset" class="nav-icon"></i> <span class="cp-hide">Help &amp; Support</span>
+      </a>
+      <a class="nav-item" onclick="switchPortalTab('settings', this)">
+        <i data-lucide="settings" class="nav-icon"></i> <span class="cp-hide">Account Settings</span>
+      </a>
+      <a class="nav-item" onclick="switchPortalTab('about', this)">
+        <i data-lucide="info" class="nav-icon"></i> <span class="cp-hide">About</span>
+      </a>
+    </nav>
+
+    <div class="cp-hide" style="padding:14px 16px; border-top:1px solid var(--border); background:var(--surface-warm);">
+      <small style="color:var(--ink-400); font-weight:700; font-size:10px; letter-spacing:0.8px;">ACTIVE CLIENT</small>
+      <div style="font-size:13px; font-weight:700; color:var(--ink-900); margin-top:2px;" id="clientCompanyName">Royal Cinema Palanpur</div>
+      <small style="color:var(--ink-500); font-size:11px;">Enterprise Tenant</small>
+    </div>
+  </aside>
+
+  <!-- ==================== MAIN PORTAL CONTAINER ==================== -->
+  <div class="portal-main">
+    <header class="portal-header">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <button type="button" id="cpMobileMenuBtn" class="cp-mobile-menu-btn" onclick="toggleCpMobileMenu()" aria-label="Toggle menu">
+          <i data-lucide="menu" style="width:18px;height:18px;"></i>
+        </button>
+        <div class="header-breadcrumbs">
+          <span class="cp-hide">Client Portal</span>
+          <span class="cp-hide">/</span>
+          <strong id="breadcrumbCurrent">Overview Dashboard</strong>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <a href="saas-website.html" class="btn-sm-secondary" target="_blank"><i data-lucide="globe" class="btn-icon"></i> SaaS Website</a>
+        <button onclick="openAddBranchModal()" class="btn-sm-primary">+ Add New Branch</button>
+      </div>
+    </header>
+
+    <div class="view-viewport">
+
+      <!-- ================= VIEW 1: OVERVIEW DASHBOARD ================= -->
+      <section id="tab-overview" class="portal-tab-content">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">Overview Dashboard</h1>
+            <p class="view-sub">Real-time summary of your cinema locations, branch subscriptions, devices and invoices.</p>
+          </div>
+          <button onclick="refreshPortalData()" class="btn-sm-secondary"><i data-lucide="refresh-cw" class="btn-icon"></i> Refresh Stats</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">Total Branches</div>
+            <div class="kpi-value" id="kpiTotalBranches">0</div>
+            <div class="kpi-sub" id="kpiTotalBranchesSub">Loading cinema locations...</div>
+          </div>
+
+          <div class="kpi-box">
+            <div class="kpi-label">Active Subscriptions</div>
+            <div class="kpi-value" id="kpiActiveBranches" style="color:#10b981">0</div>
+            <div class="kpi-sub" id="kpiActiveBranchesSub">Operational branches</div>
+          </div>
+
+          <div class="kpi-box">
+            <div class="kpi-label">Expiring / Expired</div>
+            <div class="kpi-value" id="kpiExpiredBranches" style="color:#ef4444">0</div>
+            <div class="kpi-sub" id="kpiExpiredBranchesSub">No expired branches</div>
+          </div>
+
+          <div class="kpi-box">
+            <div class="kpi-label">Activated Devices</div>
+            <div class="kpi-value" id="kpiActivatedDevices">0</div>
+            <div class="kpi-sub" id="kpiActivatedDevicesSub">POS terminals &amp; cashier PCs</div>
+          </div>
+        </div>
+
+        <!-- DYNAMIC RENEWAL ALERT (ONLY SHOWN WHEN AN ACTUAL BRANCH IS EXPIRED) -->
+        <div id="branchRenewalAlertBanner" class="hidden" style="background:#fffbeb; border:1.5px solid #fcd34d; border-radius:16px; padding:18px 22px; margin-bottom:24px; display:none; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px;">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; font-weight:800; color:#b45309; font-size:14px;">
+              <i data-lucide="alert-triangle" class="warning-icon"></i> <span id="branchRenewalAlertTitle">Branch Subscription Attention Needed</span>
+            </div>
+            <div id="branchRenewalAlertBody" style="font-size:12.5px; color:#92400e; margin-top:4px;"></div>
+          </div>
+          <button id="branchRenewalAlertBtn" class="btn-sm-primary" style="background:#ea580c">
+            <i data-lucide="refresh-cw" class="btn-icon"></i> <span id="branchRenewalAlertBtnLabel">Renew Branch</span>
+          </button>
+        </div>
+
+        <!-- CLIENT PROFILE & CURRENT SUBSCRIPTION (MongoDB Persisted) -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px; margin-bottom:20px;">
+          <div class="portal-card" id="clientProfileCard">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <strong style="font-size:15px;">Client Information</strong>
+              <span class="badge-pill" id="cpAccountStatusBadge">—</span>
+            </div>
+            <div id="cpClientInfoGrid" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:12.5px;">
+              <div><small style="color:var(--ink-400);">Company Name</small><div id="cpInfoCompany" style="font-weight:700;">—</div></div>
+              <div><small style="color:var(--ink-400);">Owner Name</small><div id="cpInfoOwner" style="font-weight:700;">—</div></div>
+              <div><small style="color:var(--ink-400);">Email</small><div id="cpInfoEmail" style="font-weight:600; word-break:break-all;">—</div></div>
+              <div><small style="color:var(--ink-400);">Mobile</small><div id="cpInfoMobile" style="font-weight:600;">—</div></div>
+              <div><small style="color:var(--ink-400);">Address</small><div id="cpInfoAddress" style="font-weight:600;">—</div></div>
+              <div><small style="color:var(--ink-400);">Registration Date</small><div id="cpInfoRegDate" style="font-weight:600;">—</div></div>
+              <div><small style="color:var(--ink-400);">GSTIN</small><div id="cpInfoGstin" style="font-weight:600;">—</div></div>
+            </div>
+          </div>
+
+          <div class="portal-card" id="clientSubscriptionCard">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <strong style="font-size:15px;">Current Subscription</strong>
+              <span class="badge-pill" id="cpSubStatusBadge">—</span>
+            </div>
+            <div id="cpSubInfoGrid" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:12.5px;">
+              <div><small style="color:var(--ink-400);">Plan</small><div id="cpSubPlan" style="font-weight:700;">—</div></div>
+              <div><small style="color:var(--ink-400);">Screens / Per-Screen</small><div id="cpSubScreens" style="font-weight:700;">—</div></div>
+              <div><small style="color:var(--ink-400);">Subscription Amount</small><div id="cpSubAmount" style="font-weight:600;">—</div></div>
+              <div><small style="color:var(--ink-400);">GST / Total</small><div id="cpSubTotal" style="font-weight:700; color:var(--brand-orange);">—</div></div>
+              <div><small style="color:var(--ink-400);">Start Date</small><div id="cpSubStart" style="font-weight:600;">—</div></div>
+              <div><small style="color:var(--ink-400);">Expiry Date</small><div id="cpSubExpiry" style="font-weight:600;">—</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RECENT BRANCHES OVERVIEW -->
+        <div class="portal-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <strong style="font-size:16px">Your Cinema Branches</strong>
+            <a href="javascript:void(0)" onclick="switchPortalTab('branches')" style="font-size:12.5px; color:var(--brand-orange); font-weight:750">View all branches &rarr;</a>
+          </div>
+          <div class="branches-grid" id="overviewBranchesCards">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 1B: MY COMPANY ================= -->
+      <section id="tab-company" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">My Company Profile</h1>
+            <p class="view-sub">Registered cinema company details, owner identity, statutory GSTIN, and account status.</p>
+          </div>
+          <button type="button" onclick="switchPortalTab('settings')" class="btn-sm-primary">Edit Company Info</button>
+        </div>
+        <div class="portal-card">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; font-size:13px;">
+            <div><small style="color:var(--ink-400);">Company Name</small><div id="compProfName" style="font-weight:700; margin-top:3px;">—</div></div>
+            <div><small style="color:var(--ink-400);">Owner Name</small><div id="compProfOwner" style="font-weight:700; margin-top:3px;">—</div></div>
+            <div><small style="color:var(--ink-400);">Registered Email</small><div id="compProfEmail" style="font-weight:600; margin-top:3px;">—</div></div>
+            <div><small style="color:var(--ink-400);">Mobile Number</small><div id="compProfMobile" style="font-weight:600; margin-top:3px;">—</div></div>
+            <div><small style="color:var(--ink-400);">Business Address</small><div id="compProfAddress" style="font-weight:600; margin-top:3px;">—</div></div>
+            <div><small style="color:var(--ink-400);">GSTIN</small><div id="compProfGstin" style="font-weight:600; margin-top:3px;">—</div></div>
+            <div><small style="color:var(--ink-400);">Registration Date</small><div id="compProfRegDate" style="font-weight:600; margin-top:3px;">—</div></div>
+            <div><small style="color:var(--ink-400);">Account Status</small><div id="compProfStatus" style="font-weight:700; color:var(--brand-orange); margin-top:3px;">—</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 2: MY BRANCHES ================= -->
+      <section id="tab-branches" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">My Cinema Branches</h1>
+            <p class="view-sub">Manage physical cinema properties, screen counts, branch administrators, and branch subscriptions.</p>
+          </div>
+          <button onclick="openAddBranchModal()" class="btn-sm-primary">+ Add New Branch</button>
+        </div>
+
+        <div class="branches-grid" id="fullBranchesCards">
+          <!-- Dynamically populated -->
+        </div>
+      </section>
+
+      <!-- ================= VIEW 3: SUBSCRIPTIONS ================= -->
+      <section id="tab-subscriptions" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">Branch Subscriptions &amp; Plans</h1>
+            <p class="view-sub">Per-branch subscription matrix. Upgrade, renew, or add new auditoriums independently.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" onclick="disableAutoRenewalAction()" class="btn-sm-primary" style="background:#475569;">Disable Auto-Renewal</button>
+            <button type="button" onclick="openCancelSubscriptionModal()" class="btn-sm-primary" style="background:#dc2626;">Cancel Subscription</button>
+            <button onclick="openAddBranchModal()" class="btn-sm-primary">+ Purchase New Branch License</button>
+          </div>
+        </div>
+
+        <div class="portal-card" id="cpCancellationStatusCard" style="margin-bottom:20px; display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:15px;">Cancellation &amp; Refund Status</strong>
+            <span class="badge-pill" id="cpCancelStatusBadge">—</span>
+          </div>
+          <div id="cpCancelStatusDetails" style="font-size:12.5px; color:var(--ink-700);"></div>
+        </div>
+
+        <div class="portal-card" style="padding:0; overflow:hidden; margin-bottom:20px;">
+          <table class="custom-table" id="subscriptionsTable">
+            <thead>
+              <tr>
+                <th>Branch Location</th>
+                <th>Subscribed Plan</th>
+                <th>Billing Cycle</th>
+                <th>Valid Till</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="subscriptionsTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+
+        <div class="portal-card" style="padding:0; overflow:hidden">
+          <div style="padding:16px 20px; border-bottom:1px solid var(--border-subtle); display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:15px;">Subscription &amp; Payment History</strong>
+            <small style="color:var(--ink-400);">Complete historical record from MongoDB</small>
+          </div>
+          <table class="custom-table" id="subscriptionHistoryTable">
+            <thead>
+              <tr>
+                <th>Subscription ID</th>
+                <th>Plan &amp; Screens</th>
+                <th>Amount / GST / Total</th>
+                <th>Period</th>
+                <th>Payment</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="subscriptionHistoryBody">
+              <tr><td colspan="6" style="text-align:center; padding:24px; color:var(--ink-400);">Loading subscription history...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 4: BILLING & INVOICES ================= -->
+      <section id="tab-billing" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">Billing &amp; GST Invoices</h1>
+            <p class="view-sub">Tax invoice ledger compliant with SAC 999632. Download official PDF invoices for your chartered accountant.</p>
+          </div>
+          <button onclick="switchPortalTab('ebill')" class="btn-sm-primary">
+            <i data-lucide="file-text" class="btn-icon"></i> Open E-Bill Management &rarr;
+          </button>
+        </div>
+
+        <div class="portal-card" style="padding:0; overflow:hidden">
+          <div class="table-scroll-wrap">
+            <table class="custom-table">
+              <thead>
+                <tr>
+                  <th>Invoice #</th>
+                  <th>Branch</th>
+                  <th>Date</th>
+                  <th>Plan &amp; Cycle</th>
+                  <th>Amount (Incl. 18% GST)</th>
+                  <th>Status</th>
+                  <th>Invoice</th>
+                </tr>
+              </thead>
+              <tbody id="invoicesTableBody">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 4B: E-BILL (ELECTRONIC BILLING) ================= -->
+      <section id="tab-ebill" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">E-Bill Management System</h1>
+            <p class="view-sub">Create digital GST bills &amp; invoices, download PDFs, print receipts, share via WhatsApp, and track payment statuses.</p>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button onclick="setEBillView('create')" class="btn-sm-primary" id="btnEBillQuickCreate">
+              <i data-lucide="plus-circle" class="btn-icon"></i> + New E-Bill
+            </button>
+            <button onclick="setEBillView('history')" class="btn-sm-secondary" id="btnEBillQuickHistory">
+              <i data-lucide="history" class="btn-icon"></i> E-Bill History
+            </button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">Total E-Bills</div>
+            <div class="kpi-value" id="ebKpiCount">0</div>
+            <div class="kpi-sub">Saved in database</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Total Billed</div>
+            <div class="kpi-value" id="ebKpiBilled">₹0</div>
+            <div class="kpi-sub">Incl. GST &amp; discounts</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Collected Amount</div>
+            <div class="kpi-value" style="color:#047857" id="ebKpiCollected">₹0</div>
+            <div class="kpi-sub">Paid &amp; partial receipts</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Pending Balance</div>
+            <div class="kpi-value" style="color:#b91c1c" id="ebKpiDue">₹0</div>
+            <div class="kpi-sub">Unpaid &amp; partial due</div>
+          </div>
+        </div>
+
+        <div class="ebill-subtabs">
+          <button class="ebill-subtab-btn active" id="ebSubtabCreate" onclick="setEBillView('create')">
+            <i data-lucide="file-plus-2" class="btn-icon"></i> Create Digital E-Bill
+          </button>
+          <button class="ebill-subtab-btn" id="ebSubtabHistory" onclick="setEBillView('history')">
+            <i data-lucide="search" class="btn-icon"></i> E-Bill History &amp; Ledger
+          </button>
+        </div>
+
+        <!-- CREATE E-BILL VIEW -->
+        <div id="ebillViewCreate">
+          <div class="ebill-builder-grid">
+            <div class="portal-card" style="margin-bottom:0">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--border-subtle);">
+                <div>
+                  <strong style="font-size:15px;">Customer &amp; Line Items</strong>
+                  <div style="font-size:12px; color:var(--ink-500);">Unique Bill # &amp; Invoice # are generated automatically on save.</div>
+                </div>
+                <span style="font-family:monospace; font-size:11.5px; font-weight:800; background:var(--brand-soft); color:var(--brand-orange); padding:4px 10px; border-radius:8px;" id="ebNextRefPreview">AUTO: EB-2026...</span>
+              </div>
+
+              <div class="ebill-field-grid">
+                <div>
+                  <label class="ebill-label" for="ebCustomerName">Customer Name *</label>
+                  <input type="text" id="ebCustomerName" class="ebill-input" placeholder="e.g. Rajesh Verma" required>
+                </div>
+                <div>
+                  <label class="ebill-label" for="ebMobile">Mobile Number *</label>
+                  <input type="tel" id="ebMobile" class="ebill-input" placeholder="e.g. 9876543210" required>
+                </div>
+                <div>
+                  <label class="ebill-label" for="ebDate">Billing Date *</label>
+                  <input type="date" id="ebDate" class="ebill-input" required>
+                </div>
+              </div>
+
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+                <label class="ebill-label" style="margin:0;">Products / Services *</label>
+                <button type="button" onclick="addEBillItemRow()" class="btn-sm-secondary" style="padding:5px 10px; font-size:11.5px;">+ Add Item</button>
+              </div>
+
+              <div class="table-scroll-wrap">
+                <table class="ebill-items-table">
+                  <thead>
+                    <tr>
+                      <th style="min-width:190px;">Product / Service Details</th>
+                      <th style="width:85px;">Qty</th>
+                      <th style="width:115px;">Price (₹)</th>
+                      <th style="width:105px;">Total</th>
+                      <th style="width:42px;"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="ebItemsTbody"></tbody>
+                </table>
+              </div>
+
+              <div style="margin-top:16px;">
+                <label class="ebill-label" for="ebNotes">Remarks / Notes (Optional)</label>
+                <input type="text" id="ebNotes" class="ebill-input" placeholder="e.g. Private show booking, F&B catering, or payment reference">
+              </div>
+            </div>
+
+            <!-- TAX, DISCOUNT & PAYMENT SUMMARY CARD -->
+            <div class="portal-card" style="margin-bottom:0">
+              <strong style="font-size:15px; display:block; margin-bottom:14px;">Taxes, Discount &amp; Payment</strong>
+
+              <div class="ebill-field-grid" style="grid-template-columns:1fr 1fr; margin-bottom:12px;">
+                <div>
+                  <label class="ebill-label" for="ebGstRate">GST Rate (%)</label>
+                  <select id="ebGstRate" class="ebill-select" onchange="recalcEBillTotals()">
+                    <option value="0">0% (Exempt)</option>
+                    <option value="5">5% GST (F&amp;B)</option>
+                    <option value="12">12% GST</option>
+                    <option value="18" selected>18% GST (Standard)</option>
+                    <option value="28">28% GST (Luxury)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="ebill-label" for="ebDiscountType">Discount Type</label>
+                  <select id="ebDiscountType" class="ebill-select" onchange="recalcEBillTotals()">
+                    <option value="flat">Flat (₹)</option>
+                    <option value="percent">Percent (%)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="ebill-field-grid" style="grid-template-columns:1fr 1fr; margin-bottom:12px;">
+                <div>
+                  <label class="ebill-label" for="ebDiscountValue">Discount Value</label>
+                  <input type="number" id="ebDiscountValue" class="ebill-input" min="0" step="0.01" value="0" oninput="recalcEBillTotals()">
+                </div>
+                <div>
+                  <label class="ebill-label" for="ebPaymentStatus">Payment Status</label>
+                  <select id="ebPaymentStatus" class="ebill-select" onchange="onEBillStatusInputChange()">
+                    <option value="Paid" selected>Paid</option>
+                    <option value="Unpaid">Unpaid</option>
+                    <option value="Partially Paid">Partially Paid</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="ebPartialPaidWrap" style="display:none; margin-bottom:12px;">
+                <label class="ebill-label" for="ebPaidAmount">Paid Amount (₹)</label>
+                <input type="number" id="ebPaidAmount" class="ebill-input" min="0" step="0.01" value="0" oninput="recalcEBillTotals()">
+              </div>
+
+              <div style="background:#faf6f2; border:1px solid var(--border); border-radius:12px; padding:14px; margin-top:8px;">
+                <div class="ebill-summary-row"><span>Subtotal</span><strong id="ebSumSubtotal">₹0.00</strong></div>
+                <div class="ebill-summary-row"><span>Discount</span><strong style="color:#047857" id="ebSumDiscount">-₹0.00</strong></div>
+                <div class="ebill-summary-row"><span>Taxable Value</span><strong id="ebSumTaxable">₹0.00</strong></div>
+                <div class="ebill-summary-row"><span>CGST + SGST (<span id="ebSumGstLabel">18</span>%)</span><strong id="ebSumTax">₹0.00</strong></div>
+                <div class="ebill-summary-total"><span>Grand Total</span><span style="color:var(--brand-orange)" id="ebSumGrand">₹0.00</span></div>
+                <div class="ebill-summary-row" style="margin-top:6px; font-size:12px;"><span>Paid / Balance Due</span><strong id="ebSumPaidDue">₹0.00 / ₹0.00</strong></div>
+              </div>
+
+              <div style="display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;">
+                <button type="button" onclick="saveNewEBill()" id="btnSaveEBill" class="btn-sm-primary" style="flex:1; justify-content:center; padding:11px 16px;">
+                  <i data-lucide="check-circle" class="btn-icon"></i> Save &amp; Generate E-Bill
+                </button>
+                <button type="button" onclick="resetEBillForm()" class="btn-sm-secondary" style="padding:11px 14px;">Reset</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- E-BILL HISTORY VIEW -->
+        <div id="ebillViewHistory" style="display:none">
+          <div class="portal-card">
+            <div class="ebill-filter-bar">
+              <div>
+                <label class="ebill-label" for="ebFilterSearch">Search (Bill #, Invoice #, Customer, Mobile)</label>
+                <input type="text" id="ebFilterSearch" class="ebill-input" placeholder="Search bill number, customer name, mobile..." oninput="renderEBillHistory()">
+              </div>
+              <div>
+                <label class="ebill-label" for="ebFilterDateFrom">From Date</label>
+                <input type="date" id="ebFilterDateFrom" class="ebill-input" onchange="renderEBillHistory()">
+              </div>
+              <div>
+                <label class="ebill-label" for="ebFilterDateTo">To Date</label>
+                <input type="date" id="ebFilterDateTo" class="ebill-input" onchange="renderEBillHistory()">
+              </div>
+              <div>
+                <label class="ebill-label" for="ebFilterStatus">Payment Status</label>
+                <select id="ebFilterStatus" class="ebill-select" onchange="renderEBillHistory()">
+                  <option value="All">All Statuses</option>
+                  <option value="Paid">Paid</option>
+                  <option value="Unpaid">Unpaid</option>
+                  <option value="Partially Paid">Partially Paid</option>
+                </select>
+              </div>
+              <div>
+                <button type="button" onclick="clearEBillFilters()" class="btn-sm-secondary" style="height:40px;">Clear</button>
+              </div>
+            </div>
+
+            <div class="table-scroll-wrap">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>Bill # / Invoice #</th>
+                    <th>Customer &amp; Mobile</th>
+                    <th>Date</th>
+                    <th>Items</th>
+                    <th>Grand Total</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="ebillHistoryTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 6: LICENSE & DEVICES ================= -->
+      <section id="tab-devices" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">License &amp; Device Management</h1>
+            <p class="view-sub">Manage authorized cashier POS terminals and manager PCs. Deactivate obsolete devices to free up seats.</p>
+          </div>
+        </div>
+
+        <div class="portal-card" style="padding:0; overflow:hidden">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Device ID</th>
+                <th>Device Name</th>
+                <th>Branch Location</th>
+                <th>Last Active Time</th>
+                <th>Status</th>
+                <th>Security Action</th>
+              </tr>
+            </thead>
+            <tbody id="devicesTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 7: HELP & SUPPORT ================= -->
+      <section id="tab-support" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">Help &amp; Support Hub</h1>
+            <p class="view-sub">Direct access to Royal Cinema ERP senior technical specialists.</p>
+          </div>
+          <div style="display:flex; gap:10px;">
+            <button onclick="openRequestCallModal()" class="btn-sm-secondary"><i data-lucide="phone-call" class="btn-icon"></i> Request Callback</button>
+            <button onclick="openRaiseTicketModal()" class="btn-sm-primary">+ Raise New Ticket</button>
+          </div>
+        </div>
+
+        <div class="portal-card" style="padding:0; overflow:hidden">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Ticket ID</th>
+                <th>Priority</th>
+                <th>Branch</th>
+                <th>Subject</th>
+                <th>Target SLA</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="clientTicketsTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 8: ACCOUNT SETTINGS ================= -->
+      <section id="tab-settings" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">Account Settings</h1>
+            <p class="view-sub">Company profile, statutory GST details, and security settings.</p>
+          </div>
+          <button type="button" onclick="savePortalAccountSettings()" class="btn-sm-primary">Save Changes</button>
+        </div>
+
+        <div class="portal-card" style="margin-bottom:16px;">
+          <h4 style="font-size:15px; font-weight:800; margin-bottom:14px">Company &amp; Tax Information</h4>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px;">
+            <div>
+              <label style="font-size:11.5px; font-weight:750; color:var(--ink-500)">Company Name</label>
+              <input type="text" id="setCompanyName" value="" placeholder="Company Name" style="width:100%; height:40px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+            </div>
+            <div>
+              <label style="font-size:11.5px; font-weight:750; color:var(--ink-500)">GSTIN (SAC 999632)</label>
+              <input type="text" id="setGstin" value="" placeholder="Optional GSTIN" style="width:100%; height:40px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+            </div>
+            <div>
+              <label style="font-size:11.5px; font-weight:750; color:var(--ink-500)">Owner Name</label>
+              <input type="text" id="setOwnerName" value="" readonly style="width:100%; height:40px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px; background:var(--surface-warm);">
+            </div>
+            <div>
+              <label style="font-size:11.5px; font-weight:750; color:var(--ink-500)">Registered Email</label>
+              <input type="text" id="setEmail" value="" readonly style="width:100%; height:40px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px; background:var(--surface-warm);">
+            </div>
+            <div>
+              <label style="font-size:11.5px; font-weight:750; color:var(--ink-500)">Mobile Number</label>
+              <input type="text" id="setMobile" value="" placeholder="Mobile Number" style="width:100%; height:40px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+            </div>
+            <div>
+              <label style="font-size:11.5px; font-weight:750; color:var(--ink-500)">Address</label>
+              <input type="text" id="setAddress" value="" placeholder="Cinema Address" style="width:100%; height:40px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 8B: ABOUT ROYAL CINEMA ERP ================= -->
+      <section id="tab-about" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">About Royal Cinema ERP</h1>
+            <p class="view-sub">Platform architecture, version details, compliance &amp; support information.</p>
+          </div>
+          <a href="/legal-centre.html" target="_blank" class="btn-sm-primary" style="text-decoration:none;">Legal &amp; Compliance Centre</a>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px;">
+          <div class="portal-card">
+            <h4 style="font-size:15px; font-weight:800; margin-bottom:10px;">Platform Overview</h4>
+            <p style="font-size:13px; color:var(--ink-600); line-height:1.6; margin-bottom:10px;">
+              <strong>Royal Cinema ERP <span id="aboutAppVersion">v1.2</span></strong> is an India-first multi-tenant cinema management SaaS covering Box Office POS, Customer Kiosk, Food &amp; Beverage POS, Kitchen Display System (KDS), QR Seat Delivery, and E-Bill &amp; GST (SAC 999632) invoicing.
+            </p>
+            <div style="font-size:12px; color:var(--ink-500);">&copy; 2026 Royal Cinema ERP. All rights reserved.</div>
+          </div>
+          <div class="portal-card">
+            <h4 style="font-size:15px; font-weight:800; margin-bottom:10px;">Legal, Compliance &amp; Support</h4>
+            <ul style="font-size:13px; color:var(--ink-600); line-height:1.85; padding-left:18px; margin:0;">
+              <li>Primary Database: MongoDB Atlas</li>
+              <li>Billing &amp; Tax: GST Compliant (SAC 999632)</li>
+              <li>Legal Documents: <a href="/legal-centre.html#terms" target="_blank" style="color:var(--brand-orange); font-weight:600;">Terms &amp; Conditions</a> &middot; <a href="/legal-centre.html#privacy" target="_blank" style="color:var(--brand-orange); font-weight:600;">Privacy Policy</a> &middot; <a href="/legal-centre.html" target="_blank" style="color:var(--brand-orange); font-weight:600;">Legal &amp; Compliance Centre</a></li>
+              <li>Support: <a href="javascript:void(0)" onclick="switchPortalTab('support')" style="color:var(--brand-orange); font-weight:700;">Help &amp; Support Hub</a></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 9: SCREENS & SEAT LAYOUT BUILDER ================= -->
+      <section id="tab-screens" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">Screens &amp; Seat Layout Builder</h1>
+            <p class="view-sub" id="screenEntitlementText">Loading screen entitlement...</p>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <select id="screenBranchFilter" onchange="loadCinemaScreens()" style="height:38px; border:1.5px solid var(--border); border-radius:8px; padding:0 10px; font-size:12.5px; background:#fff;"></select>
+            <button id="createScreenOpenBtn" onclick="openCreateScreenModal()" class="btn-sm-primary">+ Create New Screen</button>
+          </div>
+        </div>
+
+        <div id="screensListGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:14px; margin-bottom:18px;"></div>
+
+        <!-- Visual Seat Layout Builder Card -->
+        <div class="portal-card" id="seatLayoutBuilderCard" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+            <div>
+              <h4 id="builderScreenTitle" style="font-size:16px; font-weight:800;">Seat Layout Builder</h4>
+              <small id="builderScreenMeta" style="color:var(--ink-500);"></small>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" onclick="toggleBuilderPreview()" id="builderPreviewBtn" class="btn-sm-outline">Preview Auditorium</button>
+              <button type="button" onclick="saveCurrentScreenLayout('DRAFT')" class="btn-sm-outline">Save as Draft</button>
+              <button type="button" onclick="saveCurrentScreenLayout('PUBLISHED')" class="btn-sm-primary">Publish Layout</button>
+            </div>
+          </div>
+
+          <!-- Category Pricing & Row Adder -->
+          <div id="builderControlsWrap" style="margin-bottom:16px;">
+            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; padding:10px; background:var(--surface-warm); border-radius:10px; border:1px solid var(--border);">
+              <span style="font-size:11px; font-weight:800; color:var(--ink-500); text-transform:uppercase;">Category Prices (₹):</span>
+              <label style="font-size:11.5px;">Recliner <input type="number" id="priceRecliner" value="450" min="0" style="width:68px; padding:3px 6px; border:1px solid var(--border); border-radius:6px;"></label>
+              <label style="font-size:11.5px;">Gold <input type="number" id="priceGold" value="300" min="0" style="width:68px; padding:3px 6px; border:1px solid var(--border); border-radius:6px;"></label>
+              <label style="font-size:11.5px;">Silver <input type="number" id="priceSilver" value="200" min="0" style="width:68px; padding:3px 6px; border:1px solid var(--border); border-radius:6px;"></label>
+              <label style="font-size:11.5px;">Premium <input type="number" id="pricePremium" value="350" min="0" style="width:68px; padding:3px 6px; border:1px solid var(--border); border-radius:6px;"></label>
+              <label style="font-size:11.5px;">Standard <input type="number" id="priceStandard" value="180" min="0" style="width:68px; padding:3px 6px; border:1px solid var(--border); border-radius:6px;"></label>
+              <label style="font-size:11.5px;">Aisle Gap(px) <input type="number" id="builderAisleGap" value="18" min="4" max="60" onchange="renderSeatBuilderCanvas()" style="width:58px; padding:3px 6px; border:1px solid var(--border); border-radius:6px;"></label>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:end; padding:10px; border:1px dashed var(--border); border-radius:10px;">
+              <div><label style="font-size:10.5px;font-weight:700;display:block;">Row Label</label><input id="addRowLabel" type="text" value="A" maxlength="3" style="width:62px;height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;"></div>
+              <div><label style="font-size:10.5px;font-weight:700;display:block;">Category</label>
+                <select id="addRowCategory" style="height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;">
+                  <option>Recliner</option><option>Gold</option><option>Silver</option><option>Premium</option><option>Standard</option>
+                </select>
+              </div>
+              <div><label style="font-size:10.5px;font-weight:700;display:block;">Left Block</label><input id="addRowLeft" type="number" value="4" min="0" max="20" style="width:68px;height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;"></div>
+              <div><label style="font-size:10.5px;font-weight:700;display:block;">Middle Block</label><input id="addRowMid" type="number" value="8" min="0" max="30" style="width:68px;height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;"></div>
+              <div><label style="font-size:10.5px;font-weight:700;display:block;">Right Block</label><input id="addRowRight" type="number" value="4" min="0" max="20" style="width:68px;height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;"></div>
+              <button type="button" onclick="addBuilderRow()" class="btn-sm-primary" style="height:34px;">+ Add Row</button>
+              <span style="font-size:11px; color:var(--ink-500); margin-left:auto;">Click any seat to cycle: Available → Blocked → Disabled (Right-click to rename/remove)</span>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:end; padding:10px; margin-top:8px; background:#fff7ed; border:1px solid #fed7aa; border-radius:10px;">
+              <div>
+                <label style="font-size:10.5px;font-weight:800;display:block;color:#9a3412;">Exact Total Seats (Custom)</label>
+                <input id="builderExactTotalSeats" type="number" min="1" max="1500" placeholder="e.g. 263" style="width:120px;height:34px;border:1px solid #fdba74;border-radius:6px;padding:0 8px;font-weight:700;">
+              </div>
+              <div>
+                <label style="font-size:10.5px;font-weight:700;display:block;color:#9a3412;">Seats / Row</label>
+                <input id="builderExactPerRow" type="number" min="4" max="40" value="16" style="width:80px;height:34px;border:1px solid #fdba74;border-radius:6px;padding:0 8px;">
+              </div>
+              <button type="button" onclick="generateExactBuilderSeats()" class="btn-sm-primary" style="height:34px;background:#ea580c;">Generate Exact Seats</button>
+              <span style="font-size:11px;color:#9a3412;">Enter any exact seat count (e.g. 263) to auto-build rows without fixed +10 steps.</span>
+            </div>
+          </div>
+
+          <div id="builderErrorBanner" style="display:none; margin-bottom:12px; padding:10px 12px; border-radius:8px; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; font-size:12.5px; font-weight:700;"></div>
+          <div id="seatBuilderCanvas" style="overflow-x:auto; padding:16px; background:#faf8f6; border:1px solid var(--border); border-radius:12px;"></div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 10: MOVIES & SCHEDULES ================= -->
+      <section id="tab-schedules" class="portal-tab-content" style="display:none">
+        <div class="view-title-row">
+          <div>
+            <h1 class="view-title">Movies &amp; Show Schedules</h1>
+            <p class="view-sub">Schedule shows on your published cinema screen layouts.</p>
+          </div>
+        </div>
+        <div class="portal-card" style="margin-bottom:16px;">
+          <h4 style="font-size:14px; font-weight:800; margin-bottom:10px;">Add Show Schedule (Published Screens Only)</h4>
+          <div class="sched-form-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+            <select id="schedScreenSelect" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;"></select>
+            <input id="schedMovieTitle" type="text" placeholder="Movie Title" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
+            <input id="schedDate" type="date" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
+            <input id="schedTime" type="text" placeholder="Showtime (e.g. 07:30 PM)" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
+            <button type="button" onclick="createNewSchedule()" class="btn-sm-primary" style="height:38px; width:100%;">Publish Show</button>
+          </div>
+        </div>
+        <div class="portal-card">
+          <div id="schedulesListWrap" style="font-size:13px; color:var(--ink-600);">No shows scheduled yet.</div>
+        </div>
+      </section>
+
+      <!-- Create Screen Modal -->
+      <div id="createScreenModal" style="display:none; position:fixed; inset:0; z-index:200; background:rgba(0,0,0,0.55); align-items:center; justify-content:center; padding:16px;">
+        <div class="portal-card" style="max-width:520px; width:100%; margin:0;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h4 style="font-size:16px; font-weight:800;">Create New Cinema Screen</h4>
+            <button type="button" onclick="closeCreateScreenModal()" style="background:none;border:none;font-size:18px;cursor:pointer;">&times;</button>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+            <div><label style="font-size:11px;font-weight:700;">Branch</label><select id="newScrBranch" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 8px;"></select></div>
+            <div><label style="font-size:11px;font-weight:700;">Screen Number</label><input id="newScrNumber" type="number" min="1" value="1" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+            <div><label style="font-size:11px;font-weight:700;">Screen Name</label><input id="newScrName" type="text" placeholder="Audi 1 - Main" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+            <div><label style="font-size:11px;font-weight:700;">Auditorium Type</label><select id="newScrType" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 8px;"><option>Standard</option><option>Luxury Recliner</option><option>IMAX</option><option>4DX</option></select></div>
+            <div><label style="font-size:11px;font-weight:700;">Screen Technology</label><select id="newScrTech" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 8px;"><option>4K Laser</option><option>Dolby Atmos 7.1</option><option>Dolby Vision + Atmos</option><option>2K Digital</option></select></div>
+            <div><label style="font-size:11px;font-weight:700;">Target Seat Capacity</label><input id="newScrCap" type="number" min="0" value="120" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+          </div>
+          <div style="margin-bottom:12px;"><label style="font-size:11px;font-weight:700;">Description</label><input id="newScrDesc" type="text" placeholder="Optional auditorium notes" style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+          <div id="createScreenError" style="display:none;color:#b91c1c;font-size:12px;font-weight:700;margin-bottom:10px;"></div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button type="button" onclick="closeCreateScreenModal()" class="btn-sm-outline">Cancel</button>
+            <button type="button" onclick="submitCreateScreen()" class="btn-sm-primary">Create Screen</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- MODAL 1: ADD NEW BRANCH -->
+  <div class="modal-overlay" id="modalAddBranch">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModals()" aria-label="Close"><i data-lucide="x" class="modal-close-icon"></i></button>
+      <h3 style="font-size:20px; font-weight:800; margin-bottom:6px">Purchase &amp; Add New Cinema Branch</h3>
+      <p style="font-size:13px; color:var(--ink-500); margin-bottom:20px">Configure an independent subscription entitlement for your new branch location.</p>
+
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div>
+          <label style="font-size:12px; font-weight:750">Branch Cinema Name *</label>
+          <input type="text" id="newBranchName" placeholder="e.g. Royal Cinema — Vadodara Hub" style="width:100%; height:42px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div>
+            <label style="font-size:12px; font-weight:750">City *</label>
+            <input type="text" id="newBranchCity" placeholder="Vadodara" style="width:100%; height:42px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+          </div>
+          <div>
+            <label style="font-size:12px; font-weight:750">State *</label>
+            <input type="text" id="newBranchState" value="Gujarat" style="width:100%; height:42px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div>
+            <label style="font-size:12px; font-weight:750">Plan Tier *</label>
+            <select id="newBranchPlan" style="width:100%; height:42px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+              <option value="Starter">Starter (1 Screen)</option>
+              <option value="Professional" selected>Professional (2 Screens)</option>
+              <option value="Enterprise">Enterprise (4 Screens)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px; font-weight:750">Billing Cycle *</label>
+            <select id="newBranchCycle" style="width:100%; height:42px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+              <option value="Yearly" selected>Yearly (Save 20%)</option>
+              <option value="Monthly">Monthly</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top:16px; display:flex; justify-content:flex-end; gap:10px;">
+          <button onclick="closeModals()" class="btn-sm-secondary">Cancel</button>
+          <button onclick="submitNewBranch()" class="btn-sm-primary">Confirm &amp; Activate Branch &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: RAISE TICKET -->
+  <div class="modal-overlay" id="modalRaiseTicket">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModals()" aria-label="Close"><i data-lucide="x" class="modal-close-icon"></i></button>
+      <h3 style="font-size:20px; font-weight:800; margin-bottom:6px">Raise a Support Ticket</h3>
+      <p style="font-size:13px; color:var(--ink-500); margin-bottom:18px">Our technical team provides prioritized SLA resolution.</p>
+
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div>
+            <label style="font-size:12px; font-weight:750">Select Branch *</label>
+            <select id="ticketBranchSelect" style="width:100%; height:42px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;"></select>
+          </div>
+          <div>
+            <label style="font-size:12px; font-weight:750">Priority *</label>
+            <select id="ticketPriority" style="width:100%; height:42px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+              <option value="Critical">Critical (15 min SLA)</option>
+              <option value="High">High (1 hour SLA)</option>
+              <option value="Medium" selected>Medium (4 hours SLA)</option>
+              <option value="Low">Low (1 business day)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label style="font-size:12px; font-weight:750">Category *</label>
+          <select id="ticketCategory" style="width:100%; height:42px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+            <option value="POS & Booking">POS &amp; Ticket Booking Issue</option>
+            <option value="Thermal Printer">Thermal Printer &amp; Hardware</option>
+            <option value="Food & Beverage">F&amp;B Concessions &amp; Inventory</option>
+            <option value="Subscription & Billing">Subscription &amp; GST Invoicing</option>
+            <option value="Feature Request">Feature Request</option>
+          </select>
+        </div>
+
+        <div>
+          <label style="font-size:12px; font-weight:750">Subject *</label>
+          <input type="text" id="ticketSubject" placeholder="Brief summary of the issue" style="width:100%; height:42px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+        </div>
+
+        <div>
+          <label style="font-size:12px; font-weight:750">Detailed Description *</label>
+          <textarea id="ticketDesc" rows="4" placeholder="Describe the error, station number, or required assistance..." style="width:100%; border:1.5px solid var(--border); border-radius:8px; padding:10px 12px; margin-top:4px; font-family:inherit;"></textarea>
+        </div>
+
+        <div style="margin-top:10px; display:flex; justify-content:flex-end; gap:10px;">
+          <button onclick="closeModals()" class="btn-sm-secondary">Cancel</button>
+          <button onclick="submitTicket()" class="btn-sm-primary">Submit Ticket &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: VIEW / PRINT / PDF / WHATSAPP E-BILL -->
+  <div class="modal-overlay" id="modalEBillView">
+    <div class="modal-box" style="max-width:760px;">
+      <button class="modal-close no-print" onclick="closeModals()" aria-label="Close"><i data-lucide="x" class="modal-close-icon"></i></button>
+      <div id="ebillPrintArea" class="ebill-sheet">
+        <!-- Dynamically populated E-Bill digital invoice -->
+      </div>
+      <div class="no-print" style="display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:18px;">
+        <button onclick="openEBillStatusModal(activeViewEBillId)" class="btn-sm-secondary">
+          <i data-lucide="credit-card" class="btn-icon"></i> Update Payment Status
+        </button>
+        <button onclick="shareEBillWhatsApp(activeViewEBillId)" class="btn-sm-secondary" style="border-color:#10b981; color:#047857;">
+          <i data-lucide="message-circle" class="btn-icon"></i> Share on WhatsApp
+        </button>
+        <button onclick="printEBill(activeViewEBillId)" class="btn-sm-secondary">
+          <i data-lucide="printer" class="btn-icon"></i> Print Bill
+        </button>
+        <button onclick="downloadEBillPdf(activeViewEBillId)" class="btn-sm-primary">
+          <i data-lucide="download" class="btn-icon"></i> Download PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: UPDATE E-BILL PAYMENT STATUS -->
+  <div class="modal-overlay" id="modalEBillStatus">
+    <div class="modal-box" style="max-width:440px;">
+      <button class="modal-close" onclick="closeModals()" aria-label="Close"><i data-lucide="x" class="modal-close-icon"></i></button>
+      <h3 style="font-size:19px; font-weight:800; margin-bottom:6px;">Update Payment Status</h3>
+      <p style="font-size:12.5px; color:var(--ink-500); margin-bottom:16px;" id="ebStatusModalMeta">Bill #</p>
+      <input type="hidden" id="ebStatusEditId">
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label class="ebill-label" for="ebStatusEditSelect">Payment Status</label>
+          <select id="ebStatusEditSelect" class="ebill-select" onchange="toggleEditPartialPaid()">
+            <option value="Paid">Paid</option>
+            <option value="Unpaid">Unpaid</option>
+            <option value="Partially Paid">Partially Paid</option>
+          </select>
+        </div>
+        <div id="ebStatusEditPaidWrap" style="display:none;">
+          <label class="ebill-label" for="ebStatusEditPaidAmt">Paid Amount (₹)</label>
+          <input type="number" id="ebStatusEditPaidAmt" class="ebill-input" min="0" step="0.01">
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:8px;">
+          <button onclick="closeModals()" class="btn-sm-secondary">Cancel</button>
+          <button onclick="submitEBillStatusUpdate()" class="btn-sm-primary">Save Status</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DEVICE ACTIVATE / DEACTIVATE CONFIRMATION -->
+  <div id="deviceActionModal" class="modal-overlay" onclick="if(event.target===this)closeModals()">
+    <div class="modal-card" style="max-width:440px;">
+      <h2 id="deviceActionTitle" style="font-size:18px; font-weight:800; color:var(--ink-900); margin-bottom:8px;">Confirm Device Action</h2>
+      <p id="deviceActionDesc" style="font-size:13px; color:var(--ink-600); line-height:1.5; margin-bottom:14px;">
+        Are you sure you want to deactivate this device?
+      </p>
+      <div style="background:#faf6f2; border:1px solid #ede4dc; border-radius:10px; padding:12px 14px; font-size:12.5px; display:grid; gap:6px; margin-bottom:16px;">
+        <div><span style="color:var(--ink-500);">Device ID:</span> <strong id="deviceActionId" style="font-family:monospace;">—</strong></div>
+        <div><span style="color:var(--ink-500);">Device Name:</span> <strong id="deviceActionName">—</strong></div>
+        <div><span style="color:var(--ink-500);">Branch Location:</span> <strong id="deviceActionBranch">—</strong></div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label for="deviceActionReason" style="display:block; font-size:12px; font-weight:700; color:var(--ink-700); margin-bottom:4px;">Reason / Note for SaaS Owner (Optional)</label>
+        <input type="text" id="deviceActionReason" placeholder="e.g., Terminal hardware replaced / shifting counter" style="width:100%; height:36px; border:1px solid #cbd5e1; border-radius:8px; padding:0 10px; font-size:12.5px;">
+      </div>
+      <div id="deviceActionError" style="font-size:12px; color:#dc2626; font-weight:700; min-height:16px; margin-bottom:10px;"></div>
+      <div class="rc-modal-footer">
+        <button type="button" onclick="closeModals()" class="rc-btn-secondary rc-btn-sm">Cancel</button>
+        <button type="button" id="deviceActionConfirmBtn" onclick="confirmDeviceAction()" class="rc-btn-danger-solid rc-btn-sm">Deactivate Device</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    // Ensure HttpOnly rc_session cookie is included on all same-origin /api/ requests
+    const _origPortalFetch = window.fetch.bind(window);
+    window.fetch = function(input, init = {}) {
+      try {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        if (url.startsWith('/api/') || url === '/api') {
+          return _origPortalFetch(input, { ...init, credentials: 'same-origin' });
+        }
+      } catch (e) {}
+      return _origPortalFetch(input, init);
+    };
+
+    let globalBranches = [];
+    let currentCompanyId = null;
+    let currentUserRole = null;
+
+    async function resolvePortalContext() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const qCid = params.get('companyId');
+        if (qCid) currentCompanyId = qCid.trim();
+        const raw = localStorage.getItem('royal_erp_session');
+        if (raw) {
+          const sess = JSON.parse(raw);
+          if (!currentCompanyId && sess && sess.companyId) currentCompanyId = String(sess.companyId).trim();
+          if (sess && sess.role) currentUserRole = String(sess.role).trim();
+        }
+        // Validate live backend session with 1 retry on transient 5xx/network hiccup
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const res = await fetch('/api/auth/session', { headers: getPortalHeaders(), credentials: 'include', cache: 'no-store' });
+            if (res.status >= 500 && attempt === 0) {
+              await new Promise(r => setTimeout(r, 400));
+              continue;
+            }
+            if (res.ok) {
+              const sData = await res.json().catch(() => null);
+              if (sData && sData.ok && sData.user) {
+                if (sData.role || sData.user.role) {
+                  currentUserRole = String(sData.role || sData.user.role).trim();
+                }
+                const rUp = String(currentUserRole || '').toUpperCase();
+                if (rUp === 'CUSTOMER' || rUp === 'GUEST') {
+                  window.location.replace('/workspaces/customer-ticket-booking.html');
+                  return;
+                }
+                if (rUp === 'BUSINESS_USER') {
+                  window.location.replace('/saas-website.html');
+                  return;
+                }
+                if (rUp === 'CASHIER' || rUp === 'FOOD_PROVIDER') {
+                  window.location.replace('/erp.html');
+                  return;
+                }
+                if (!qCid) {
+                  currentCompanyId = (rUp === 'SERVICE_PROVIDER' || rUp === 'SAAS_OWNER')
+                    ? null
+                    : (sData.companyId || sData.user.companyId ? String(sData.companyId || sData.user.companyId).trim() : null);
+                }
+                try {
+                  localStorage.setItem('royal_erp_session', JSON.stringify(sData.user));
+                } catch (_) {}
+              }
+            }
+            break;
+          } catch (_) {
+            if (attempt === 0) {
+              await new Promise(r => setTimeout(r, 400));
+              continue;
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    function getPortalHeaders(extra = {}) {
+      const headers = { ...extra };
+      try {
+        const tok = localStorage.getItem('royal_erp_token');
+        if (tok && !headers.Authorization) headers.Authorization = 'Bearer ' + tok;
+      } catch (_) {}
+      return headers;
+    }
+
+    
+    function toggleCpCollapse() {
+      const sb = document.getElementById('cpSidebar');
+      if (sb) sb.classList.toggle('collapsed');
+    }
+    function toggleCpMobileMenu(force) {
+      const sb = document.getElementById('cpSidebar');
+      const bd = document.getElementById('cpBackdrop');
+      if (!sb || !bd) return;
+      const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
+      sb.classList.toggle('open', open);
+      bd.classList.toggle('open', open);
+    }
+
+    function switchPortalTab(tabKey, navEl) {
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+      if (navEl) navEl.classList.add('active');
+
+      document.querySelectorAll('.portal-tab-content').forEach(sec => sec.style.display = 'none');
+      const target = document.getElementById('tab-' + tabKey);
+      if (target) target.style.display = 'block';
+      try {
+        localStorage.setItem('royal_client_portal_tab', tabKey);
+        if (window.location.hash !== '#tab=' + tabKey) {
+          history.replaceState({ tab: tabKey }, '', '#tab=' + tabKey);
+        }
+      } catch (_) {}
+
+      const breadcrumbMap = {
+        overview: 'Overview Dashboard',
+        company: 'My Company Profile',
+        branches: 'My Cinema Branches',
+        subscriptions: 'Branch Subscriptions',
+        screens: 'Screens & Seat Layout',
+        schedules: 'Movies & Schedules',
+        billing: 'Billing & Invoices',
+        ebill: 'E-Bill Management',
+        devices: 'License & Devices',
+        support: 'Help & Support Hub',
+        settings: 'Account Settings',
+        about: 'About Royal Cinema ERP'
+      };
+      document.getElementById('breadcrumbCurrent').textContent = breadcrumbMap[tabKey] || tabKey;
+      if (tabKey === 'ebill') loadEBills();
+      if (tabKey === 'screens') loadCinemaScreens();
+      if (tabKey === 'schedules') loadMovieSchedules();
+      toggleCpMobileMenu(false);
+    }
+
+    async function loadPortalData() {
+      // Load E-Bills independently so branch/invoice failures never block E-Bill KPIs
+      loadEBills();
+
+      try {
+        const branchUrl = currentCompanyId
+          ? '/api/client/branches?companyId=' + encodeURIComponent(currentCompanyId)
+          : '/api/client/branches';
+        const res = await fetch(branchUrl, { headers: getPortalHeaders() });
+        const data = await res.json();
+
+        if (data && data.ok) {
+          currentCompanyId = data.companyId || currentCompanyId;
+          document.getElementById('clientCompanyName').textContent = data.companyName || 'Your Cinema';
+          document.getElementById('setCompanyName').value = data.companyName || '';
+          globalBranches = Array.isArray(data.branches) ? data.branches : [];
+        } else {
+          globalBranches = [];
+          document.getElementById('clientCompanyName').textContent = 'No Cinema Registered';
+        }
+        renderBranches(globalBranches);
+        renderSubscriptions(globalBranches);
+        renderDevices(globalBranches);
+        updateKPIs(globalBranches);
+      } catch (err) {
+        console.error('Branches load error:', err);
+        globalBranches = [];
+        renderBranches([]);
+        renderSubscriptions([]);
+        renderDevices([]);
+        updateKPIs([]);
+      }
+
+      try {
+        // Load persisted client profile & subscription history from MongoDB
+        const sumUrl = currentCompanyId
+          ? '/api/client/portal-summary?companyId=' + encodeURIComponent(currentCompanyId)
+          : '/api/client/portal-summary';
+        const sumRes = await fetch(sumUrl, { headers: getPortalHeaders() });
+        const sumData = await sumRes.json();
+        if (sumData && sumData.ok) {
+          renderClientSummaryAndHistory(sumData);
+        }
+      } catch (err) {
+        console.error('Portal summary load error:', err);
+      }
+
+      try {
+        // Load Invoices
+        const invRes = await fetch('/api/client/invoices', { headers: getPortalHeaders() });
+        const invoices = await invRes.json();
+        renderInvoices(Array.isArray(invoices) ? invoices : []);
+      } catch (err) {
+        console.error('Invoices load error:', err);
+      }
+
+      try {
+        // Load Tickets
+        const tktRes = await fetch('/api/support/tickets', { headers: getPortalHeaders() });
+        const ticketsData = await tktRes.json();
+        const tickets = Array.isArray(ticketsData) ? ticketsData : (ticketsData.tickets || []);
+        renderTickets(tickets);
+      } catch (err) {
+        console.error('Tickets load error:', err);
+      }
+    }
+
+    function renderClientSummaryAndHistory(sumData) {
+      const c = sumData.client || null;
+      const sub = sumData.currentSubscription || null;
+      const history = Array.isArray(sumData.subscriptionHistory) ? sumData.subscriptionHistory : [];
+
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val || '—'; };
+      if (c) {
+        setTxt('cpInfoCompany', c.companyName || '—');
+        setTxt('cpInfoOwner', c.ownerName || '—');
+        setTxt('cpInfoEmail', c.email || '—');
+        setTxt('cpInfoMobile', c.mobile || '—');
+        setTxt('cpInfoAddress', [c.address, c.city, c.state].filter(Boolean).join(', ') || '—');
+        setTxt('cpInfoRegDate', c.registrationDate ? String(c.registrationDate).slice(0, 10) : '—');
+        setTxt('cpInfoGstin', c.gstin || 'Not provided');
+        const stBadge = document.getElementById('cpAccountStatusBadge');
+        if (stBadge) stBadge.textContent = c.accountStatus || 'Active';
+        if (c.companyName) {
+          setTxt('clientCompanyName', c.companyName);
+        }
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+        setVal('setCompanyName', c.companyName);
+        setVal('setGstin', c.gstin);
+        setVal('setOwnerName', c.ownerName);
+        setVal('setEmail', c.email);
+        setVal('setMobile', c.mobile);
+        setVal('setAddress', [c.address, c.city, c.state].filter(Boolean).join(', '));
+        setTxt('compProfName', c.companyName || '—');
+        setTxt('compProfOwner', c.ownerName || '—');
+        setTxt('compProfEmail', c.email || '—');
+        setTxt('compProfMobile', c.mobile || '—');
+        setTxt('compProfAddress', [c.address, c.city, c.state].filter(Boolean).join(', ') || '—');
+        setTxt('compProfGstin', c.gstin || 'Not provided');
+        setTxt('compProfRegDate', c.registrationDate ? String(c.registrationDate).slice(0, 10) : '—');
+        setTxt('compProfStatus', c.accountStatus || 'Active');
+      }
+
+      if (sub) {
+        setTxt('cpSubPlan', `${sub.planName || '—'} (${sub.billingCycle || '—'})`);
+        setTxt('cpSubScreens', `${sub.screensCount || 1} Screens · ₹${Number(sub.perScreenPrice || 0).toLocaleString('en-IN')}/screen`);
+        setTxt('cpSubAmount', `₹${Number(sub.subscriptionAmount || 0).toLocaleString('en-IN')}`);
+        setTxt('cpSubTotal', `GST ₹${Number(sub.gstAmount || 0).toLocaleString('en-IN')} · Total ₹${Number(sub.finalPayableAmount || 0).toLocaleString('en-IN')}`);
+        setTxt('cpSubStart', sub.startDate || (sub.trialStartDate || '—'));
+        setTxt('cpSubExpiry', sub.expiryDate || (sub.trialEndDate || '—'));
+        const subBadge = document.getElementById('cpSubStatusBadge');
+        if (subBadge) subBadge.textContent = sub.status || '—';
+      }
+
+      const tbody = document.getElementById('subscriptionHistoryBody');
+      if (tbody) {
+        if (!history.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--ink-400);">No subscription history records found yet.</td></tr>';
+        } else {
+          tbody.innerHTML = history.map(item => `
+            <tr>
+              <td><strong>${item.id}</strong><br><small style="color:var(--ink-400);">${item.eventType || 'initial'}</small></td>
+              <td><strong>${item.planName || '—'}</strong><br><small style="color:var(--ink-400);">${item.screensCount || 1} Screens · ${item.billingCycle || '—'}</small></td>
+              <td>₹${Number(item.subscriptionAmount || 0).toLocaleString('en-IN')} + GST ₹${Number(item.gstAmount || 0).toLocaleString('en-IN')}<br><strong>Total: ₹${Number(item.finalPayableAmount || 0).toLocaleString('en-IN')}</strong></td>
+              <td>${item.startDate || '—'} &rarr; ${item.expiryDate || '—'}</td>
+              <td>${item.paymentMethod || '—'}<br><small style="color:var(--ink-400);">${item.paymentVerificationStatus || 'Pending'}${item.paymentRef ? ' · ' + item.paymentRef : ''}</small></td>
+              <td><span class="badge-pill">${item.status || '—'}</span></td>
+            </tr>
+          `).join('');
+        }
+      }
+
+      const cancelReqs = Array.isArray(sumData.cancellationRequests) ? sumData.cancellationRequests : [];
+      const cancelCard = document.getElementById('cpCancellationStatusCard');
+      if (cancelCard) {
+        if (cancelReqs.length > 0) {
+          const latest = cancelReqs[0];
+          cancelCard.style.display = 'block';
+          const badge = document.getElementById('cpCancelStatusBadge');
+          if (badge) badge.textContent = latest.cancellationStatus || 'Requested';
+          const det = document.getElementById('cpCancelStatusDetails');
+          if (det) {
+            det.innerHTML = `<strong>Request ID:</strong> ${latest.id} &nbsp;|&nbsp; <strong>Effective Date:</strong> ${latest.effectiveDate || '—'} &nbsp;|&nbsp; <strong>Refund Status:</strong> ${latest.refundStatus || 'Not Applicable'}${latest.refundRef ? ' (Ref: ' + latest.refundRef + ')' : ''}<br><small style="color:var(--ink-400);">Reason: ${latest.reason || '—'}</small>`;
+          }
+        } else {
+          cancelCard.style.display = 'none';
+        }
+      }
+      window.__cpCurrentSub = sub;
+    }
+
+    function savePortalAccountSettings() {
+      alert('Account settings updated locally. Contact support or use SaaS Console for statutory GSTIN/company legal changes.');
+    }
+
+    function openCancelSubscriptionModal() {
+      const sub = window.__cpCurrentSub || {};
+      let modal = document.getElementById('cpCancelSubModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'cpCancelSubModal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:20px;';
+        modal.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:480px;width:100%;padding:24px;box-shadow:0 24px 64px rgba(0,0,0,0.22);">
+          <h3 style="margin:0 0 8px;font-size:18px;color:#dc2626;">Request Subscription Cancellation</h3>
+          <p id="cpCancelPolicyText" style="margin:0 0 12px;font-size:12.5px;color:#475569;line-height:1.5;"></p>
+          <label style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;">Cancellation Reason (Required)</label>
+          <textarea id="cpCancelReasonInput" rows="3" placeholder="Tell us why you want to cancel..." style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px;margin-bottom:14px;"></textarea>
+          <div style="display:flex;justify-content:flex-end;gap:10px;">
+            <button type="button" onclick="document.getElementById('cpCancelSubModal').style.display='none'" style="padding:9px 14px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">Keep Subscription</button>
+            <button type="button" onclick="submitCancelSubscriptionRequest()" style="padding:9px 16px;border-radius:9px;border:0;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;">Confirm Cancellation Request</button>
+          </div>
+        </div>`;
+        document.body.appendChild(modal);
+      }
+      const pText = document.getElementById('cpCancelPolicyText');
+      if (pText) {
+        pText.textContent = `Plan: ${sub.planName || 'Active Plan'} (Valid till ${sub.expiryDate || 'end of period'}). Submitting this request notifies the SaaS Owner. Under Royal Cinema ERP policy, scheduled cancellations preserve your access until the end of the paid period, and eligible refunds are reviewed against verified payment records.`;
+      }
+      modal.style.display = 'flex';
+    }
+
+    async function submitCancelSubscriptionRequest() {
+      const reason = (document.getElementById('cpCancelReasonInput')?.value || '').trim();
+      if (reason.length < 5) {
+        alert('Please enter a cancellation reason (at least 5 characters).');
+        return;
+      }
+      try {
+        const res = await fetch('/api/client/subscription/cancel-request', {
+          method: 'POST',
+          headers: getPortalHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ companyId: currentCompanyId, reason })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          document.getElementById('cpCancelSubModal').style.display = 'none';
+          if (window.RoyalLiveSync) window.RoyalLiveSync.emit('subscriptions', { action: 'cancel_request' });
+          alert('Cancellation request submitted and recorded.');
+          loadPortalData();
+        } else {
+          alert(data.message || 'Unable to submit cancellation request.');
+        }
+      } catch (err) {
+        alert('Error submitting cancellation request: ' + err.message);
+      }
+    }
+
+    async function disableAutoRenewalAction() {
+      if (!confirm('Disable automatic renewal? Your subscription will remain active until the end of your current paid period.')) return;
+      try {
+        const res = await fetch('/api/client/subscription/disable-autorenew', {
+          method: 'POST',
+          headers: getPortalHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ companyId: currentCompanyId })
+        });
+        const data = await res.json();
+        alert(data.message || (data.ok ? 'Auto-renewal disabled.' : 'Failed to disable auto-renewal.'));
+        if (data && data.ok) {
+          if (window.RoyalLiveSync) window.RoyalLiveSync.emit('subscriptions', { action: 'disable_autorenew' });
+          loadPortalData();
+        }
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
+    }
+
+    function updateKPIs(branches) {
+      document.getElementById('kpiTotalBranches').textContent = branches.length;
+      document.getElementById('sidebarBranchCount').textContent = branches.length;
+
+      const activeList = branches.filter(b => !b.isExpired && (b.effectiveStatus === 'Active' || b.effectiveStatus === 'active'));
+      const expiredList = branches.filter(b => b.isExpired || (b.effectiveStatus !== 'Active' && b.effectiveStatus !== 'active'));
+      document.getElementById('kpiActiveBranches').textContent = activeList.length;
+      document.getElementById('kpiExpiredBranches').textContent = expiredList.length;
+
+      let devCount = 0;
+      branches.forEach(b => { devCount += (b.devices || []).length; });
+      document.getElementById('kpiActivatedDevices').textContent = devCount;
+
+      const totalSub = document.getElementById('kpiTotalBranchesSub');
+      const activeSub = document.getElementById('kpiActiveBranchesSub');
+      const expiredSub = document.getElementById('kpiExpiredBranchesSub');
+      const devSub = document.getElementById('kpiActivatedDevicesSub');
+      if (totalSub) totalSub.textContent = branches.length ? branches.map(b => b.city || b.name).slice(0, 3).join(', ') : 'No branches added yet';
+      if (activeSub) activeSub.textContent = activeList.length ? `${activeList.length} active location${activeList.length > 1 ? 's' : ''}` : 'No active subscriptions';
+      if (expiredSub) expiredSub.textContent = expiredList.length ? `${expiredList[0].name} needs renewal` : 'All branches in good standing';
+      if (devSub) devSub.textContent = devCount ? `${devCount} connected terminal${devCount > 1 ? 's' : ''}` : 'No devices activated yet';
+
+      const alertBanner = document.getElementById('branchRenewalAlertBanner');
+      if (alertBanner) {
+        if (expiredList.length > 0) {
+          const exp = expiredList[0];
+          alertBanner.classList.remove('hidden');
+          alertBanner.style.display = 'flex';
+          document.getElementById('branchRenewalAlertTitle').textContent = `Subscription Expired: ${exp.name}`;
+          document.getElementById('branchRenewalAlertBody').innerHTML =
+            `<strong>${exp.name}</strong> (${exp.city || 'Branch'}) expired on ${exp.subscription?.validTill || '—'}. Renew to restore full terminal access.`;
+          document.getElementById('branchRenewalAlertBtnLabel').textContent = `Renew ${exp.name}`;
+          document.getElementById('branchRenewalAlertBtn').onclick = () => renewBranch(exp.id, exp.name);
+        } else {
+          alertBanner.classList.add('hidden');
+          alertBanner.style.display = 'none';
+        }
+      }
+    }
+
+    function renderBranches(branches) {
+      const renderCard = b => `
+        <div class="branch-card">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div>
+              <span class="branch-status-badge ${b.isExpired ? 'expired' : 'active'}">${b.effectiveStatus}</span>
+              <h3 style="font-size:17px; font-weight:800; margin-top:6px">${b.name}</h3>
+              <small style="color:var(--ink-500)"><i data-lucide="map-pin" class="pin-icon"></i> ${b.city}, ${b.state || 'Gujarat'} · ${b.screensCount} Screens</small>
+            </div>
+            <div style="text-align:right">
+              <strong style="color:var(--brand-orange); font-size:13px">${b.subscription?.planName}</strong>
+              <small style="display:block; color:var(--ink-400)">${b.subscription?.billingCycle}</small>
+            </div>
+          </div>
+
+          <div style="background:#faf6f2; border-radius:10px; padding:10px 12px; margin:12px 0; font-size:12px; color:var(--ink-700)">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px">
+              <span>Admin:</span><strong>${b.branchAdmin || 'branch_admin'}</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between">
+              <span>Valid Till:</span><strong>${b.subscription?.validTill || '—'} (${b.daysRemaining} days left)</strong>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; gap:8px;">
+            <button onclick="renewBranch('${b.id}', '${b.name}')" class="btn-sm-secondary" style="flex:1; justify-content:center; ${b.isExpired ? 'border-color:#ea580c; color:#ea580c; font-weight:800' : ''}">
+              ${b.isExpired ? '<i data-lucide="refresh-cw" class="btn-icon"></i> Renew Branch Now' : '<i data-lucide="refresh-cw" class="btn-icon"></i> Extend License'}
+            </button>
+            <button onclick="openBranchScreens('${b.id}', '${b.name}')" class="btn-sm-primary" style="padding:7px 12px;">
+              Screens (${b.screensCount})
+            </button>
+          </div>
+        </div>
+      `;
+
+      const emptyBranchesHtml = `
+        <div style="grid-column:1/-1; padding:28px; text-align:center; background:#FAF6F2; border:1px dashed #D6CBC1; border-radius:14px; color:var(--ink-500); font-size:13px;">
+          No cinema branches registered yet. Click <strong>+ Add New Branch</strong> to add your first location.
+        </div>`;
+      document.getElementById('overviewBranchesCards').innerHTML = branches.length ? branches.slice(0, 3).map(renderCard).join('') : emptyBranchesHtml;
+      document.getElementById('fullBranchesCards').innerHTML = branches.length ? branches.map(renderCard).join('') : emptyBranchesHtml;
+
+      // Populate Branch Select in modal
+      const bSel = document.getElementById('ticketBranchSelect');
+      if (bSel) {
+        bSel.innerHTML = branches.map(b => `<option value="${b.name}">${b.name} (${b.city})</option>`).join('');
+      }
+    }
+
+    function renderSubscriptions(branches) {
+      const tbody = document.getElementById('subscriptionsTableBody');
+      tbody.innerHTML = branches.map(b => `
+        <tr>
+          <td>
+            <strong>${b.name}</strong>
+            <small style="display:block; color:var(--ink-400)">ID: ${b.id}</small>
+          </td>
+          <td>
+            <span style="font-weight:750">${b.subscription?.planName}</span>
+            <small style="display:block; color:var(--ink-500)">Max ${b.subscription?.devicesLimit || 4} Devices</small>
+          </td>
+          <td>${b.subscription?.billingCycle || 'Yearly'}</td>
+          <td>
+            <strong>${b.subscription?.validTill}</strong>
+            <small style="display:block; color:${b.isExpired ? '#b91c1c' : '#047857'}">
+              ${b.isExpired ? '<i data-lucide="alert-circle" class="badge-icon"></i> Expired' : '<i data-lucide="clock" class="badge-icon"></i> ' + b.daysRemaining + ' days left'}
+            </small>
+          </td>
+          <td>
+            <span class="branch-status-badge ${b.isExpired ? 'expired' : 'active'}">${b.effectiveStatus}</span>
+          </td>
+          <td>
+            <div class="rc-table-actions">
+              <button type="button" onclick="renewBranch('${b.id}', '${b.name}')" class="rc-btn-secondary rc-btn-xs" title="Renew branch subscription">Renew</button>
+              <button type="button" onclick="upgradeBranch('${b.id}', '${b.name}')" class="rc-btn-primary rc-btn-xs" title="Upgrade branch plan">Upgrade</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderInvoices(invoices) {
+      const tbody = document.getElementById('invoicesTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = (invoices || []).map(inv => {
+        const invNum = escapeHtml(inv.invoiceNumber || inv.id || 'INV-2026');
+        const bName = escapeHtml(inv.branchName || 'Main Branch');
+        const invDate = escapeHtml(inv.date || 'Today');
+        const invPlan = escapeHtml(inv.plan || 'Multiplex Plan');
+        const invCycle = escapeHtml(inv.cycle || 'Yearly');
+        const invTotal = escapeHtml(inv.amount || (inv.total ? '₹' + Number(inv.total).toFixed(2) : '₹24,999.00'));
+        const invStatus = escapeHtml(inv.status || 'Paid');
+
+        return `
+          <tr>
+            <td><strong style="font-family:monospace">${invNum}</strong></td>
+            <td>${bName}</td>
+            <td>${invDate}</td>
+            <td>${invPlan} (${invCycle})</td>
+            <td><strong>${invTotal}</strong></td>
+            <td><span style="color:#047857; font-weight:800; background:#ecfdf5; padding:2px 8px; border-radius:4px">● ${invStatus}</span></td>
+            <td>
+              <div class="rc-table-actions">
+                <button type="button" onclick="alert('Viewing Tax Invoice ${invNum}\\nEntity: Royal Cinema Palanpur\\nSAC: 999632\\nGST: Paid')" class="rc-btn-secondary rc-btn-xs" title="View or print tax invoice">PDF / Print</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderDevices(branches) {
+      const tbody = document.getElementById('devicesTableBody');
+      if (!tbody) return;
+      let rows = '';
+      (branches || []).forEach(b => {
+        (b.devices || []).forEach(d => {
+          const isActive = String(d.status || 'Active') === 'Active';
+          const isPendingApproval = Boolean(d.pendingApprovalRequest && d.pendingApprovalRequest.status === 'Pending Approval');
+          const rejectionNote = d.lastRequestRejection && d.lastRequestRejection.reason
+            ? `<div style="font-size:11px; color:#dc2626; margin-top:3px;">Rejected: ${escapeHtml(d.lastRequestRejection.reason)}</div>`
+            : '';
+          const safeBranchId = escapeHtml(b.id).replace(/'/g, "\\'");
+          const safeDeviceId = escapeHtml(d.id).replace(/'/g, "\\'");
+          const safeDeviceName = escapeHtml(d.name || d.id).replace(/'/g, "\\'");
+          const safeBranchName = escapeHtml(b.name || 'Branch').replace(/'/g, "\\'");
+          rows += `
+            <tr>
+              <td><strong style="font-family:monospace">${escapeHtml(d.id)}</strong></td>
+              <td>${escapeHtml(d.name)}</td>
+              <td>${escapeHtml(b.name)}</td>
+              <td>${escapeHtml(d.lastActive || '—')}</td>
+              <td>
+                <span class="rc-pill ${isActive ? 'rc-pill-ok' : 'rc-pill-danger'}">● ${escapeHtml(isActive ? 'Active' : 'Inactive')}</span>
+                ${isPendingApproval ? `<span class="rc-pill" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;margin-left:4px;">Approval Pending</span>` : ''}
+                ${rejectionNote}
+              </td>
+              <td>
+                <div class="rc-table-actions">
+                  ${isPendingApproval
+                    ? `<button type="button" disabled class="rc-btn-secondary rc-btn-xs" title="Awaiting SaaS Owner approval">Approval Pending</button>`
+                    : (isActive
+                      ? `<button type="button" onclick="toggleDevice('${safeBranchId}', '${safeDeviceId}', '${safeDeviceName}', '${safeBranchName}', 'deactivate')" class="rc-btn-danger rc-btn-xs" title="Request deactivation from SaaS Owner">Deactivate</button>`
+                      : `<button type="button" onclick="toggleDevice('${safeBranchId}', '${safeDeviceId}', '${safeDeviceName}', '${safeBranchName}', 'activate')" class="rc-btn-success rc-btn-xs" title="Request activation from SaaS Owner">Activate</button>`
+                    )
+                  }
+                </div>
+              </td>
+            </tr>
+          `;
+        });
+      });
+      tbody.innerHTML = rows || '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--ink-400);">No devices registered for this branch.</td></tr>';
+    }
+
+    let pendingDeviceAction = null;
+
+    window.toggleDevice = function(branchId, deviceId, deviceName, branchName, action) {
+      const branch = (globalBranches || []).find(b => b.id === branchId);
+      const dev = branch && (branch.devices || []).find(d => d.id === deviceId);
+      const resolvedAction = action || (dev && String(dev.status || 'Active') === 'Active' ? 'deactivate' : 'activate');
+      const resolvedName = deviceName || (dev && dev.name) || deviceId;
+      const resolvedBranch = branchName || (branch && branch.name) || branchId;
+
+      pendingDeviceAction = { branchId, deviceId, deviceName: resolvedName, branchName: resolvedBranch, action: resolvedAction };
+
+      const modal = document.getElementById('deviceActionModal');
+      const titleEl = document.getElementById('deviceActionTitle');
+      const descEl = document.getElementById('deviceActionDesc');
+      const idEl = document.getElementById('deviceActionId');
+      const nameEl = document.getElementById('deviceActionName');
+      const brEl = document.getElementById('deviceActionBranch');
+      const errEl = document.getElementById('deviceActionError');
+      const btn = document.getElementById('deviceActionConfirmBtn');
+
+      const reasonInp = document.getElementById('deviceActionReason');
+      if (reasonInp) reasonInp.value = '';
+      if (errEl) errEl.textContent = '';
+      if (idEl) idEl.textContent = deviceId;
+      if (nameEl) nameEl.textContent = resolvedName;
+      if (brEl) brEl.textContent = resolvedBranch;
+
+      if (resolvedAction === 'deactivate') {
+        if (titleEl) titleEl.textContent = 'Request Device Deactivation';
+        if (descEl) descEl.textContent = 'Send a deactivation request to the SaaS Owner. This terminal will remain Active until the SaaS Owner approves your request.';
+        if (btn) {
+          btn.className = 'rc-btn-danger-solid rc-btn-sm';
+          btn.textContent = 'Send Deactivation Request';
+          btn.disabled = false;
+        }
+      } else {
+        if (titleEl) titleEl.textContent = 'Request Device Activation';
+        if (descEl) descEl.textContent = 'Send an activation request to the SaaS Owner. This terminal will remain Inactive until the SaaS Owner approves your request.';
+        if (btn) {
+          btn.className = 'rc-btn-success rc-btn-sm';
+          btn.textContent = 'Send Activation Request';
+          btn.disabled = false;
+        }
+      }
+
+      if (modal) modal.classList.add('active');
+    };
+
+    window.confirmDeviceAction = async function() {
+      if (!pendingDeviceAction) return;
+      const { branchId, deviceId, action } = pendingDeviceAction;
+      const btn = document.getElementById('deviceActionConfirmBtn');
+      const errEl = document.getElementById('deviceActionError');
+      if (errEl) errEl.textContent = '';
+      const reason = (document.getElementById('deviceActionReason')?.value || '').trim();
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('is-loading');
+        btn.textContent = 'Sending Request...';
+      }
+      try {
+        const res = await fetch('/api/client/branch/device/toggle', {
+          method: 'POST',
+          credentials: 'include',
+          headers: getPortalHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ companyId: currentCompanyId, branchId, deviceId, action, reason })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          if (errEl) errEl.textContent = data.message || data.error || 'Failed to update device status.';
+          return;
+        }
+        // Update matching branch device locally and refresh portal data from backend
+        const b = (globalBranches || []).find(x => x.id === branchId);
+        if (b && Array.isArray(b.devices)) {
+          const d = b.devices.find(x => x.id === deviceId);
+          if (d && data.device) Object.assign(d, data.device);
+        }
+        renderDevices(globalBranches);
+        updateKPIs(globalBranches);
+        pendingDeviceAction = null;
+        closeModals();
+        if (typeof loadPortalData === 'function') await loadPortalData();
+        if (window.RoyalLiveSync) window.RoyalLiveSync.emit('device_requests', { action, entityId: deviceId });
+        alert(data.message || `Device updated successfully.`);
+      } catch (err) {
+        if (errEl) errEl.textContent = 'Network error: ' + (err.message || 'Could not reach server.');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('is-loading');
+          btn.textContent = action === 'deactivate' ? 'Send Deactivation Request' : 'Send Activation Request';
+        }
+      }
+    };
+
+    let globalTicketsList = [];
+    function renderTickets(tickets) {
+      globalTicketsList = tickets || [];
+      const tbody = document.getElementById('clientTicketsTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = (tickets || []).map(t => {
+        const id = escapeHtml(t.id);
+        const prio = escapeHtml(t.priority || 'Medium');
+        const prioBg = prio === 'Critical' ? '#fef2f2' : '#f0fdf4';
+        const prioColor = prio === 'Critical' ? '#b91c1c' : '#15803d';
+        const bName = escapeHtml(t.branchName || 'Main Branch');
+        const subj = escapeHtml(t.subject || 'Support Request');
+        const sla = escapeHtml(t.slaTarget || '4 hours');
+        const status = escapeHtml(t.status || 'Open');
+        const statusColor = status.toLowerCase() === 'open' ? '#b45309' : '#047857';
+
+        return `
+          <tr>
+            <td><strong style="font-family:monospace">${id}</strong></td>
+            <td><span style="font-size:10px; font-weight:800; background:${prioBg}; color:${prioColor}; padding:2px 6px; border-radius:4px">${prio}</span></td>
+            <td>${bName}</td>
+            <td><strong>${subj}</strong></td>
+            <td><span style="font-size:11px; color:var(--ink-500)">⏱ ${sla}</span></td>
+            <td><span style="font-weight:750; color:${statusColor}">● ${status}</span></td>
+            <td>
+              <button onclick="viewClientTicketThread('${id}')" class="btn-sm-secondary" style="padding:3px 8px; font-size:11px">View Thread</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    window.viewClientTicketThread = function(id) {
+      const t = (globalTicketsList || []).find(x => x.id === id);
+      if (!t) return;
+      const msgs = (t.messages || []).map(m => m.author + ': ' + m.text).join('\n\n');
+      alert(`Ticket #${t.id} (${t.status})\n\nSubject: ${t.subject}\n\nConversation:\n${msgs || 'No messages yet.'}`);
+    };
+
+    async function renewBranch(branchId, branchName) {
+      if (!confirm(`Confirm renewal of subscription for "${branchName}" for 1 Year?`)) return;
+      try {
+        const res = await fetch('/api/client/branch/renew', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ companyId: currentCompanyId, branchId, renewData: { billingCycle: 'Yearly' } })
+        });
+        const result = await res.json();
+        alert(result.message);
+        loadPortalData();
+      } catch (e) {
+        alert('Renewal error: ' + e.message);
+      }
+    }
+
+    async function upgradeBranch(branchId, branchName) {
+      const newPlan = prompt(`Upgrade "${branchName}" to which tier?\\nEnter: Professional OR Enterprise`, 'Enterprise');
+      if (!newPlan) return;
+      try {
+        const res = await fetch('/api/client/branch/upgrade', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ companyId: currentCompanyId, branchId, newPlanName: newPlan.trim() })
+        });
+        const result = await res.json();
+        alert(result.message);
+        loadPortalData();
+      } catch (e) {
+        alert('Upgrade error: ' + e.message);
+      }
+    }
+
+    function openAddBranchModal() { document.getElementById('modalAddBranch').classList.add('active'); }
+    function openRaiseTicketModal() { document.getElementById('modalRaiseTicket').classList.add('active'); }
+    function closeModals() { document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active')); }
+
+    async function submitNewBranch() {
+      const name = document.getElementById('newBranchName').value.trim();
+      const city = document.getElementById('newBranchCity').value.trim();
+      const planName = document.getElementById('newBranchPlan').value;
+      const billingCycle = document.getElementById('newBranchCycle').value;
+
+      if (!name || !city) { alert('Please enter Branch Name and City'); return; }
+
+      const res = await fetch('/api/client/branch/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ companyId: currentCompanyId, name, city, planName, billingCycle })
+      });
+      const data = await res.json();
+      alert(data.message);
+      closeModals();
+      loadPortalData();
+    }
+
+    async function submitTicket() {
+      const branchName = document.getElementById('ticketBranchSelect').value;
+      const priority = document.getElementById('ticketPriority').value;
+      const category = document.getElementById('ticketCategory').value;
+      const subject = document.getElementById('ticketSubject').value.trim();
+      const description = document.getElementById('ticketDesc').value.trim();
+
+      if (!subject || !description) { alert('Subject and Description are required'); return; }
+
+      const res = await fetch('/api/support/tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyName: document.getElementById('clientCompanyName').textContent,
+          branchName, priority, category, subject, description
+        })
+      });
+      const data = await res.json();
+      alert(data.message);
+      closeModals();
+      loadPortalData();
+      switchPortalTab('support');
+    }
+
+    // Downloads removed from Client Portal (SaaS Owner exclusive)
+
+    function refreshPortalData() {
+      loadPortalData();
+    }
+
+    // =========================================================================
+    // E-BILL (ELECTRONIC BILLING) MANAGEMENT LOGIC
+    // =========================================================================
+    let globalEBills = [];
+    let activeViewEBillId = null;
+
+    function setEBillView(view) {
+      const createEl = document.getElementById('ebillViewCreate');
+      const histEl = document.getElementById('ebillViewHistory');
+      const tabC = document.getElementById('ebSubtabCreate');
+      const tabH = document.getElementById('ebSubtabHistory');
+      if (view === 'history') {
+        createEl.style.display = 'none';
+        histEl.style.display = 'block';
+        tabC.classList.remove('active');
+        tabH.classList.add('active');
+        renderEBillHistory();
+      } else {
+        histEl.style.display = 'none';
+        createEl.style.display = 'block';
+        tabH.classList.remove('active');
+        tabC.classList.add('active');
+      }
+    }
+
+    function addEBillItemRow(name = '', qty = 1, price = 0) {
+      const tbody = document.getElementById('ebItemsTbody');
+      if (!tbody) return;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><input type="text" class="ebill-input eb-item-name" placeholder="e.g. Private Screening / Combo Pack" value="${escapeHtml(name)}"></td>
+        <td><input type="number" class="ebill-input eb-item-qty" min="1" value="${qty}" oninput="recalcEBillTotals()"></td>
+        <td><input type="number" class="ebill-input eb-item-price" min="0" step="0.01" value="${price}" oninput="recalcEBillTotals()"></td>
+        <td class="eb-item-line-total" style="font-weight:800;font-size:13px;">₹${(qty * price).toFixed(2)}</td>
+        <td><button type="button" onclick="removeEBillItemRow(this)" class="btn-sm-secondary" style="padding:6px 9px;color:#b91c1c;" title="Remove">&times;</button></td>
+      `;
+      tbody.appendChild(tr);
+      recalcEBillTotals();
+    }
+
+    function removeEBillItemRow(btn) {
+      const tbody = document.getElementById('ebItemsTbody');
+      if (tbody.children.length <= 1) {
+        alert('At least one product or service item is required.');
+        return;
+      }
+      btn.closest('tr').remove();
+      recalcEBillTotals();
+    }
+
+    function onEBillStatusInputChange() {
+      const st = document.getElementById('ebPaymentStatus').value;
+      document.getElementById('ebPartialPaidWrap').style.display = st === 'Partially Paid' ? 'block' : 'none';
+      recalcEBillTotals();
+    }
+
+    function getEBillCalculation() {
+      const rows = Array.from(document.querySelectorAll('#ebItemsTbody tr'));
+      let subtotal = 0;
+      const items = [];
+      rows.forEach(r => {
+        const name = (r.querySelector('.eb-item-name')?.value || '').trim();
+        const qty = Math.max(1, Number(r.querySelector('.eb-item-qty')?.value || 1));
+        const price = Math.max(0, Number(r.querySelector('.eb-item-price')?.value || 0));
+        const lineTotal = qty * price;
+        const lineEl = r.querySelector('.eb-item-line-total');
+        if (lineEl) lineEl.textContent = '₹' + lineTotal.toFixed(2);
+        subtotal += lineTotal;
+        if (name) items.push({ name, qty, price });
+      });
+
+      const discountType = document.getElementById('ebDiscountType')?.value || 'flat';
+      const discountValue = Math.max(0, Number(document.getElementById('ebDiscountValue')?.value || 0));
+      let discountAmount = discountType === 'percent' ? (subtotal * Math.min(100, discountValue)) / 100 : discountValue;
+      discountAmount = Math.min(subtotal, discountAmount);
+
+      const taxableAmount = Math.max(0, subtotal - discountAmount);
+      const gstRate = Math.max(0, Number(document.getElementById('ebGstRate')?.value || 0));
+      const totalTax = (taxableAmount * gstRate) / 100;
+      const grandTotal = taxableAmount + totalTax;
+
+      const paymentStatus = document.getElementById('ebPaymentStatus')?.value || 'Paid';
+      let paidAmount = grandTotal;
+      if (paymentStatus === 'Unpaid') paidAmount = 0;
+      else if (paymentStatus === 'Partially Paid') {
+        paidAmount = Math.max(0, Math.min(grandTotal, Number(document.getElementById('ebPaidAmount')?.value || 0)));
+      }
+      const balanceDue = Math.max(0, grandTotal - paidAmount);
+
+      return { items, subtotal, discountType, discountValue, discountAmount, taxableAmount, gstRate, totalTax, grandTotal, paymentStatus, paidAmount, balanceDue };
+    }
+
+    function recalcEBillTotals() {
+      const c = getEBillCalculation();
+      document.getElementById('ebSumSubtotal').textContent = '₹' + c.subtotal.toFixed(2);
+      document.getElementById('ebSumDiscount').textContent = '-₹' + c.discountAmount.toFixed(2);
+      document.getElementById('ebSumTaxable').textContent = '₹' + c.taxableAmount.toFixed(2);
+      document.getElementById('ebSumGstLabel').textContent = c.gstRate;
+      document.getElementById('ebSumTax').textContent = '₹' + c.totalTax.toFixed(2);
+      document.getElementById('ebSumGrand').textContent = '₹' + c.grandTotal.toFixed(2);
+      document.getElementById('ebSumPaidDue').textContent = `₹${c.paidAmount.toFixed(2)} / ₹${c.balanceDue.toFixed(2)}`;
+    }
+
+    function resetEBillForm() {
+      document.getElementById('ebCustomerName').value = '';
+      document.getElementById('ebMobile').value = '';
+      document.getElementById('ebDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('ebNotes').value = '';
+      document.getElementById('ebGstRate').value = '18';
+      document.getElementById('ebDiscountType').value = 'flat';
+      document.getElementById('ebDiscountValue').value = '0';
+      document.getElementById('ebPaymentStatus').value = 'Paid';
+      document.getElementById('ebPaidAmount').value = '0';
+      document.getElementById('ebPartialPaidWrap').style.display = 'none';
+      const tbody = document.getElementById('ebItemsTbody');
+      tbody.innerHTML = '';
+      addEBillItemRow('', 1, 0);
+      updateNextRefPreview();
+    }
+
+    function updateNextRefPreview() {
+      const d = (document.getElementById('ebDate')?.value || new Date().toISOString().slice(0, 10)).replaceAll('-', '');
+      const seq = String((globalEBills?.length || 0) + 1).padStart(3, '0');
+      const el = document.getElementById('ebNextRefPreview');
+      if (el) el.textContent = `NEXT: EB-${d}-${seq}`;
+    }
+
+    async function loadEBills() {
+      try {
+        const url = currentCompanyId
+          ? '/api/ebills?companyId=' + encodeURIComponent(currentCompanyId)
+          : '/api/ebills';
+        const res = await fetch(url, { headers: getPortalHeaders() });
+        const data = await res.json();
+        if (data && data.ok) {
+          globalEBills = data.ebills || [];
+          updateEBillKPIs();
+          renderEBillHistory();
+          updateNextRefPreview();
+        } else {
+          const tbody = document.getElementById('ebillHistoryTbody');
+          if (tbody) {
+            const msg = res.status === 401
+              ? 'Sign in via ERP Login (/index.html) to view & manage E-Bills.'
+              : ((data && (data.error || data.message)) || 'Unable to load E-Bills.');
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#b91c1c;padding:24px;">${escapeHtml(msg)}</td></tr>`;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load E-Bills:', e);
+        const tbody = document.getElementById('ebillHistoryTbody');
+        if (tbody) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#b91c1c;padding:24px;">Failed to load E-Bills. Please refresh or try again.</td></tr>';
+        }
+      }
+    }
+
+    function updateEBillKPIs() {
+      const total = globalEBills.length;
+      const billed = globalEBills.reduce((s, b) => s + Number(b.grandTotal || 0), 0);
+      const collected = globalEBills.reduce((s, b) => s + Number(b.paidAmount || 0), 0);
+      const due = globalEBills.reduce((s, b) => s + Number(b.balanceDue || 0), 0);
+      document.getElementById('ebKpiCount').textContent = total;
+      document.getElementById('ebKpiBilled').textContent = '₹' + billed.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+      document.getElementById('ebKpiCollected').textContent = '₹' + collected.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+      document.getElementById('ebKpiDue').textContent = '₹' + due.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    }
+
+    async function saveNewEBill() {
+      const customerName = document.getElementById('ebCustomerName').value.trim();
+      const mobileNumber = document.getElementById('ebMobile').value.trim();
+      const billingDate = document.getElementById('ebDate').value;
+      const notes = document.getElementById('ebNotes').value.trim();
+      const calc = getEBillCalculation();
+
+      if (!customerName || !mobileNumber) {
+        alert('Please enter Customer Name and Mobile Number.');
+        return;
+      }
+      if (calc.items.length === 0) {
+        alert('Please enter at least one valid Product / Service name.');
+        return;
+      }
+
+      const btn = document.getElementById('btnSaveEBill');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/ebills', {
+          method: 'POST',
+          headers: getPortalHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            companyId: currentCompanyId,
+            customerName,
+            mobileNumber,
+            billingDate,
+            items: calc.items,
+            gstRate: calc.gstRate,
+            discountType: calc.discountType,
+            discountValue: calc.discountValue,
+            paymentStatus: calc.paymentStatus,
+            paidAmount: calc.paidAmount,
+            notes
+          })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          alert((data && data.error) || 'Failed to save E-Bill.');
+          return;
+        }
+        globalEBills.unshift(data.ebill);
+        updateEBillKPIs();
+        renderEBillHistory();
+        resetEBillForm();
+        viewEBill(data.ebill.id);
+      } catch (err) {
+        alert('Error saving E-Bill: ' + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function clearEBillFilters() {
+      document.getElementById('ebFilterSearch').value = '';
+      document.getElementById('ebFilterDateFrom').value = '';
+      document.getElementById('ebFilterDateTo').value = '';
+      document.getElementById('ebFilterStatus').value = 'All';
+      renderEBillHistory();
+    }
+
+    function statusPillHtml(st) {
+      if (st === 'Paid') return '<span class="ebill-status-pill paid">● Paid</span>';
+      if (st === 'Unpaid') return '<span class="ebill-status-pill unpaid">● Unpaid</span>';
+      return '<span class="ebill-status-pill partial">● Partially Paid</span>';
+    }
+
+    function renderEBillHistory() {
+      const tbody = document.getElementById('ebillHistoryTbody');
+      if (!tbody) return;
+      const q = (document.getElementById('ebFilterSearch')?.value || '').trim().toLowerCase();
+      const dFrom = document.getElementById('ebFilterDateFrom')?.value || '';
+      const dTo = document.getElementById('ebFilterDateTo')?.value || '';
+      const stFilter = document.getElementById('ebFilterStatus')?.value || 'All';
+
+      const filtered = globalEBills.filter(b => {
+        if (q) {
+          const hay = `${b.billNumber} ${b.invoiceNumber} ${b.customerName} ${b.mobileNumber}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (stFilter !== 'All' && b.paymentStatus !== stFilter) return false;
+        if (dFrom && (b.billingDate || '') < dFrom) return false;
+        if (dTo && (b.billingDate || '') > dTo) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--ink-400);padding:28px;">No matching E-Bills found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(b => {
+        const itemsSummary = (b.items || []).map(it => `${it.qty}x ${escapeHtml(it.name)}`).join(', ');
+        return `
+          <tr>
+            <td>
+              <strong style="font-family:monospace; color:var(--ink-900);">${escapeHtml(b.billNumber)}</strong>
+              <small style="display:block; font-family:monospace; color:var(--ink-500);">${escapeHtml(b.invoiceNumber)}</small>
+            </td>
+            <td>
+              <strong>${escapeHtml(b.customerName)}</strong>
+              <small style="display:block; color:var(--ink-500);">+91 ${escapeHtml(b.mobileNumber)}</small>
+            </td>
+            <td>${escapeHtml(b.billingDate)}</td>
+            <td style="max-width:220px;"><small>${itemsSummary}</small></td>
+            <td>
+              <strong>₹${Number(b.grandTotal || 0).toFixed(2)}</strong>
+              <small style="display:block; color:var(--ink-500);">Paid: ₹${Number(b.paidAmount || 0).toFixed(2)} · Due: ₹${Number(b.balanceDue || 0).toFixed(2)}</small>
+            </td>
+            <td>${statusPillHtml(b.paymentStatus)}</td>
+            <td>
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                <button onclick="viewEBill('${escapeHtml(b.id)}')" class="btn-sm-secondary" style="padding:4px 8px; font-size:11px;">View</button>
+                <button onclick="downloadEBillPdf('${escapeHtml(b.id)}')" class="btn-sm-secondary" style="padding:4px 8px; font-size:11px;">PDF</button>
+                <button onclick="printEBill('${escapeHtml(b.id)}')" class="btn-sm-secondary" style="padding:4px 8px; font-size:11px;">Print</button>
+                <button onclick="shareEBillWhatsApp('${escapeHtml(b.id)}')" class="btn-sm-secondary" style="padding:4px 8px; font-size:11px; color:#047857;">WhatsApp</button>
+                <button onclick="openEBillStatusModal('${escapeHtml(b.id)}')" class="btn-sm-secondary" style="padding:4px 8px; font-size:11px;">Status</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function viewEBill(id) {
+      const b = globalEBills.find(x => x.id === id);
+      if (!b) return;
+      activeViewEBillId = b.id;
+      const area = document.getElementById('ebillPrintArea');
+      const companyName = document.getElementById('clientCompanyName')?.textContent || 'Royal Cinema Palanpur';
+
+      area.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px; border-bottom:2px solid var(--border); padding-bottom:16px; margin-bottom:16px;">
+          <div>
+            <div style="font-size:10px; font-weight:800; letter-spacing:1.2px; color:var(--brand-orange); text-transform:uppercase;">ELECTRONIC TAX BILL &amp; INVOICE</div>
+            <h2 style="font-family:'Space Grotesk',sans-serif; font-size:22px; margin:2px 0;">${escapeHtml(companyName)}</h2>
+            <div style="font-size:12px; color:var(--ink-500);">GSTIN: 24AAAPC1234H1ZV · SAC: 999632 · https://royalcinema.in</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-family:monospace; font-size:13px; font-weight:800;">Bill #: ${escapeHtml(b.billNumber)}</div>
+            <div style="font-family:monospace; font-size:12px; color:var(--ink-500);">Invoice #: ${escapeHtml(b.invoiceNumber)}</div>
+            <div style="font-size:12px; color:var(--ink-500); margin-top:4px;">Date: <strong>${escapeHtml(b.billingDate)}</strong></div>
+            <div style="margin-top:6px;">${statusPillHtml(b.paymentStatus)}</div>
+          </div>
+        </div>
+
+        <div style="background:#faf6f2; border-radius:10px; padding:12px 14px; margin-bottom:16px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:13px;">
+          <div><span style="color:var(--ink-500);">Billed To:</span> <strong>${escapeHtml(b.customerName)}</strong></div>
+          <div><span style="color:var(--ink-500);">Mobile:</span> <strong>+91 ${escapeHtml(b.mobileNumber)}</strong></div>
+        </div>
+
+        <table class="ebill-items-table" style="margin-bottom:16px;">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Product / Service</th>
+              <th style="text-align:right;">Qty</th>
+              <th style="text-align:right;">Rate (₹)</th>
+              <th style="text-align:right;">Amount (₹)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(b.items || []).map((it, idx) => `
+              <tr>
+                <td>${idx + 1}</td>
+                <td><strong>${escapeHtml(it.name)}</strong></td>
+                <td style="text-align:right;">${it.qty}</td>
+                <td style="text-align:right;">₹${Number(it.price).toFixed(2)}</td>
+                <td style="text-align:right;"><strong>₹${(it.qty * it.price).toFixed(2)}</strong></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:16px;">
+          <div style="max-width:300px; font-size:12px; color:var(--ink-500);">
+            ${b.notes ? `<strong>Notes:</strong> ${escapeHtml(b.notes)}<br>` : ''}
+            <span>Thank you for choosing Royal Cinema. This is a computer-generated E-Bill.</span>
+          </div>
+          <div style="min-width:250px; background:#faf6f2; border-radius:12px; padding:14px;">
+            <div class="ebill-summary-row"><span>Subtotal</span><strong>₹${Number(b.subtotal).toFixed(2)}</strong></div>
+            <div class="ebill-summary-row"><span>Discount</span><strong style="color:#047857">-₹${Number(b.discountAmount).toFixed(2)}</strong></div>
+            <div class="ebill-summary-row"><span>CGST (${(b.gstRate / 2).toFixed(1)}%)</span><strong>₹${Number(b.cgst).toFixed(2)}</strong></div>
+            <div class="ebill-summary-row"><span>SGST (${(b.gstRate / 2).toFixed(1)}%)</span><strong>₹${Number(b.sgst).toFixed(2)}</strong></div>
+            <div class="ebill-summary-total"><span>Grand Total</span><span style="color:var(--brand-orange)">₹${Number(b.grandTotal).toFixed(2)}</span></div>
+            <div class="ebill-summary-row" style="font-size:12px; margin-top:6px;"><span>Paid</span><strong>₹${Number(b.paidAmount).toFixed(2)}</strong></div>
+            <div class="ebill-summary-row" style="font-size:12px;"><span>Balance Due</span><strong style="color:#b91c1c">₹${Number(b.balanceDue).toFixed(2)}</strong></div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('modalEBillView').classList.add('active');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function printEBill(id) {
+      if (activeViewEBillId !== id || !document.getElementById('modalEBillView').classList.contains('active')) {
+        viewEBill(id);
+      }
+      setTimeout(() => window.print(), 180);
+    }
+
+    function downloadEBillPdf(id) {
+      const b = globalEBills.find(x => x.id === id);
+      if (!b) return;
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        printEBill(id);
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+      const companyName = document.getElementById('clientCompanyName')?.textContent || 'Royal Cinema Palanpur';
+
+      let y = 50;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(18);
+      doc.text(companyName, 45, y);
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.text('GSTIN: 24AAAPC1234H1ZV | SAC: 999632 | https://royalcinema.in', 45, y + 18);
+
+      doc.setFont('helvetica', 'bold');
+      doc.text(`Bill #: ${b.billNumber}`, 400, y);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Invoice #: ${b.invoiceNumber}`, 400, y + 15);
+      doc.text(`Date: ${b.billingDate}`, 400, y + 30);
+      doc.text(`Status: ${b.paymentStatus}`, 400, y + 45);
+
+      y += 65;
+      doc.line(45, y, 550, y);
+      y += 22;
+      doc.setFont('helvetica', 'bold');
+      doc.text(`Customer: ${b.customerName}`, 45, y);
+      doc.text(`Mobile: +91 ${b.mobileNumber}`, 340, y);
+
+      y += 24;
+      doc.setFillColor(248, 244, 240);
+      doc.rect(45, y - 14, 505, 22, 'F');
+      doc.text('#', 52, y);
+      doc.text('Product / Service', 80, y);
+      doc.text('Qty', 345, y);
+      doc.text('Rate (INR)', 405, y);
+      doc.text('Amount (INR)', 480, y);
+      y += 18;
+
+      doc.setFont('helvetica', 'normal');
+      (b.items || []).forEach((it, idx) => {
+        doc.text(String(idx + 1), 52, y);
+        doc.text(String(it.name).slice(0, 44), 80, y);
+        doc.text(String(it.qty), 350, y);
+        doc.text(Number(it.price).toFixed(2), 410, y);
+        doc.text((it.qty * it.price).toFixed(2), 485, y);
+        y += 18;
+      });
+
+      y += 12;
+      doc.line(330, y, 550, y);
+      y += 18;
+      doc.text(`Subtotal:`, 340, y); doc.text(`INR ${Number(b.subtotal).toFixed(2)}`, 470, y); y += 16;
+      doc.text(`Discount:`, 340, y); doc.text(`-INR ${Number(b.discountAmount).toFixed(2)}`, 470, y); y += 16;
+      doc.text(`CGST (${(b.gstRate / 2).toFixed(1)}%):`, 340, y); doc.text(`INR ${Number(b.cgst).toFixed(2)}`, 470, y); y += 16;
+      doc.text(`SGST (${(b.gstRate / 2).toFixed(1)}%):`, 340, y); doc.text(`INR ${Number(b.sgst).toFixed(2)}`, 470, y); y += 20;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.text(`Grand Total:`, 340, y); doc.text(`INR ${Number(b.grandTotal).toFixed(2)}`, 465, y); y += 18;
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Paid: INR ${Number(b.paidAmount).toFixed(2)}  |  Balance Due: INR ${Number(b.balanceDue).toFixed(2)}`, 340, y);
+
+      if (b.notes) {
+        y += 30;
+        doc.text(`Notes: ${b.notes}`, 45, y);
+      }
+      doc.save(`${b.billNumber}.pdf`);
+    }
+
+    function shareEBillWhatsApp(id) {
+      const b = globalEBills.find(x => x.id === id);
+      if (!b) return;
+      const digits = String(b.mobileNumber || '').replace(/\D/g, '');
+      const phone = digits.length === 10 ? '91' + digits : digits;
+      const itemLines = (b.items || []).map((it, idx) => `${idx + 1}. ${it.name} (${it.qty} x ₹${Number(it.price).toFixed(2)}) = ₹${(it.qty * it.price).toFixed(2)}`).join('\n');
+      const msg = [
+        `*ROYAL CINEMA — DIGITAL E-BILL*`,
+        `Bill No: *${b.billNumber}*`,
+        `Invoice No: ${b.invoiceNumber}`,
+        `Date: ${b.billingDate}`,
+        `Customer: ${b.customerName}`,
+        ``,
+        `*Items:*`,
+        itemLines,
+        ``,
+        `Subtotal: ₹${Number(b.subtotal).toFixed(2)}`,
+        `Discount: -₹${Number(b.discountAmount).toFixed(2)}`,
+        `GST (${b.gstRate}%): ₹${Number(b.totalTax).toFixed(2)}`,
+        `*Grand Total: ₹${Number(b.grandTotal).toFixed(2)}*`,
+        `Status: *${b.paymentStatus}* (Paid: ₹${Number(b.paidAmount).toFixed(2)} | Due: ₹${Number(b.balanceDue).toFixed(2)})`,
+        ``,
+        `Thank you for choosing Royal Cinema!`
+      ].join('\n');
+      const waUrl = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(waUrl, '_blank', 'noopener');
+    }
+
+    function openEBillStatusModal(id) {
+      const b = globalEBills.find(x => x.id === id);
+      if (!b) return;
+      document.getElementById('ebStatusEditId').value = b.id;
+      document.getElementById('ebStatusModalMeta').textContent = `${b.billNumber} · ${b.customerName} · Grand Total: ₹${Number(b.grandTotal).toFixed(2)}`;
+      document.getElementById('ebStatusEditSelect').value = b.paymentStatus;
+      document.getElementById('ebStatusEditPaidAmt').value = Number(b.paidAmount || 0);
+      toggleEditPartialPaid();
+      document.getElementById('modalEBillStatus').classList.add('active');
+    }
+
+    function toggleEditPartialPaid() {
+      const st = document.getElementById('ebStatusEditSelect').value;
+      document.getElementById('ebStatusEditPaidWrap').style.display = st === 'Partially Paid' ? 'block' : 'none';
+    }
+
+    async function submitEBillStatusUpdate() {
+      const id = document.getElementById('ebStatusEditId').value;
+      const paymentStatus = document.getElementById('ebStatusEditSelect').value;
+      const paidAmount = Number(document.getElementById('ebStatusEditPaidAmt').value || 0);
+      try {
+        const res = await fetch('/api/ebills/status', {
+          method: 'POST',
+          headers: getPortalHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ id, paymentStatus, paidAmount })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          alert((data && data.error) || 'Failed to update status.');
+          return;
+        }
+        const idx = globalEBills.findIndex(x => x.id === id);
+        if (idx >= 0) globalEBills[idx] = data.ebill;
+        closeModals();
+        updateEBillKPIs();
+        renderEBillHistory();
+        if (activeViewEBillId === id) viewEBill(id);
+      } catch (err) {
+        alert('Error updating status: ' + err.message);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      await resolvePortalContext();
+      if (window.lucide) lucide.createIcons();
+      resetEBillForm();
+      const qTab = new URLSearchParams(window.location.search).get('tab');
+      let savedTab = null;
+      try { savedTab = localStorage.getItem('royal_client_portal_tab'); } catch (_) {}
+      const initialTab = (qTab && document.getElementById('tab-' + qTab))
+        ? qTab
+        : (savedTab && document.getElementById('tab-' + savedTab) ? savedTab : null);
+      if (initialTab) {
+        const navMatch = Array.from(document.querySelectorAll('.nav-item')).find(el => (el.getAttribute('onclick') || '').includes("'" + initialTab + "'"));
+        switchPortalTab(initialTab, navMatch || null);
+      }
+      loadPortalData();
+    });
+  </script>
+  <script src="/assets/js/royal-icons.js" defer></script>
+  <script src="/assets/js/royal-responsive.js" defer></script>
+  <script src="/assets/js/royal-live-sync.js" defer></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!window.RoyalLiveSync) return;
+      window.RoyalLiveSync.on('device_requests', () => {
+        if (typeof loadPortalData === 'function') loadPortalData();
+      });
+      window.RoyalLiveSync.on('subscriptions', () => {
+        if (typeof loadPortalData === 'function') loadPortalData();
+      });
+      const portalPoller = window.RoyalLiveSync.createPoller({
+        intervalMs: 15000,
+        shouldPoll: () => {
+          const activeTab = localStorage.getItem('royal_client_portal_tab') || 'overview';
+          const hasPendingDev = (globalBranches || []).some(b =>
+            (b.devices || []).some(d => d.pendingApprovalRequest && d.pendingApprovalRequest.status === 'Pending Approval')
+          );
+          return (activeTab === 'devices' && hasPendingDev) || activeTab === 'subscriptions';
+        },
+        fn: () => (typeof loadPortalData === 'function' ? loadPortalData() : Promise.resolve())
+      });
+      portalPoller.start();
+    });
+  </script>
+  <script id="rc-seat-layout-builder-js">
+    let portalScreensList = [];
+    let portalScreenEnt = { maxScreens: 1, usedScreens: 0, remainingScreens: 1 };
+    let activeBuilderScreen = null;
+    let builderPreviewMode = false;
+
+    function getBuilderHeaders() {
+      const h = typeof getPortalHeaders === 'function' ? getPortalHeaders({ 'Content-Type': 'application/json' }) : { 'Content-Type': 'application/json' };
+      return h;
+    }
+
+    async function loadCinemaScreens() {
+      const branchSel = document.getElementById('screenBranchFilter');
+      const branches = Array.isArray(globalBranches) ? globalBranches : [];
+      if (branchSel && branchSel.options.length === 0 && branches.length > 0) {
+        branchSel.innerHTML = '<option value="">All Branches</option>' +
+          branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+      }
+      const bId = branchSel ? branchSel.value : '';
+      try {
+        const res = await fetch('/api/client/screens' + (bId ? '?branchId=' + encodeURIComponent(bId) : ''), {
+          headers: getBuilderHeaders(),
+          credentials: 'include'
+        });
+        const data = await res.json().catch(() => ({}));
+        const entEl = document.getElementById('screenEntitlementText');
+        const grid = document.getElementById('screensListGrid');
+        if (!res.ok || !data.ok) {
+          if (entEl) entEl.textContent = (data && data.error) ? `${data.error} (Please sign in via /login)` : 'Unable to load screen entitlement. Please sign in.';
+          if (grid) grid.innerHTML = `<div class="portal-card" style="grid-column:1/-1;text-align:center;color:#b91c1c;">${(data && data.error) || 'Please sign in to manage screens &amp; seat layouts.'} <a href="/login" style="color:var(--brand-orange);font-weight:700;margin-left:6px;">Sign In &rarr;</a></div>`;
+          return;
+        }
+        portalScreensList = data.screens || [];
+        portalScreenEnt = data.entitlement || { maxScreens: 1, usedScreens: portalScreensList.length, remainingScreens: 0 };
+        if (entEl) {
+          entEl.textContent = `Purchased Screen Entitlement: ${portalScreenEnt.usedScreens} / ${portalScreenEnt.maxScreens} Screens Used (${portalScreenEnt.remainingScreens} Remaining · ${portalScreenEnt.planName || 'Active Plan'})`;
+        }
+        const createBtn = document.getElementById('createScreenOpenBtn');
+        if (createBtn) {
+          createBtn.disabled = portalScreenEnt.remainingScreens <= 0;
+          createBtn.title = portalScreenEnt.remainingScreens <= 0 ? 'Screen limit reached for your subscription' : '';
+        }
+        renderScreensGrid();
+      } catch (_) {}
+    }
+
+    function renderScreensGrid() {
+      const grid = document.getElementById('screensListGrid');
+      if (!grid) return;
+      if (portalScreensList.length === 0) {
+        grid.innerHTML = '<div class="portal-card" style="grid-column:1/-1;text-align:center;color:var(--ink-500);">No screens created yet. Click "+ Create New Screen" to build your first auditorium seat layout from scratch.</div>';
+        return;
+      }
+      grid.innerHTML = portalScreensList.map(s => `
+        <div class="portal-card" style="margin:0; cursor:pointer; border:${activeBuilderScreen && activeBuilderScreen.id === s.id ? '2px solid var(--brand-orange)' : '1px solid var(--border)'};" onclick="openSeatBuilder('${s.id}')">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:11px;font-weight:800;color:var(--brand-orange);">SCREEN ${s.screenNumber} · ${s.branchName || ''}</span>
+            <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:${s.status === 'PUBLISHED' ? '#ecfdf5' : '#fef3c7'};color:${s.status === 'PUBLISHED' ? '#047857' : '#b45309'};">${s.status}</span>
+          </div>
+          <div style="font-size:15px;font-weight:800;color:var(--ink-900);margin-bottom:4px;">${s.name}</div>
+          <div style="font-size:12px;color:var(--ink-500);margin-bottom:10px;">${s.auditoriumType} · ${s.technology} · ${s.totalCapacity || 0} Seats</div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn-sm-outline" style="flex:1;">Edit Seat Layout</button>
+            <button type="button" id="delScrBtn_${s.id}" onclick="event.stopPropagation(); deleteCinemaScreen('${s.id}', this)" class="btn-sm-outline" style="color:#b91c1c;border-color:#fecaca;">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function deleteCinemaScreen(screenId, btnEl) {
+      if (btnEl && btnEl.dataset.armed !== '1') {
+        btnEl.dataset.armed = '1';
+        btnEl.textContent = 'Confirm?';
+        btnEl.style.background = '#fee2e2';
+        setTimeout(() => {
+          if (btnEl && btnEl.isConnected) {
+            btnEl.dataset.armed = '';
+            btnEl.textContent = 'Delete';
+            btnEl.style.background = '';
+          }
+        }, 3500);
+        return;
+      }
+      const res = await fetch('/api/client/screens/delete', {
+        method: 'POST',
+        headers: getBuilderHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({ screenId })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        const entEl = document.getElementById('screenEntitlementText');
+        if (entEl) entEl.textContent = (data && data.error) || 'Could not delete screen.';
+        return;
+      }
+      if (activeBuilderScreen && activeBuilderScreen.id === screenId) {
+        activeBuilderScreen = null;
+        document.getElementById('seatLayoutBuilderCard').style.display = 'none';
+      }
+      await loadCinemaScreens();
+    }
+
+    function openCreateScreenModal() {
+      const m = document.getElementById('createScreenModal');
+      const bSel = document.getElementById('newScrBranch');
+      const branches = Array.isArray(globalBranches) ? globalBranches : [];
+      if (bSel) {
+        bSel.innerHTML = branches.map(b => `<option value="${b.id}">${b.name} (${b.city || ''})</option>`).join('');
+      }
+      document.getElementById('createScreenError').style.display = 'none';
+      if (m) m.style.display = 'flex';
+    }
+
+    function closeCreateScreenModal() {
+      const m = document.getElementById('createScreenModal');
+      if (m) m.style.display = 'none';
+    }
+
+    async function submitCreateScreen() {
+      const errEl = document.getElementById('createScreenError');
+      errEl.style.display = 'none';
+      const branchId = document.getElementById('newScrBranch').value;
+      if (!branchId) {
+        errEl.textContent = 'Please add or select a Cinema Branch first (+ Add New Branch).';
+        errEl.style.display = 'block';
+        return;
+      }
+      const payload = {
+        branchId,
+        screenNumber: Number(document.getElementById('newScrNumber').value || 1),
+        name: document.getElementById('newScrName').value.trim(),
+        auditoriumType: document.getElementById('newScrType').value,
+        technology: document.getElementById('newScrTech').value,
+        totalCapacity: Number(document.getElementById('newScrCap').value || 0),
+        description: document.getElementById('newScrDesc').value.trim()
+      };
+      const res = await fetch('/api/client/screens', {
+        method: 'POST',
+        headers: getPortalHeaders(),
+        credentials: 'include',
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        errEl.textContent = (data && data.error) || 'Could not create screen.';
+        errEl.style.display = 'block';
+        return;
+      }
+      closeCreateScreenModal();
+      await loadCinemaScreens();
+      openSeatBuilder(data.screen.id);
+    }
+
+    function openSeatBuilder(screenId) {
+      const scr = portalScreensList.find(s => s.id === screenId);
+      if (!scr) return;
+      activeBuilderScreen = JSON.parse(JSON.stringify(scr));
+      if (!activeBuilderScreen.layout) activeBuilderScreen.layout = { aisleGap: 18, categoryPrices: {}, rows: [] };
+      const card = document.getElementById('seatLayoutBuilderCard');
+      if (card) card.style.display = 'block';
+      document.getElementById('builderScreenTitle').textContent = `${scr.name} (${scr.branchName || ''})`;
+      document.getElementById('builderScreenMeta').textContent = `${scr.auditoriumType} · ${scr.technology} · Status: ${scr.status}`;
+      const cp = activeBuilderScreen.layout.categoryPrices || {};
+      document.getElementById('priceRecliner').value = cp.Recliner ?? 450;
+      document.getElementById('priceGold').value = cp.Gold ?? 300;
+      document.getElementById('priceSilver').value = cp.Silver ?? 200;
+      document.getElementById('pricePremium').value = cp.Premium ?? 350;
+      document.getElementById('priceStandard').value = cp.Standard ?? 180;
+      document.getElementById('builderAisleGap').value = activeBuilderScreen.layout.aisleGap ?? 18;
+      builderPreviewMode = false;
+      document.getElementById('builderControlsWrap').style.display = 'block';
+      document.getElementById('builderPreviewBtn').textContent = 'Preview Auditorium';
+      renderScreensGrid();
+      renderSeatBuilderCanvas();
+    }
+
+    function toggleBuilderPreview() {
+      builderPreviewMode = !builderPreviewMode;
+      document.getElementById('builderControlsWrap').style.display = builderPreviewMode ? 'none' : 'block';
+      document.getElementById('builderPreviewBtn').textContent = builderPreviewMode ? 'Back to Editor' : 'Preview Auditorium';
+      renderSeatBuilderCanvas();
+    }
+
+    function addBuilderRow() {
+      if (!activeBuilderScreen) return;
+      const rowLabel = document.getElementById('addRowLabel').value.trim().toUpperCase();
+      if (!rowLabel) return;
+      const cat = document.getElementById('addRowCategory').value;
+      const leftN = Math.max(0, Number(document.getElementById('addRowLeft').value || 0));
+      const midN = Math.max(0, Number(document.getElementById('addRowMid').value || 0));
+      const rightN = Math.max(0, Number(document.getElementById('addRowRight').value || 0));
+      const price = Number(document.getElementById('price' + cat)?.value || 200);
+      let num = 1;
+      const mk = (count) => {
+        const arr = [];
+        for (let i = 0; i < count; i++) {
+          arr.push({ seatNumber: String(num), seatLabel: rowLabel + num, category: cat, price, status: 'AVAILABLE' });
+          num++;
+        }
+        return arr;
+      };
+      activeBuilderScreen.layout.rows.push({
+        row: rowLabel,
+        category: cat,
+        blocks: { left: mk(leftN), middle: mk(midN), right: mk(rightN) }
+      });
+      const nextChar = String.fromCharCode(rowLabel.charCodeAt(0) + 1);
+      if (/^[A-Z]$/.test(nextChar)) document.getElementById('addRowLabel').value = nextChar;
+      renderSeatBuilderCanvas();
+    }
+
+    function indexToRowLabel(idx) {
+      let n = idx;
+      let label = '';
+      do {
+        label = String.fromCharCode(65 + (n % 26)) + label;
+        n = Math.floor(n / 26) - 1;
+      } while (n >= 0);
+      return label;
+    }
+
+    function generateExactBuilderSeats() {
+      if (!activeBuilderScreen) return;
+      const total = Math.floor(Number(document.getElementById('builderExactTotalSeats')?.value || 0));
+      const perRow = Math.max(4, Math.min(40, Math.floor(Number(document.getElementById('builderExactPerRow')?.value || 16))));
+      const errEl = document.getElementById('builderErrorBanner');
+      if (errEl) errEl.style.display = 'none';
+      if (!Number.isFinite(total) || total < 1 || total > 1500) {
+        if (errEl) {
+          errEl.textContent = 'Please enter an exact seat count between 1 and 1500 (e.g. 263).';
+          errEl.style.display = 'block';
+        }
+        return;
+      }
+
+      const numRows = Math.ceil(total / perRow);
+      const rows = [];
+      let remaining = total;
+      for (let r = 0; r < numRows; r++) {
+        const rowCount = Math.min(perRow, remaining);
+        remaining -= rowCount;
+        const rowLabel = indexToRowLabel(r);
+        const cat = r < 2 ? 'Recliner' : (r < Math.ceil(numRows * 0.6) ? 'Gold' : 'Silver');
+        const price = Number(document.getElementById('price' + cat)?.value || (cat === 'Recliner' ? 450 : cat === 'Gold' ? 300 : 200));
+
+        const leftN = Math.floor(rowCount * 0.25);
+        const rightN = Math.floor(rowCount * 0.25);
+        const midN = rowCount - leftN - rightN;
+
+        let num = 1;
+        const mk = (count) => {
+          const arr = [];
+          for (let i = 0; i < count; i++) {
+            arr.push({ seatNumber: String(num), seatLabel: rowLabel + num, category: cat, price, status: 'AVAILABLE' });
+            num++;
+          }
+          return arr;
+        };
+        rows.push({
+          row: rowLabel,
+          category: cat,
+          blocks: { left: mk(leftN), middle: mk(midN), right: mk(rightN) }
+        });
+      }
+
+      activeBuilderScreen.layout.rows = rows;
+      activeBuilderScreen.totalCapacity = total;
+      renderSeatBuilderCanvas();
+    }
+
+    function cycleSeatStatus(rIdx, blk, sIdx) {
+      if (builderPreviewMode || !activeBuilderScreen) return;
+      const seat = activeBuilderScreen.layout.rows[rIdx].blocks[blk][sIdx];
+      const order = ['AVAILABLE', 'BLOCKED', 'DISABLED'];
+      seat.status = order[(order.indexOf(seat.status) + 1) % order.length];
+      renderSeatBuilderCanvas();
+    }
+
+    function editOrRemoveSeat(e, rIdx, blk, sIdx) {
+      e.preventDefault();
+      if (builderPreviewMode || !activeBuilderScreen) return;
+      const seat = activeBuilderScreen.layout.rows[rIdx].blocks[blk][sIdx];
+      const val = prompt(`Edit seat number for ${seat.seatLabel} (or type DELETE to remove):`, seat.seatNumber);
+      if (val === null) return;
+      if (val.trim().toUpperCase() === 'DELETE') {
+        activeBuilderScreen.layout.rows[rIdx].blocks[blk].splice(sIdx, 1);
+      } else if (val.trim()) {
+        const rLbl = activeBuilderScreen.layout.rows[rIdx].row;
+        seat.seatNumber = val.trim().toUpperCase();
+        seat.seatLabel = seat.seatNumber.startsWith(rLbl) ? seat.seatNumber : (rLbl + seat.seatNumber);
+      }
+      renderSeatBuilderCanvas();
+    }
+
+    function moveBuilderRow(rIdx, delta) {
+      const rows = activeBuilderScreen.layout.rows;
+      const target = rIdx + delta;
+      if (target < 0 || target >= rows.length) return;
+      const tmp = rows[rIdx];
+      rows[rIdx] = rows[target];
+      rows[target] = tmp;
+      renderSeatBuilderCanvas();
+    }
+
+    function removeBuilderRow(rIdx) {
+      activeBuilderScreen.layout.rows.splice(rIdx, 1);
+      renderSeatBuilderCanvas();
+    }
+
+    function renderSeatBuilderCanvas() {
+      const canvas = document.getElementById('seatBuilderCanvas');
+      if (!canvas || !activeBuilderScreen) return;
+      const rows = activeBuilderScreen.layout.rows || [];
+      const gap = Number(document.getElementById('builderAisleGap')?.value || 18);
+      if (rows.length === 0) {
+        canvas.innerHTML = '<div style="text-align:center;color:var(--ink-500);padding:24px;font-size:13px;">Empty Auditorium Canvas. Use "+ Add Row" above to build your seat layout from scratch.</div>';
+        return;
+      }
+      const catColor = { Recliner: '#fef3c7', Gold: '#ffedd5', Silver: '#f1f5f9', Premium: '#ede9fe', Standard: '#ffffff' };
+      canvas.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:max-content;">
+          ${rows.map((r, rIdx) => `
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="width:28px;font-weight:800;font-size:12px;color:var(--ink-700);">${r.row}</span>
+              <span style="width:64px;font-size:10px;font-weight:700;color:var(--ink-500);">${r.category}</span>
+              <div style="display:flex;align-items:center;gap:${gap}px;">
+                ${['left', 'middle', 'right'].map(blk => `
+                  <div style="display:flex;align-items:center;gap:4px;">
+                    ${(r.blocks[blk] || []).map((s, sIdx) => {
+                      const bg = s.status === 'AVAILABLE' ? (catColor[s.category] || '#fff') : (s.status === 'BLOCKED' ? '#fee2e2' : '#e5e7eb');
+                      const border = s.status === 'AVAILABLE' ? '#d6ccc2' : (s.status === 'BLOCKED' ? '#ef4444' : '#9ca3af');
+                      return `<button type="button" onclick="cycleSeatStatus(${rIdx},'${blk}',${sIdx})" oncontextmenu="editOrRemoveSeat(event,${rIdx},'${blk}',${sIdx})" title="${s.seatLabel} · ${s.category} ₹${s.price} · ${s.status}" style="width:30px;height:30px;border-radius:6px;border:1.5px solid ${border};background:${bg};font-size:10px;font-weight:700;cursor:pointer;${s.status === 'DISABLED' ? 'text-decoration:line-through;opacity:0.6;' : ''}">${s.seatNumber}</button>`;
+                    }).join('')}
+                  </div>
+                `).join('')}
+              </div>
+              ${builderPreviewMode ? '' : `
+                <div style="margin-left:auto;display:flex;gap:4px;">
+                  <button type="button" onclick="moveBuilderRow(${rIdx},-1)" style="padding:2px 6px;font-size:10px;border:1px solid var(--border);border-radius:4px;background:#fff;">↑</button>
+                  <button type="button" onclick="moveBuilderRow(${rIdx},1)" style="padding:2px 6px;font-size:10px;border:1px solid var(--border);border-radius:4px;background:#fff;">↓</button>
+                  <button type="button" onclick="removeBuilderRow(${rIdx})" style="padding:2px 6px;font-size:10px;border:1px solid #fecaca;color:#b91c1c;border-radius:4px;background:#fff;">✕</button>
+                </div>
+              `}
+            </div>
+          `).join('')}
+          <div style="margin-top:14px;text-align:center;padding:8px;border-top:3px solid var(--brand-orange);font-size:11px;font-weight:800;letter-spacing:2px;color:var(--ink-500);">ALL EYES THIS WAY · SCREEN</div>
+        </div>
+      `;
+    }
+
+    async function saveCurrentScreenLayout(status) {
+      if (!activeBuilderScreen) return;
+      const errEl = document.getElementById('builderErrorBanner');
+      errEl.style.display = 'none';
+      activeBuilderScreen.layout.aisleGap = Number(document.getElementById('builderAisleGap').value || 18);
+      activeBuilderScreen.layout.categoryPrices = {
+        Recliner: Number(document.getElementById('priceRecliner').value || 450),
+        Gold: Number(document.getElementById('priceGold').value || 300),
+        Silver: Number(document.getElementById('priceSilver').value || 200),
+        Premium: Number(document.getElementById('pricePremium').value || 350),
+        Standard: Number(document.getElementById('priceStandard').value || 180)
+      };
+      const res = await fetch('/api/client/screens/layout', {
+        method: 'PUT',
+        headers: getPortalHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({
+          screenId: activeBuilderScreen.id,
+          layout: activeBuilderScreen.layout,
+          status
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        errEl.textContent = (data && data.error) || 'Failed to save layout.';
+        errEl.style.display = 'block';
+        return;
+      }
+      activeBuilderScreen = data.screen;
+      await loadCinemaScreens();
+      openSeatBuilder(data.screen.id);
+    }
+
+    async function loadMovieSchedules() {
+      await loadCinemaScreens();
+      const sel = document.getElementById('schedScreenSelect');
+      if (sel) {
+        const pub = portalScreensList.filter(s => s.status === 'PUBLISHED');
+        sel.innerHTML = pub.length
+          ? pub.map(s => `<option value="${s.id}">${s.name} (${s.branchName || ''})</option>`).join('')
+          : '<option value="">Publish a screen layout first</option>';
+      }
+      const res = await fetch('/api/client/schedules', { headers: getPortalHeaders(), credentials: 'include' });
+      const data = await res.json().catch(() => ({}));
+      const wrap = document.getElementById('schedulesListWrap');
+      if (wrap && data && data.ok) {
+        wrap.innerHTML = data.schedules.length
+          ? data.schedules.map(m => `<div style="padding:10px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;"><div><strong>${m.movieTitle}</strong> <span style="margin-left:8px;color:var(--ink-500);">${m.screenName} · ${m.showDate} · ${m.showTime}</span></div><button type="button" onclick="deleteMovieSchedule('${m.id}', this)" class="btn-sm-outline" style="color:#b91c1c;border-color:#fecaca;">Delete</button></div>`).join('')
+          : 'No shows scheduled yet.';
+      }
+    }
+
+    async function deleteMovieSchedule(scheduleId, btnEl) {
+      if (btnEl && btnEl.dataset.armed !== '1') {
+        btnEl.dataset.armed = '1';
+        btnEl.textContent = 'Confirm?';
+        btnEl.style.background = '#fee2e2';
+        setTimeout(() => {
+          if (btnEl && btnEl.isConnected) {
+            btnEl.dataset.armed = '';
+            btnEl.textContent = 'Delete';
+            btnEl.style.background = '';
+          }
+        }, 3500);
+        return;
+      }
+      const res = await fetch('/api/client/schedules/delete', {
+        method: 'POST',
+        headers: getBuilderHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({ scheduleId })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        const wrap = document.getElementById('schedulesListWrap');
+        if (wrap) wrap.insertAdjacentHTML('afterbegin', `<div style="color:#b91c1c;font-weight:700;margin-bottom:8px;">${(data && data.error) || 'Could not delete schedule.'}</div>`);
+        return;
+      }
+      await loadMovieSchedules();
+    }
+
+    async function createNewSchedule() {
+      const screenId = document.getElementById('schedScreenSelect').value;
+      const movieTitle = document.getElementById('schedMovieTitle').value.trim();
+      const showDate = document.getElementById('schedDate').value;
+      const showTime = document.getElementById('schedTime').value.trim();
+      const res = await fetch('/api/client/schedules', {
+        method: 'POST',
+        headers: getPortalHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({ screenId, movieTitle, showDate, showTime })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        alert((data && data.error) || 'Could not schedule show.');
+        return;
+      }
+      document.getElementById('schedMovieTitle').value = '';
+      await loadMovieSchedules();
+    }
+  </script>
+</body>
+</html>

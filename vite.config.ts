@@ -8,7 +8,6 @@ export default defineConfig({
   root: path.resolve(__dirname, 'Frontend'),
   build: {
     outDir: path.resolve(__dirname, 'dist-modern'),
-    assetsDir: 'modern-assets',
     emptyOutDir: true,
     rollupOptions: {
       input: {

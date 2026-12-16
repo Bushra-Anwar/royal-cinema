@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Legal &amp; Compliance Centre — Royal Cinema ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #fdfaf6;
+      --surface: #ffffff;
+      --border: #eadfce;
+      --ink: #1c1917;
+      --muted: #57534e;
+      --accent: #ea580c;
+      --accent-soft: #fff7ed;
+      --ok: #047857;
+      --warn: #b45309;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 800; font-size: 16px; }
+    .brand-badge { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 800; }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #c2410c; color: #fff; }
+    .container { max-width: 1240px; margin: 0 auto; padding: 24px; }
+    .hero {
+      background: linear-gradient(135deg, #fff7ed 0%, #ffffff 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .hero h1 { margin: 0 0 6px; font-size: 24px; }
+    .hero p { margin: 0; color: var(--muted); font-size: 14px; max-width: 720px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+    .tab-btn {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .grid-2 { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .doc-list { display: grid; gap: 8px; max-height: 68vh; overflow-y: auto; margin-top: 12px; }
+    .doc-item {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+    }
+    .doc-item.active { background: var(--accent-soft); border-color: var(--accent); }
+    .doc-item-title { font-weight: 700; font-size: 13.5px; color: var(--ink); }
+    .doc-item-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fff;
+    }
+    .doc-body h3 { margin: 18px 0 6px; font-size: 16px; color: var(--ink); }
+    .doc-body p, .doc-body li { font-size: 14px; color: #292524; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #faf6f0; font-weight: 700; color: var(--muted); font-size: 12px; text-transform: uppercase; }
+    .notice {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      font-size: 12.5px;
+      margin-bottom: 14px;
+    }
+    .hidden { display: none !important; }
+    @media print {
+      .topbar, .tabs, #docSidebarCard, .no-print { display: none !important; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .card { border: none; padding: 0; }
+    }
+  </style>
+  <script src="/assets/js/royal-icons.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/saas-website.html">
+      <div class="brand-badge">RC</div>
+      <span>Royal Cinema ERP · Legal &amp; Compliance Centre</span>
+    </a>
+    <div class="top-actions">
+      <a href="/saas-website.html" class="btn">SaaS Website</a>
+      <a href="/erp.html" class="btn">ERP Login</a>
+      <button type="button" class="btn btn-primary" onclick="window.print()"><i data-lucide="download" style="width:16px;height:16px;" aria-hidden="true"></i> Print / Save PDF</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <h1>Legal, Privacy &amp; Regulatory Rulebook</h1>
+        <p>Centralized governance hub for <strong>royalcinema.in</strong> covering SaaS B2B agreements, cinema staff access policies, movie ticket &amp; food ordering terms, DPDP Act 2023 / Rules 2025 notices, Google API User Data Policy disclosures, and grievance redressal.</p>
+      </div>
+      <div id="userSessionPill" class="pill">Public Guest View</div>
+    </section>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="docs">1. Legal Documents (18)</button>
+      <button type="button" class="tab-btn" data-tab="compliance">2. Indian Law &amp; Google Compliance</button>
+      <button type="button" class="tab-btn" data-tab="grievance">3. Grievance &amp; Data Deletion</button>
+      <button type="button" class="tab-btn" data-tab="consents">4. My Consents</button>
+      <button type="button" class="tab-btn hidden" id="adminLegalTabBtn" data-tab="admin">5. SaaS Owner Legal Admin</button>
+    </div>
+
+    <!-- TAB 1: DOCUMENTS -->
+    <section id="tab-docs" class="grid-2">
+      <aside class="card" id="docSidebarCard">
+        <input type="text" id="docSearchInp" class="input" placeholder="Search policies, DPDP, GST, Google..." style="margin-bottom:8px;">
+        <select id="docRoleFilter" class="input">
+          <option value="all">All Roles &amp; Audiences</option>
+          <option value="Cinema Owner">Cinema Owner (SaaS B2B)</option>
+          <option value="Cinema Staff">Cinema Staff</option>
+          <option value="Movie Customers">Movie Customers</option>
+          <option value="Food Customers">Food Customers</option>
+          <option value="All Users">All Users</option>
+        </select>
+        <div class="doc-list" id="docList"></div>
+      </aside>
+      <article class="card" id="docReaderCard">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:14px;">
+          <div>
+            <span class="pill" id="docRoleBadge">All Users</span>
+            <h2 id="docTitle" style="margin:6px 0 4px;">Select a Document</h2>
+            <div id="docMeta" style="font-size:12px;color:var(--muted);"></div>
+          </div>
+          <button type="button" class="btn no-print" onclick="window.print()"><i data-lucide="download" style="width:16px;height:16px;" aria-hidden="true"></i> Download / Print PDF</button>
+        </div>
+        <div id="docBody" class="doc-body"></div>
+        <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--border);">
+          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;">VERSION HISTORY</div>
+          <div id="docHistory" style="font-size:12.5px;color:var(--muted);"></div>
+          <div style="font-size:12px;font-weight:700;color:var(--muted);margin:12px 0 6px;">RELATED DOCUMENTS</div>
+          <div id="docRelated" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 2: COMPLIANCE MATRIX -->
+    <section id="tab-compliance" class="card hidden">
+      <div class="notice">
+        <strong>Legal Verification Notice:</strong> Publishing these documents and compliance controls does not constitute legal certification or Google OAuth verification/approval. Items marked for review must be verified by an Indian technology/privacy lawyer and Chartered Accountant (GST).
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Law / Policy</th>
+              <th>Relevant Clause</th>
+              <th>Applicability to Royal Cinema</th>
+              <th>Product / Operational Control</th>
+              <th>Status</th>
+              <th>Source</th>
+            </tr>
+          </thead>
+          <tbody id="complianceTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: GRIEVANCE & DATA RIGHTS -->
+    <section id="tab-grievance" class="hidden" style="display:grid;gap:18px;">
+      <div class="card">
+        <h3 style="margin-top:0;">Designated Entity &amp; Grievance Officer Details</h3>
+        <div id="legalSettingsBox" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;font-size:13px;"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;">
+        <form id="grievanceForm" class="card" style="display:grid;gap:10px;">
+          <h3 style="margin:0;">Submit Grievance / Data Access / Deletion Request</h3>
+          <select id="grvType" class="input">
+            <option value="grievance">General / Consumer Grievance</option>
+            <option value="data_access">DPDP Data Access Request</option>
+            <option value="data_correction">DPDP Data Correction Request</option>
+            <option value="data_deletion">DPDP Data Deletion / Erasure Request</option>
+            <option value="consent_withdrawal">Consent Withdrawal Request</option>
+          </select>
+          <input type="text" id="grvName" class="input" placeholder="Full Name" required>
+          <input type="email" id="grvEmail" class="input" placeholder="Email Address" required>
+          <input type="text" id="grvPhone" class="input" placeholder="Mobile Number (Optional)">
+          <input type="text" id="grvSubject" class="input" placeholder="Subject" required>
+          <textarea id="grvDesc" class="input" rows="4" placeholder="Describe your complaint or data request clearly..." required></textarea>
+          <button type="submit" class="btn btn-primary">Submit Request</button>
+          <div id="grvSubmitMsg" style="font-size:13px;"></div>
+        </form>
+        <div class="card" style="display:grid;gap:10px;align-content:start;">
+          <h3 style="margin:0;">Track Request Status</h3>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="grvTrackRef" class="input" placeholder="Enter Reference No. (e.g. RC-GRV-...)">
+            <button type="button" id="grvTrackBtn" class="btn btn-primary">Track</button>
+          </div>
+          <div id="grvTrackResults" style="display:grid;gap:8px;font-size:13px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MY CONSENTS -->
+    <section id="tab-consents" class="card hidden">
+      <h3 style="margin-top:0;">My Legal Acceptances &amp; Optional Consent Preferences</h3>
+      <p style="font-size:13px;color:var(--muted);">Optional marketing and analytics consents are never pre-selected and may be withdrawn at any time without affecting core booking or ERP services.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <button type="button" class="btn" onclick="recordOptionalConsent('optional_analytics', true)">Opt In: Optional Analytics</button>
+        <button type="button" class="btn" onclick="withdrawConsent('optional_analytics')">Withdraw Analytics Consent</button>
+        <button type="button" class="btn" onclick="recordOptionalConsent('optional_marketing', true)">Opt In: Optional Marketing</button>
+        <button type="button" class="btn" onclick="withdrawConsent('optional_marketing')">Withdraw Marketing Consent</button>
+      </div>
+      <div id="myConsentsList" style="font-size:13px;"></div>
+    </section>
+
+    <!-- TAB 5: SAAS OWNER LEGAL ADMIN -->
+    <section id="tab-admin" class="hidden" style="display:grid;gap:18px;">
+      <div class="card">
+        <h3 style="margin-top:0;">SaaS Owner: Entity &amp; Grievance Officer Configuration</h3>
+        <form id="adminSettingsForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
+          <input type="text" id="admEntityName" class="input" placeholder="Legal Entity Name">
+          <input type="text" id="admCin" class="input" placeholder="CIN / Registration No.">
+          <input type="text" id="admGstin" class="input" placeholder="GSTIN">
+          <input type="text" id="admAddress" class="input" placeholder="Registered Office Address">
+          <input type="text" id="admOfficerName" class="input" placeholder="Grievance Officer Name">
+          <input type="email" id="admOfficerEmail" class="input" placeholder="Grievance Officer Email">
+          <input type="text" id="admOfficerPhone" class="input" placeholder="Grievance Officer Phone">
+          <button type="submit" class="btn btn-primary">Save Entity Details</button>
+        </form>
+        <div id="admSettingsMsg" style="font-size:12.5px;margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Create / Edit Legal Document</h3>
+        <form id="adminDocForm" style="display:grid;gap:10px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
+            <input type="text" id="admDocSlug" class="input" placeholder="Slug (e.g. privacy-policy)" required>
+            <input type="text" id="admDocTitle" class="input" placeholder="Document Title" required>
+            <input type="text" id="admDocVersion" class="input" placeholder="Version (e.g. 1.1.0)" required>
+            <input type="text" id="admDocRole" class="input" placeholder="Audience Role" value="All Users">
+          </div>
+          <input type="text" id="admDocSummary" class="input" placeholder="Short summary">
+          <textarea id="admDocHtml" class="input" rows="5" placeholder="HTML Content..." required></textarea>
+          <div style="display:flex;gap:10px;">
+            <button type="submit" class="btn btn-primary">Save &amp; Publish Version</button>
+          </div>
+        </form>
+        <div id="admDocMsg" style="font-size:12.5px;margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;">Consent Acceptance Audit Trail</h3>
+          <button type="button" class="btn" onclick="exportConsentsCsv()">Export CSV</button>
+        </div>
+        <div id="admConsentsTable" class="table-wrap"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Grievances &amp; Data Deletion Requests</h3>
+        <div id="admGrievancesTable" class="table-wrap"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let allDocs = [];
+    let activeSlug = '';
+    let currentSessionUser = null;
+    let adminConsentsCache = [];
+
+    function authHeaders() {
+      const h = { 'Content-Type': 'application/json' };
+      try {
+        const t = localStorage.getItem('royal_erp_token');
+        if (t) h['Authorization'] = 'Bearer ' + t;
+      } catch (_) {}
+      return h;
+    }
+
+    function esc(v) {
+      return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        ['docs', 'compliance', 'grievance', 'consents', 'admin'].forEach(t => {
+          const el = document.getElementById('tab-' + t);
+          if (el) el.classList.toggle('hidden', t !== target);
+        });
+      });
+    });
+
+    async function loadDocs() {
+      const q = document.getElementById('docSearchInp').value.trim();
+      const role = document.getElementById('docRoleFilter').value;
+      const res = await fetch('/api/legal/documents?role=' + encodeURIComponent(role) + '&q=' + encodeURIComponent(q));
+      const data = await res.json().catch(() => ({}));
+      allDocs = data.documents || [];
+      const list = document.getElementById('docList');
+      list.innerHTML = allDocs.map(d => `
+        <button type="button" class="doc-item ${d.slug === activeSlug ? 'active' : ''}" onclick="openDoc('${esc(d.slug)}')">
+          <div class="doc-item-title">${esc(d.title)}</div>
+          <div class="doc-item-meta">${esc(d.audienceRole)} · v${esc(d.version)} · Updated ${esc(d.lastUpdated)}</div>
+        </button>
+      `).join('') || '<div style="font-size:13px;color:var(--muted);">No matching documents.</div>';
+
+      const urlSlug = new URLSearchParams(window.location.search).get('doc');
+      if (!activeSlug && allDocs.length) {
+        openDoc(urlSlug && allDocs.some(d => d.slug === urlSlug) ? urlSlug : allDocs[0].slug);
+      }
+    }
+
+    window.openDoc = async function(slug) {
+      activeSlug = slug;
+      document.querySelectorAll('.doc-item').forEach(el => {
+        el.classList.toggle('active', el.getAttribute('onclick')?.includes("'" + slug + "'"));
+      });
+      const res = await fetch('/api/legal/document?slug=' + encodeURIComponent(slug));
+      const data = await res.json().catch(() => ({}));
+      if (!data.ok || !data.document) return;
+      const d = data.document;
+      document.getElementById('docRoleBadge').textContent = d.audienceRole || 'All Users';
+      document.getElementById('docTitle').textContent = d.title;
+      document.getElementById('docMeta').textContent = `Version ${d.version} · Effective ${d.effectiveDate} · Last Updated ${d.lastUpdated}`;
+      document.getElementById('docBody').innerHTML = d.contentHtml || '';
+      document.getElementById('docHistory').innerHTML = (d.versionHistory || []).map(h =>
+        `<div>• <strong>v${esc(h.version)}</strong> (${esc(h.effectiveDate)}) — ${esc(h.summary)}</div>`
+      ).join('');
+      document.getElementById('docRelated').innerHTML = (d.relatedSlugs || []).map(rs =>
+        `<button type="button" class="btn" onclick="openDoc('${esc(rs)}')">${esc(rs)}</button>`
+      ).join('');
+    };
+
+    document.getElementById('docSearchInp').addEventListener('input', loadDocs);
+    document.getElementById('docRoleFilter').addEventListener('change', loadDocs);
+
+    async function loadComplianceAndSettings() {
+      const [cRes, sRes] = await Promise.all([
+        fetch('/api/legal/compliance'),
+        fetch('/api/legal/settings')
+      ]);
+      const cData = await cRes.json().catch(() => ({}));
+      const sData = await sRes.json().catch(() => ({}));
+
+      document.getElementById('complianceTableBody').innerHTML = (cData.matrix || []).map(m => `
+        <tr>
+          <td><strong>${esc(m.lawOrPolicy)}</strong></td>
+          <td>${esc(m.clause)}</td>
+          <td>${esc(m.applicability)}</td>
+          <td>${esc(m.productChange)}</td>
+          <td><span class="pill">${esc(m.status)}</span></td>
+          <td><a href="${esc(m.sourceUrl)}" target="_blank" rel="noopener">Official Source</a></td>
+        </tr>
+      `).join('');
+
+      const s = sData.settings || {};
+      document.getElementById('legalSettingsBox').innerHTML = `
+        <div><strong>Legal Entity:</strong><br>${esc(s.entityName)}</div>
+        <div><strong>CIN / Reg No.:</strong><br>${esc(s.cinOrRegistrationNo)}</div>
+        <div><strong>Registered Address:</strong><br>${esc(s.registeredAddress)}</div>
+        <div><strong>Grievance Officer:</strong><br>${esc(s.grievanceOfficerName)}</div>
+        <div><strong>Officer Email:</strong><br>${esc(s.grievanceOfficerEmail)}</div>
+        <div><strong>Officer Phone:</strong><br>${esc(s.grievanceOfficerPhone)}</div>
+      `;
+      if (document.getElementById('admEntityName')) {
+        document.getElementById('admEntityName').value = s.entityName || '';
+        document.getElementById('admCin').value = s.cinOrRegistrationNo || '';
+        document.getElementById('admGstin').value = s.gstin || '';
+        document.getElementById('admAddress').value = s.registeredAddress || '';
+        document.getElementById('admOfficerName').value = s.grievanceOfficerName || '';
+        document.getElementById('admOfficerEmail').value = s.grievanceOfficerEmail || '';
+        document.getElementById('admOfficerPhone').value = s.grievanceOfficerPhone || '';
+      }
+    }
+
+    document.getElementById('grievanceForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('grvSubmitMsg');
+      const res = await fetch('/api/legal/grievance', {
+        method: 'POST',
+        credentials: 'include',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          type: document.getElementById('grvType').value,
+          name: document.getElementById('grvName').value,
+          email: document.getElementById('grvEmail').value,
+          phone: document.getElementById('grvPhone').value,
+          subject: document.getElementById('grvSubject').value,
+          description: document.getElementById('grvDesc').value
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        msg.innerHTML = `<span style="color:var(--ok);font-weight:700;">Submitted! Reference No: ${esc(data.grievance.referenceNumber)} (Status: ${esc(data.grievance.status)})</span>`;
+        document.getElementById('grvTrackRef').value = data.grievance.referenceNumber;
+        document.getElementById('grievanceForm').reset();
+      } else {
+        msg.innerHTML = `<span style="color:#dc2626;">${esc(data.error || 'Could not submit request.')}</span>`;
+      }
+    });
+
+    document.getElementById('grvTrackBtn').addEventListener('click', async () => {
+      const ref = document.getElementById('grvTrackRef').value.trim();
+      const res = await fetch('/api/legal/my-grievances?ref=' + encodeURIComponent(ref), {
+        credentials: 'include',
+        headers: authHeaders()
+      });
+      const data = await res.json().catch(() => ({}));
+      const box = document.getElementById('grvTrackResults');
+      if (!res.ok || !data.ok) {
+        box.innerHTML = `<div style="color:#dc2626;">${esc(data.error || 'Not found.')}</div>`;
+        return;
+      }
+      box.innerHTML = (data.grievances || []).map(g => `
+        <div style="padding:10px;border:1px solid var(--border);border-radius:10px;">
+          <div><strong>${esc(g.referenceNumber)}</strong> · <span class="pill">${esc(g.status)}</span></div>
+          <div style="margin-top:4px;">${esc(g.subject)} (${esc(g.type)})</div>
+          ${g.resolutionNote ? `<div style="color:var(--ok);margin-top:4px;">Note: ${esc(g.resolutionNote)}</div>` : ''}
+        </div>
+      `).join('');
+    });
+
+    async function loadMyConsents() {
+      const box = document.getElementById('myConsentsList');
+      if (!currentSessionUser) {
+        box.innerHTML = '<div style="color:var(--muted);">Please sign in to view or manage your consent history.</div>';
+        return;
+      }
+      const res = await fetch('/api/legal/my-consents', { credentials: 'include', headers: authHeaders() });
+      const data = await res.json().catch(() => ({}));
+      const rows = data.consents || [];
+      box.innerHTML = rows.length ? `<table><thead><tr><th>Document</th><th>Consent Type</th><th>Status</th><th>Timestamp</th></tr></thead><tbody>` +
+        rows.map(c => `<tr><td>${esc(c.documentSlug)} (v${esc(c.documentVersion)})</td><td>${esc(c.consentType)}</td><td>${c.accepted ? 'Accepted' : 'Withdrawn'}</td><td>${esc(c.createdAt)}</td></tr>`).join('') +
+        `</tbody></table>` : '<div style="color:var(--muted);">No consent records logged for this account yet.</div>';
+    }
+
+    window.recordOptionalConsent = async function(consentType, accepted) {
+      if (!currentSessionUser) { alert('Please sign in first.'); return; }
+      await fetch('/api/legal/consent', {
+        method: 'POST',
+        credentials: 'include',
+        headers: authHeaders(),
+        body: JSON.stringify({ consents: [{ documentSlug: 'privacy-policy', consentType, accepted }], context: 'account' })
+      });
+      await loadMyConsents();
+    };
+
+    window.withdrawConsent = async function(consentType) {
+      if (!currentSessionUser) { alert('Please sign in first.'); return; }
+      await fetch('/api/legal/consent/withdraw', {
+        method: 'POST',
+        credentials: 'include',
+        headers: authHeaders(),
+        body: JSON.stringify({ consentType })
+      });
+      await loadMyConsents();
+    };
+
+    async function loadAdminPanel() {
+      const [cRes, gRes] = await Promise.all([
+        fetch('/api/legal/admin/consents', { credentials: 'include', headers: authHeaders() }),
+        fetch('/api/legal/admin/grievances', { credentials: 'include', headers: authHeaders() })
+      ]);
+      const cData = await cRes.json().catch(() => ({}));
+      const gData = await gRes.json().catch(() => ({}));
+      adminConsentsCache = cData.consents || [];
+      document.getElementById('admConsentsTable').innerHTML = adminConsentsCache.length
+        ? `<table><thead><tr><th>User</th><th>Doc</th><th>Type</th><th>Accepted</th><th>Date</th></tr></thead><tbody>` +
+          adminConsentsCache.slice(0, 50).map(c => `<tr><td>${esc(c.userEmail || c.userId)}</td><td>${esc(c.documentSlug)} v${esc(c.documentVersion)}</td><td>${esc(c.consentType)}</td><td>${c.accepted ? 'Yes' : 'Withdrawn'}</td><td>${esc(c.createdAt)}</td></tr>`).join('') +
+          `</tbody></table>`
+        : '<div style="font-size:13px;color:var(--muted);">No consent records yet.</div>';
+
+      const grvs = gData.grievances || [];
+      document.getElementById('admGrievancesTable').innerHTML = grvs.length
+        ? `<table><thead><tr><th>Ref</th><th>Type</th><th>Requester</th><th>Subject</th><th>Status</th><th>Action</th></tr></thead><tbody>` +
+          grvs.map(g => `<tr>
+            <td><strong>${esc(g.referenceNumber)}</strong></td>
+            <td>${esc(g.type)}</td>
+            <td>${esc(g.requesterName)}<br><small>${esc(g.requesterEmail)}</small></td>
+            <td>${esc(g.subject)}</td>
+            <td>${esc(g.status)}</td>
+            <td><button type="button" class="btn" onclick="resolveGrievance('${esc(g.id)}')">Mark Resolved</button></td>
+          </tr>`).join('') + `</tbody></table>`
+        : '<div style="font-size:13px;color:var(--muted);">No grievances submitted yet.</div>';
+    }
+
+    window.resolveGrievance = async function(id) {
+      const note = window.prompt('Resolution note:', 'Reviewed and resolved.');
+      if (note === null) return;
+      await fetch('/api/legal/admin/grievances/update', {
+        method: 'POST',
+        credentials: 'include',
+        headers: authHeaders(),
+        body: JSON.stringify({ id, status: 'Resolved', resolutionNote: note })
+      });
+      loadAdminPanel();
+    };
+
+    window.exportConsentsCsv = function() {
+      const header = 'id,userId,userEmail,tenantId,documentSlug,documentVersion,consentType,accepted,createdAt\n';
+      const rows = adminConsentsCache.map(c => [c.id, c.userId, c.userEmail || '', c.tenantId || '', c.documentSlug, c.documentVersion, c.consentType, c.accepted, c.createdAt].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
+      const blob = new Blob([header + rows], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'royal-cinema-consent-logs.csv';
+      a.click();
+    };
+
+    document.getElementById('adminSettingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/legal/admin/settings', {
+        method: 'POST',
+        credentials: 'include',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          entityName: document.getElementById('admEntityName').value,
+          cinOrRegistrationNo: document.getElementById('admCin').value,
+          gstin: document.getElementById('admGstin').value,
+          registeredAddress: document.getElementById('admAddress').value,
+          grievanceOfficerName: document.getElementById('admOfficerName').value,
+          grievanceOfficerEmail: document.getElementById('admOfficerEmail').value,
+          grievanceOfficerPhone: document.getElementById('admOfficerPhone').value
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      document.getElementById('admSettingsMsg').textContent = data.ok ? 'Saved entity & Grievance Officer settings.' : (data.error || 'Error saving.');
+      if (data.ok) loadComplianceAndSettings();
+    });
+
+    document.getElementById('adminDocForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/legal/admin/documents/save', {
+        method: 'POST',
+        credentials: 'include',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          slug: document.getElementById('admDocSlug').value,
+          title: document.getElementById('admDocTitle').value,
+          version: document.getElementById('admDocVersion').value,
+          audienceRole: document.getElementById('admDocRole').value,
+          summary: document.getElementById('admDocSummary').value,
+          contentHtml: document.getElementById('admDocHtml').value,
+          published: true
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      document.getElementById('admDocMsg').textContent = data.ok ? 'Document saved & published!' : (data.error || 'Failed.');
+      if (data.ok) loadDocs();
+    });
+
+    (async function boot() {
+      await Promise.all([loadDocs(), loadComplianceAndSettings()]);
+      try {
+        const res = await fetch('/api/auth/session', { credentials: 'include', headers: authHeaders() });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data && data.ok && data.user) {
+          currentSessionUser = data.user;
+          document.getElementById('userSessionPill').textContent = `${data.user.name || data.user.email} (${data.user.role})`;
+          const r = String(data.user.role || '').toUpperCase();
+          if (r === 'SERVICE_PROVIDER' || r === 'SAAS_OWNER' || r === 'PROVIDER') {
+            document.getElementById('adminLegalTabBtn').classList.remove('hidden');
+            loadAdminPanel();
+          }
+        }
+      } catch (_) {}
+      loadMyConsents();
+    })();
+  </script>
+</body>
+</html>
