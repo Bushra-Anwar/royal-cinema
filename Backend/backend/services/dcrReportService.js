@@ -162,7 +162,24 @@ function buildDistributorCollectionReport(params = {}) {
   });
   const availableMovies = Array.from(movieSet);
 
-  const selectedMovie = movieFilter || 'All Movies';
+  const selectedMovie = movieFilter
+    || (availableMovies.length === 1 ? availableMovies[0] : (availableMovies.length > 1 ? `All Movies (${availableMovies.join(', ')})` : 'All Movies'));
+  const allTenantFoodOrders = (db.getFoodOrders ? (db.getFoodOrders() || []) : []).filter(o => {
+    if (!o) return false;
+    const pStat = String(o.paymentStatus || '').toUpperCase();
+    const kStat = String(o.kdsStatus || o.status || '').toUpperCase();
+    const isCollected = pStat === 'PAID' || pStat === 'PAID_AT_SEAT' || (pStat === 'PENDING_COLLECTION' && kStat === 'DELIVERED');
+    if (!isCollected) return false;
+    if (company.id && o.companyId && o.companyId !== company.id) return false;
+    if (params.branchId && branch.id && o.branchId && o.branchId !== branch.id) return false;
+    return true;
+  });
+  const bookingsWithInlineFood = new Set(
+    allTenantBookings
+      .filter(b => Number(b.foodTotal || b.fnbTotal || b.foodAmount || b.snacksTotal || 0) > 0)
+      .map(b => String(b.bookingId || b.id || ''))
+      .filter(Boolean)
+  );
   let filteredBookings = movieFilter
     ? allTenantBookings.filter(b => String(b.movieTitle || b.movie || '').toLowerCase() === movieFilter.toLowerCase())
     : allTenantBookings;
@@ -289,7 +306,8 @@ function buildDistributorCollectionReport(params = {}) {
         const rate = seatsCount > 0 ? round2(gross / seatsCount) : 0;
         const clsName = String(b.seatClass || b.category || 'Standard').trim() || 'Standard';
         const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), rate);
-        const svc = round2(b.serviceCharge || b.convenienceFee || 0);
+        const foodAmt = Number(b.foodTotal || b.fnbTotal || b.foodAmount || b.snacksTotal || 0);
+        const svc = round2((b.serviceCharge || b.convenienceFee || 0) + foodAmt);
 
         if (!classMap.has(clsName)) {
           classMap.set(clsName, { className: clsName, rate, sold: 0, nett: 0, cgst: 0, sgst: 0, gross: 0, serviceCharge: 0 });
@@ -302,6 +320,51 @@ function buildDistributorCollectionReport(params = {}) {
         entry.sgst = round2(entry.sgst + split.sgst);
         entry.gross = round2(entry.gross + gross);
         entry.serviceCharge = round2(entry.serviceCharge + svc);
+      }
+
+      // Include standalone Food / QR F&B orders in Service Charge for this screen & show
+      const slotMovies = Array.from(new Set(
+        slotBookings.map(b => String(b.movieTitle || b.movie || '').trim()).filter(Boolean)
+      ));
+      if (slotMovies.length === 0) {
+        const schedMatch = schedules.find(sc => {
+          const scTime = String(sc.showTime || sc.time || '').trim();
+          const scScr = String(sc.screenName || sc.screen || '').trim();
+          const timeOk = !scTime || scTime.toLowerCase() === slot.time.toLowerCase() || classifyShowSlot(scTime).key === slot.matchKey;
+          const scrOk = !scScr || scScr.toLowerCase() === scrName.toLowerCase() || (scrNum && extractScreenNum(scScr) === scrNum);
+          return timeOk && scrOk;
+        });
+        if (schedMatch && (schedMatch.movieTitle || schedMatch.movie)) {
+          slotMovies.push(String(schedMatch.movieTitle || schedMatch.movie).trim());
+        } else if (movieFilter) {
+          slotMovies.push(movieFilter);
+        }
+      }
+      const slotMovieName = slotMovies.length > 0 ? slotMovies.join(', ') : '-';
+
+      const matchedFoodOrders = allTenantFoodOrders.filter(fo => {
+        if (fo.bookingId && bookingsWithInlineFood.has(String(fo.bookingId))) return false;
+        const foDate = String(fo.showDate || fo.date || fo.createdAt || '').slice(0, 10);
+        if (hasDateFilter && foDate && foDate !== targetDate) return false;
+        const foScr = String(fo.screenName || fo.screen || fo.screenId || '').trim();
+        const foNum = extractScreenNum(foScr);
+        if (screenEntries.length > 1) {
+          if (foScr) {
+            if (foScr.toLowerCase() !== scrName.toLowerCase() && (!scrNum || !foNum || foNum !== scrNum)) return false;
+          } else if (scrIdx !== 0) {
+            return false;
+          }
+        }
+        const foTime = String(fo.showTime || fo.showtime || fo.slot || '').trim();
+        if (foTime) {
+          return foTime.toLowerCase() === slot.time.toLowerCase() || classifyShowSlot(foTime).key === slot.matchKey;
+        }
+        return slot.matchKey === (showSlots[0] && showSlots[0].matchKey);
+      });
+      const foodOrderSvc = round2(matchedFoodOrders.reduce((s, fo) => s + Number(fo.totalAmount || fo.grandTotal || fo.total || 0), 0));
+      if (foodOrderSvc > 0) {
+        const firstCls = classMap.values().next().value;
+        if (firstCls) firstCls.serviceCharge = round2(firstCls.serviceCharge + foodOrderSvc);
       }
 
       const classes = [];
@@ -348,9 +411,11 @@ function buildDistributorCollectionReport(params = {}) {
       todayServiceCharge = round2(todayServiceCharge + showSvc);
 
       shows.push({
+        screenNumber: scrObj.screenNumber || extractScreenNum(scrName) || (scrIdx + 1),
         screenName: scrName,
         showLabel: slot.label,
         showTime: slot.time,
+        movieName: slotMovieName,
         classes,
         totals: {
           totalSold: showSold,
@@ -372,7 +437,8 @@ function buildDistributorCollectionReport(params = {}) {
         const gross = Number(b.totalAmount || 0);
         const rate = seatsCount > 0 ? round2(gross / seatsCount) : 0;
         const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), rate);
-        const svc = round2(b.serviceCharge || b.convenienceFee || 0);
+        const foodAmt = Number(b.foodTotal || b.fnbTotal || b.foodAmount || b.snacksTotal || 0);
+        const svc = round2((b.serviceCharge || b.convenienceFee || 0) + foodAmt);
         prevAdmits += seatsCount;
         prevNett = round2(prevNett + split.nett);
         prevCgst = round2(prevCgst + split.cgst);

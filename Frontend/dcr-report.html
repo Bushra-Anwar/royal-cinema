@@ -79,12 +79,21 @@
       justify-content: center;
     }
     .dcr-sheet {
-      width: 210mm;
-      min-height: 297mm;
+      width: 196mm;
+      max-width: 100%;
+      min-height: 280mm;
       background: #ffffff;
-      padding: 10mm 10mm 8mm;
+      padding: 6mm 6mm 6mm;
       box-shadow: 0 6px 24px rgba(0,0,0,0.1);
       color: #000000;
+      box-sizing: border-box;
+    }
+    tr, .show-banner, .dcr-top, .split-tables, .deductions-box, .sig-row {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    table.dcr-table thead {
+      display: table-header-group;
     }
     .dcr-top {
       display: grid;
@@ -363,10 +372,11 @@
         const safeName = String(lastReportData.header.cinemaName || 'Cinema').replace(/[^A-Za-z0-9_-]+/g, '_');
         const dt = lastReportData.header.date || new Date().toISOString().slice(0, 10);
         await window.html2pdf().set({
-          margin: 5,
+          margin: [6, 5, 6, 5],
           filename: `DCR_${safeName}_${dt}.pdf`,
           image: { type: 'jpeg', quality: 0.98 },
-          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.dcr-top', '.split-tables', '.deductions-box', '.sig-row'] },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
         }).from(sheet).save();
       } catch (_) {
@@ -413,10 +423,17 @@
             <td class="num">${fmt(c.serviceCharge)}</td>
           </tr>
         `).join('');
+        const scrTag = sh.screenNumber ? `Screen ${sh.screenNumber} · ${sh.screenName}` : sh.screenName;
+        const mvTag = (sh.movieName && sh.movieName !== '-') ? sh.movieName : '';
         return `
           <tr class="show-banner">
-            <td colspan="4">${esc(sh.screenName)} &nbsp;&nbsp;&nbsp; ${esc(sh.showLabel)}</td>
-            <td colspan="6" class="ctr">@ &nbsp;&nbsp; ${esc(sh.showTime)}</td>
+            <td colspan="10">
+              <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;width:100%;">
+                <span style="text-align:left;">${esc(scrTag)} &nbsp;·&nbsp; ${esc(sh.showLabel)}</span>
+                <span style="text-align:center;white-space:nowrap;">@ &nbsp; ${esc(sh.showTime)}</span>
+                <span style="text-align:right;">${mvTag ? esc(mvTag) : ''}</span>
+              </div>
+            </td>
           </tr>
           ${classRows}
           <tr class="bold">
@@ -612,16 +629,16 @@
       const r = lastReportData;
       const rows = [
         ['Distributor Collection Report', r.header.cinemaName, r.header.movieName, r.header.distributorName, r.header.dateLabel],
-        ['Screen', 'Show', 'Time', 'Class', 'Rate', 'Open No', 'CL No', 'Total Sold', 'Nett', 'CGST', 'SGST', 'Gross Receipts', 'Service Charge']
+        ['Screen No', 'Screen', 'Movie', 'Show', 'Time', 'Class', 'Rate', 'Open No', 'CL No', 'Total Sold', 'Nett', 'CGST', 'SGST', 'Gross Receipts', 'Service Charge']
       ];
       r.shows.forEach(sh => {
         sh.classes.forEach(c => {
-          rows.push([sh.screenName, sh.showLabel, sh.showTime, c.className, c.rate, c.openNo, c.clNo, c.totalSold, c.nett, c.cgst, c.sgst, c.grossReceipts, c.serviceCharge]);
+          rows.push([sh.screenNumber || '', sh.screenName, sh.movieName || '', sh.showLabel, sh.showTime, c.className, c.rate, c.openNo, c.clNo, c.totalSold, c.nett, c.cgst, c.sgst, c.grossReceipts, c.serviceCharge]);
         });
       });
-      rows.push(['Todays Total', '', '', '', '', '', '', r.todaysTotal.totalSold, r.todaysTotal.nett, r.todaysTotal.cgst, r.todaysTotal.sgst, r.todaysTotal.grossReceipts, r.todaysTotal.serviceCharge]);
-      rows.push(['Previous Total', '', '', '', '', '', '', r.previousTotal.totalSold, r.previousTotal.nett, r.previousTotal.cgst, r.previousTotal.sgst, r.previousTotal.grossReceipts, r.previousTotal.serviceCharge]);
-      rows.push(['Grand Total', '', '', '', '', '', '', r.grandTotal.totalSold, r.grandTotal.nett, r.grandTotal.cgst, r.grandTotal.sgst, r.grandTotal.grossReceipts, r.grandTotal.serviceCharge]);
+      rows.push(['Todays Total', '', '', '', '', '', '', '', '', r.todaysTotal.totalSold, r.todaysTotal.nett, r.todaysTotal.cgst, r.todaysTotal.sgst, r.todaysTotal.grossReceipts, r.todaysTotal.serviceCharge]);
+      rows.push(['Previous Total', '', '', '', '', '', '', '', '', r.previousTotal.totalSold, r.previousTotal.nett, r.previousTotal.cgst, r.previousTotal.sgst, r.previousTotal.grossReceipts, r.previousTotal.serviceCharge]);
+      rows.push(['Grand Total', '', '', '', '', '', '', '', '', r.grandTotal.totalSold, r.grandTotal.nett, r.grandTotal.cgst, r.grandTotal.sgst, r.grandTotal.grossReceipts, r.grandTotal.serviceCharge]);
       const csv = rows.map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
