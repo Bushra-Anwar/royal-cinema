@@ -2761,6 +2761,290 @@
             syncPublicInventory();
         }
 
+        function showManualSeatError(msg) {
+            const errEl = document.getElementById('manualSeatError');
+            if (!errEl) return;
+            if (!msg) {
+                errEl.style.display = 'none';
+                errEl.textContent = '';
+            } else {
+                errEl.style.display = 'block';
+                errEl.textContent = msg;
+            }
+        }
+
+        async function initManualSeatSelector() {
+            const loadingEl = document.getElementById('manualSeatLoading');
+            const branchSel = document.getElementById('manualBranchSelect');
+            if (!branchSel) return;
+            if (seatingLayoutsData && Array.isArray(seatingLayoutsData.branches)) {
+                return seatingLayoutsData;
+            }
+            if (loadingEl) loadingEl.style.display = 'block';
+            try {
+                const res = await fetch('/api/cinema-seating/layouts', { credentials: 'include', headers: fmGetAuthHeaders() });
+                const data = await res.json().catch(() => null);
+                if (res.ok && data && data.ok && Array.isArray(data.branches)) {
+                    seatingLayoutsData = data;
+                    branchSel.innerHTML = '<option value="">Select Cinema / Branch</option>';
+                    data.branches.forEach(b => {
+                        const opt = document.createElement('option');
+                        opt.value = b.id;
+                        opt.textContent = b.companyName ? (b.companyName + ' — ' + b.name) : b.name;
+                        branchSel.appendChild(opt);
+                    });
+                }
+            } catch (_) {}
+            if (loadingEl) loadingEl.style.display = 'none';
+            return seatingLayoutsData;
+        }
+
+        (function wireManualSeatControls() {
+            const branchSel = document.getElementById('manualBranchSelect');
+            const screenSel = document.getElementById('manualScreenSelect');
+            const sectionSel = document.getElementById('manualSectionSelect');
+            const rowSel = document.getElementById('manualRowSelect');
+            const seatSel = document.getElementById('manualSeatSelect');
+            const autoBtn = document.getElementById('autoDetectSeatBtn');
+            const refInp = document.getElementById('manualBookingRef');
+            const verifyBtn = document.getElementById('verifyManualSeatBtn');
+            const clearBtn = document.getElementById('clearManualSeatBtn');
+            const togBtn = document.getElementById('toggleManualSeatBtn');
+
+            function getSelectedBranch() {
+                if (!seatingLayoutsData || !Array.isArray(seatingLayoutsData.branches)) return null;
+                return seatingLayoutsData.branches.find(b => b.id === (branchSel?.value || '')) || null;
+            }
+            function getSelectedScreen() {
+                const br = getSelectedBranch();
+                if (!br || !Array.isArray(br.screens)) return null;
+                return br.screens.find(s => s.id === (screenSel?.value || '')) || null;
+            }
+            function getSelectedSection() {
+                const scr = getSelectedScreen();
+                if (!scr || !Array.isArray(scr.sections)) return null;
+                return scr.sections.find(sec => sec.name === (sectionSel?.value || '')) || null;
+            }
+
+            if (branchSel) {
+                branchSel.addEventListener('change', () => {
+                    showManualSeatError('');
+                    const br = getSelectedBranch();
+                    if (screenSel) {
+                        screenSel.innerHTML = '<option value="">Select Screen</option>';
+                        screenSel.disabled = !br;
+                        (br?.screens || []).forEach(s => {
+                            const o = document.createElement('option');
+                            o.value = s.id;
+                            o.textContent = s.name || s.id;
+                            screenSel.appendChild(o);
+                        });
+                    }
+                    if (sectionSel) { sectionSel.innerHTML = '<option value="">Select Seating Category</option>'; sectionSel.disabled = true; }
+                    if (rowSel) { rowSel.innerHTML = '<option value="">Select Row</option>'; rowSel.disabled = true; }
+                    if (seatSel) { seatSel.innerHTML = '<option value="">Select Seat Number</option>'; seatSel.disabled = true; }
+                });
+            }
+
+            if (screenSel) {
+                screenSel.addEventListener('change', () => {
+                    showManualSeatError('');
+                    const scr = getSelectedScreen();
+                    if (sectionSel) {
+                        sectionSel.innerHTML = '<option value="">Select Seating Category</option>';
+                        sectionSel.disabled = !scr;
+                        (scr?.sections || []).forEach(sec => {
+                            const o = document.createElement('option');
+                            o.value = sec.name;
+                            o.textContent = sec.name;
+                            sectionSel.appendChild(o);
+                        });
+                    }
+                    if (rowSel) { rowSel.innerHTML = '<option value="">Select Row</option>'; rowSel.disabled = true; }
+                    if (seatSel) { seatSel.innerHTML = '<option value="">Select Seat Number</option>'; seatSel.disabled = true; }
+                });
+            }
+
+            if (sectionSel) {
+                sectionSel.addEventListener('change', () => {
+                    showManualSeatError('');
+                    const sec = getSelectedSection();
+                    if (rowSel) {
+                        rowSel.innerHTML = '<option value="">Select Row</option>';
+                        rowSel.disabled = !sec;
+                        (sec?.rows || []).forEach(r => {
+                            const rName = typeof r === 'string' ? r : (r.row || r.label || r.name || '');
+                            if (!rName) return;
+                            const o = document.createElement('option');
+                            o.value = rName;
+                            o.textContent = 'Row ' + rName;
+                            rowSel.appendChild(o);
+                        });
+                    }
+                    if (seatSel) { seatSel.innerHTML = '<option value="">Select Seat Number</option>'; seatSel.disabled = true; }
+                });
+            }
+
+            if (rowSel) {
+                rowSel.addEventListener('change', () => {
+                    showManualSeatError('');
+                    const sec = getSelectedSection();
+                    const rVal = rowSel.value;
+                    const rowObj = (sec?.rows || []).find(r => (typeof r === 'string' ? r : (r.row || r.label || r.name || '')) === rVal);
+                    if (seatSel) {
+                        seatSel.innerHTML = '<option value="">Select Seat Number</option>';
+                        seatSel.disabled = !rowObj;
+                        if (rowObj) {
+                            let nums = [];
+                            if (Array.isArray(rowObj.seats) && rowObj.seats.length) {
+                                nums = rowObj.seats.map(s => typeof s === 'object' ? String(s.seatNumber || s.num || s.label || '') : String(s));
+                            } else {
+                                const cnt = Number(rowObj.count || 12);
+                                for (let i = 1; i <= cnt; i++) nums.push(String(i));
+                            }
+                            nums.filter(Boolean).forEach(n => {
+                                const o = document.createElement('option');
+                                o.value = n;
+                                o.textContent = rVal + n;
+                                seatSel.appendChild(o);
+                            });
+                        }
+                    }
+                });
+            }
+
+            async function runAutoFillVerify() {
+                const ref = String(refInp?.value || '').trim();
+                if (!ref) {
+                    showManualSeatError('Please enter your Booking ID (e.g. RC...) or 10-digit Mobile Number.');
+                    refInp?.focus();
+                    return;
+                }
+                showManualSeatError('');
+                if (autoBtn) { autoBtn.disabled = true; autoBtn.textContent = 'Verifying...'; }
+                try {
+                    const res = await fetch('/api/qr-seats/verify-by-booking', {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: { 'Content-Type': 'application/json', ...fmGetAuthHeaders() },
+                        body: JSON.stringify({ ref, qrToken: resolvedQrToken || undefined })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.ok || !data.seat) {
+                        showManualSeatError((data && data.error) || 'No active booking found for this Booking ID or Mobile Number.');
+                        return;
+                    }
+                    manualVerificationToken = data.manualVerificationToken || '';
+                    await initManualSeatSelector();
+                    if (branchSel && data.seat.branchId) {
+                        branchSel.value = data.seat.branchId;
+                        branchSel.dispatchEvent(new Event('change'));
+                        if (screenSel && data.seat.screenId) {
+                            screenSel.value = data.seat.screenId;
+                            screenSel.dispatchEvent(new Event('change'));
+                        }
+                        if (sectionSel && data.seat.section) {
+                            sectionSel.value = data.seat.section;
+                            sectionSel.dispatchEvent(new Event('change'));
+                        }
+                        if (rowSel && data.seat.row) {
+                            rowSel.value = String(data.seat.row).toUpperCase();
+                            rowSel.dispatchEvent(new Event('change'));
+                        }
+                        if (seatSel && data.seat.seatNumber) {
+                            seatSel.value = String(data.seat.seatNumber);
+                        }
+                    }
+                    applyVerifiedQrSeat(data.seat, resolvedQrToken);
+                    const statusEl = document.getElementById('orderStatus');
+                    if (statusEl) {
+                        statusEl.style.color = '#6ee7b7';
+                        statusEl.textContent = 'Seat auto-filled & verified! You can place your Seat Delivery order now.';
+                    }
+                } catch (_) {
+                    showManualSeatError('Network error while verifying booking. Please try again.');
+                } finally {
+                    if (autoBtn) { autoBtn.disabled = false; autoBtn.textContent = 'Auto-Fill & Verify'; }
+                }
+            }
+
+            if (autoBtn) autoBtn.addEventListener('click', runAutoFillVerify);
+            if (refInp) {
+                refInp.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        runAutoFillVerify();
+                    }
+                });
+            }
+
+            if (verifyBtn) {
+                verifyBtn.addEventListener('click', async () => {
+                    const branchId = branchSel?.value || '';
+                    const screenId = screenSel?.value || '';
+                    const section = sectionSel?.value || '';
+                    const row = rowSel?.value || '';
+                    const seatNumber = seatSel?.value || '';
+                    const ref = String(refInp?.value || '').trim();
+                    if (!branchId || !screenId || !row || !seatNumber) {
+                        showManualSeatError('Please select Cinema/Branch, Screen, Row, and Seat Number.');
+                        return;
+                    }
+                    showManualSeatError('');
+                    verifyBtn.disabled = true;
+                    verifyBtn.textContent = 'Verifying...';
+                    try {
+                        const res = await fetch('/api/qr-seats/verify-manual', {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json', ...fmGetAuthHeaders() },
+                            body: JSON.stringify({
+                                branchId,
+                                screenId,
+                                section,
+                                row,
+                                seatNumber,
+                                bookingRef: ref && !/^\d{10}$/.test(ref) ? ref : '',
+                                customerPhone: ref && /^\d{10}$/.test(ref) ? ref : ''
+                            })
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok || !data.ok || !data.seat) {
+                            showManualSeatError((data && data.error) || 'Could not verify selected seat.');
+                            return;
+                        }
+                        manualVerificationToken = data.manualVerificationToken || '';
+                        applyVerifiedQrSeat(data.seat, resolvedQrToken);
+                    } catch (_) {
+                        showManualSeatError('Network error verifying seat.');
+                    } finally {
+                        verifyBtn.disabled = false;
+                        verifyBtn.textContent = 'Verify Selected Seat';
+                    }
+                });
+            }
+
+            if (clearBtn) {
+                clearBtn.addEventListener('click', () => {
+                    showManualSeatError('');
+                    if (refInp) refInp.value = '';
+                    if (branchSel) { branchSel.value = ''; branchSel.dispatchEvent(new Event('change')); }
+                    manualVerificationToken = '';
+                    resolvedQrSeat = null;
+                });
+            }
+
+            if (togBtn) {
+                togBtn.addEventListener('click', () => {
+                    const p = document.getElementById('manualSeatPanel');
+                    if (!p) return;
+                    const show = p.style.display === 'none' || !p.style.display;
+                    p.style.display = show ? 'block' : 'none';
+                    if (show) initManualSeatSelector();
+                });
+            }
+        })();
+
         async function resolveQrFromUrl(explicitToken) {
             const token = String(explicitToken || capturePendingQrToken() || '').trim();
             if (!token) return;
