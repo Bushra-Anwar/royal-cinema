@@ -5442,15 +5442,39 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       <div class="field">
         <label>6-Digit Gmail OTP *</label>
         <input id="fpOtpInput" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" required>
+        <div style="font-size:11px;color:#64748b;margin-top:4px;">Check Inbox, Spam, or Promotions folder if you don't see it within 30s.</div>
       </div>
       <div class="field">
         <label>New Password (min 8 chars) *</label>
-        <input id="fpNewPassword" type="password" minlength="8" placeholder="Enter new password" required>
+        <div style="position:relative;display:flex;align-items:center;">
+          <input id="fpNewPassword" type="password" minlength="8" placeholder="Enter new password" required style="padding-right:42px;width:100%;">
+          <button type="button" onclick="toggleFpPassVisibility('fpNewPassword', this)" aria-label="Show or hide password" style="position:absolute;right:10px;background:none;border:none;cursor:pointer;color:#64748b;display:inline-flex;align-items:center;padding:4px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
       </div>
       <div class="field">
         <label>Confirm New Password *</label>
-        <input id="fpConfirmPassword" type="password" minlength="8" placeholder="Confirm new password" required>
+        <div style="position:relative;display:flex;align-items:center;">
+          <input id="fpConfirmPassword" type="password" minlength="8" placeholder="Confirm new password" required style="padding-right:42px;width:100%;">
+          <button type="button" onclick="toggleFpPassVisibility('fpConfirmPassword', this)" aria-label="Show or hide password" style="position:absolute;right:10px;background:none;border:none;cursor:pointer;color:#64748b;display:inline-flex;align-items:center;padding:4px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
       </div>
+      <script>
+        window.toggleFpPassVisibility = function(inputId, btn) {
+          const inp = document.getElementById(inputId);
+          if (!inp) return;
+          const show = inp.type === 'password';
+          inp.type = show ? 'text' : 'password';
+          if (btn) {
+            btn.innerHTML = show
+              ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22"/></svg>'
+              : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+          }
+        };
+      </script>
       <div class="modal-actions" style="justify-content:space-between;">
         <div style="display:flex;gap:8px;">
           <button type="button" class="modal-cancel" onclick="backToForgotStep1()">Back</button>
