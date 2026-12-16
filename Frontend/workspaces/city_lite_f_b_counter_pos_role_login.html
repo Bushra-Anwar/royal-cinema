@@ -1134,7 +1134,25 @@ table tbody td {
         <div>
           <span class="text-[10px] font-mono font-bold uppercase tracking-widest text-crimson-600">REAL-TIME ORDER DISPATCH</span>
           <h2 class="font-serif font-bold text-2xl text-ink-900 mt-0.5">Active Food Counter Orders</h2>
-          <p class="text-xs text-ink-500">Inspect every order placed from Counter #02 or via the City Lite Customer Mobile App with instant thermal invoice &amp; QR reprint.</p>
+          <p class="text-xs text-ink-500">Inspect every order placed from Counter #02 or via Seat Delivery / App with instant thermal invoice &amp; QR reprint.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+          <input id="ordersFilterDate" type="date" onchange="renderActiveOrdersView()" class="px-2.5 py-1.5 rounded-lg bg-[#faf7f7] border border-[#e4dada] text-xs" title="Filter by Date" />
+          <select id="ordersFilterTime" onchange="renderActiveOrdersView()" class="px-2.5 py-1.5 rounded-lg bg-[#faf7f7] border border-[#e4dada] text-xs">
+            <option value="ALL">All Times</option>
+            <option value="MORNING">Morning (6 AM - 12 PM)</option>
+            <option value="AFTERNOON">Afternoon (12 PM - 4 PM)</option>
+            <option value="EVENING">Evening (4 PM - 8 PM)</option>
+            <option value="NIGHT">Night (8 PM - 6 AM)</option>
+          </select>
+          <select id="ordersFilterSource" onchange="renderActiveOrdersView()" class="px-2.5 py-1.5 rounded-lg bg-[#faf7f7] border border-[#e4dada] text-xs">
+            <option value="ALL">All Sources</option>
+            <option value="Counter POS">Counter POS</option>
+            <option value="SEAT DELIVERY">Seat Delivery</option>
+            <option value="Online App">Online App</option>
+          </select>
+          <button type="button" onclick="clearOrdersFilters()" class="px-2.5 py-1.5 rounded-lg border border-[#e4dada] bg-white hover:bg-[#faf7f7] text-xs font-bold">Clear</button>
+          <span id="ordersFilterCountBadge" class="px-2.5 py-1 rounded-lg bg-crimson-50 text-crimson-700 font-bold text-[11px]"></span>
         </div>
         
       </div>
@@ -1169,7 +1187,16 @@ table tbody td {
           <h2 class="font-serif font-bold text-2xl text-ink-900 mt-0.5">Complete Product Sales, Category Stock, Payment Split &amp; Customer Order Ledger</h2>
           <p class="text-xs text-ink-500 mt-0.5">Live tracking of how much each product sold, remaining stock category-wise, Cash vs Online payments, Counter vs Online App orders, and 5% GST total.</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="ledgerFilterDate" type="date" onchange="renderDataTab()" class="px-2.5 py-2 rounded-xl bg-[#faf7f7] border border-[#e4dada] font-mono text-xs" title="Filter Ledger by Date" />
+          <select id="ledgerFilterTime" onchange="renderDataTab()" class="px-2.5 py-2 rounded-xl bg-[#faf7f7] border border-[#e4dada] font-mono text-xs">
+            <option value="ALL">All Times</option>
+            <option value="MORNING">Morning (6 AM - 12 PM)</option>
+            <option value="AFTERNOON">Afternoon (12 PM - 4 PM)</option>
+            <option value="EVENING">Evening (4 PM - 8 PM)</option>
+            <option value="NIGHT">Night (8 PM - 6 AM)</option>
+          </select>
+          <button type="button" onclick="clearLedgerFilters()" class="px-3 py-2 rounded-xl border border-[#e4dada] bg-white hover:bg-[#faf7f7] font-mono text-xs font-bold">Clear</button>
           <button onclick="exportDataLedgerCsv()" class="px-4 py-2.5 rounded-xl bg-ink-900 hover:bg-black text-white font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
             <i data-lucide="download" class="w-3.5 h-3.5"></i>
             <span>Export Full Data CSV</span>
@@ -1256,15 +1283,16 @@ table tbody td {
           <!-- Filters -->
           <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
             <select id="filterOrderSource" onchange="renderDataTab()" class="px-3 py-1.5 rounded-lg bg-[#faf7f7] border border-[#e4dada] text-xs">
-              <option value="ALL">All Sources (Counter + App)</option>
+              <option value="ALL">All Sources (Counter + Seat + App)</option>
               <option value="Counter POS">Counter POS Only</option>
+              <option value="SEAT DELIVERY">Seat Delivery QR Only</option>
               <option value="Online App">Online Customer App Only</option>
             </select>
             <select id="filterPaymentType" onchange="renderDataTab()" class="px-3 py-1.5 rounded-lg bg-[#faf7f7] border border-[#e4dada] text-xs">
               <option value="ALL">All Payments (Cash + UPI + Card)</option>
               <option value="Cash">Cash Only</option>
-              <option value="UPI Online">UPI Online Only</option>
-              <option value="Card POS">Card POS Only</option>
+              <option value="UPI">UPI / Online Only</option>
+              <option value="Card">Card POS Only</option>
             </select>
           </div>
         </div>
@@ -2609,16 +2637,47 @@ table tbody td {
       } catch (_) {}
     }
 
+    function dedupeOrderHistory() {
+      if (!Array.isArray(state.orderHistory)) return;
+      const seenKeys = new Set();
+      const cleaned = [];
+      state.orderHistory.forEach(o => {
+        if (!o) return;
+        const items = Array.isArray(o.items) ? o.items : [];
+        let sub = Number(o.subtotal || 0);
+        let tot = Number(o.totalWithGst || 0);
+        if (sub <= 0 && items.length > 0) {
+          sub = +items.reduce((s, it) => s + (Number(it.qty || 1) * Number(it.price || 0)), 0).toFixed(2);
+        }
+        if (tot <= 0 && sub > 0) {
+          tot = +(sub * 1.05).toFixed(2);
+        }
+        o.subtotal = sub;
+        o.cgst = Number(o.cgst || +((tot - sub) / 2).toFixed(2));
+        o.sgst = Number(o.sgst || +((tot - sub) - o.cgst).toFixed(2));
+        o.totalWithGst = tot;
+        const itemSig = items.map(i => `${i.qty}x${i.name}`).sort().join('|');
+        const sig = `${o.date || ''}_${itemSig}_${tot.toFixed(2)}_${o.customerName || ''}`;
+        const idKey = o.backendId || o.orderId;
+        if (seenKeys.has(idKey) || (itemSig && seenKeys.has(sig))) return;
+        seenKeys.add(idKey);
+        if (itemSig) seenKeys.add(sig);
+        cleaned.push(o);
+      });
+      state.orderHistory = cleaned;
+    }
+
     function hydrateFoodPosDemoState() {
       if (!window.RoyalDemoSync) return;
       const saved = window.RoyalDemoSync.getFoodPosState();
       if (!saved || typeof saved !== 'object') return;
       if (Array.isArray(saved.products) && saved.products.length) {
-        state.products = saved.products;
+        state.products = saved.products.map(p => ({ ...p, soldCount: 0 }));
       }
       if (Array.isArray(saved.orderHistory) && saved.orderHistory.length) {
         state.orderHistory = saved.orderHistory;
       }
+      dedupeOrderHistory();
       if (Array.isArray(saved.kdsOrders)) state.kdsOrders = saved.kdsOrders;
       if (Array.isArray(saved.ledger)) state.ledger = saved.ledger;
       if (Array.isArray(saved.alerts)) state.alerts = saved.alerts;
@@ -3648,18 +3707,87 @@ table tbody td {
     // =========================================================================
     // 13. RENDER TAB 3: ACTIVE ORDERS (COUNTER POS + ONLINE APP)
     // =========================================================================
+    function getOrderHour24(ord) {
+      const t = String(ord?.time || '').trim();
+      const m = t.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);
+      if (m) {
+        let h = parseInt(m[1], 10);
+        const ap = (m[3] || '').toUpperCase();
+        if (ap === 'PM' && h < 12) h += 12;
+        if (ap === 'AM' && h === 12) h = 0;
+        return h;
+      }
+      return 12;
+    }
+
+    function matchesTimeSlot(ord, slot) {
+      if (!slot || slot === 'ALL') return true;
+      const h = getOrderHour24(ord);
+      if (slot === 'MORNING') return h >= 6 && h < 12;
+      if (slot === 'AFTERNOON') return h >= 12 && h < 16;
+      if (slot === 'EVENING') return h >= 16 && h < 20;
+      if (slot === 'NIGHT') return h >= 20 || h < 6;
+      return true;
+    }
+
+    function filterOrdersList(orders, { dateVal, timeSlot, sourceVal, payVal }) {
+      return (orders || []).filter(o => {
+        if (!o) return false;
+        if (dateVal && String(o.date || '').slice(0, 10) !== dateVal) return false;
+        if (!matchesTimeSlot(o, timeSlot)) return false;
+        if (sourceVal && sourceVal !== 'ALL' && o.source !== sourceVal) return false;
+        if (payVal && payVal !== 'ALL') {
+          const pm = String(o.paymentMode || '').toLowerCase();
+          if (payVal === 'Cash' && !pm.includes('cash')) return false;
+          if (payVal === 'UPI' && !pm.includes('upi') && !pm.includes('online') && !pm.includes('razorpay')) return false;
+          if (payVal === 'Card' && !pm.includes('card')) return false;
+        }
+        return true;
+      });
+    }
+
+    function clearOrdersFilters() {
+      if (document.getElementById('ordersFilterDate')) document.getElementById('ordersFilterDate').value = '';
+      if (document.getElementById('ordersFilterTime')) document.getElementById('ordersFilterTime').value = 'ALL';
+      if (document.getElementById('ordersFilterSource')) document.getElementById('ordersFilterSource').value = 'ALL';
+      renderActiveOrdersView();
+    }
+
+    function clearLedgerFilters() {
+      if (document.getElementById('ledgerFilterDate')) document.getElementById('ledgerFilterDate').value = '';
+      if (document.getElementById('ledgerFilterTime')) document.getElementById('ledgerFilterTime').value = 'ALL';
+      if (document.getElementById('filterOrderSource')) document.getElementById('filterOrderSource').value = 'ALL';
+      if (document.getElementById('filterPaymentType')) document.getElementById('filterPaymentType').value = 'ALL';
+      renderDataTab();
+    }
+
     function renderActiveOrdersView() {
       const container = document.getElementById('activeOrdersListContainer');
       if (!container) return;
+      dedupeOrderHistory();
+      const dateVal = document.getElementById('ordersFilterDate')?.value || '';
+      const timeSlot = document.getElementById('ordersFilterTime')?.value || 'ALL';
+      const sourceVal = document.getElementById('ordersFilterSource')?.value || 'ALL';
+      const filtered = filterOrdersList(state.orderHistory, { dateVal, timeSlot, sourceVal });
 
-      container.innerHTML = state.orderHistory.map((ord, idx) => `
+      const badge = document.getElementById('ordersFilterCountBadge');
+      if (badge) badge.textContent = `Showing ${filtered.length} of ${state.orderHistory.length}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="md:col-span-2 bg-white rounded-2xl p-8 border border-[#eae2e2] text-center text-sm font-mono text-ink-500">No orders found for the selected Date / Time / Source filter.</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.map((ord) => {
+        const realIdx = state.orderHistory.indexOf(ord);
+        return `
         <div class="bg-white rounded-2xl p-5 border border-[#eae2e2] shadow-card flex flex-col justify-between space-y-3">
           <div class="flex items-start justify-between gap-2 border-b border-[#f2ecec] pb-3">
             <div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="font-serif font-bold text-lg text-ink-900">#${ord.orderId}</span>
                 <span class="px-2 py-0.5 rounded font-mono text-[9.5px] font-bold ${
-                  ord.source === 'Online App' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-crimson-50 text-crimson-700 border border-crimson-100'
+                  ord.source === 'Online App' || ord.source === 'SEAT DELIVERY' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-crimson-50 text-crimson-700 border border-crimson-100'
                 }">${ord.source}</span>
                 <span class="px-2 py-0.5 rounded bg-[#f4eeee] text-ink-700 font-mono text-[9.5px] font-bold">${ord.paymentMode}</span>
               </div>
@@ -3672,20 +3800,21 @@ table tbody td {
           </div>
 
           <div class="space-y-1 text-xs font-mono">
-            ${ord.items.map(i => `<div class="flex justify-between"><span>${i.qty}x ${i.name}</span><span>${formatINR(i.qty * i.price, 2)}</span></div>`).join('')}
+            ${(ord.items || []).map(i => `<div class="flex justify-between"><span>${i.qty}x ${i.name}</span><span>${formatINR(i.qty * i.price, 2)}</span></div>`).join('')}
           </div>
 
           <div class="pt-3 border-t border-[#f2ecec] flex items-center justify-between">
             <div class="font-mono text-xs">
-              <span class="text-ink-400">Subtotal ₹${ord.subtotal} + 5% GST = </span>
+              <span class="text-ink-400">Subtotal ₹${Number(ord.subtotal || 0).toFixed(2)} + 5% GST = </span>
               <strong class="text-sm text-crimson-600">${formatINR(ord.totalWithGst, 2)}</strong>
             </div>
-            <button onclick="openReceiptByIndex(${idx})" class="px-3.5 py-1.5 rounded-xl bg-ink-900 hover:bg-crimson-600 text-white font-mono text-[10px] font-bold uppercase transition">
+            <button onclick="openReceiptByIndex(${realIdx})" class="px-3.5 py-1.5 rounded-xl bg-ink-900 hover:bg-crimson-600 text-white font-mono text-[10px] font-bold uppercase transition">
               <i data-lucide="printer" class="w-3.5 h-3.5 inline mr-1"></i> Thermal Bill &amp; QR
             </button>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function openReceiptByIndex(idx) {
@@ -3694,37 +3823,78 @@ table tbody td {
     }
 
     // =========================================================================
-    // 14. RENDER TAB 5: DATA & SALES LEDGER (COMPLETE ANALYTICS ENGINE)
+    // 14. RENDER TAB 5: DATA & SALES LEDGER (100% REAL DATA + DATE/TIME FILTERS)
     // =========================================================================
     function renderDataTab() {
-      // 1. Compute Overall Summary Metrics
-      const totalUnitsSold = state.products.reduce((s, p) => s + p.soldCount, 0);
-      const totalBaseSales = state.products.reduce((s, p) => s + p.soldCount * p.price, 0);
-      const totalGstCollected = +(totalBaseSales * 0.05).toFixed(2);
-      const totalGrossWithGst = +(totalBaseSales + totalGstCollected).toFixed(2);
-      const totalStockRemaining = state.products.reduce((s, p) => s + p.stock, 0);
+      dedupeOrderHistory();
+      const dateVal = document.getElementById('ledgerFilterDate')?.value || '';
+      const timeSlot = document.getElementById('ledgerFilterTime')?.value || 'ALL';
+      const srcFilter = document.getElementById('filterOrderSource')?.value || 'ALL';
+      const payFilter = document.getElementById('filterPaymentType')?.value || 'ALL';
 
-      // Payment Split from logged orders + shift baseline
-      const cashOrdersSum = state.orderHistory.filter(o => o.paymentMode === 'Cash').reduce((s, o) => s + o.totalWithGst, 0);
-      const onlineOrdersSum = state.orderHistory.filter(o => o.paymentMode !== 'Cash').reduce((s, o) => s + o.totalWithGst, 0);
+      const filteredOrders = filterOrdersList(state.orderHistory, {
+        dateVal,
+        timeSlot,
+        sourceVal: srcFilter,
+        payVal: payFilter
+      });
+
+      // 1. Compute 100% REAL Summary Metrics from filteredOrders
+      let totalUnitsSold = 0;
+      let totalBaseSales = 0;
+      let totalGstCollected = 0;
+      let totalGrossWithGst = 0;
+      let cashOrdersSum = 0;
+      let onlineOrdersSum = 0;
+      let counterOrdersCount = 0;
+      let seatAppOrdersCount = 0;
+      const productSoldMap = new Map();
+
+      filteredOrders.forEach(o => {
+        const sub = Number(o.subtotal || 0);
+        const tot = Number(o.totalWithGst || 0);
+        const gst = +(Number(o.cgst || 0) + Number(o.sgst || 0) || (tot - sub)).toFixed(2);
+        totalBaseSales = +(totalBaseSales + sub).toFixed(2);
+        totalGstCollected = +(totalGstCollected + gst).toFixed(2);
+        totalGrossWithGst = +(totalGrossWithGst + tot).toFixed(2);
+
+        if (String(o.paymentMode || '').toLowerCase().includes('cash')) cashOrdersSum = +(cashOrdersSum + tot).toFixed(2);
+        else onlineOrdersSum = +(onlineOrdersSum + tot).toFixed(2);
+
+        if (o.source === 'Counter POS') counterOrdersCount += 1;
+        else seatAppOrdersCount += 1;
+
+        (o.items || []).forEach(it => {
+          const q = Number(it.qty || 1);
+          const pr = Number(it.price || 0);
+          totalUnitsSold += q;
+          const key = String(it.name || 'Item').trim().toLowerCase();
+          const cur = productSoldMap.get(key) || { qty: 0, baseRev: 0 };
+          cur.qty += q;
+          cur.baseRev = +(cur.baseRev + q * pr).toFixed(2);
+          productSoldMap.set(key, cur);
+        });
+      });
+
+      const totalStockRemaining = state.products.reduce((s, p) => s + Number(p.stock || 0), 0);
 
       document.getElementById('dataSummaryCards').innerHTML = `
         <div class="bg-white rounded-2xl p-5 border border-[#eae2e2] shadow-card space-y-1">
           <div class="text-[9.5px] font-mono font-bold uppercase text-ink-400">TOTAL GROSS SALES (WITH 5% GST)</div>
           <div class="font-serif font-bold text-2xl text-crimson-600 tabular-nums">${formatINR(totalGrossWithGst, 2)}</div>
-          <div class="text-[11px] font-mono text-ink-500">Base: ${formatINR(totalBaseSales)} + GST: ${formatINR(totalGstCollected, 2)}</div>
+          <div class="text-[11px] font-mono text-ink-500">Base: ${formatINR(totalBaseSales, 2)} + GST: ${formatINR(totalGstCollected, 2)}</div>
         </div>
 
         <div class="bg-white rounded-2xl p-5 border border-[#eae2e2] shadow-card space-y-1">
           <div class="text-[9.5px] font-mono font-bold uppercase text-ink-400">PAYMENT SPLIT (CASH VS ONLINE)</div>
-          <div class="font-serif font-bold text-xl text-ink-900 tabular-nums">Cash: ${formatINR(state.shiftCashHandled)}</div>
-          <div class="text-[11px] font-mono text-emerald-700 font-bold">Online UPI/Card: ${formatINR(state.shiftOnlineHandled)}</div>
+          <div class="font-serif font-bold text-xl text-ink-900 tabular-nums">Cash: ${formatINR(cashOrdersSum, 2)}</div>
+          <div class="text-[11px] font-mono text-emerald-700 font-bold">Online UPI/Card: ${formatINR(onlineOrdersSum, 2)}</div>
         </div>
 
         <div class="bg-white rounded-2xl p-5 border border-[#eae2e2] shadow-card space-y-1">
-          <div class="text-[9.5px] font-mono font-bold uppercase text-ink-400">ORDER SOURCE (COUNTER VS APP)</div>
-          <div class="font-serif font-bold text-xl text-ink-900 tabular-nums">${state.counterOrdersCount} Counter POS</div>
-          <div class="text-[11px] font-mono text-crimson-600 font-bold">📲 ${state.onlineAppOrdersCount} Online Customer App</div>
+          <div class="text-[9.5px] font-mono font-bold uppercase text-ink-400">ORDER SOURCE (COUNTER VS SEAT/APP)</div>
+          <div class="font-serif font-bold text-xl text-ink-900 tabular-nums">${counterOrdersCount} Counter POS</div>
+          <div class="text-[11px] font-mono text-crimson-600 font-bold">Seat / App Orders: ${seatAppOrdersCount}</div>
         </div>
 
         <div class="bg-white rounded-2xl p-5 border border-[#eae2e2] shadow-card space-y-1">
@@ -3736,14 +3906,19 @@ table tbody td {
         </div>
       `;
 
-      // 2. Category-wise Breakdown Table
+      // 2. Category-wise Breakdown Table (Real sold counts from filteredOrders)
+      const enrichedProducts = state.products.map(p => {
+        const stat = productSoldMap.get(String(p.name || '').trim().toLowerCase()) || { qty: 0, baseRev: 0 };
+        return { ...p, realSold: stat.qty, realBaseRev: stat.baseRev };
+      });
+
       const catList = ['COMBOS', 'POPCORN', 'NACHOS', 'PUFFS', 'DRINKS', 'OFFERS'];
       document.getElementById('categoryAnalyticsBody').innerHTML = catList.map(cat => {
-        const items = state.products.filter(p => p.category === cat);
-        const sold = items.reduce((s, p) => s + p.soldCount, 0);
+        const items = enrichedProducts.filter(p => p.category === cat);
+        const sold = items.reduce((s, p) => s + p.realSold, 0);
         const stockLeft = items.reduce((s, p) => s + p.stock, 0);
-        const baseRev = items.reduce((s, p) => s + p.soldCount * p.price, 0);
-        const grossWithGst = baseRev * 1.05;
+        const baseRev = items.reduce((s, p) => s + p.realBaseRev, 0);
+        const grossWithGst = +(baseRev * 1.05).toFixed(2);
         const hasLow = items.some(p => p.stock <= 2);
 
         return `
@@ -3758,7 +3933,7 @@ table tbody td {
       }).join('');
 
       // 3. Most Sold vs Least Sold Products & Offers
-      const sortedBySales = [...state.products].sort((a, b) => b.soldCount - a.soldCount);
+      const sortedBySales = [...enrichedProducts].sort((a, b) => b.realSold - a.realSold);
       const mostSold = sortedBySales[0];
       const leastSold = sortedBySales[sortedBySales.length - 1];
       const offerProducts = sortedBySales.filter(p => p.isOffer);
@@ -3769,9 +3944,9 @@ table tbody td {
           <div>
             <span class="text-[9px] font-mono font-bold uppercase text-emerald-700">🏆 MOST SOLD PRODUCT OVERALL</span>
             <div class="font-bold text-sm text-ink-900 mt-0.5">${mostSold.name}</div>
-            <div class="text-[11px] font-mono text-ink-500">${mostSold.soldCount} units sold · Stock left: ${mostSold.stock}</div>
+            <div class="text-[11px] font-mono text-ink-500">${mostSold.realSold} units sold · Stock left: ${mostSold.stock}</div>
           </div>
-          <div class="font-serif font-bold text-lg text-emerald-700">${formatINR(mostSold.soldCount * mostSold.price * 1.05)}</div>
+          <div class="font-serif font-bold text-lg text-emerald-700">${formatINR(mostSold.realBaseRev * 1.05, 2)}</div>
         </div>
 
         ${topOffer ? `
@@ -3779,9 +3954,9 @@ table tbody td {
             <div>
               <span class="text-[9px] font-mono font-bold uppercase text-crimson-700">🔥 MOST SOLD MOVIE + OFFER DEAL</span>
               <div class="font-bold text-sm text-ink-900 mt-0.5">${topOffer.name}</div>
-              <div class="text-[11px] font-mono text-ink-500">${topOffer.soldCount} bundles sold · ${topOffer.badge || 'OFFER'}</div>
+              <div class="text-[11px] font-mono text-ink-500">${topOffer.realSold} bundles sold · ${topOffer.badge || 'OFFER'}</div>
             </div>
-            <div class="font-serif font-bold text-lg text-crimson-600">${formatINR(topOffer.soldCount * topOffer.price * 1.05)}</div>
+            <div class="font-serif font-bold text-lg text-crimson-600">${formatINR(topOffer.realBaseRev * 1.05, 2)}</div>
           </div>
         ` : ''}
 
@@ -3789,17 +3964,17 @@ table tbody td {
           <div>
             <span class="text-[9px] font-mono font-bold uppercase text-ink-400">📉 LEAST SOLD PRODUCT (NEEDS PROMO)</span>
             <div class="font-bold text-sm text-ink-900 mt-0.5">${leastSold.name}</div>
-            <div class="text-[11px] font-mono text-ink-500">Only ${leastSold.soldCount} units sold · Stock left: ${leastSold.stock}</div>
+            <div class="text-[11px] font-mono text-ink-500">Only ${leastSold.realSold} units sold · Stock left: ${leastSold.stock}</div>
           </div>
-          <div class="font-serif font-bold text-base text-ink-600">${formatINR(leastSold.soldCount * leastSold.price * 1.05)}</div>
+          <div class="font-serif font-bold text-base text-ink-600">${formatINR(leastSold.realBaseRev * 1.05, 2)}</div>
         </div>
       `;
 
       // 4. Product-by-Product Table
       document.getElementById('productAnalyticsTableBody').innerHTML = sortedBySales.map(p => {
-        const baseRev = p.soldCount * p.price;
-        const gst = baseRev * 0.05;
-        const total = baseRev + gst;
+        const baseRev = p.realBaseRev;
+        const gst = +(baseRev * 0.05).toFixed(2);
+        const total = +(baseRev + gst).toFixed(2);
         return `
           <tr class="hover:bg-[#fcf8f8] font-mono text-[11px]">
             <td class="py-3 font-sans font-bold text-ink-900 flex items-center gap-2.5">
@@ -3808,7 +3983,7 @@ table tbody td {
             </td>
             <td class="py-3">${p.category}</td>
             <td class="py-3">${formatINR(p.price)}</td>
-            <td class="py-3 font-bold text-ink-900">${p.soldCount}</td>
+            <td class="py-3 font-bold text-ink-900">${p.realSold}</td>
             <td class="py-3 ${p.stock <= 2 ? 'text-crimson-600 font-bold' : 'text-emerald-700'}">${p.stock} left</td>
             <td class="py-3">${formatINR(gst, 2)}</td>
             <td class="py-3 text-right font-bold text-ink-900">${formatINR(total, 2)}</td>
@@ -3819,27 +3994,19 @@ table tbody td {
         `;
       }).join('');
 
-      // 5. Customer Order History Table (Filtered by Source & Payment Mode)
-      const srcFilter = document.getElementById('filterOrderSource')?.value || 'ALL';
-      const payFilter = document.getElementById('filterPaymentType')?.value || 'ALL';
-
-      const filteredOrders = state.orderHistory.filter(o => {
-        const matchSrc = srcFilter === 'ALL' || o.source === srcFilter;
-        const matchPay = payFilter === 'ALL' || o.paymentMode === payFilter;
-        return matchSrc && matchPay;
-      });
-
-      document.getElementById('customerOrderHistoryBody').innerHTML = filteredOrders.map((o, idx) => `
+      // 5. Customer Order History Table (Filtered by Date, Time, Source & Payment Mode)
+      document.getElementById('customerOrderHistoryBody').innerHTML = filteredOrders.length > 0
+        ? filteredOrders.map((o) => `
         <tr class="hover:bg-[#fcf8f8] text-[11px]">
           <td class="py-3 font-mono font-bold text-crimson-600">#${o.orderId}<div class="text-[9.5px] text-ink-400">${o.kotId}</div></td>
           <td class="py-3 font-mono">${o.date}<div class="text-[10px] text-ink-400">${o.time}</div></td>
           <td class="py-3 font-bold text-ink-900">${o.customerName}<div class="text-[10px] font-mono text-ink-500">${o.seatOrLocation}</div></td>
           <td class="py-3 font-mono">
-            <span class="px-2 py-0.5 rounded text-[9.5px] font-bold ${o.source === 'Online App' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-[#f4eeee] text-ink-800'}">${o.source}</span>
+            <span class="px-2 py-0.5 rounded text-[9.5px] font-bold ${o.source === 'Online App' || o.source === 'SEAT DELIVERY' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-[#f4eeee] text-ink-800'}">${o.source}</span>
           </td>
-          <td class="py-3 text-ink-700">${o.items.map(i => `${i.qty}x ${i.name}`).join(', ')}</td>
+          <td class="py-3 text-ink-700">${(o.items || []).map(i => `${i.qty}x ${i.name}`).join(', ')}</td>
           <td class="py-3 font-mono font-bold">${o.paymentMode}</td>
-          <td class="py-3 font-mono text-ink-500">₹${o.subtotal.toFixed(2)} + ₹${(o.cgst + o.sgst).toFixed(2)}</td>
+          <td class="py-3 font-mono text-ink-500">₹${Number(o.subtotal || 0).toFixed(2)} + ₹${(Number(o.cgst || 0) + Number(o.sgst || 0)).toFixed(2)}</td>
           <td class="py-3 text-right font-mono font-bold text-ink-900">${formatINR(o.totalWithGst, 2)}</td>
           <td class="py-3 text-right">
             <button onclick="openReceiptModal(state.orderHistory[${state.orderHistory.indexOf(o)}])" class="px-2.5 py-1 rounded bg-ink-900 hover:bg-crimson-600 text-white font-mono text-[10px] font-bold">
@@ -3847,22 +4014,32 @@ table tbody td {
             </button>
           </td>
         </tr>
-      `).join('');
+      `).join('')
+        : '<tr><td colspan="9" class="py-6 text-center font-mono text-xs text-ink-500">No customer orders found for selected Date / Time / Source / Payment filter.</td></tr>';
     }
 
     function exportDataLedgerCsv() {
+      dedupeOrderHistory();
+      const filteredOrders = filterOrdersList(state.orderHistory, {
+        dateVal: document.getElementById('ledgerFilterDate')?.value || '',
+        timeSlot: document.getElementById('ledgerFilterTime')?.value || 'ALL',
+        sourceVal: document.getElementById('filterOrderSource')?.value || 'ALL',
+        payVal: document.getElementById('filterPaymentType')?.value || 'ALL'
+      });
       const rows = [
-        ['Order ID', 'KOT', 'Date', 'Time', 'Customer', 'Location', 'Source', 'Payment Mode', 'Subtotal', 'CGST 2.5%', 'SGST 2.5%', 'Total With GST'],
-        ...state.orderHistory.map(o => [
-          o.orderId, o.kotId, o.date, o.time, `"${o.customerName}"`, `"${o.seatOrLocation}"`, o.source, o.paymentMode, o.subtotal, o.cgst, o.sgst, o.totalWithGst
+        ['Order ID', 'KOT', 'Date', 'Time', 'Customer', 'Location', 'Source', 'Items', 'Payment Mode', 'Subtotal', 'CGST 2.5%', 'SGST 2.5%', 'Total With GST'],
+        ...filteredOrders.map(o => [
+          o.orderId, o.kotId, o.date, o.time, `"${o.customerName}"`, `"${o.seatOrLocation}"`, o.source,
+          `"${(o.items || []).map(i => `${i.qty}x ${i.name}`).join(', ')}"`,
+          o.paymentMode, o.subtotal, o.cgst, o.sgst, o.totalWithGst
         ])
       ];
       const csv = 'data:text/csv;charset=utf-8,' + rows.map(r => r.join(',')).join('\n');
       const a = document.createElement('a');
       a.href = encodeURI(csv);
-      a.download = 'CityLite_FnB_Data_Ledger_GST.csv';
+      a.download = `CityLite_FnB_Data_Ledger_${document.getElementById('ledgerFilterDate')?.value || 'all'}.csv`;
       a.click();
-      pushToast('Data Ledger Exported', 'CityLite_FnB_Data_Ledger_GST.csv downloaded.', 'emerald');
+      pushToast('Data Ledger Exported', 'CityLite_FnB_Data_Ledger CSV downloaded.', 'emerald');
     }
 
     // =========================================================================
@@ -4220,28 +4397,44 @@ table tbody td {
         const isEligiblePayment = o.paymentStatus === 'PAID' || (isSeatDelivery && o.paymentStatus === 'PENDING_COLLECTION');
         if (!isEligiblePayment) return;
         if (typeof state !== "undefined" && Array.isArray(state.orderHistory)) {
-          const histMatch = state.orderHistory.some(h => h.backendId === o.id || (o.kotId && h.kotId === o.kotId));
+          const histMatch = state.orderHistory.some(h =>
+            h.backendId === o.id ||
+            h.orderId === o.id ||
+            (o.orderId && h.orderId === o.orderId) ||
+            (o.kotId && h.kotId === o.kotId)
+          );
           if (!histMatch) {
-            const tot = Number(o.totalAmt || 0);
-            const sub = Number(o.subtotal || +(tot / 1.05).toFixed(2));
+            const normItems = (o.items || []).map(it => ({ name: it.name || it.label || 'Item', qty: Number(it.qty || 1), price: Number(it.unitPrice || it.price || 0) }));
+            let sub = Number(o.subtotal || 0);
+            let tot = Number(o.totalAmt || o.totalAmount || o.grandTotal || o.total || 0);
+            if (sub <= 0 && normItems.length > 0) {
+              sub = +normItems.reduce((s, it) => s + it.qty * it.price, 0).toFixed(2);
+            }
+            if (tot <= 0 && sub > 0) {
+              tot = +(sub * 1.05).toFixed(2);
+            }
+            if (sub <= 0 && tot > 0) {
+              sub = +(tot / 1.05).toFixed(2);
+            }
             const gst = Number(o.taxAmount || +(tot - sub).toFixed(2));
             const dtObj = o.createdAt ? new Date(o.createdAt) : new Date();
             state.orderHistory.unshift({
               backendId: o.id,
-              orderId: o.id,
+              orderId: o.orderId || o.id,
               kotId: o.kotId || 'KOT',
-              date: dtObj.toISOString().slice(0, 10),
-              time: dtObj.toTimeString().slice(0, 8) + ' IST',
+              date: dtObj.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
+              time: dtObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }),
               customerName: o.customerName || 'Walk-in Guest',
               seatOrLocation: o.tableOrSeat || 'Counter Pickup',
               source: isSeatDelivery ? 'SEAT DELIVERY' : 'Counter POS',
               paymentMode: o.paymentMethod || 'UPI',
-              items: (o.items || []).map(it => ({ name: it.name || it.label || 'Item', qty: Number(it.qty || 1), price: Number(it.unitPrice || it.price || 0) })),
+              items: normItems,
               subtotal: sub,
               cgst: Number(o.cgst || +(gst / 2).toFixed(2)),
-              sgst: Number(o.sgst || +(gst / 2).toFixed(2)),
+              sgst: Number(o.sgst || +(gst - (o.cgst || +(gst / 2).toFixed(2))).toFixed(2)),
               totalWithGst: tot
             });
+            dedupeOrderHistory();
           }
         }
         const meta = buildKdsMeta(o.kdsStatus || 'NEW', isSeatDelivery ? 'SEAT_DELIVERY' : 'COUNTER_POS');
