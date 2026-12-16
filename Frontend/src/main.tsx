@@ -15,6 +15,8 @@ const CustomerBookingPage = lazy(() => import('./features/booking/CustomerBookin
 const ERPShellPage = lazy(() => import('./features/erp/ERPShellPage').then(m => ({ default: m.ERPShellPage })));
 const BoxOfficePOSPage = lazy(() => import('./features/erp/BoxOfficePOSPage').then(m => ({ default: m.BoxOfficePOSPage })));
 const FoodPOSPage = lazy(() => import('./features/erp/FoodPOSPage').then(m => ({ default: m.FoodPOSPage })));
+const DcrReportPage = lazy(() => import('./features/erp/DcrReportPage').then(m => ({ default: m.DcrReportPage })));
+const EInvoicePage = lazy(() => import('./features/erp/EInvoicePage').then(m => ({ default: m.EInvoicePage })));
 
 const PageShellSkeleton: React.FC = () => (
   <div className="min-h-[60vh] w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-pulse" aria-busy="true" aria-label="Loading page">
@@ -58,30 +60,50 @@ const ModernPilotShell: React.FC = () => {
         <Suspense fallback={<PageShellSkeleton />}>
           <Routes>
             <Route path="/subscription-plans" element={<SubscriptionPlansPage />} />
+            <Route path="/subscription-plans.html" element={<SubscriptionPlansPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/checkout.html" element={<CheckoutPage />} />
             <Route path="/legal" element={<LegalCentrePage />} />
             <Route path="/legal-centre" element={<LegalCentrePage />} />
+            <Route path="/legal-centre.html" element={<LegalCentrePage />} />
             <Route path="/food-menu" element={<FoodMenuPage />} />
+            <Route path="/food-menu.html" element={<FoodMenuPage />} />
             <Route path="/menu" element={<FoodMenuPage />} />
             <Route path="/booking" element={<CustomerBookingPage />} />
             <Route path="/movies" element={<CustomerBookingPage />} />
             <Route path="/shows" element={<CustomerBookingPage />} />
+            <Route path="/workspaces/customer-ticket-booking" element={<CustomerBookingPage />} />
+            <Route path="/workspaces/customer-ticket-booking.html" element={<CustomerBookingPage />} />
             <Route path="/portal" element={<ClientPortalPage />} />
             <Route path="/client-portal" element={<ClientPortalPage />} />
+            <Route path="/client-portal.html" element={<ClientPortalPage />} />
             <Route path="/admin" element={<SuperAdminPortalPage />} />
             <Route path="/super-admin" element={<SuperAdminPortalPage />} />
+            <Route path="/super-admin-portal" element={<SuperAdminPortalPage />} />
+            <Route path="/super-admin-portal.html" element={<SuperAdminPortalPage />} />
             <Route path="/erp" element={<ERPShellPage />} />
+            <Route path="/erp.html" element={<ERPShellPage />} />
             <Route path="/login" element={<ERPShellPage />} />
             <Route path="/signin" element={<ERPShellPage />} />
             <Route path="/manager" element={<ERPShellPage />} />
             <Route path="/command-center" element={<ERPShellPage />} />
             <Route path="/counter" element={<BoxOfficePOSPage />} />
             <Route path="/pos" element={<BoxOfficePOSPage />} />
+            <Route path="/workspaces/city_lite_cinema_erp_multi_counter_role_login" element={<BoxOfficePOSPage />} />
+            <Route path="/workspaces/city_lite_cinema_erp_multi_counter_role_login.html" element={<BoxOfficePOSPage />} />
             <Route path="/food" element={<FoodPOSPage />} />
             <Route path="/concessions" element={<FoodPOSPage />} />
             <Route path="/kitchen" element={<FoodPOSPage />} />
+            <Route path="/workspaces/city_lite_f_b_counter_pos_role_login" element={<FoodPOSPage />} />
+            <Route path="/workspaces/city_lite_f_b_counter_pos_role_login.html" element={<FoodPOSPage />} />
+            <Route path="/dcr-report" element={<DcrReportPage />} />
+            <Route path="/dcr-report.html" element={<DcrReportPage />} />
+            <Route path="/e-invoice" element={<EInvoicePage />} />
+            <Route path="/e-invoice.html" element={<EInvoicePage />} />
             <Route path="/saas" element={<SaasWebsitePage />} />
             <Route path="/saas-website" element={<SaasWebsitePage />} />
+            <Route path="/saas-website.html" element={<SaasWebsitePage />} />
+            <Route path="/website" element={<SaasWebsitePage />} />
             <Route path="*" element={<QueryAwareDefaultRoute />} />
           </Routes>
         </Suspense>
