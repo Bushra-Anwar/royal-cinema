@@ -4099,8 +4099,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       }
       renderAdminNav();
       const savedTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return null; } })();
-      const isGateUnlocked = _saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1' || localStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
-      const initialTab = (savedTab && (!isDesktopMode || savedTab !== 'overview') && (savedTab === 'overview' || savedTab === 'settings' || savedTab === 'about' || WORKSPACES[savedTab]) && (isGateUnlocked || !['ticket', 'clientPortal'].includes(savedTab)))
+      const initialTab = (savedTab && (!isDesktopMode || savedTab !== 'overview') && (savedTab === 'overview' || savedTab === 'settings' || savedTab === 'about' || WORKSPACES[savedTab]))
         ? savedTab
         : 'booking';
       if (!wasAlreadyOpen) selectTab(initialTab);
@@ -4217,7 +4216,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     try { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); } catch (_) { return new Date().toISOString().slice(0, 10); }
   }
   function isClientGateUnlockedToday() {
-    if (_clientAccessCodeState.isSaasOwner) return _saasGateUnlocked;
+    if (_clientAccessCodeState.isSaasOwner) return true;
     if (_clientAccessCodeState.status !== 'ACTIVE') return true;
     const cid = _clientAccessCodeState.companyId || currentUser?.companyId || 'default';
     try { return localStorage.getItem('rc_client_gate_unlocked_date_' + cid) === getTodayIstKey(); } catch (_) { return false; }
@@ -4234,8 +4233,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     const acts = document.getElementById('erpAccessCodeSettingsActions');
     if (!txt || !acts) return;
     if (_clientAccessCodeState.isSaasOwner) {
-      txt.textContent = 'SaaS Owner Master Access Code is active.';
-      acts.innerHTML = `<button type="button" onclick="changeSaasOwnerAccessCode()" style="min-height:38px;padding:0 14px;border-radius:8px;background:#0e2942;color:#fff;border:none;font-size:12px;font-weight:700;cursor:pointer;">Change Master Code</button>`;
+      txt.textContent = 'SaaS Owner has direct access to Box Office & Client Portal without an Access Code. Manage client Access Code popups from the Clients table.';
+      acts.innerHTML = '';
       return;
     }
     const st = _clientAccessCodeState.status;
@@ -4566,11 +4565,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       if (!isDesktopMode && typeof showToast === 'function') showToast('Access Denied: Subscription & Platform settings are restricted to SaaS Owner.');
       tabKey = 'booking';
     }
-    if (OWNER_CODE_PROTECTED_TABS.has(tabKey)) {
-      const unlocked = isSaasOwner
-        ? (_saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })())
-        : isClientGateUnlockedToday();
-      if (!unlocked) {
+    if (OWNER_CODE_PROTECTED_TABS.has(tabKey) && !isSaasOwner) {
+      if (!isClientGateUnlockedToday()) {
         openOwnerAccessCodeModal(tabKey);
         return;
       }
