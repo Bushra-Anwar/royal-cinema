@@ -105,7 +105,11 @@
       "destination": "/dist-modern/modern.html"
     },
     {
-      "source": "/(erp|login|signin|manager|command-center|portal|client-portal|admin|super-admin|super-admin-portal|booking|movies|shows|food-menu|menu|counter|pos|food|concessions|kitchen|dcr-report|e-invoice|legal|legal-centre|checkout|saas|saas-website|website|subscription-plans)(?:\\.html)?",
+      "source": "/(erp|login|signin|manager|command-center|portal|client-portal|admin|super-admin|super-admin-portal|booking|movies|shows|food-menu|menu|counter|pos|food|concessions|kitchen|dcr-report|e-invoice|legal|legal-centre|checkout|saas|saas-website|website|subscription-plans)",
+      "destination": "/dist-modern/modern.html"
+    },
+    {
+      "source": "/(erp|login|signin|manager|command-center|portal|client-portal|admin|super-admin|super-admin-portal|booking|movies|shows|food-menu|menu|counter|pos|food|concessions|kitchen|dcr-report|e-invoice|legal|legal-centre|checkout|saas|saas-website|website|subscription-plans)\\.html",
       "destination": "/dist-modern/modern.html"
     },
     {
