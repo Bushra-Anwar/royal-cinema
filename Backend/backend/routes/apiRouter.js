@@ -2991,6 +2991,7 @@ async function handleApiRequestInner(req, res) {
       companyId,
       branchId,
       screen: parsedUrl.query.screen || 'ALL',
+      showTime: parsedUrl.query.showTime || 'ALL',
       movie: parsedUrl.query.movie || '',
       distributor: parsedUrl.query.distributor || '',
       date: parsedUrl.query.date || '',
@@ -2998,6 +2999,21 @@ async function handleApiRequestInner(req, res) {
       run: parsedUrl.query.run || '1',
       inrTax: parsedUrl.query.inrTax || '0',
       msTax: parsedUrl.query.msTax || '0'
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+
+  if (pathname === '/api/reports/food-sales' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const out = dcrReportService.buildFoodSalesReport({
+      companyId,
+      branchId,
+      source: parsedUrl.query.source || 'ALL',
+      paymentMode: parsedUrl.query.paymentMode || 'ALL',
+      location: parsedUrl.query.location || 'ALL',
+      date: parsedUrl.query.date || ''
     });
     sendJson(res, 200, out);
     return true;

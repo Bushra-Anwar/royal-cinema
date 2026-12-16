@@ -257,14 +257,21 @@
 <body>
   <div class="toolbar no-print">
     <div class="tb-field">
+      <label for="fReportType">Report Type</label>
+      <select id="fReportType" onchange="onReportTypeChange()">
+        <option value="dcr">Ticket DCR Report</option>
+        <option value="food">Food &amp; F&amp;B Report (Counter / Seat QR)</option>
+      </select>
+    </div>
+    <div class="tb-field">
       <label for="fBranch">Branch</label>
       <select id="fBranch" onchange="onBranchChange()"></select>
     </div>
-    <div class="tb-field">
+    <div class="tb-field dcr-only-field">
       <label for="fScreen">Screen</label>
-      <select id="fScreen"><option value="ALL">All Screen</option></select>
+      <select id="fScreen" onchange="loadDcrReport()"><option value="ALL">All Screen</option></select>
     </div>
-    <div class="tb-field">
+    <div class="tb-field dcr-only-field">
       <label for="fShowTime">Show / Time</label>
       <select id="fShowTime" onchange="loadDcrReport()">
         <option value="ALL">All Shows</option>
@@ -274,32 +281,54 @@
         <option value="9:15PM">3rd Show (9:15PM)</option>
       </select>
     </div>
-    <div class="tb-field">
+    <div class="tb-field dcr-only-field">
       <label for="fMovie">Movie</label>
-      <input id="fMovie" type="text" placeholder="All / Movie Title" list="fMovieList">
-      <datalist id="fMovieList"></datalist>
+      <select id="fMovie" onchange="loadDcrReport()"><option value="">All Movies</option></select>
     </div>
-    <div class="tb-field">
+    <div class="tb-field dcr-only-field">
       <label for="fDistributor">Distributor</label>
       <input id="fDistributor" type="text" placeholder="Distributor Name">
     </div>
+    <div class="tb-field food-only-field" style="display:none;">
+      <label for="fFoodSource">Food Source</label>
+      <select id="fFoodSource" onchange="loadDcrReport()">
+        <option value="ALL">All Food (Counter + Seat/Table QR)</option>
+        <option value="COUNTER">Counter POS Orders Only</option>
+        <option value="SEAT_QR">Seat / Table QR Menu Only</option>
+      </select>
+    </div>
+    <div class="tb-field food-only-field" style="display:none;">
+      <label for="fFoodPayment">Payment Mode</label>
+      <select id="fFoodPayment" onchange="loadDcrReport()">
+        <option value="ALL">All Payment Modes</option>
+        <option value="CASH">Cash</option>
+        <option value="ONLINE">Online / UPI</option>
+        <option value="CARD">Card / Credit</option>
+      </select>
+    </div>
+    <div class="tb-field food-only-field" style="display:none;">
+      <label for="fFoodLocation">Screen / Table / Counter</label>
+      <select id="fFoodLocation" onchange="loadDcrReport()">
+        <option value="ALL">All Locations</option>
+      </select>
+    </div>
     <div class="tb-field">
       <label for="fDate">Report Date</label>
-      <input id="fDate" type="date">
+      <input id="fDate" type="date" onchange="loadDcrReport()">
     </div>
-    <div class="tb-field" style="width:62px;">
+    <div class="tb-field dcr-only-field" style="width:62px;">
       <label for="fWeek">Week</label>
       <input id="fWeek" type="number" min="1" value="1">
     </div>
-    <div class="tb-field" style="width:62px;">
+    <div class="tb-field dcr-only-field" style="width:62px;">
       <label for="fRun">Run</label>
       <input id="fRun" type="number" min="1" value="1">
     </div>
-    <div class="tb-field" style="width:82px;">
+    <div class="tb-field dcr-only-field" style="width:82px;">
       <label for="fInrTax">INR Tax</label>
       <input id="fInrTax" type="number" step="0.01" min="0" value="0">
     </div>
-    <div class="tb-field" style="width:82px;">
+    <div class="tb-field dcr-only-field" style="width:82px;">
       <label for="fMsTax">MS Tax</label>
       <input id="fMsTax" type="number" step="0.01" min="0" value="0">
     </div>
@@ -311,20 +340,61 @@
 
   <div class="page-wrap">
     <div class="dcr-sheet" id="dcrSheet">
-      <div class="status-msg" style="color:#4b5563;">Loading Distributor Collection Report...</div>
+      <div class="status-msg" style="color:#4b5563;">Loading Report...</div>
     </div>
   </div>
 
   <script>
     let lastReportData = null;
+    let lastFoodReportData = null;
     const fmt = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-    // Default empty date shows ALL booked tickets; picking a date filters to that date
     document.getElementById('fDate').value = '';
+    const urlReportType = new URLSearchParams(window.location.search).get('report');
+    if (urlReportType === 'food') {
+      document.getElementById('fReportType').value = 'food';
+    }
+
+    function syncToolbarFields() {
+      const isFood = document.getElementById('fReportType')?.value === 'food';
+      document.querySelectorAll('.dcr-only-field').forEach(el => { el.style.display = isFood ? 'none' : 'flex'; });
+      document.querySelectorAll('.food-only-field').forEach(el => { el.style.display = isFood ? 'flex' : 'none'; });
+    }
+    syncToolbarFields();
+
+    function onReportTypeChange() {
+      syncToolbarFields();
+      loadDcrReport();
+    }
 
     async function loadDcrReport() {
       const sheet = document.getElementById('dcrSheet');
+      const isFood = document.getElementById('fReportType')?.value === 'food';
+      if (isFood) {
+        const params = new URLSearchParams({
+          branchId: document.getElementById('fBranch').value || '',
+          source: document.getElementById('fFoodSource')?.value || 'ALL',
+          paymentMode: document.getElementById('fFoodPayment')?.value || 'ALL',
+          location: document.getElementById('fFoodLocation')?.value || 'ALL',
+          date: document.getElementById('fDate').value || ''
+        });
+        try {
+          const res = await fetch('/api/reports/food-sales?' + params.toString(), { credentials: 'include', cache: 'no-store' });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            sheet.innerHTML = `<div class="status-msg">${esc((data && data.error) || 'Please sign in as Cinema Manager to view Food Sales Report.')}<br><br><a href="/client-login.html" style="color:#ea580c;">Go to Login &rarr;</a></div>`;
+            return;
+          }
+          lastFoodReportData = data;
+          populateFoodFilters(data.availableFilters || {});
+          renderFoodSheet(data);
+        } catch (_) {
+          sheet.innerHTML = '<div class="status-msg">Network error loading Food &amp; F&amp;B Sales Report.</div>';
+        }
+        return;
+      }
+
       const params = new URLSearchParams({
         branchId: document.getElementById('fBranch').value || '',
         screen: document.getElementById('fScreen').value || 'ALL',
@@ -356,12 +426,18 @@
     function onBranchChange() {
       const sSel = document.getElementById('fScreen');
       if (sSel) sSel.innerHTML = '<option value="ALL">All Screen</option>';
+      const mSel = document.getElementById('fMovie');
+      if (mSel) mSel.innerHTML = '<option value="">All Movies</option>';
+      const lSel = document.getElementById('fFoodLocation');
+      if (lSel) lSel.innerHTML = '<option value="ALL">All Locations</option>';
       loadDcrReport();
     }
 
     async function downloadDcrPdf() {
       const sheet = document.getElementById('dcrSheet');
-      if (!lastReportData || !sheet) return;
+      const isFood = document.getElementById('fReportType')?.value === 'food';
+      const activeData = isFood ? lastFoodReportData : lastReportData;
+      if (!activeData || !sheet) return;
       if (typeof window.html2pdf !== 'function') {
         window.print();
         return;
@@ -369,11 +445,12 @@
       const btn = document.getElementById('downloadPdfBtn');
       if (btn) { btn.disabled = true; btn.textContent = 'Generating PDF...'; }
       try {
-        const safeName = String(lastReportData.header.cinemaName || 'Cinema').replace(/[^A-Za-z0-9_-]+/g, '_');
-        const dt = lastReportData.header.date || new Date().toISOString().slice(0, 10);
+        const safeName = String(activeData.header?.cinemaName || 'Cinema').replace(/[^A-Za-z0-9_-]+/g, '_');
+        const dt = activeData.header?.date || document.getElementById('fDate').value || new Date().toISOString().slice(0, 10);
+        const prefix = isFood ? 'Food_Report' : 'DCR';
         await window.html2pdf().set({
           margin: [6, 5, 6, 5],
-          filename: `DCR_${safeName}_${dt}.pdf`,
+          filename: `${prefix}_${safeName}_${dt}.pdf`,
           image: { type: 'jpeg', quality: 0.98 },
           pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.dcr-top', '.split-tables', '.deductions-box', '.sig-row'] },
           html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
@@ -400,10 +477,159 @@
           sSel.appendChild(opt);
         });
       }
-      const mList = document.getElementById('fMovieList');
-      if (mList && Array.isArray(filters.movies)) {
-        mList.innerHTML = filters.movies.map(m => `<option value="${esc(m)}"></option>`).join('');
+      const mSel = document.getElementById('fMovie');
+      if (mSel && Array.isArray(filters.movies)) {
+        const prevVal = mSel.value;
+        mSel.innerHTML = '<option value="">All Movies</option>';
+        filters.movies.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = m;
+          mSel.appendChild(opt);
+        });
+        if (prevVal && filters.movies.includes(prevVal)) mSel.value = prevVal;
       }
+    }
+
+    function populateFoodFilters(filters) {
+      const bSel = document.getElementById('fBranch');
+      if (bSel && bSel.options.length === 0 && Array.isArray(filters.branches)) {
+        bSel.innerHTML = filters.branches.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('');
+      }
+      const lSel = document.getElementById('fFoodLocation');
+      if (lSel && Array.isArray(filters.locations)) {
+        const prevVal = lSel.value;
+        lSel.innerHTML = '<option value="ALL">All Locations</option>';
+        filters.locations.forEach(loc => {
+          const opt = document.createElement('option');
+          opt.value = loc;
+          opt.textContent = loc;
+          lSel.appendChild(opt);
+        });
+        if (prevVal && filters.locations.includes(prevVal)) lSel.value = prevVal;
+      }
+    }
+
+    function renderFoodSheet(d) {
+      const h = d.header;
+      const s = d.summary;
+      const rowsHtml = (d.orders || []).length > 0
+        ? d.orders.map(o => `
+          <tr>
+            <td class="bold">${esc(o.orderId)}</td>
+            <td>${esc(o.dateTimeDisplay)}</td>
+            <td>${esc(o.customerName)}<br><span style="font-size:8.5px;color:#4b5563;">${esc(o.customerPhone)}</span></td>
+            <td class="ctr">${esc(o.channelLabel)}</td>
+            <td>${esc(o.location)}</td>
+            <td>${esc(o.itemsSummary)}</td>
+            <td class="ctr bold">${esc(o.paymentMode)}</td>
+            <td class="num">${fmt(o.subtotal)}</td>
+            <td class="num">${fmt(o.totalGst)}</td>
+            <td class="num bold">${fmt(o.grandTotal)}</td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="10" class="ctr" style="padding:14px;">No food orders found for the selected filters.</td></tr>';
+
+      document.getElementById('dcrSheet').innerHTML = `
+        <div class="dcr-top">
+          <div>
+            <div class="dcr-cinema-title">${esc(h.cinemaName)}</div>
+            <div class="dcr-meta-line">${esc(h.address || 'Cinema Complex')}</div>
+            <div class="dcr-meta-line" style="margin-top:6px;"><strong>Phone :</strong> &nbsp; ${esc(h.phone || '-')}</div>
+            <div class="dcr-meta-line"><strong>GSTIN :</strong> &nbsp; ${esc(h.gstin || '-')}</div>
+          </div>
+          <div>
+            <div class="dcr-center-title">FOOD &amp; F&amp;B SALES REPORT</div>
+            <div class="dcr-center-box">
+              <div>${esc(h.cinemaName)}</div>
+              <div>${esc(h.sourceLabel)}</div>
+              <div>Payment: ${esc(h.paymentLabel)} · ${esc(h.locationLabel)}</div>
+            </div>
+          </div>
+          <div class="dcr-right-grid">
+            <span class="lbl">Date :</span><span class="val">${esc(h.dateLabel)}</span>
+            <span class="lbl">Orders :</span><span class="val">${s.combined.count}</span>
+            <span class="lbl">Total GST :</span><span class="val">₹${fmt(s.combined.totalGst)}</span>
+            <span class="lbl">Net Total :</span><span class="val">₹${fmt(s.combined.grandTotal)}</span>
+          </div>
+        </div>
+
+        <table class="dcr-table" style="margin-bottom:8px;">
+          <thead>
+            <tr>
+              <th>CHANNEL / PAYMENT BREAKDOWN</th>
+              <th>ORDERS</th>
+              <th>TAXABLE SUBTOTAL</th>
+              <th>CGST (2.5%)</th>
+              <th>SGST (2.5%)</th>
+              <th>TOTAL GST (5%)</th>
+              <th>REVENUE (INCL. GST)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="bold">Counter POS Orders</td>
+              <td class="ctr">${s.counter.count}</td>
+              <td class="num">${fmt(s.counter.subtotal)}</td>
+              <td class="num">${fmt(s.counter.cgst)}</td>
+              <td class="num">${fmt(s.counter.sgst)}</td>
+              <td class="num">${fmt(s.counter.totalGst)}</td>
+              <td class="num bold">${fmt(s.counter.grandTotal)}</td>
+            </tr>
+            <tr>
+              <td class="bold">Seat / Table QR Food Menu</td>
+              <td class="ctr">${s.seatQr.count}</td>
+              <td class="num">${fmt(s.seatQr.subtotal)}</td>
+              <td class="num">${fmt(s.seatQr.cgst)}</td>
+              <td class="num">${fmt(s.seatQr.sgst)}</td>
+              <td class="num">${fmt(s.seatQr.totalGst)}</td>
+              <td class="num bold">${fmt(s.seatQr.grandTotal)}</td>
+            </tr>
+            <tr class="bold" style="background:#f9fafb;">
+              <td>COMBINED FOOD TOTAL (WITH GST)</td>
+              <td class="ctr">${s.combined.count}</td>
+              <td class="num">${fmt(s.combined.subtotal)}</td>
+              <td class="num">${fmt(s.combined.cgst)}</td>
+              <td class="num">${fmt(s.combined.sgst)}</td>
+              <td class="num">${fmt(s.combined.totalGst)}</td>
+              <td class="num">${fmt(s.combined.grandTotal)}</td>
+            </tr>
+            <tr>
+              <td colspan="7" style="font-size:9.5px;">
+                <strong>Payment Modes:</strong>
+                Cash: ₹${fmt(s.byPaymentMode.CASH.total)} (${s.byPaymentMode.CASH.count}) &nbsp;|&nbsp;
+                Online / UPI: ₹${fmt(s.byPaymentMode.ONLINE.total)} (${s.byPaymentMode.ONLINE.count}) &nbsp;|&nbsp;
+                Card / Credit: ₹${fmt(s.byPaymentMode.CARD.total)} (${s.byPaymentMode.CARD.count})
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <table class="dcr-table">
+          <thead>
+            <tr>
+              <th>ORDER ID</th>
+              <th>DATE &amp; TIME</th>
+              <th>CUSTOMER</th>
+              <th>SOURCE</th>
+              <th>SCREEN / SEAT / TABLE</th>
+              <th>ITEMS ORDERED</th>
+              <th>PAYMENT</th>
+              <th>SUBTOTAL</th>
+              <th>GST (5%)</th>
+              <th>TOTAL (WITH GST)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+
+        <div class="print-footer">
+          <span><strong>ROYAL CINEMA ERP</strong> &nbsp; Printed On : ${esc(h.printedOn)}</span>
+          <span>Combined Revenue (Incl. GST): ₹${fmt(s.combined.grandTotal)}</span>
+        </div>
+      `;
     }
 
     function renderDcrSheet(r) {
@@ -625,6 +851,30 @@
     }
 
     function exportDcrCsv() {
+      const isFood = document.getElementById('fReportType')?.value === 'food';
+      if (isFood) {
+        if (!lastFoodReportData) return;
+        const d = lastFoodReportData;
+        const s = d.summary;
+        const rows = [
+          ['Food & F&B Sales Report', d.header.cinemaName, d.header.sourceLabel, d.header.paymentLabel, d.header.dateLabel],
+          ['Order ID', 'Date & Time', 'Customer Name', 'Mobile', 'Source', 'Screen / Seat / Table', 'Items Ordered', 'Payment Mode', 'Subtotal', 'CGST (2.5%)', 'SGST (2.5%)', 'Total GST (5%)', 'Total (Incl. GST)']
+        ];
+        (d.orders || []).forEach(o => {
+          rows.push([o.orderId, o.dateTimeDisplay, o.customerName, o.customerPhone, o.channelLabel, o.location, o.itemsSummary, o.paymentMode, o.subtotal, o.cgst, o.sgst, o.totalGst, o.grandTotal]);
+        });
+        rows.push(['Counter POS Total', '', '', '', 'Counter POS', '', `${s.counter.count} orders`, '', s.counter.subtotal, s.counter.cgst, s.counter.sgst, s.counter.totalGst, s.counter.grandTotal]);
+        rows.push(['Seat / Table QR Menu Total', '', '', '', 'Seat / Table QR', '', `${s.seatQr.count} orders`, '', s.seatQr.subtotal, s.seatQr.cgst, s.seatQr.sgst, s.seatQr.totalGst, s.seatQr.grandTotal]);
+        rows.push(['Combined Total Revenue (With GST)', '', '', '', 'All Food', '', `${s.combined.count} orders`, '', s.combined.subtotal, s.combined.cgst, s.combined.sgst, s.combined.totalGst, s.combined.grandTotal]);
+        const csv = rows.map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `Food_Sales_${document.getElementById('fDate').value || 'all'}.csv`;
+        a.click();
+        return;
+      }
+
       if (!lastReportData) return;
       const r = lastReportData;
       const rows = [

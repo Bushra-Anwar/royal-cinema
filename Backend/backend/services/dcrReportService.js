@@ -155,31 +155,19 @@ function buildDistributorCollectionReport(params = {}) {
   });
 
   const movieSet = new Set();
-  schedules.forEach(s => { if (s.movieTitle || s.movie) movieSet.add(s.movieTitle || s.movie); });
+  screens.forEach(s => {
+    const mv = s.movieName || s.movieTitle || s.currentMovie || s.movie;
+    if (mv) movieSet.add(String(mv).trim());
+  });
+  schedules.forEach(s => { if (s.movieTitle || s.movie) movieSet.add(String(s.movieTitle || s.movie).trim()); });
   allTenantBookings.forEach(b => {
     const mv = b.movieTitle || b.movie;
-    if (mv) movieSet.add(mv);
+    if (mv) movieSet.add(String(mv).trim());
   });
   const availableMovies = Array.from(movieSet);
 
   const selectedMovie = movieFilter
     || (availableMovies.length === 1 ? availableMovies[0] : (availableMovies.length > 1 ? `All Movies (${availableMovies.join(', ')})` : 'All Movies'));
-  const allTenantFoodOrders = (db.getFoodOrders ? (db.getFoodOrders() || []) : []).filter(o => {
-    if (!o) return false;
-    const pStat = String(o.paymentStatus || '').toUpperCase();
-    const kStat = String(o.kdsStatus || o.status || '').toUpperCase();
-    const isCollected = pStat === 'PAID' || pStat === 'PAID_AT_SEAT' || (pStat === 'PENDING_COLLECTION' && kStat === 'DELIVERED');
-    if (!isCollected) return false;
-    if (company.id && o.companyId && o.companyId !== company.id) return false;
-    if (params.branchId && branch.id && o.branchId && o.branchId !== branch.id) return false;
-    return true;
-  });
-  const bookingsWithInlineFood = new Set(
-    allTenantBookings
-      .filter(b => Number(b.foodTotal || b.fnbTotal || b.foodAmount || b.snacksTotal || 0) > 0)
-      .map(b => String(b.bookingId || b.id || ''))
-      .filter(Boolean)
-  );
   let filteredBookings = movieFilter
     ? allTenantBookings.filter(b => String(b.movieTitle || b.movie || '').toLowerCase() === movieFilter.toLowerCase())
     : allTenantBookings;
@@ -306,8 +294,7 @@ function buildDistributorCollectionReport(params = {}) {
         const rate = seatsCount > 0 ? round2(gross / seatsCount) : 0;
         const clsName = String(b.seatClass || b.category || 'Standard').trim() || 'Standard';
         const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), rate);
-        const foodAmt = Number(b.foodTotal || b.fnbTotal || b.foodAmount || b.snacksTotal || 0);
-        const svc = round2((b.serviceCharge || b.convenienceFee || 0) + foodAmt);
+        const svc = round2(b.serviceCharge || b.convenienceFee || 0);
 
         if (!classMap.has(clsName)) {
           classMap.set(clsName, { className: clsName, rate, sold: 0, nett: 0, cgst: 0, sgst: 0, gross: 0, serviceCharge: 0 });
@@ -322,11 +309,11 @@ function buildDistributorCollectionReport(params = {}) {
         entry.serviceCharge = round2(entry.serviceCharge + svc);
       }
 
-      // Include standalone Food / QR F&B orders in Service Charge for this screen & show
       const slotMovies = Array.from(new Set(
         slotBookings.map(b => String(b.movieTitle || b.movie || '').trim()).filter(Boolean)
       ));
       if (slotMovies.length === 0) {
+        const scrMovie = String(scrObj.movieName || scrObj.movieTitle || scrObj.currentMovie || scrObj.movie || '').trim();
         const schedMatch = schedules.find(sc => {
           const scTime = String(sc.showTime || sc.time || '').trim();
           const scScr = String(sc.screenName || sc.screen || '').trim();
@@ -336,36 +323,13 @@ function buildDistributorCollectionReport(params = {}) {
         });
         if (schedMatch && (schedMatch.movieTitle || schedMatch.movie)) {
           slotMovies.push(String(schedMatch.movieTitle || schedMatch.movie).trim());
+        } else if (scrMovie) {
+          slotMovies.push(scrMovie);
         } else if (movieFilter) {
           slotMovies.push(movieFilter);
         }
       }
       const slotMovieName = slotMovies.length > 0 ? slotMovies.join(', ') : '-';
-
-      const matchedFoodOrders = allTenantFoodOrders.filter(fo => {
-        if (fo.bookingId && bookingsWithInlineFood.has(String(fo.bookingId))) return false;
-        const foDate = String(fo.showDate || fo.date || fo.createdAt || '').slice(0, 10);
-        if (hasDateFilter && foDate && foDate !== targetDate) return false;
-        const foScr = String(fo.screenName || fo.screen || fo.screenId || '').trim();
-        const foNum = extractScreenNum(foScr);
-        if (screenEntries.length > 1) {
-          if (foScr) {
-            if (foScr.toLowerCase() !== scrName.toLowerCase() && (!scrNum || !foNum || foNum !== scrNum)) return false;
-          } else if (scrIdx !== 0) {
-            return false;
-          }
-        }
-        const foTime = String(fo.showTime || fo.showtime || fo.slot || '').trim();
-        if (foTime) {
-          return foTime.toLowerCase() === slot.time.toLowerCase() || classifyShowSlot(foTime).key === slot.matchKey;
-        }
-        return slot.matchKey === (showSlots[0] && showSlots[0].matchKey);
-      });
-      const foodOrderSvc = round2(matchedFoodOrders.reduce((s, fo) => s + Number(fo.totalAmount || fo.grandTotal || fo.total || 0), 0));
-      if (foodOrderSvc > 0) {
-        const firstCls = classMap.values().next().value;
-        if (firstCls) firstCls.serviceCharge = round2(firstCls.serviceCharge + foodOrderSvc);
-      }
 
       const classes = [];
       let showSold = 0;
@@ -437,8 +401,7 @@ function buildDistributorCollectionReport(params = {}) {
         const gross = Number(b.totalAmount || 0);
         const rate = seatsCount > 0 ? round2(gross / seatsCount) : 0;
         const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), rate);
-        const foodAmt = Number(b.foodTotal || b.fnbTotal || b.foodAmount || b.snacksTotal || 0);
-        const svc = round2((b.serviceCharge || b.convenienceFee || 0) + foodAmt);
+        const svc = round2(b.serviceCharge || b.convenienceFee || 0);
         prevAdmits += seatsCount;
         prevNett = round2(prevNett + split.nett);
         prevCgst = round2(prevCgst + split.cgst);
@@ -592,6 +555,185 @@ function buildDistributorCollectionReport(params = {}) {
   };
 }
 
+function buildFoodSalesReport(params = {}) {
+  const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+  const company = companies.find(c => c && c.id === params.companyId) || companies[0] || { id: 'comp-citylite', name: 'Royal Cinema' };
+  const branches = (company && Array.isArray(company.branches) && company.branches.length > 0)
+    ? company.branches
+    : [{ id: 'br-main', name: company.name || 'Main Branch', address: company.city || '', phone: company.phone || '' }];
+  const branch = branches.find(b => b && b.id === params.branchId) || branches[0];
+
+  const sourceFilter = String(params.source || 'ALL').trim().toUpperCase();
+  const paymentFilter = String(params.paymentMode || 'ALL').trim().toUpperCase();
+  const locationFilter = String(params.location || 'ALL').trim();
+  const dateFilter = String(params.date || '').trim();
+
+  const normalizePayMode = (raw) => {
+    const m = String(raw || '').toLowerCase();
+    if (m.includes('cash')) return 'CASH';
+    if (m.includes('card') || m.includes('credit') || m.includes('debit')) return 'CARD';
+    if (m.includes('upi') || m.includes('razorpay') || m.includes('online') || m.includes('gpay') || m.includes('phonepe') || m.includes('paytm')) return 'ONLINE';
+    return 'OTHER';
+  };
+
+  const classifySource = (o) => {
+    const src = String(o.source || o.orderType || o.channel || '').toLowerCase();
+    if (
+      o.qrToken || o.manualVerificationToken || o.seatLabel || o.tableNumber || o.tableName ||
+      src.includes('qr') || src.includes('seat') || src.includes('table') || src.includes('menu') || src.includes('app') || src.includes('mobile')
+    ) {
+      return 'SEAT_QR';
+    }
+    return 'COUNTER';
+  };
+
+  const formatIstTimestamp = (rawTs) => {
+    if (!rawTs) return { isoDate: '', display: '-' };
+    try {
+      const dt = new Date(rawTs);
+      if (Number.isNaN(dt.getTime())) return { isoDate: String(rawTs).slice(0, 10), display: String(rawTs) };
+      const isoDate = dt.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      const datePart = dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+      const timePart = dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+      return { isoDate, display: `${datePart} ${timePart}` };
+    } catch (_) {
+      return { isoDate: String(rawTs).slice(0, 10), display: String(rawTs) };
+    }
+  };
+
+  const rawOrders = (db.getFoodOrders ? (db.getFoodOrders() || []) : []).filter(o => {
+    if (!o) return false;
+    const pStat = String(o.paymentStatus || '').toUpperCase();
+    const kStat = String(o.kdsStatus || o.status || '').toUpperCase();
+    if (kStat === 'CANCELLED' || pStat === 'FAILED' || pStat === 'REFUNDED') return false;
+    const isCollected = pStat === 'PAID' || pStat === 'PAID_AT_SEAT' || (pStat === 'PENDING_COLLECTION' && kStat === 'DELIVERED') || kStat === 'COMPLETED' || kStat === 'PREPARING' || kStat === 'READY';
+    if (!isCollected) return false;
+    if (company.id && o.companyId && o.companyId !== company.id) return false;
+    if (params.branchId && branch.id && o.branchId && o.branchId !== branch.id) return false;
+    return true;
+  });
+
+  const locationSet = new Set();
+  const normalizedRows = rawOrders.map(o => {
+    const channel = classifySource(o);
+    const payCategory = normalizePayMode(o.paymentMethod || o.paymentMode || o.mode);
+    const payLabel = String(o.paymentMethod || o.paymentMode || o.mode || payCategory).trim();
+    const locParts = [
+      o.screenName || o.screen || '',
+      o.tableName || (o.tableNumber ? `Table ${o.tableNumber}` : ''),
+      o.seatLabel ? `Seat ${o.seatLabel}` : '',
+      o.seatOrLocation || ''
+    ].filter(Boolean);
+    const location = locParts.length > 0
+      ? Array.from(new Set(locParts)).join(' · ')
+      : (channel === 'COUNTER' ? 'Counter POS' : 'Seat / Table QR');
+    locationSet.add(location);
+
+    const ts = formatIstTimestamp(o.createdAt || o.paidAt || o.date);
+    const itemsArr = Array.isArray(o.items) ? o.items : [];
+    const itemsSummary = itemsArr.length > 0
+      ? itemsArr.map(it => `${Number(it.qty || it.quantity || 1)}x ${it.name || it.title || 'Item'}`).join(', ')
+      : String(o.itemsSummary || 'Food Order');
+
+    const grandTotal = round2(o.totalAmount || o.grandTotal || o.total || 0);
+    const storedTax = round2(o.taxAmount || o.gstAmount || (Number(o.cgst || 0) + Number(o.sgst || 0)));
+    const subtotal = o.subtotal != null && Number(o.subtotal) > 0
+      ? round2(o.subtotal)
+      : round2(grandTotal / 1.05);
+    const totalGst = storedTax > 0 ? storedTax : round2(grandTotal - subtotal);
+    const cgst = o.cgst != null && Number(o.cgst) > 0 ? round2(o.cgst) : round2(totalGst / 2);
+    const sgst = o.sgst != null && Number(o.sgst) > 0 ? round2(o.sgst) : round2(totalGst - cgst);
+
+    return {
+      orderId: o.orderId || o.token || o.id || '-',
+      kotId: o.kotId || o.pickupCode || '',
+      isoDate: ts.isoDate,
+      dateTimeDisplay: ts.display,
+      customerName: o.customerName || 'Walk-in Guest',
+      customerPhone: o.customerPhone || o.phone || '-',
+      channel,
+      channelLabel: channel === 'COUNTER' ? 'Counter POS' : 'Seat / Table QR Menu',
+      location,
+      itemsSummary,
+      paymentCategory: payCategory,
+      paymentMode: payLabel,
+      subtotal,
+      cgst,
+      sgst,
+      totalGst,
+      grandTotal
+    };
+  });
+
+  const filtered = normalizedRows.filter(r => {
+    if (dateFilter && r.isoDate && r.isoDate !== dateFilter) return false;
+    if (sourceFilter !== 'ALL' && r.channel !== sourceFilter) return false;
+    if (paymentFilter !== 'ALL' && r.paymentCategory !== paymentFilter) return false;
+    if (locationFilter !== 'ALL' && r.location !== locationFilter) return false;
+    return true;
+  });
+
+  const makeBucket = () => ({ count: 0, subtotal: 0, cgst: 0, sgst: 0, totalGst: 0, grandTotal: 0 });
+  const addToBucket = (b, r) => {
+    b.count += 1;
+    b.subtotal = round2(b.subtotal + r.subtotal);
+    b.cgst = round2(b.cgst + r.cgst);
+    b.sgst = round2(b.sgst + r.sgst);
+    b.totalGst = round2(b.totalGst + r.totalGst);
+    b.grandTotal = round2(b.grandTotal + r.grandTotal);
+  };
+
+  const counterBucket = makeBucket();
+  const seatQrBucket = makeBucket();
+  const combinedBucket = makeBucket();
+  const byPaymentMode = {
+    CASH: { count: 0, total: 0 },
+    ONLINE: { count: 0, total: 0 },
+    CARD: { count: 0, total: 0 },
+    OTHER: { count: 0, total: 0 }
+  };
+
+  filtered.forEach(r => {
+    addToBucket(combinedBucket, r);
+    if (r.channel === 'COUNTER') addToBucket(counterBucket, r);
+    else addToBucket(seatQrBucket, r);
+    const pm = byPaymentMode[r.paymentCategory] || byPaymentMode.OTHER;
+    pm.count += 1;
+    pm.total = round2(pm.total + r.grandTotal);
+  });
+
+  const now = new Date();
+  const printedDate = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  const printedTime = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+
+  return {
+    ok: true,
+    header: {
+      cinemaName: `${company.name || 'Royal Cinema'} — ${branch.name || 'Main'}`,
+      address: branch.address || company.city || '',
+      phone: branch.phone || company.phone || '-',
+      gstin: company.gstin || '-',
+      dateLabel: dateFilter ? formatDisplayDate(dateFilter) : 'All Dates',
+      sourceLabel: sourceFilter === 'COUNTER' ? 'Counter POS Only' : (sourceFilter === 'SEAT_QR' ? 'Seat / Table QR Menu Only' : 'Combined (Counter + Seat/Table QR)'),
+      paymentLabel: paymentFilter === 'ALL' ? 'All Modes' : paymentFilter,
+      locationLabel: locationFilter === 'ALL' ? 'All Screens / Tables / Counter' : locationFilter,
+      printedOn: `${printedDate} ${printedTime}`
+    },
+    summary: {
+      counter: counterBucket,
+      seatQr: seatQrBucket,
+      combined: combinedBucket,
+      byPaymentMode
+    },
+    orders: filtered,
+    availableFilters: {
+      branches: branches.map(b => ({ id: b.id, name: b.name })),
+      locations: Array.from(locationSet)
+    }
+  };
+}
+
 module.exports = {
-  buildDistributorCollectionReport
+  buildDistributorCollectionReport,
+  buildFoodSalesReport
 };
