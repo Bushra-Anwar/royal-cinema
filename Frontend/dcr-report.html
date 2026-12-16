@@ -256,6 +256,16 @@
       <select id="fScreen"><option value="ALL">All Screen</option></select>
     </div>
     <div class="tb-field">
+      <label for="fShowTime">Show / Time</label>
+      <select id="fShowTime" onchange="loadDcrReport()">
+        <option value="ALL">All Shows</option>
+        <option value="12:15PM">Matinee (12:15PM)</option>
+        <option value="3:15PM">1st Show (3:15PM)</option>
+        <option value="6:15PM">2nd Show (6:15PM)</option>
+        <option value="9:15PM">3rd Show (9:15PM)</option>
+      </select>
+    </div>
+    <div class="tb-field">
       <label for="fMovie">Movie</label>
       <input id="fMovie" type="text" placeholder="All / Movie Title" list="fMovieList">
       <datalist id="fMovieList"></datalist>
@@ -309,6 +319,7 @@
       const params = new URLSearchParams({
         branchId: document.getElementById('fBranch').value || '',
         screen: document.getElementById('fScreen').value || 'ALL',
+        showTime: document.getElementById('fShowTime')?.value || 'ALL',
         movie: document.getElementById('fMovie').value.trim(),
         distributor: document.getElementById('fDistributor').value.trim(),
         date: document.getElementById('fDate').value || '',

@@ -2493,6 +2493,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         <button class="header-action-btn hidden" id="btnInstallDesktopApp" onclick="installDesktopApp()" title="SaaS Owner Desktop Release Management" style="display:none !important;">
           <i data-lucide="download" style="width:14px;height:14px;"></i> <span>Desktop App</span>
         </button>
+        <button class="header-action-btn hidden" id="btnLockClientGate" onclick="lockClientGateNow()" title="Lock Box Office &amp; Client Portal Now" style="display:none;background:#fff7ed;color:#ea580c;border-color:#fed7aa;">
+          <i data-lucide="lock" style="width:14px;height:14px;"></i> <span>Lock Portal</span>
+        </button>
         <button class="header-action-btn" id="supportModalBtn" onclick="openSupportModal()" title="Raise Ticket or Call Request">
           <i data-lucide="headset" style="width:14px;height:14px;"></i> <span>Support</span>
         </button>
@@ -2732,6 +2735,16 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         <div style="margin-top:18px;display:flex;flex-wrap:wrap;gap:10px;">
           <button type="button" onclick="saveErpSettings()" style="min-height:44px;padding:0 20px;border-radius:10px;background:#ea580c;color:#ffffff;border:none;font-size:13.5px;font-weight:700;cursor:pointer;">Save Settings</button>
           <button type="button" onclick="selectTab('booking')" style="min-height:44px;padding:0 18px;border-radius:10px;background:#ffffff;color:#181412;border:1px solid #d6d0cc;font-size:13.5px;font-weight:600;cursor:pointer;">Back to Workspace</button>
+        </div>
+
+        <div id="erpAccessCodeSettingsCard" style="margin-top:22px;padding:16px;border-radius:14px;border:1px solid #fed7aa;background:#fff7ed;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+            <div>
+              <div style="font-size:11px;font-weight:800;letter-spacing:0.8px;color:#ea580c;text-transform:uppercase;">SECURITY LOCK (BOX OFFICE &amp; CLIENT PORTAL)</div>
+              <div id="erpAccessCodeSettingsText" style="font-size:13px;font-weight:700;color:#181412;margin-top:4px;">Checking Access Code status...</div>
+            </div>
+            <div id="erpAccessCodeSettingsActions" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -3538,10 +3551,18 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       const toggleBtnLabel = isActive ? '<i data-lucide="lock" style="width:12px;height:12px;margin-right:3px;"></i> Suspend Access' : '<i data-lucide="unlock" style="width:12px;height:12px;margin-right:3px;"></i> Activate Access';
       const toggleBtnClass = isActive ? 'style="color:#dc2626;background:#fef2f2;border:1px solid #fecaca;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:750;cursor:pointer;display:inline-flex;align-items:center;"' : 'style="color:#16a34a;background:#f0fdf4;border:1px solid #bbf7d0;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:750;cursor:pointer;display:inline-flex;align-items:center;"';
 
+      const acStatus = (c.accessCodeConfig && c.accessCodeConfig.status) || 'UNDECIDED';
+      const acBadge = acStatus === 'REQUESTED'
+        ? '<span style="padding:2px 7px;border-radius:6px;background:#fef3c7;color:#92400e;font-size:10px;font-weight:800;">Code Requested</span>'
+        : (acStatus === 'ACTIVE'
+            ? '<span style="padding:2px 7px;border-radius:6px;background:#ecfdf5;color:#047857;font-size:10px;font-weight:800;">Code Active</span>'
+            : (acStatus === 'REJECTED'
+                ? '<span style="padding:2px 7px;border-radius:6px;background:#f1f5f9;color:#475569;font-size:10px;font-weight:700;">Code Rejected</span>'
+                : ''));
       return `
         <tr>
           <td>
-            <strong style="color:#161212">${esc(c.name)}</strong>
+            <strong style="color:#161212">${esc(c.name)}</strong> ${acBadge}
             <div style="font-size:11px;color:#64748b">${esc(c.address || 'Palanpur')} &bull; ${esc(c.type || 'cinema')}</div>
           </td>
           <td><code>${esc(c.adminUsername)}</code></td>
@@ -3554,12 +3575,33 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button onclick="toggleCompanyStatus('${esc(c.id)}')" ${toggleBtnClass}>${toggleBtnLabel}</button>
               <button onclick="quickRenewCompany('${esc(c.id)}', '${esc(c.name)}')" style="background:#fff3e0;color:#b45309;border:1px solid #fed7aa;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:750;cursor:pointer;display:inline-flex;align-items:center;gap:3px;"><i data-lucide="refresh-cw" style="width:12px;height:12px;"></i> Extend 1 Yr</button>
+              <button onclick="sendAccessCodePopupToClient('${esc(c.id)}', '${esc(c.name)}')" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:750;cursor:pointer;display:inline-flex;align-items:center;gap:3px;">Send Code Popup</button>
             </div>
           </td>
         </tr>
       `;
     }).join('');
     if (window.lucide) setTimeout(() => lucide.createIcons(), 10);
+  };
+
+  window.sendAccessCodePopupToClient = async function(companyId, companyName) {
+    try {
+      const res = await fetch('/api/saas/clients/send-access-code-popup', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ companyId })
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        showToast(json.error || 'Could not send Access Code popup.');
+        return;
+      }
+      showToast('Access Code setup popup sent to ' + (companyName || 'client') + '!');
+      loadSuperAdminClients();
+    } catch (_) {
+      showToast('Network error sending popup.');
+    }
   };
 
   window.toggleCompanyStatus = async function(companyId) {
@@ -4067,6 +4109,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       loadSuperAdminClients();
       loadSubscription();
       loadStaffUsers();
+      initClientAccessCodeState();
     } 
     // Role 2: NORMAL REGISTERED / LOGGED-IN USERS & BRANCH MANAGERS — 5 Workspaces Only (Platform & Portals Hidden)
     else {
@@ -4087,6 +4130,15 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       if (window.lucide) setTimeout(() => lucide.createIcons(), 20);
       loadSubscription();
       loadStaffUsers();
+      initClientAccessCodeState().then(() => {
+        if (!_clientAccessCodeState.isSaasOwner && _clientAccessCodeState.status === 'ACTIVE' && !isClientGateUnlockedToday()) {
+          const curTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return ''; } })();
+          if (OWNER_CODE_PROTECTED_TABS.has(curTab)) {
+            selectTab('booking');
+            openOwnerAccessCodeModal(curTab);
+          }
+        }
+      });
     }
   }
 
@@ -4159,20 +4211,231 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   const OWNER_CODE_PROTECTED_TABS = new Set(['ticket', 'clientPortal']);
   let _pendingProtectedTab = null;
   let _saasGateUnlocked = (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1' || localStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
+  let _clientAccessCodeState = { loaded: false, isSaasOwner: false, status: 'UNDECIDED', email: '', companyId: null };
 
-  function openOwnerAccessCodeModal(targetTab) {
+  function getTodayIstKey() {
+    try { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); } catch (_) { return new Date().toISOString().slice(0, 10); }
+  }
+  function isClientGateUnlockedToday() {
+    if (_clientAccessCodeState.isSaasOwner) return _saasGateUnlocked;
+    if (_clientAccessCodeState.status !== 'ACTIVE') return true;
+    const cid = _clientAccessCodeState.companyId || currentUser?.companyId || 'default';
+    try { return localStorage.getItem('rc_client_gate_unlocked_date_' + cid) === getTodayIstKey(); } catch (_) { return false; }
+  }
+  function updateLockGateTopbarButton() {
+    const btn = document.getElementById('btnLockClientGate');
+    if (!btn) return;
+    const show = !_clientAccessCodeState.isSaasOwner && _clientAccessCodeState.status === 'ACTIVE' && isClientGateUnlockedToday();
+    btn.classList.toggle('hidden', !show);
+    btn.style.display = show ? 'inline-flex' : 'none';
+  }
+  function renderAccessCodeSettingsCard() {
+    const txt = document.getElementById('erpAccessCodeSettingsText');
+    const acts = document.getElementById('erpAccessCodeSettingsActions');
+    if (!txt || !acts) return;
+    if (_clientAccessCodeState.isSaasOwner) {
+      txt.textContent = 'SaaS Owner Master Access Code is active.';
+      acts.innerHTML = `<button type="button" onclick="changeSaasOwnerAccessCode()" style="min-height:38px;padding:0 14px;border-radius:8px;background:#0e2942;color:#fff;border:none;font-size:12px;font-weight:700;cursor:pointer;">Change Master Code</button>`;
+      return;
+    }
+    const st = _clientAccessCodeState.status;
+    if (st === 'ACTIVE') {
+      txt.textContent = `Access Code Lock is ACTIVE for Box Office & Client Portal (${_clientAccessCodeState.email || 'Registered Gmail'}).`;
+      acts.innerHTML = `
+        <button type="button" onclick="lockClientGateNow()" style="min-height:38px;padding:0 14px;border-radius:8px;background:#ea580c;color:#fff;border:none;font-size:12px;font-weight:700;cursor:pointer;">Lock Portal Now</button>
+        <button type="button" onclick="openOwnerAccessCodeModal('ticket', true)" style="min-height:38px;padding:0 14px;border-radius:8px;background:#fff;color:#181412;border:1px solid #d6d0cc;font-size:12px;font-weight:700;cursor:pointer;">Forgot / Change Code</button>`;
+    } else if (st === 'REQUESTED') {
+      txt.textContent = 'Access Code activation request sent to SaaS Owner (Pending).';
+      acts.innerHTML = `<span style="font-size:12px;font-weight:700;color:#b45309;">Awaiting SaaS Owner popup</span>`;
+    } else {
+      txt.textContent = 'Access Code Lock is currently OFF (Rejected). You can request activation anytime.';
+      acts.innerHTML = `<button type="button" onclick="requestClientAccessCodeEnable()" style="min-height:38px;padding:0 14px;border-radius:8px;background:#ea580c;color:#fff;border:none;font-size:12px;font-weight:700;cursor:pointer;">Request Access Code Activation</button>`;
+    }
+  }
+
+  window.lockClientGateNow = function() {
+    const cid = _clientAccessCodeState.companyId || currentUser?.companyId || 'default';
+    try { localStorage.removeItem('rc_client_gate_unlocked_date_' + cid); } catch (_) {}
+    updateLockGateTopbarButton();
+    renderAccessCodeSettingsCard();
+    showToast('Box Office & Client Portal locked. Enter Access Code to reopen.');
+    const activeTab = (() => { try { return localStorage.getItem('royal_active_tab'); } catch (_) { return ''; } })();
+    if (OWNER_CODE_PROTECTED_TABS.has(activeTab)) {
+      selectTab('booking');
+    }
+  };
+
+  window.requestClientAccessCodeEnable = async function() {
+    try {
+      const res = await fetch('/api/client/access-code/request-enable', { method: 'POST', credentials: 'include' });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.ok) {
+        _clientAccessCodeState.status = 'REQUESTED';
+        renderAccessCodeSettingsCard();
+        showToast('Access Code activation request sent to SaaS Owner!');
+      }
+    } catch (_) {
+      showToast('Network error sending request.');
+    }
+  };
+
+  async function initClientAccessCodeState() {
+    if (!currentUser) return;
+    try {
+      const res = await fetch('/api/client/access-code/status', { credentials: 'include', cache: 'no-store' });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) return;
+      _clientAccessCodeState = {
+        loaded: true,
+        isSaasOwner: Boolean(json.isSaasOwner),
+        status: json.status || 'UNDECIDED',
+        email: json.email || currentUser?.email || '',
+        companyId: json.companyId || currentUser?.companyId || null
+      };
+      updateLockGateTopbarButton();
+      renderAccessCodeSettingsCard();
+      if (!_clientAccessCodeState.isSaasOwner && (_clientAccessCodeState.status === 'UNDECIDED' || _clientAccessCodeState.status === 'PENDING_POPUP')) {
+        openClientAccessCodeSetupModal();
+      }
+    } catch (_) {}
+  }
+
+  window.openClientAccessCodeSetupModal = function() {
+    const m = document.getElementById('clientAccessCodeSetupModal');
+    const step1 = document.getElementById('cacStepAsk');
+    const step2 = document.getElementById('cacStepForm');
+    const emailInp = document.getElementById('cacSetupEmail');
+    const err = document.getElementById('cacSetupError');
+    if (err) err.textContent = '';
+    if (step1) step1.style.display = 'block';
+    if (step2) step2.style.display = 'none';
+    if (emailInp) emailInp.value = _clientAccessCodeState.email || currentUser?.email || '';
+    if (m) m.classList.remove('hidden');
+  };
+
+  window.rejectClientAccessCodeSetup = async function() {
+    try {
+      await fetch('/api/client/access-code/reject', { method: 'POST', credentials: 'include' });
+    } catch (_) {}
+    _clientAccessCodeState.status = 'REJECTED';
+    document.getElementById('clientAccessCodeSetupModal')?.classList.add('hidden');
+    updateLockGateTopbarButton();
+    renderAccessCodeSettingsCard();
+    showToast('Access Code skipped. You can request activation later from Settings.');
+  };
+
+  window.submitClientAccessCodeSetup = async function(ev) {
+    if (ev) ev.preventDefault();
+    const email = (document.getElementById('cacSetupEmail')?.value || '').trim();
+    const code = (document.getElementById('cacSetupCode')?.value || '').trim();
+    const confirmCode = (document.getElementById('cacSetupConfirm')?.value || '').trim();
+    const err = document.getElementById('cacSetupError');
+    if (err) err.textContent = '';
+    try {
+      const res = await fetch('/api/client/access-code/setup', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, code, confirmCode })
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        if (err) err.textContent = json.error || 'Could not save Access Code.';
+        return;
+      }
+      _clientAccessCodeState.status = 'ACTIVE';
+      _clientAccessCodeState.email = json.email || email;
+      const cid = _clientAccessCodeState.companyId || currentUser?.companyId || 'default';
+      try { localStorage.setItem('rc_client_gate_unlocked_date_' + cid, getTodayIstKey()); } catch (_) {}
+      document.getElementById('clientAccessCodeSetupModal')?.classList.add('hidden');
+      updateLockGateTopbarButton();
+      renderAccessCodeSettingsCard();
+      showToast('Access Code activated! Unlocked for today.');
+    } catch (_) {
+      if (err) err.textContent = 'Network error saving Access Code.';
+    }
+  };
+
+  function openOwnerAccessCodeModal(targetTab, startInForgot = false) {
     _pendingProtectedTab = targetTab;
     const modal = document.getElementById('ownerAccessCodeModal');
     const inp = document.getElementById('ownerAccessCodeInput');
     const err = document.getElementById('ownerAccessCodeError');
+    const unlockForm = document.getElementById('gateUnlockForm');
+    const forgotForm = document.getElementById('gateForgotForm');
+    const forgotBtn = document.getElementById('gateForgotToggleBtn');
+    const descEl = document.getElementById('ownerAccessCodeDesc');
     if (err) err.textContent = '';
     if (inp) inp.value = '';
+    if (unlockForm) unlockForm.style.display = startInForgot ? 'none' : 'grid';
+    if (forgotForm) forgotForm.style.display = startInForgot ? 'grid' : 'none';
+    if (forgotBtn) forgotBtn.style.display = _clientAccessCodeState.isSaasOwner ? 'none' : 'inline-block';
+    if (descEl) {
+      descEl.innerHTML = _clientAccessCodeState.isSaasOwner
+        ? 'This workspace is protected by the <strong>SaaS Owner</strong> Access Code.'
+        : 'Enter your cinema Access Code to unlock Box Office &amp; Client Portal for today.';
+    }
+    const fgEmail = document.getElementById('gateForgotEmail');
+    if (fgEmail) fgEmail.value = _clientAccessCodeState.email || currentUser?.email || '';
     if (modal) {
       modal.dataset.targetTab = targetTab || 'overview';
       modal.classList.remove('hidden');
-      setTimeout(() => inp && inp.focus(), 60);
+      setTimeout(() => inp && !startInForgot && inp.focus(), 60);
     }
   }
+
+  window.sendClientAccessCodeOtp = async function() {
+    const email = (document.getElementById('gateForgotEmail')?.value || '').trim();
+    const err = document.getElementById('gateForgotMsg');
+    if (err) { err.style.color = '#64748b'; err.textContent = 'Sending OTP...'; }
+    try {
+      const res = await fetch('/api/client/access-code/forgot-send-otp', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        if (err) { err.style.color = '#dc2626'; err.textContent = json.error || 'Could not send OTP.'; }
+        return;
+      }
+      if (err) { err.style.color = '#047857'; err.textContent = '6-digit OTP sent to ' + (json.email || email) + ' (check Inbox or Spam).'; }
+    } catch (_) {
+      if (err) { err.style.color = '#dc2626'; err.textContent = 'Network error sending OTP.'; }
+    }
+  };
+
+  window.submitClientAccessCodeForgotReset = async function(ev) {
+    if (ev) ev.preventDefault();
+    const email = (document.getElementById('gateForgotEmail')?.value || '').trim();
+    const otp = (document.getElementById('gateForgotOtp')?.value || '').trim();
+    const newCode = (document.getElementById('gateForgotNewCode')?.value || '').trim();
+    const confirmCode = (document.getElementById('gateForgotConfirmCode')?.value || '').trim();
+    const err = document.getElementById('gateForgotMsg');
+    try {
+      const res = await fetch('/api/client/access-code/forgot-reset', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, otp, newCode, confirmCode })
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        if (err) { err.style.color = '#dc2626'; err.textContent = json.error || 'Reset failed.'; }
+        return;
+      }
+      const cid = _clientAccessCodeState.companyId || currentUser?.companyId || 'default';
+      try { localStorage.setItem('rc_client_gate_unlocked_date_' + cid, getTodayIstKey()); } catch (_) {}
+      updateLockGateTopbarButton();
+      renderAccessCodeSettingsCard();
+      closeOwnerAccessCodeModal(false);
+      showToast('Access Code updated & unlocked for today!');
+      if (_pendingProtectedTab) selectTab(_pendingProtectedTab);
+    } catch (_) {
+      if (err) { err.style.color = '#dc2626'; err.textContent = 'Network error resetting code.'; }
+    }
+  };
 
   function closeOwnerAccessCodeModal(redirectToKiosk = true) {
     _pendingProtectedTab = null;
@@ -4206,7 +4469,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       const savedToken = localStorage.getItem('royal_erp_token') || '';
       const hdrs = { 'Content-Type': 'application/json' };
       if (savedToken) hdrs['Authorization'] = 'Bearer ' + savedToken;
-      const res = await fetch('/api/saas/access-code/verify', {
+      const verifyEndpoint = _clientAccessCodeState.isSaasOwner ? '/api/saas/access-code/verify' : '/api/client/access-code/verify';
+      const res = await fetch(verifyEndpoint, {
         method: 'POST',
         credentials: 'include',
         headers: hdrs,
@@ -4214,15 +4478,21 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok) {
-        if (err) err.textContent = json.error || 'Invalid Access Code. Only SaaS Owner has this code.';
+        if (err) err.textContent = json.error || 'Invalid Access Code.';
         return;
       }
-      _saasGateUnlocked = true;
-      try {
-        sessionStorage.setItem('rc_saas_gate_unlocked', '1');
-        localStorage.setItem('rc_saas_gate_unlocked', '1');
-        localStorage.setItem('royal_active_tab', target);
-      } catch (_) {}
+      if (_clientAccessCodeState.isSaasOwner) {
+        _saasGateUnlocked = true;
+        try {
+          sessionStorage.setItem('rc_saas_gate_unlocked', '1');
+          localStorage.setItem('rc_saas_gate_unlocked', '1');
+        } catch (_) {}
+      } else {
+        const cid = _clientAccessCodeState.companyId || currentUser?.companyId || 'default';
+        try { localStorage.setItem('rc_client_gate_unlocked_date_' + cid, getTodayIstKey()); } catch (_) {}
+        updateLockGateTopbarButton();
+      }
+      try { localStorage.setItem('royal_active_tab', target); } catch (_) {}
       closeOwnerAccessCodeModal(false);
       selectTab(target);
     } catch (_) {
@@ -4272,7 +4542,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       tabKey = 'booking';
     }
     if (OWNER_CODE_PROTECTED_TABS.has(tabKey)) {
-      const unlocked = _saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })();
+      const unlocked = isSaasOwner
+        ? (_saasGateUnlocked || (() => { try { return sessionStorage.getItem('rc_saas_gate_unlocked') === '1'; } catch (_) { return false; } })())
+        : isClientGateUnlockedToday();
       if (!unlocked) {
         openOwnerAccessCodeModal(tabKey);
         return;
@@ -5534,25 +5806,85 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   </div>
 </div>
 
-<!-- SAAS OWNER ACCESS CODE MODAL -->
+<!-- SAAS OWNER / CLIENT ACCESS CODE MODAL -->
 <div id="ownerAccessCodeModal" class="modal-overlay hidden" onclick="if(event.target===this)closeOwnerAccessCodeModal()">
-  <div class="modal-card" style="max-width:420px;padding:24px;border-radius:18px;background:#fff;box-shadow:0 24px 60px rgba(0,0,0,0.28);">
+  <div class="modal-card" style="max-width:430px;padding:24px;border-radius:18px;background:#fff;box-shadow:0 24px 60px rgba(0,0,0,0.28);">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
       <div>
-        <div style="font-size:10px;font-weight:800;letter-spacing:1.4px;color:#ea580c;text-transform:uppercase;">SAAS OWNER SECURITY GATE</div>
+        <div style="font-size:10px;font-weight:800;letter-spacing:1.4px;color:#ea580c;text-transform:uppercase;">SECURITY ACCESS GATE</div>
         <h3 style="margin:4px 0 0;font-size:18px;font-weight:800;color:#181412;">Enter Access Code</h3>
       </div>
       <button type="button" onclick="closeOwnerAccessCodeModal()" style="border:none;background:#f4efef;width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer;">&times;</button>
     </div>
-    <p style="font-size:12px;color:#62584e;line-height:1.5;margin-bottom:14px;">
-      This workspace (Box Office, E-Bill &amp; Client Portal) is restricted to the <strong>SaaS Owner</strong>. Enter your secret access code to continue.
+    <p id="ownerAccessCodeDesc" style="font-size:12px;color:#62584e;line-height:1.5;margin-bottom:14px;">
+      Enter your Access Code to unlock Box Office &amp; Client Portal.
     </p>
-    <form onsubmit="event.preventDefault(); return false;" style="display:grid;gap:10px;">
-      <input id="ownerAccessCodeInput" type="password" autocomplete="off" placeholder="Enter SaaS Owner Access Code" onkeydown="if(event.key==='Enter'){event.preventDefault();if(window.submitOwnerAccessCode)window.submitOwnerAccessCode(event);}" style="width:100%;height:44px;padding:0 14px;border-radius:10px;border:1.5px solid #e2d8d8;background:#faf6f2;font-size:13px;" required />
-      <div id="ownerAccessCodeError" style="font-size:11.5px;color:#dc2626;font-weight:700;min-height:16px;"></div>
+    <form id="gateUnlockForm" onsubmit="event.preventDefault(); return false;" style="display:grid;gap:10px;">
+      <div style="position:relative;display:flex;align-items:center;">
+        <input id="ownerAccessCodeInput" type="password" autocomplete="off" placeholder="Enter Access Code" onkeydown="if(event.key==='Enter'){event.preventDefault();if(window.submitOwnerAccessCode)window.submitOwnerAccessCode(event);}" style="width:100%;height:44px;padding:0 42px 0 14px;border-radius:10px;border:1.5px solid #e2d8d8;background:#faf6f2;font-size:13px;" required />
+        <button type="button" onclick="toggleFpPassVisibility('ownerAccessCodeInput', this)" aria-label="Show or hide code" style="position:absolute;right:10px;background:none;border:none;cursor:pointer;color:#64748b;padding:4px;">&#128065;</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div id="ownerAccessCodeError" style="font-size:11.5px;color:#dc2626;font-weight:700;min-height:16px;"></div>
+        <button type="button" id="gateForgotToggleBtn" onclick="document.getElementById('gateUnlockForm').style.display='none';document.getElementById('gateForgotForm').style.display='grid';" style="background:none;border:none;color:#ea580c;font-size:11.5px;font-weight:700;cursor:pointer;text-decoration:underline;">Forgot Access Code?</button>
+      </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" onclick="window.closeOwnerAccessCodeModal && window.closeOwnerAccessCodeModal(true)" style="padding:10px 16px;border-radius:10px;border:1px solid #e2d8d8;background:#fff;font-size:12px;font-weight:700;cursor:pointer;">Cancel</button>
         <button type="button" id="ownerAccessCodeSubmitBtn" onclick="window.submitOwnerAccessCode && window.submitOwnerAccessCode(event)" style="padding:10px 18px;border-radius:10px;border:none;background:#ea580c;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">Unlock &amp; Open &rarr;</button>
+      </div>
+    </form>
+
+    <form id="gateForgotForm" onsubmit="submitClientAccessCodeForgotReset(event)" style="display:none;gap:10px;">
+      <input id="gateForgotEmail" type="email" placeholder="Registered Gmail *" style="width:100%;height:42px;padding:0 12px;border-radius:10px;border:1.5px solid #e2d8d8;background:#faf6f2;font-size:13px;" required />
+      <div style="display:flex;gap:8px;">
+        <input id="gateForgotOtp" type="text" inputmode="numeric" maxlength="6" placeholder="6-Digit OTP *" style="flex:1;height:42px;padding:0 12px;border-radius:10px;border:1.5px solid #e2d8d8;background:#faf6f2;font-size:13px;" required />
+        <button type="button" onclick="sendClientAccessCodeOtp()" style="padding:0 14px;height:42px;border-radius:10px;border:1px solid #fed7aa;background:#fff7ed;color:#ea580c;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">Send OTP</button>
+      </div>
+      <div style="position:relative;display:flex;align-items:center;">
+        <input id="gateForgotNewCode" type="password" minlength="4" placeholder="New Access Code (min 4 chars) *" style="width:100%;height:42px;padding:0 42px 0 12px;border-radius:10px;border:1.5px solid #e2d8d8;background:#faf6f2;font-size:13px;" required />
+        <button type="button" onclick="toggleFpPassVisibility('gateForgotNewCode', this)" style="position:absolute;right:10px;background:none;border:none;cursor:pointer;color:#64748b;padding:4px;">&#128065;</button>
+      </div>
+      <div style="position:relative;display:flex;align-items:center;">
+        <input id="gateForgotConfirmCode" type="password" minlength="4" placeholder="Confirm New Access Code *" style="width:100%;height:42px;padding:0 42px 0 12px;border-radius:10px;border:1.5px solid #e2d8d8;background:#faf6f2;font-size:13px;" required />
+        <button type="button" onclick="toggleFpPassVisibility('gateForgotConfirmCode', this)" style="position:absolute;right:10px;background:none;border:none;cursor:pointer;color:#64748b;padding:4px;">&#128065;</button>
+      </div>
+      <div id="gateForgotMsg" style="font-size:11.5px;font-weight:700;min-height:16px;"></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;">
+        <button type="button" onclick="document.getElementById('gateForgotForm').style.display='none';document.getElementById('gateUnlockForm').style.display='grid';" style="padding:10px 14px;border-radius:10px;border:1px solid #e2d8d8;background:#fff;font-size:12px;font-weight:700;cursor:pointer;">Back</button>
+        <button type="submit" style="padding:10px 16px;border-radius:10px;border:none;background:#ea580c;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">Reset &amp; Unlock</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- FIRST-TIME / RE-SENT CLIENT ACCESS CODE SETUP MODAL -->
+<div id="clientAccessCodeSetupModal" class="modal-overlay hidden" style="z-index:10040;">
+  <div class="modal-card" style="max-width:440px;padding:24px;border-radius:18px;background:#fff;box-shadow:0 24px 60px rgba(0,0,0,0.28);">
+    <div style="font-size:10px;font-weight:800;letter-spacing:1.4px;color:#ea580c;text-transform:uppercase;">WORKSPACE SECURITY SETUP</div>
+    <h3 style="margin:4px 0 8px;font-size:18px;font-weight:800;color:#181412;">Enable Access Code for Box Office &amp; Client Portal?</h3>
+    <div id="cacStepAsk">
+      <p style="font-size:12.5px;color:#62584e;line-height:1.55;margin-bottom:16px;">
+        Would you like to protect <strong>Box Office</strong> and <strong>E-Bill &amp; Client Portal</strong> with your own secret Access Code? Once unlocked, it stays open for the whole day, and you can lock it anytime if you step away.
+      </p>
+      <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;">
+        <button type="button" onclick="rejectClientAccessCodeSetup()" style="padding:10px 16px;border-radius:10px;border:1px solid #e2d8d8;background:#fff;font-size:12px;font-weight:700;cursor:pointer;">No, Reject</button>
+        <button type="button" onclick="document.getElementById('cacStepAsk').style.display='none';document.getElementById('cacStepForm').style.display='grid';" style="padding:10px 18px;border-radius:10px;border:none;background:#ea580c;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">Yes, Set Access Code &rarr;</button>
+      </div>
+    </div>
+    <form id="cacStepForm" onsubmit="submitClientAccessCodeSetup(event)" style="display:none;gap:10px;margin-top:8px;">
+      <input id="cacSetupEmail" type="email" placeholder="Registered Gmail *" style="width:100%;height:42px;padding:0 12px;border-radius:10px;border:1.5px solid #e2d8d8;background:#faf6f2;font-size:13px;" required />
+      <div style="position:relative;display:flex;align-items:center;">
+        <input id="cacSetupCode" type="password" minlength="4" placeholder="Create Access Code (min 4 chars) *" style="width:100%;height:42px;padding:0 42px 0 12px;border-radius:10px;border:1.5px solid #e2d8d8;background:#faf6f2;font-size:13px;" required />
+        <button type="button" onclick="toggleFpPassVisibility('cacSetupCode', this)" style="position:absolute;right:10px;background:none;border:none;cursor:pointer;color:#64748b;padding:4px;">&#128065;</button>
+      </div>
+      <div style="position:relative;display:flex;align-items:center;">
+        <input id="cacSetupConfirm" type="password" minlength="4" placeholder="Confirm Access Code *" style="width:100%;height:42px;padding:0 42px 0 12px;border-radius:10px;border:1.5px solid #e2d8d8;background:#faf6f2;font-size:13px;" required />
+        <button type="button" onclick="toggleFpPassVisibility('cacSetupConfirm', this)" style="position:absolute;right:10px;background:none;border:none;cursor:pointer;color:#64748b;padding:4px;">&#128065;</button>
+      </div>
+      <div id="cacSetupError" style="font-size:11.5px;color:#dc2626;font-weight:700;min-height:16px;"></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;">
+        <button type="button" onclick="rejectClientAccessCodeSetup()" style="padding:10px 14px;border-radius:10px;border:1px solid #e2d8d8;background:#fff;font-size:12px;font-weight:700;cursor:pointer;">Reject</button>
+        <button type="submit" style="padding:10px 18px;border-radius:10px;border:none;background:#ea580c;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">Save &amp; Activate</button>
       </div>
     </form>
   </div>

@@ -307,6 +307,7 @@ async function handleApiRequestInner(req, res) {
       pathname === '/api/saas-staff/list' ||
       pathname === '/api/saas/clients/features' ||
       pathname === '/api/saas/access-code/update' ||
+      pathname === '/api/saas/clients/send-access-code-popup' ||
       pathname === '/api/saas/website/publish' ||
       pathname === '/api/subscription/update' ||
       pathname === '/api/subscription/activate-trial' ||
@@ -384,7 +385,7 @@ async function handleApiRequestInner(req, res) {
       pathname.startsWith('/api/subscription') ||
       pathname.startsWith('/api/user/') ||
       pathname.startsWith('/api/ebills') ||
-      (pathname.startsWith('/api/client/') && !pathname.startsWith('/api/client/food-menu') && pathname !== '/api/client/z-report') ||
+      (pathname.startsWith('/api/client/') && !pathname.startsWith('/api/client/food-menu') && pathname !== '/api/client/z-report' && pathname !== '/api/client/access-code/status' && pathname !== '/api/client/access-code/verify') ||
       pathname.startsWith('/api/support/') ||
       pathname.startsWith('/api/notifications/') ||
       pathname.startsWith('/api/reports/') ||
@@ -2506,6 +2507,209 @@ async function handleApiRequestInner(req, res) {
       details: { updatedAt: rec.payload.updatedAt }
     });
     sendJson(res, 200, { ok: true });
+    return true;
+  }
+
+  // ===== PER-CLIENT ACCESS CODE SYSTEM (BOX OFFICE & CLIENT PORTAL) =====
+  if (pathname === '/api/client/access-code/status' && method === 'GET') {
+    const rUpper = String(authSession?.role || '').trim().toUpperCase();
+    const isSaasOwner = rUpper === roleRbacService.ROLES.SERVICE_PROVIDER || rUpper === 'SAAS_OWNER' || rUpper === 'PROVIDER';
+    if (isSaasOwner) {
+      sendJson(res, 200, { ok: true, isSaasOwner: true, status: 'SAAS_OWNER' });
+      return true;
+    }
+    const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+    const comp = companies.find(c => c && c.id === authSession?.companyId);
+    const cfg = comp?.accessCodeConfig || {};
+    sendJson(res, 200, {
+      ok: true,
+      isSaasOwner: false,
+      companyId: comp?.id || authSession?.companyId || null,
+      status: cfg.status || 'UNDECIDED',
+      email: cfg.email || comp?.adminEmail || authSession?.email || '',
+      updatedAt: cfg.updatedAt || null
+    });
+    return true;
+  }
+
+  if (pathname === '/api/client/access-code/setup' && method === 'POST') {
+    const body = await readBody(req);
+    const email = String(body.email || '').trim().toLowerCase();
+    const code = String(body.code || '').trim();
+    const confirmCode = String(body.confirmCode || '').trim();
+    if (!email || !email.includes('@')) {
+      sendJson(res, 400, { ok: false, error: 'Please enter your registered Gmail address.' });
+      return true;
+    }
+    if (code.length < 4) {
+      sendJson(res, 400, { ok: false, error: 'Access code must be at least 4 characters.' });
+      return true;
+    }
+    if (code !== confirmCode) {
+      sendJson(res, 400, { ok: false, error: 'Access code and confirm code do not match.' });
+      return true;
+    }
+    const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+    const idx = companies.findIndex(c => c && c.id === authSession?.companyId);
+    if (idx === -1) {
+      sendJson(res, 404, { ok: false, error: 'Cinema company record not found.' });
+      return true;
+    }
+    const regEmail = String(companies[idx].adminEmail || authSession?.email || '').trim().toLowerCase();
+    if (regEmail && regEmail !== email) {
+      sendJson(res, 400, { ok: false, error: `Please enter your registered Gmail (${regEmail}).` });
+      return true;
+    }
+    const cryptoMod = require('node:crypto');
+    const codeHash = cryptoMod.createHash('sha256').update(code).digest('hex');
+    const now = new Date().toISOString();
+    companies[idx].accessCodeConfig = { status: 'ACTIVE', email, codeHash, updatedAt: now };
+    db.saveCompanies(companies);
+    if (db.flushWrites) await db.flushWrites();
+    supportRbacService.recordAuditLog({
+      actorName: authSession?.name || authSession?.email || 'Client',
+      action: 'CLIENT_ACCESS_CODE_ENABLED',
+      targetResource: companies[idx].id,
+      details: { email, updatedAt: now }
+    });
+    sendJson(res, 200, { ok: true, status: 'ACTIVE', email });
+    return true;
+  }
+
+  if (pathname === '/api/client/access-code/reject' && method === 'POST') {
+    const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+    const idx = companies.findIndex(c => c && c.id === authSession?.companyId);
+    if (idx !== -1) {
+      companies[idx].accessCodeConfig = {
+        ...(companies[idx].accessCodeConfig || {}),
+        status: 'REJECTED',
+        rejectedAt: new Date().toISOString()
+      };
+      db.saveCompanies(companies);
+      if (db.flushWrites) await db.flushWrites();
+    }
+    sendJson(res, 200, { ok: true, status: 'REJECTED' });
+    return true;
+  }
+
+  if (pathname === '/api/client/access-code/request-enable' && method === 'POST') {
+    const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+    const idx = companies.findIndex(c => c && c.id === authSession?.companyId);
+    if (idx !== -1) {
+      companies[idx].accessCodeConfig = {
+        ...(companies[idx].accessCodeConfig || {}),
+        status: 'REQUESTED',
+        requestedAt: new Date().toISOString()
+      };
+      db.saveCompanies(companies);
+      if (db.flushWrites) await db.flushWrites();
+      supportRbacService.recordAuditLog({
+        actorName: authSession?.name || authSession?.email || 'Client',
+        action: 'CLIENT_ACCESS_CODE_REQUESTED',
+        targetResource: companies[idx].id,
+        details: { companyName: companies[idx].name }
+      });
+    }
+    sendJson(res, 200, { ok: true, status: 'REQUESTED', message: 'Request sent to SaaS Owner.' });
+    return true;
+  }
+
+  if (pathname === '/api/saas/clients/send-access-code-popup' && method === 'POST') {
+    const body = await readBody(req);
+    const targetCompanyId = String(body.companyId || '').trim();
+    const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+    const idx = companies.findIndex(c => c && c.id === targetCompanyId);
+    if (idx === -1) {
+      sendJson(res, 404, { ok: false, error: 'Client company not found.' });
+      return true;
+    }
+    companies[idx].accessCodeConfig = {
+      ...(companies[idx].accessCodeConfig || {}),
+      status: 'PENDING_POPUP',
+      popupSentAt: new Date().toISOString(),
+      popupSentBy: authSession?.name || 'SaaS Owner'
+    };
+    db.saveCompanies(companies);
+    if (db.flushWrites) await db.flushWrites();
+    sendJson(res, 200, { ok: true, status: 'PENDING_POPUP', companyName: companies[idx].name });
+    return true;
+  }
+
+  if (pathname === '/api/client/access-code/verify' && method === 'POST') {
+    const body = await readBody(req);
+    const submitted = String(body.code || '').trim();
+    if (!submitted) {
+      sendJson(res, 400, { ok: false, error: 'Please enter your Access Code.' });
+      return true;
+    }
+    const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+    const comp = companies.find(c => c && c.id === authSession?.companyId);
+    const cfg = comp?.accessCodeConfig;
+    if (!cfg || cfg.status !== 'ACTIVE' || !cfg.codeHash) {
+      sendJson(res, 200, { ok: true, bypass: true });
+      return true;
+    }
+    const cryptoMod = require('node:crypto');
+    const submittedHash = cryptoMod.createHash('sha256').update(submitted).digest('hex');
+    if (submittedHash !== cfg.codeHash) {
+      sendJson(res, 403, { ok: false, error: 'Incorrect Access Code. Try again or use Forgot Access Code.' });
+      return true;
+    }
+    sendJson(res, 200, { ok: true });
+    return true;
+  }
+
+  if (pathname === '/api/client/access-code/forgot-send-otp' && method === 'POST') {
+    const body = await readBody(req);
+    const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+    const comp = companies.find(c => c && c.id === authSession?.companyId);
+    const email = String(body.email || comp?.accessCodeConfig?.email || comp?.adminEmail || authSession?.email || '').trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      sendJson(res, 400, { ok: false, error: 'Registered Gmail address not found.' });
+      return true;
+    }
+    const regEmail = String(comp?.accessCodeConfig?.email || comp?.adminEmail || '').trim().toLowerCase();
+    if (regEmail && regEmail !== email) {
+      sendJson(res, 400, { ok: false, error: `Please enter your registered Gmail (${regEmail}).` });
+      return true;
+    }
+    const out = await otpService.sendEmailOtp({ email, name: comp?.name || 'Cinema Owner', purpose: 'access_code_reset' });
+    sendJson(res, out.ok ? 200 : (out.statusCode || 400), { ...out, email });
+    return true;
+  }
+
+  if (pathname === '/api/client/access-code/forgot-reset' && method === 'POST') {
+    const body = await readBody(req);
+    const email = String(body.email || '').trim().toLowerCase();
+    const otp = String(body.otp || '').trim();
+    const newCode = String(body.newCode || '').trim();
+    const confirmCode = String(body.confirmCode || '').trim();
+    if (!email || !otp || newCode.length < 4 || newCode !== confirmCode) {
+      sendJson(res, 400, { ok: false, error: 'Valid Gmail, 6-digit OTP, and matching 4+ char code are required.' });
+      return true;
+    }
+    const ver = await otpService.verifyEmailOtp({ email, otp, purpose: 'access_code_reset' });
+    if (!ver.ok) {
+      sendJson(res, ver.statusCode || 400, ver);
+      return true;
+    }
+    const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+    const idx = companies.findIndex(c => c && c.id === authSession?.companyId);
+    if (idx === -1) {
+      sendJson(res, 404, { ok: false, error: 'Cinema company record not found.' });
+      return true;
+    }
+    const cryptoMod = require('node:crypto');
+    const codeHash = cryptoMod.createHash('sha256').update(newCode).digest('hex');
+    companies[idx].accessCodeConfig = {
+      status: 'ACTIVE',
+      email,
+      codeHash,
+      updatedAt: new Date().toISOString()
+    };
+    db.saveCompanies(companies);
+    if (db.flushWrites) await db.flushWrites();
+    sendJson(res, 200, { ok: true, status: 'ACTIVE' });
     return true;
   }
 

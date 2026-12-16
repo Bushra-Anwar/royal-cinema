@@ -117,6 +117,7 @@ function buildDistributorCollectionReport(params = {}) {
     : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
   const screenFilter = String(params.screen || 'ALL').trim();
+  const showTimeFilter = String(params.showTime || 'ALL').trim();
   const movieFilter = String(params.movie || '').trim();
   const distributorOverride = String(params.distributor || '').trim();
   const weekNum = Math.max(1, parseInt(params.week || '1', 10) || 1);
@@ -162,9 +163,17 @@ function buildDistributorCollectionReport(params = {}) {
   const availableMovies = Array.from(movieSet);
 
   const selectedMovie = movieFilter || 'All Movies';
-  const filteredBookings = movieFilter
+  let filteredBookings = movieFilter
     ? allTenantBookings.filter(b => String(b.movieTitle || b.movie || '').toLowerCase() === movieFilter.toLowerCase())
     : allTenantBookings;
+
+  if (showTimeFilter && showTimeFilter !== 'ALL') {
+    const targetSlotKey = classifyShowSlot(showTimeFilter).key;
+    filteredBookings = filteredBookings.filter(b => {
+      const bTime = String(b.showTime || b.showtime || b.slot || '').trim();
+      return bTime.toLowerCase() === showTimeFilter.toLowerCase() || classifyShowSlot(bTime).key === targetSlotKey;
+    });
+  }
 
   const matchingSchedule = schedules.find(s => String(s.movieTitle || s.movie || '').toLowerCase() === selectedMovie.toLowerCase()) || schedules[0] || {};
   const distributorName = distributorOverride || matchingSchedule.distributor || '-';
@@ -195,9 +204,14 @@ function buildDistributorCollectionReport(params = {}) {
         scheduleSlots.push({ key: `${cls.key}_${idx}`, matchKey: cls.key, label: sc.showLabel || cls.label, time: tm });
       }
     });
-  const showSlots = scheduleSlots.length > 0
+  let showSlots = scheduleSlots.length > 0
     ? scheduleSlots
     : DEFAULT_SHOW_SLOTS.map(s => ({ ...s, matchKey: s.key }));
+  if (showTimeFilter && showTimeFilter !== 'ALL') {
+    const targetSlotKey = classifyShowSlot(showTimeFilter).key;
+    const matchedSlots = showSlots.filter(s => s.time.toLowerCase() === showTimeFilter.toLowerCase() || s.matchKey === targetSlotKey);
+    if (matchedSlots.length > 0) showSlots = matchedSlots;
+  }
 
   const { days: weekDays, weekDayNum, dayName } = getCinemaWeekBounds(targetDate);
   const weekStartIso = weekDays[0].iso;
@@ -350,20 +364,22 @@ function buildDistributorCollectionReport(params = {}) {
     }
   }
 
-  for (const b of filteredBookings) {
-    const bd = bookingDateOf(b);
-    if (bd >= weekStartIso && bd < targetDate) {
-      const seatsCount = Array.isArray(b.seats) && b.seats.length > 0 ? b.seats.length : 1;
-      const gross = Number(b.totalAmount || 0);
-      const rate = seatsCount > 0 ? round2(gross / seatsCount) : 0;
-      const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), rate);
-      const svc = round2(b.serviceCharge || b.convenienceFee || 0);
-      prevAdmits += seatsCount;
-      prevNett = round2(prevNett + split.nett);
-      prevCgst = round2(prevCgst + split.cgst);
-      prevSgst = round2(prevSgst + split.sgst);
-      prevGross = round2(prevGross + gross);
-      prevServiceCharge = round2(prevServiceCharge + svc);
+  if (hasDateFilter) {
+    for (const b of filteredBookings) {
+      const bd = bookingDateOf(b);
+      if (bd >= weekStartIso && bd < targetDate) {
+        const seatsCount = Array.isArray(b.seats) && b.seats.length > 0 ? b.seats.length : 1;
+        const gross = Number(b.totalAmount || 0);
+        const rate = seatsCount > 0 ? round2(gross / seatsCount) : 0;
+        const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), rate);
+        const svc = round2(b.serviceCharge || b.convenienceFee || 0);
+        prevAdmits += seatsCount;
+        prevNett = round2(prevNett + split.nett);
+        prevCgst = round2(prevCgst + split.cgst);
+        prevSgst = round2(prevSgst + split.sgst);
+        prevGross = round2(prevGross + gross);
+        prevServiceCharge = round2(prevServiceCharge + svc);
+      }
     }
   }
 
@@ -383,7 +399,7 @@ function buildDistributorCollectionReport(params = {}) {
 
   const daysBreakdown = weekDays.map(d => {
     const dayBookings = filteredBookings.filter(b => bookingDateOf(b) === d.iso);
-    const activeShowKeys = new Set(dayBookings.map(b => classifyShowSlot(b.showTime || b.slot || '').key));
+    const activeShowKeys = new Set(dayBookings.map(b => classifyShowSlot(b.showTime || b.showtime || b.slot || '').key));
     const showsCount = activeShowKeys.size;
     let admits = 0;
     let net = 0;
