@@ -3,6 +3,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "buildCommand": "npm run build:modern",
+  "outputDirectory": ".",
   "git": {
     "deploymentEnabled": {
       "main": true,
