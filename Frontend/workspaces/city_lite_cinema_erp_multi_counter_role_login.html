@@ -1138,11 +1138,11 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
                     <span class="truncate">${item.label}</span>
                   </span>
 
-                  <span class="flex items-center gap-1">
+                  <span class="flex items-center gap-1 shrink-0">
                     ${item.badge ? `<span class="px-1.5 py-0.5 rounded text-[8.5px] font-mono font-bold ${isActive ? 'bg-white text-[#EA580C] border border-[#FED7AA]' : 'bg-[#FFF4E8] text-[#EA580C]'}">${item.badge}</span>` : ''}
                     ${hasSub ? `
-                      <span onclick="event.stopPropagation(); toggleSidebarSub('${item.id}')" class="p-0.5 rounded hover:bg-[#EA580C]/10">
-                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''} ${isActive ? 'text-[#EA580C]' : 'text-ink-400'}"></i>
+                      <span role="button" aria-label="Toggle ${item.label}" onclick="event.stopPropagation(); toggleSidebarSub('${item.id}')" class="px-2 py-1 -mr-1 rounded-lg hover:bg-[#EA580C]/15 cursor-pointer inline-flex items-center justify-center">
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-150 ${isExpanded ? 'rotate-180' : ''} ${isActive ? 'text-[#EA580C]' : 'text-ink-400'}"></i>
                       </span>
                     ` : ''}
                   </span>
@@ -1210,23 +1210,13 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
       document.getElementById('drawer1Amt').textContent = formatINR(state.drawer1Cash);
       document.getElementById('drawer2Amt').textContent = formatINR(state.drawer2Cash);
 
-      // Render 3 Auditorium Cards
-      renderAuditoriumCards();
-
-      // Render GST Table
-      renderStatutoryGstTable();
-
-      // Render Distributor Settlements
-      renderDistributorCard();
-
-      // Render Concession Stock Warnings
-      renderStockWarningsCard();
-
-      // Render Security Audit Trail
-      renderOwnerAuditTrail();
-
-      // Render Analytics Charts (Trend Area, Donut, Screen Bars)
-      renderOwnerAnalyticsCharts();
+      // Render Analytics Charts & Cards safely so no single card error blocks charts
+      try { renderOwnerAnalyticsCharts(); } catch (_) {}
+      try { renderAuditoriumCards(); } catch (_) {}
+      try { renderStatutoryGstTable(); } catch (_) {}
+      try { renderDistributorCard(); } catch (_) {}
+      try { renderStockWarningsCard(); } catch (_) {}
+      try { renderOwnerAuditTrail(); } catch (_) {}
     }
 
     function renderOwnerAnalyticsCharts() {
@@ -1959,11 +1949,18 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
     // ---------------------------------------------------------------------------
     function openModule(moduleId, subFilter = null) {
       document.body.classList.remove('rc-bo-drawer-open');
+      const prevModule = state.activeModule;
       state.activeModule = moduleId;
       const allMenuItems = [...sidebarConfig.operational, ...sidebarConfig.executive];
       const clickedItem = allMenuItems.find(i => i.id === moduleId);
-      state.activeSubFilter = subFilter || (clickedItem && Array.isArray(clickedItem.subItems) && clickedItem.subItems[0]) || null;
-      if (clickedItem && Array.isArray(clickedItem.subItems) && clickedItem.subItems.length > 0) {
+      const hasSub = Boolean(clickedItem && Array.isArray(clickedItem.subItems) && clickedItem.subItems.length > 0);
+      if (!subFilter && hasSub && prevModule === moduleId && state.expandedSidebarGroup === moduleId) {
+        state.expandedSidebarGroup = null;
+        renderSidebar();
+        return;
+      }
+      state.activeSubFilter = subFilter || (hasSub && clickedItem.subItems[0]) || null;
+      if (hasSub) {
         state.expandedSidebarGroup = moduleId;
       }
       try {
@@ -2060,13 +2057,6 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
         mvSubTab = 'mv_settlements';
       } else if (subFilter === 'Movie Performance') {
         mvSubTab = 'mv_performance';
-      }
-      if (moduleId === 'boxoffice') {
-        state.expandedSidebarGroup = 'boxoffice';
-      } else if (moduleId === 'concession') {
-        state.expandedSidebarGroup = 'concession';
-      } else if (moduleId === 'movies') {
-        state.expandedSidebarGroup = 'movies';
       }
       try { sessionStorage.setItem('rc_bo_active_module', moduleId); } catch (_) {}
       syncNavbarModeToggle(moduleId);
@@ -6357,9 +6347,34 @@ body.rc-bo-drawer-open #boSidebarBackdrop { display: block; }
     async function hydrateLiveTenantData(isRefresh = false) {
       _lastHydrateAt = Date.now();
       try {
+        // Fast-path: hydrate revenue KPIs & charts immediately without waiting for secondary tables
+        fetch('/api/client/z-report', { credentials: 'include', cache: 'no-store' })
+          .then(r => r.ok ? r.json() : null)
+          .then(zRes => {
+            if (zRes && zRes.ok && zRes.report) {
+              const rep = zRes.report;
+              const modes = rep.byPaymentMode || {};
+              state.grossBoxOffice = Number(rep.ticketRevenue || 0);
+              state.fnbRevenue = Number(rep.foodRevenue || 0);
+              state.drawer1Cash = Number(modes.Cash || 0);
+              state.drawer2Cash = Number(modes.UPI || 0) + Number(modes.Card || 0) + Number(modes.Online || 0);
+              state.tillAuditTotal = Number(rep.netRevenue || 0);
+              state.gstSlabs = {
+                highTicketBase: Number((state.grossBoxOffice / 1.18).toFixed(2)),
+                lowTicketBase: 0,
+                concessionBase: Number((state.fnbRevenue / 1.05).toFixed(2))
+              };
+              const d1Var = document.getElementById('drawer1Var');
+              const d2Var = document.getElementById('drawer2Var');
+              if (d1Var) d1Var.textContent = `${rep.ticketBookingsCount || 0} Tickets`;
+              if (d2Var) d2Var.textContent = `${rep.foodOrdersCount || 0} Food Orders`;
+              updateOwnerDashboardKPIs();
+            }
+          }).catch(() => {});
+
         const [meRes, zRes, menuRes, scrRes, schedRes, ebRes, audRes, foRes, bkRes, erpRes] = await Promise.all([
           fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
-          fetch('/api/client/z-report', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+          Promise.resolve(null),
           fetch('/api/client/food-menu', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/client/screens', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
           fetch('/api/client/schedules', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
