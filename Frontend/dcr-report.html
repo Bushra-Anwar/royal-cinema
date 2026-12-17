@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Distributor Collection Report (DCR) — Royal Cinema ERP</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -261,7 +261,7 @@
       font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
     }
     .food-top-banner {
-      background: #0f2942;
+      background: linear-gradient(135deg, #181412 0%, #2b1b12 100%);
       color: #ffffff;
       padding: 12px 18px;
       display: flex;
@@ -269,6 +269,7 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 10px;
+      border-bottom: 2px solid #ea580c;
     }
     .food-body {
       padding: 16px 18px;
@@ -278,10 +279,10 @@
       display: grid;
       grid-template-columns: 1.1fr 1.2fr 1fr;
       gap: 14px;
-      border: 1px solid #e2e8f0;
+      border: 1px solid #eadfd6;
       border-radius: 8px;
       padding: 12px 14px;
-      background: #f8fafc;
+      background: #faf6f2;
       margin-bottom: 14px;
       align-items: center;
     }
@@ -292,24 +293,24 @@
       margin-bottom: 14px;
     }
     .food-kpi-card {
-      border: 1px solid #e2e8f0;
+      border: 1px solid #eadfd6;
       border-radius: 8px;
       padding: 12px 14px;
       background: #ffffff;
-      border-left: 4px solid #0f2942;
+      border-left: 4px solid #ea580c;
     }
     .food-kpi-lbl {
       font-size: 10px;
       font-weight: 700;
       text-transform: uppercase;
-      color: #64748b;
+      color: #78716c;
       letter-spacing: 0.4px;
       margin-bottom: 4px;
     }
     .food-kpi-val {
       font-size: 19px;
       font-weight: 800;
-      color: #0f2942;
+      color: #181412;
       font-variant-numeric: tabular-nums;
     }
     .food-two-col {
@@ -319,14 +320,14 @@
       margin-bottom: 14px;
     }
     .food-card {
-      border: 1px solid #e2e8f0;
+      border: 1px solid #eadfd6;
       border-radius: 8px;
       overflow: hidden;
       background: #ffffff;
       margin-bottom: 14px;
     }
     .food-card-head {
-      background: #0f2942;
+      background: #181412;
       color: #ffffff;
       padding: 8px 12px;
       font-size: 11.5px;
@@ -335,6 +336,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
+      border-bottom: 2px solid #ea580c;
     }
     table.food-table {
       width: 100%;
@@ -342,42 +344,42 @@
       font-size: 11px;
     }
     table.food-table th {
-      background: #f1f5f9;
-      color: #1e293b;
+      background: #faf6f2;
+      color: #181412;
       font-weight: 700;
       padding: 7px 8px;
-      border-bottom: 1px solid #cbd5e1;
+      border-bottom: 1px solid #e6dcd3;
       text-align: left;
       white-space: nowrap;
     }
     table.food-table td {
       padding: 7px 8px;
-      border-bottom: 1px solid #e2e8f0;
-      color: #0f172a;
+      border-bottom: 1px solid #f1eae4;
+      color: #1c1917;
       vertical-align: top;
     }
     table.food-table th.num, table.food-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
     table.food-table th.ctr, table.food-table td.ctr { text-align: center; }
     table.food-table tr.grand-row td {
-      background: #eff6ff;
+      background: #fff7ed;
       font-weight: 800;
-      color: #0f2942;
-      border-top: 1.5px solid #94a3b8;
+      color: #181412;
+      border-top: 1.5px solid #fdba74;
     }
     .food-quick-btn {
       height: 30px;
       padding: 0 10px;
       border-radius: 999px;
-      border: 1px solid #cbd5e1;
+      border: 1px solid #e2d8d0;
       background: #ffffff;
-      color: #334155;
+      color: #44403c;
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
     }
     .food-quick-btn.active {
-      background: #0f2942;
-      border-color: #0f2942;
+      background: #ea580c;
+      border-color: #ea580c;
       color: #ffffff;
     }
     .csv-menu-wrap { position: relative; display: inline-block; }
@@ -797,7 +799,7 @@
       }
       return orders.map(o => `
         <tr>
-          <td style="font-weight:700;color:#0f2942;white-space:nowrap;">${esc(o.orderId)}</td>
+          <td style="font-weight:700;color:#c2410c;white-space:nowrap;">${esc(o.orderId)}</td>
           <td style="white-space:nowrap;">${esc(o.displayDate || o.isoDate)}<br><span style="font-size:10px;color:#64748b;">${esc(o.displayTime || o.isoTime)}</span></td>
           <td>${esc(o.customerName)}<br><span style="font-size:10px;color:#64748b;">${esc(o.customerPhone)}</span></td>
           <td class="ctr">${esc(o.channelLabel)}</td>
@@ -808,7 +810,7 @@
           <td class="num">₹${fmt(o.cgst)}</td>
           <td class="num">₹${fmt(o.sgst)}</td>
           <td class="num">₹${fmt(o.totalGst)}</td>
-          <td class="num" style="font-weight:700;color:#0f2942;">₹${fmt(o.grandTotal)}</td>
+          <td class="num" style="font-weight:700;color:#181412;">₹${fmt(o.grandTotal)}</td>
         </tr>
       `).join('');
     }
@@ -871,22 +873,22 @@
         <div class="food-body">
           <div class="food-header-card">
             <div>
-              <div style="font-size:14px;font-weight:800;color:#0f2942;">${esc(h.companyName || h.cinemaName)}</div>
-              <div style="font-size:11px;color:#475569;margin-top:2px;">Branch: ${esc(h.branchName || '-')} ${h.address ? '· ' + esc(h.address) : ''}</div>
-              <div style="font-size:11px;color:#475569;margin-top:2px;">Phone: ${esc(h.phone || '-')} &nbsp;|&nbsp; GSTIN: ${esc(h.gstin || '-')}</div>
+              <div style="font-size:14px;font-weight:800;color:#181412;">${esc(h.companyName || h.cinemaName)}</div>
+              <div style="font-size:11px;color:#57534e;margin-top:2px;">Branch: ${esc(h.branchName || '-')} ${h.address ? '· ' + esc(h.address) : ''}</div>
+              <div style="font-size:11px;color:#57534e;margin-top:2px;">Phone: ${esc(h.phone || '-')} &nbsp;|&nbsp; GSTIN: ${esc(h.gstin || '-')}</div>
             </div>
             <div style="text-align:center;">
-              <div style="font-size:15px;font-weight:800;color:#0f2942;">Food &amp; F&amp;B Sales Report</div>
-              <div style="font-size:11.5px;color:#334155;margin-top:2px;">${esc(h.sourceLabel)}</div>
-              <div style="display:inline-block;margin-top:5px;padding:3px 10px;border-radius:999px;background:#e0f2fe;color:#0369a1;font-size:10.5px;font-weight:700;">
+              <div style="font-size:15px;font-weight:800;color:#181412;">Food &amp; F&amp;B Sales Report</div>
+              <div style="font-size:11.5px;color:#44403c;margin-top:2px;">${esc(h.sourceLabel)}</div>
+              <div style="display:inline-block;margin-top:5px;padding:3px 10px;border-radius:999px;background:#fff7ed;border:1px solid #fed7aa;color:#c2410c;font-size:10.5px;font-weight:700;">
                 Payment: ${esc(h.paymentLabel)} &nbsp;|&nbsp; ${esc(h.locationLabel)}
               </div>
             </div>
             <div style="font-size:11px;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;justify-self:end;">
-              <span style="color:#64748b;font-weight:600;">Date Range:</span><strong style="color:#0f2942;">${esc(h.dateLabel)}</strong>
-              <span style="color:#64748b;font-weight:600;">Total Orders:</span><strong style="color:#0f2942;">${s.combined.count}</strong>
-              <span style="color:#64748b;font-weight:600;">Total GST:</span><strong style="color:#0f2942;">₹${fmt(s.combined.totalGst)}</strong>
-              <span style="color:#64748b;font-weight:600;">Net Revenue:</span><strong style="color:#0f2942;">₹${fmt(s.combined.grandTotal)}</strong>
+              <span style="color:#78716c;font-weight:600;">Date Range:</span><strong style="color:#181412;">${esc(h.dateLabel)}</strong>
+              <span style="color:#78716c;font-weight:600;">Total Orders:</span><strong style="color:#181412;">${s.combined.count}</strong>
+              <span style="color:#78716c;font-weight:600;">Total GST:</span><strong style="color:#181412;">₹${fmt(s.combined.totalGst)}</strong>
+              <span style="color:#78716c;font-weight:600;">Net Revenue:</span><strong style="color:#c2410c;">₹${fmt(s.combined.grandTotal)}</strong>
             </div>
           </div>
 
