@@ -411,8 +411,22 @@
     @media (max-width: 900px) {
       .food-header-card, .food-kpi-grid, .food-two-col { grid-template-columns: 1fr; }
     }
+    .dcr-sheet.food-mode.pdf-export-compact {
+      width: 196mm !important;
+      max-width: 196mm !important;
+      border: none !important;
+    }
+    .dcr-sheet.food-mode.pdf-export-compact .food-body { padding: 8px 10px !important; }
+    .dcr-sheet.food-mode.pdf-export-compact .food-header-card { grid-template-columns: 1.1fr 1.1fr 1fr !important; padding: 8px 10px !important; gap: 8px !important; }
+    .dcr-sheet.food-mode.pdf-export-compact .food-kpi-grid { grid-template-columns: repeat(4, 1fr) !important; gap: 6px !important; }
+    .dcr-sheet.food-mode.pdf-export-compact .food-kpi-card { padding: 6px 8px !important; }
+    .dcr-sheet.food-mode.pdf-export-compact .food-kpi-val { font-size: 13px !important; }
+    .dcr-sheet.food-mode.pdf-export-compact .food-two-col { grid-template-columns: 1.35fr 1fr !important; gap: 8px !important; }
+    .dcr-sheet.food-mode.pdf-export-compact table.food-table { font-size: 7.5px !important; table-layout: fixed !important; width: 100% !important; }
+    .dcr-sheet.food-mode.pdf-export-compact table.food-table th,
+    .dcr-sheet.food-mode.pdf-export-compact table.food-table td { padding: 3px 3px !important; white-space: normal !important; word-break: break-word !important; }
     @media print {
-      body { background: #ffffff; }
+      body { background: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .no-print { display: none !important; }
       .page-wrap { padding: 0; }
       .dcr-sheet {
@@ -421,7 +435,16 @@
         min-height: auto;
         padding: 4mm;
       }
-      .dcr-sheet.food-mode { border: none; max-width: 100%; }
+      .dcr-sheet.food-mode { border: none; max-width: 100%; width: 100%; }
+      .dcr-sheet.food-mode .food-body { padding: 6px 4px; }
+      .dcr-sheet.food-mode .food-header-card { grid-template-columns: 1.1fr 1.1fr 1fr !important; padding: 8px 10px !important; gap: 8px !important; }
+      .dcr-sheet.food-mode .food-kpi-grid { grid-template-columns: repeat(4, 1fr) !important; gap: 6px !important; }
+      .dcr-sheet.food-mode .food-kpi-card { padding: 6px 8px !important; }
+      .dcr-sheet.food-mode .food-kpi-val { font-size: 13px !important; }
+      .dcr-sheet.food-mode .food-two-col { grid-template-columns: 1.35fr 1fr !important; gap: 8px !important; }
+      .dcr-sheet.food-mode table.food-table { font-size: 7.5px !important; width: 100% !important; }
+      .dcr-sheet.food-mode table.food-table th,
+      .dcr-sheet.food-mode table.food-table td { padding: 3px 3px !important; white-space: normal !important; word-break: break-word !important; }
       table.food-table thead { display: table-header-group; }
       table.food-table tr, .food-kpi-card, .food-header-card { break-inside: avoid; page-break-inside: avoid; }
       @page { size: A4 portrait; margin: 6mm; }
@@ -700,6 +723,7 @@
       }
       const btn = document.getElementById('downloadPdfBtn');
       if (btn) { btn.disabled = true; btn.textContent = 'Generating PDF...'; }
+      if (isFood) sheet.classList.add('pdf-export-compact');
       try {
         const safeName = String(activeData.header?.cinemaName || 'Cinema').replace(/[^A-Za-z0-9_-]+/g, '_');
         const dt = activeData.header?.date || document.getElementById('fDate').value || new Date().toISOString().slice(0, 10);
@@ -708,13 +732,14 @@
           margin: [6, 5, 6, 5],
           filename: `${prefix}_${safeName}_${dt}.pdf`,
           image: { type: 'jpeg', quality: 0.98 },
-          pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.dcr-top', '.split-tables', '.deductions-box', '.sig-row'] },
+          pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.dcr-top', '.split-tables', '.deductions-box', '.sig-row', '.food-kpi-card', '.food-header-card'] },
           html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
         }).from(sheet).save();
       } catch (_) {
         window.print();
       } finally {
+        sheet.classList.remove('pdf-export-compact');
         if (btn) { btn.disabled = false; btn.textContent = 'Download PDF'; }
       }
     }

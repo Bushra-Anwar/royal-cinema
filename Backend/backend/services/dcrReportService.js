@@ -787,9 +787,19 @@ function buildFoodSalesReport(params = {}) {
   const now = new Date();
   const printedDate = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
   const printedTime = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+  const formatFoodDisplayDate = (iso) => {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '-';
+    try {
+      const [y, m, d] = iso.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    } catch (_) {
+      return iso;
+    }
+  };
   const dateRangeLabel = (fromDate && toDate)
-    ? (fromDate === toDate ? formatDisplayDate(fromDate) : `${formatDisplayDate(fromDate)} – ${formatDisplayDate(toDate)}`)
-    : (fromDate ? `From ${formatDisplayDate(fromDate)}` : (toDate ? `Up to ${formatDisplayDate(toDate)}` : 'All Dates'));
+    ? (fromDate === toDate ? formatFoodDisplayDate(fromDate) : `${formatFoodDisplayDate(fromDate)} – ${formatFoodDisplayDate(toDate)}`)
+    : (fromDate ? `From ${formatFoodDisplayDate(fromDate)}` : (toDate ? `Up to ${formatFoodDisplayDate(toDate)}` : 'All Dates'));
 
   return {
     ok: true,
