@@ -83,10 +83,10 @@
       max-width: 100%;
       min-height: 280mm;
       background: #ffffff;
-      border: 1.5px solid #000000;
+      border: 1px solid #cbbba8;
       padding: 7mm 7mm 6mm;
-      box-shadow: 0 6px 24px rgba(0,0,0,0.1);
-      color: #000000;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.08);
+      color: #1c1917;
       box-sizing: border-box;
     }
     tr, .show-banner, .dcr-top, .split-tables, .deductions-box, .sig-row {
@@ -120,16 +120,17 @@
       margin-bottom: 6px;
     }
     .dcr-center-box {
-      border: 1.2px solid #000;
+      border: 1px solid #8c7d70;
       text-align: center;
       font-size: 11px;
     }
     .dcr-center-box > div {
       padding: 4px 6px;
-      border-bottom: 1px solid #000;
+      border-bottom: 1px solid #b5a698;
     }
     .dcr-center-box > div:first-child {
-      background: #d1d5db;
+      background: #f5e6cc;
+      color: #3d2e22;
       font-weight: 700;
     }
     .dcr-center-box > div:last-child {
@@ -158,13 +159,14 @@
       font-size: 10px;
     }
     table.dcr-table th, table.dcr-table td {
-      border: 1px solid #000;
+      border: 1px solid #9c8d80;
       padding: 4.5px 6px;
     }
     table.dcr-table th {
       font-weight: 700;
       text-align: center;
-      background: #ffffff;
+      background: #faf6f2;
+      color: #292524;
     }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .ctr { text-align: center; }
@@ -175,12 +177,14 @@
       padding: 5px 6px;
     }
     .show-total-row td {
-      background: #e5e7eb;
+      background: #faf3e8;
+      color: #292524;
       font-weight: 700;
     }
     .summary-grid-table thead th,
     .summary-grid-table .summary-total-row td {
-      background: #d1d5db;
+      background: #f5e6cc;
+      color: #3d2e22;
       font-weight: 700;
     }
     .split-tables {
@@ -191,23 +195,24 @@
     }
     .deductions-box {
       margin-top: 10px;
-      border: 1px solid #000;
+      border: 1px solid #9c8d80;
     }
     .deductions-head {
       text-align: center;
       font-weight: 700;
       padding: 4px;
-      border-bottom: 1px solid #000;
+      background: #faf6f2;
+      border-bottom: 1px solid #9c8d80;
     }
     .deductions-grid {
       display: grid;
       grid-template-columns: 1fr 1.1fr 1fr;
-      border-bottom: 1px solid #000;
+      border-bottom: 1px solid #9c8d80;
       min-height: 44px;
     }
     .deductions-grid > div {
       padding: 5px 8px;
-      border-right: 1px solid #000;
+      border-right: 1px solid #9c8d80;
     }
     .deductions-grid > div:last-child { border-right: none; }
     .tax-row {
@@ -797,11 +802,26 @@
       if (!orders || orders.length === 0) {
         return '<tr><td colspan="12" class="ctr" style="padding:18px;color:#64748b;">No food orders found for the selected filters.</td></tr>';
       }
-      return orders.map(o => `
+      const dateGroups = [];
+      const dateSeqMap = new Map();
+      return orders.map(o => {
+        const dKey = o.isoDate || o.displayDate || 'default';
+        let dayIdx = dateGroups.indexOf(dKey);
+        if (dayIdx === -1) {
+          dayIdx = dateGroups.length;
+          dateGroups.push(dKey);
+        }
+        const seq = (dateSeqMap.get(dKey) || 0) + 1;
+        dateSeqMap.set(dKey, seq);
+        const simpleId = dayIdx === 0 ? String(seq) : `${dayIdx}.${seq}`;
+        const rawName = String(o.customerName || '').trim();
+        const displayCust = (!rawName || rawName === 'Walk-in Guest' || rawName === 'Guest') ? 'Guest' : rawName;
+        const phoneSub = (o.customerPhone && o.customerPhone !== '-') ? `<br><span style="font-size:10px;color:#78716c;">${esc(o.customerPhone)}</span>` : '';
+        return `
         <tr>
-          <td style="font-weight:700;color:#c2410c;white-space:nowrap;">${esc(o.orderId)}</td>
-          <td style="white-space:nowrap;">${esc(o.displayDate || o.isoDate)}<br><span style="font-size:10px;color:#64748b;">${esc(o.displayTime || o.isoTime)}</span></td>
-          <td>${esc(o.customerName)}<br><span style="font-size:10px;color:#64748b;">${esc(o.customerPhone)}</span></td>
+          <td style="font-weight:700;color:#c2410c;white-space:nowrap;" title="${esc(o.orderId)}">${simpleId}</td>
+          <td style="white-space:nowrap;">${esc(o.displayDate || o.isoDate)}<br><span style="font-size:10px;color:#78716c;">${esc(o.displayTime || o.isoTime)}</span></td>
+          <td>${esc(displayCust)}${phoneSub}</td>
           <td class="ctr">${esc(o.channelLabel)}</td>
           <td>${esc(o.location)}</td>
           <td>${esc(o.itemsSummary)}</td>
@@ -812,7 +832,8 @@
           <td class="num">₹${fmt(o.totalGst)}</td>
           <td class="num" style="font-weight:700;color:#181412;">₹${fmt(o.grandTotal)}</td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function filterFoodOrdersClientSide(val) {
