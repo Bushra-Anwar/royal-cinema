@@ -83,7 +83,8 @@
       max-width: 100%;
       min-height: 280mm;
       background: #ffffff;
-      padding: 6mm 6mm 6mm;
+      border: 1.5px solid #000000;
+      padding: 7mm 7mm 6mm;
       box-shadow: 0 6px 24px rgba(0,0,0,0.1);
       color: #000000;
       box-sizing: border-box;
@@ -153,12 +154,12 @@
     table.dcr-table {
       width: 100%;
       border-collapse: collapse;
-      margin-top: 4px;
+      margin-top: 8px;
       font-size: 10px;
     }
     table.dcr-table th, table.dcr-table td {
       border: 1px solid #000;
-      padding: 3px 5px;
+      padding: 4.5px 6px;
     }
     table.dcr-table th {
       font-weight: 700;
@@ -170,14 +171,23 @@
     .bold { font-weight: 700; }
     .show-banner td {
       font-weight: 700;
-      background: #f9fafb;
-      padding: 4px 6px;
+      background: #ffffff;
+      padding: 5px 6px;
+    }
+    .show-total-row td {
+      background: #e5e7eb;
+      font-weight: 700;
+    }
+    .summary-grid-table thead th,
+    .summary-grid-table .summary-total-row td {
+      background: #d1d5db;
+      font-weight: 700;
     }
     .split-tables {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-top: 10px;
+      gap: 14px;
+      margin-top: 12px;
     }
     .deductions-box {
       margin-top: 10px;
@@ -371,6 +381,9 @@
     async function loadDcrReport() {
       const sheet = document.getElementById('dcrSheet');
       const isFood = document.getElementById('fReportType')?.value === 'food';
+      if (sheet) {
+        sheet.innerHTML = `<div class="status-msg" style="color:#4b5563;">Loading ${isFood ? 'Food &amp; F&amp;B Sales Report' : 'Distributor Collection Report'}...</div>`;
+      }
       if (isFood) {
         const params = new URLSearchParams({
           branchId: document.getElementById('fBranch').value || '',
@@ -662,7 +675,7 @@
             </td>
           </tr>
           ${classRows}
-          <tr class="bold">
+          <tr class="bold show-total-row">
             <td colspan="4">Total :</td>
             <td class="ctr">${sh.totals.totalSold}</td>
             <td class="num">${fmt(sh.totals.nett)}</td>
@@ -770,7 +783,7 @@
         </table>
 
         <div class="split-tables">
-          <table class="dcr-table" style="margin-top:0;">
+          <table class="dcr-table summary-grid-table" style="margin-top:0;">
             <thead>
               <tr>
                 <th>Days</th>
@@ -783,7 +796,7 @@
             </thead>
             <tbody>
               ${daysRowsHtml}
-              <tr class="bold">
+              <tr class="bold summary-total-row">
                 <td>Total :</td>
                 <td class="ctr">${r.daysTotals.shows}</td>
                 <td class="ctr">${r.daysTotals.admits}</td>
@@ -794,7 +807,7 @@
             </tbody>
           </table>
 
-          <table class="dcr-table" style="margin-top:0;">
+          <table class="dcr-table summary-grid-table" style="margin-top:0;">
             <thead>
               <tr>
                 <th>Week</th>
@@ -807,7 +820,7 @@
             </thead>
             <tbody>
               ${weekRowsHtml}
-              <tr class="bold">
+              <tr class="bold summary-total-row">
                 <td>Total :</td>
                 <td class="ctr">${r.weeksTotals.shows}</td>
                 <td class="ctr">${r.weeksTotals.admits}</td>
