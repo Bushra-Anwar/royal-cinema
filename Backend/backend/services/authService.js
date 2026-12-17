@@ -225,6 +225,35 @@ async function authenticateUser(identifier, password) {
     };
   }
 
+  // Allow demo Customer account listed in /api/demo-accounts even on fresh DBs
+  const normId = String(identifier || '').trim().toLowerCase();
+  if (normId === 'customer@royalcinema.in' || normId === 'customer') {
+    if (String(password || '') !== 'Customer@12345') {
+      return {
+        ok: false,
+        noSubscription: false,
+        message: 'Incorrect password for this account. Please check your password or use Forgot Password via Gmail.'
+      };
+    }
+    const companies = getCompanies();
+    const primary = companies[0] || { id: 'comp-citylite', name: 'Royal Cinema', branches: [{ id: 'br-comp-citylite-01', name: 'Main Branch' }] };
+    const br = (primary.branches && primary.branches[0]) || { id: 'br-comp-citylite-01', name: 'Main Branch' };
+    return {
+      ok: true,
+      user: {
+        id: 'usr-demo-customer',
+        username: 'customer',
+        name: 'Royal Cinema Guest',
+        email: 'customer@royalcinema.in',
+        role: 'CUSTOMER',
+        companyId: primary.id,
+        companyName: primary.name,
+        branchId: br.id,
+        branchName: br.name
+      }
+    };
+  }
+
   return {
     ok: false,
     noSubscription: true,

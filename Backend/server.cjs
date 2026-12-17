@@ -64,6 +64,14 @@ const server = http.createServer(async (req, res) => {
   ) {
     safePath = '/saas-website.html';
   } else if (
+    normalizedLower === '/subscription-plans' || normalizedLower === 'subscription-plans'
+  ) {
+    safePath = '/subscription-plans.html';
+  } else if (
+    normalizedLower === '/food-menu' || normalizedLower === 'food-menu'
+  ) {
+    safePath = '/food-menu.html';
+  } else if (
     normalizedLower === '/checkout' || normalizedLower === 'checkout'
   ) {
     safePath = '/checkout.html';

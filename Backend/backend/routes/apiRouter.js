@@ -88,6 +88,7 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/bookings/release' ||
     pathname === '/api/food-orders' ||
     pathname === '/api/food-products/public' ||
+    pathname === '/api/fnb/menu' ||
     pathname === '/api/public/cinema-screens' ||
     pathname === '/api/cinema-seating/layouts' ||
     pathname === '/api/qr-seats/resolve' ||
@@ -2826,7 +2827,7 @@ async function handleApiRequestInner(req, res) {
   // ═══════════════════════════════════════════════════════════
   // QR SEAT FOOD ORDERING, ONLINE PAYMENT, KDS & PICKUP VERIFICATION
   // ═══════════════════════════════════════════════════════════
-  if (pathname === '/api/food-products/public' && method === 'GET') {
+  if ((pathname === '/api/food-products/public' || pathname === '/api/fnb/menu') && method === 'GET') {
     const isSp = authSession?.role === roleRbacService.ROLES.SERVICE_PROVIDER;
     const effectiveCompanyId = (!isSp && authSession?.companyId)
       ? authSession.companyId
@@ -2836,6 +2837,19 @@ async function handleApiRequestInner(req, res) {
       : (parsedUrl.query.branchId || null);
     const out = fnbPosService.getTenantMenu({ companyId: effectiveCompanyId, branchId: effectiveBranchId });
     sendJson(res, 200, out);
+    return true;
+  }
+
+  if (pathname === '/api/box-office/shows' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = parsedUrl.query.branchId || null;
+    const allSchedules = db.getMovieSchedules ? (db.getMovieSchedules() || []) : [];
+    const shows = allSchedules.filter(s =>
+      s &&
+      (!companyId || !s.companyId || s.companyId === companyId) &&
+      (!branchId || !s.branchId || s.branchId === branchId)
+    );
+    sendJson(res, 200, { ok: true, shows });
     return true;
   }
 
