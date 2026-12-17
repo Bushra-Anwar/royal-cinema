@@ -62,7 +62,13 @@ button, input, select { font: inherit; }
 .hidden { display: none !important; }
 .tab-btn.hidden, #headerSaasConsoleBtn.hidden { display: none !important; }
 body.rc-desktop-app #platformPortalsSection,
-body.rc-desktop-app #btnInstallDesktopApp { display: none !important; }
+body.rc-desktop-app #btnInstallDesktopApp,
+body.rc-desktop-app #headerSaasConsoleBtn,
+body.rc-desktop-app .top-demo-row,
+body.rc-desktop-app .mode-pills-row,
+body.rc-desktop-app #tabModeOnboard,
+body.rc-desktop-app #onboardFormContainer,
+body.rc-desktop-app .staff-autofill-bar { display: none !important; }
 
 /* ===== WELCOME ANIMATION SPLASH OVERLAY ===== */
 #welcomeSplash {
@@ -3751,6 +3757,48 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   });
 
   // --- Quick Fill Demo Credentials ---
+  window.enterDesktopDummyPreview = function() {
+    if (!window._rcDummyFetchPatched) {
+      window._rcDummyFetchPatched = true;
+      const origFetch = window.fetch.bind(window);
+      window.fetch = async function(input, init) {
+        const urlStr = typeof input === 'string' ? input : (input?.url || '');
+        const method = String(init?.method || 'GET').toUpperCase();
+        if (currentUser?.isReadOnlyDummy && urlStr.includes('/api/') && method !== 'GET' && !urlStr.includes('/api/auth/logout')) {
+          if (typeof showToast === 'function') showToast('Read-Only Dummy Mode: Data is NOT saved. Subscribe to save live data.');
+          return new Response(JSON.stringify({ ok: false, readOnlyDummy: true, error: 'Read-Only Dummy Mode: Data is not saved.' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json' }
+          });
+        }
+        return origFetch(input, init);
+      };
+    }
+    currentUser = {
+      id: 'demo-preview',
+      name: 'Demo Preview (Unsaved)',
+      email: 'preview@royalcinema.in',
+      role: 'CASHIER',
+      companyId: 'demo-sandbox',
+      companyName: 'Royal Cinema Demo (Read-Only)',
+      isReadOnlyDummy: true
+    };
+    const authEl = document.getElementById('authScreen');
+    const appEl = document.getElementById('appShell');
+    if (authEl) authEl.classList.add('hidden');
+    if (appEl) appEl.classList.remove('hidden');
+    let banner = document.getElementById('rcDummyPreviewBanner');
+    if (!banner && appEl) {
+      banner = document.createElement('div');
+      banner.id = 'rcDummyPreviewBanner';
+      banner.style.cssText = 'background:#fff7ed;border-bottom:1px solid #fdba74;color:#9a3412;padding:7px 14px;font-size:12px;font-weight:700;text-align:center;';
+      banner.textContent = 'READ-ONLY DUMMY PREVIEW — No active subscription. Changes will NOT be saved.';
+      appEl.prepend(banner);
+    }
+    if (typeof renderStaffNav === 'function') renderStaffNav('ticket');
+    if (typeof selectTab === 'function') selectTab('booking');
+  };
+
   window.quickFillRole = (id, pass, label) => {
     $('tabModeLogin').click();
     $('loginId').value = id;
@@ -3964,8 +4012,12 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       const res = await window.royalERP.login({ identifier, password });
       if (!res.ok) {
         if (res.noSubscription) {
-          $('loginError').innerHTML = `${res.message}<br><button type="button" onclick="$('tabModeOnboard').click()" style="margin-top:6px;background:none;border:none;color:#ea580c;font-weight:800;text-decoration:underline;cursor:pointer">👉 Click here to Choose a Plan &amp; Subscribe &rarr;</button>`;
-          setTimeout(() => { $('tabModeOnboard').click(); }, 2200);
+          if (document.body.classList.contains('rc-desktop-app')) {
+            $('loginError').innerHTML = `${res.message}<br><button type="button" onclick="enterDesktopDummyPreview()" style="margin-top:8px;padding:7px 14px;border-radius:999px;background:#fff7ed;border:1px solid #fdba74;color:#c2410c;font-weight:700;cursor:pointer;">Open Read-Only Dummy Preview (No Data Saved)</button>`;
+          } else {
+            $('loginError').innerHTML = `${res.message}<br><button type="button" onclick="$('tabModeOnboard').click()" style="margin-top:6px;background:none;border:none;color:#ea580c;font-weight:800;text-decoration:underline;cursor:pointer">👉 Click here to Choose a Plan &amp; Subscribe &rarr;</button>`;
+            setTimeout(() => { $('tabModeOnboard').click(); }, 2200);
+          }
         } else {
           $('loginError').textContent = res.message || 'Username or password is incorrect.';
         }
