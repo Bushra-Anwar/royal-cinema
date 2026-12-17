@@ -3027,7 +3027,10 @@ async function handleApiRequestInner(req, res) {
       source: parsedUrl.query.source || 'ALL',
       paymentMode: parsedUrl.query.paymentMode || 'ALL',
       location: parsedUrl.query.location || 'ALL',
-      date: parsedUrl.query.date || ''
+      date: parsedUrl.query.date || '',
+      fromDate: parsedUrl.query.fromDate || '',
+      toDate: parsedUrl.query.toDate || '',
+      search: parsedUrl.query.search || ''
     });
     sendJson(res, 200, out);
     return true;

@@ -570,7 +570,10 @@ function buildFoodSalesReport(params = {}) {
   const sourceFilter = String(params.source || 'ALL').trim().toUpperCase();
   const paymentFilter = String(params.paymentMode || 'ALL').trim().toUpperCase();
   const locationFilter = String(params.location || 'ALL').trim();
-  const dateFilter = String(params.date || '').trim();
+  const singleDate = String(params.date || '').trim();
+  const fromDate = String(params.fromDate || singleDate || '').trim();
+  const toDate = String(params.toDate || singleDate || '').trim();
+  const searchQuery = String(params.search || '').trim().toLowerCase();
 
   const normalizePayMode = (raw) => {
     const m = String(raw || '').toLowerCase();
@@ -592,16 +595,21 @@ function buildFoodSalesReport(params = {}) {
   };
 
   const formatIstTimestamp = (rawTs) => {
-    if (!rawTs) return { isoDate: '', display: '-' };
+    if (!rawTs) return { isoDate: '', isoTime: '00:00:00', displayDate: '-', displayTime: '-', display: '-', timestampMs: 0 };
     try {
       const dt = new Date(rawTs);
-      if (Number.isNaN(dt.getTime())) return { isoDate: String(rawTs).slice(0, 10), display: String(rawTs) };
+      if (Number.isNaN(dt.getTime())) {
+        const s = String(rawTs);
+        return { isoDate: s.slice(0, 10), isoTime: '00:00:00', displayDate: s.slice(0, 10), displayTime: '-', display: s, timestampMs: 0 };
+      }
       const isoDate = dt.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-      const datePart = dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
-      const timePart = dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
-      return { isoDate, display: `${datePart} ${timePart}` };
+      const isoTime = dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' });
+      const displayDate = dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+      const displayTime = dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+      return { isoDate, isoTime, displayDate, displayTime, display: `${displayDate} ${displayTime}`, timestampMs: dt.getTime() };
     } catch (_) {
-      return { isoDate: String(rawTs).slice(0, 10), display: String(rawTs) };
+      const s = String(rawTs);
+      return { isoDate: s.slice(0, 10), isoTime: '00:00:00', displayDate: s.slice(0, 10), displayTime: '-', display: s, timestampMs: 0 };
     }
   };
 
@@ -639,20 +647,38 @@ function buildFoodSalesReport(params = {}) {
       ? itemsArr.map(it => `${Number(it.qty || it.quantity || 1)}x ${it.name || it.title || 'Item'}`).join(', ')
       : String(o.itemsSummary || 'Food Order');
 
-    const grandTotal = round2(o.totalAmount || o.grandTotal || o.total || 0);
+    let grandTotal = round2(o.totalAmount || o.grandTotal || o.total || 0);
+    const computedSubFromItems = itemsArr.length > 0
+      ? round2(itemsArr.reduce((sum, it) => sum + Number(it.qty || it.quantity || 1) * Number(it.unitPrice || it.price || 0), 0))
+      : 0;
     const storedTax = round2(o.taxAmount || o.gstAmount || (Number(o.cgst || 0) + Number(o.sgst || 0)));
-    const subtotal = o.subtotal != null && Number(o.subtotal) > 0
+    let subtotal = (o.subtotal != null && Number(o.subtotal) > 0)
       ? round2(o.subtotal)
-      : round2(grandTotal / 1.05);
+      : (computedSubFromItems > 0 ? computedSubFromItems : round2(grandTotal / 1.05));
+    if (grandTotal <= 0 && subtotal > 0) grandTotal = round2(subtotal * 1.05);
     const totalGst = storedTax > 0 ? storedTax : round2(grandTotal - subtotal);
     const cgst = o.cgst != null && Number(o.cgst) > 0 ? round2(o.cgst) : round2(totalGst / 2);
     const sgst = o.sgst != null && Number(o.sgst) > 0 ? round2(o.sgst) : round2(totalGst - cgst);
+
+    const screenPart = String(o.screenName || o.screen || '').trim();
+    const seatTablePart = [
+      o.tableName || (o.tableNumber ? `Table ${o.tableNumber}` : ''),
+      o.seatLabel ? `Seat ${o.seatLabel}` : '',
+      o.seatOrLocation || ''
+    ].filter(Boolean).join(' · ') || (channel === 'COUNTER' ? 'Counter Pickup' : 'Seat / Table');
 
     return {
       orderId: o.orderId || o.token || o.id || '-',
       kotId: o.kotId || o.pickupCode || '',
       isoDate: ts.isoDate,
+      isoTime: ts.isoTime,
+      displayDate: ts.displayDate,
+      displayTime: ts.displayTime,
       dateTimeDisplay: ts.display,
+      timestampMs: ts.timestampMs,
+      branchName: branch.name || 'Main Branch',
+      screenName: screenPart || (channel === 'COUNTER' ? 'Concessions Counter' : 'Cinema Screen'),
+      seatOrTable: seatTablePart,
       customerName: o.customerName || 'Walk-in Guest',
       customerPhone: o.customerPhone || o.phone || '-',
       channel,
@@ -662,20 +688,29 @@ function buildFoodSalesReport(params = {}) {
       paymentCategory: payCategory,
       paymentMode: payLabel,
       subtotal,
+      cgstRate: '2.5%',
       cgst,
+      sgstRate: '2.5%',
       sgst,
       totalGst,
       grandTotal
     };
   });
 
-  const filtered = normalizedRows.filter(r => {
-    if (dateFilter && r.isoDate && r.isoDate !== dateFilter) return false;
-    if (sourceFilter !== 'ALL' && r.channel !== sourceFilter) return false;
-    if (paymentFilter !== 'ALL' && r.paymentCategory !== paymentFilter) return false;
-    if (locationFilter !== 'ALL' && r.location !== locationFilter) return false;
-    return true;
-  });
+  const filtered = normalizedRows
+    .filter(r => {
+      if (fromDate && r.isoDate && r.isoDate < fromDate) return false;
+      if (toDate && r.isoDate && r.isoDate > toDate) return false;
+      if (sourceFilter !== 'ALL' && r.channel !== sourceFilter) return false;
+      if (paymentFilter !== 'ALL' && r.paymentCategory !== paymentFilter) return false;
+      if (locationFilter !== 'ALL' && r.location !== locationFilter) return false;
+      if (searchQuery) {
+        const hay = `${r.orderId} ${r.kotId} ${r.customerName} ${r.customerPhone} ${r.itemsSummary} ${r.location}`.toLowerCase();
+        if (!hay.includes(searchQuery)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
 
   const makeBucket = () => ({ count: 0, subtotal: 0, cgst: 0, sgst: 0, totalGst: 0, grandTotal: 0 });
   const addToBucket = (b, r) => {
@@ -691,11 +726,12 @@ function buildFoodSalesReport(params = {}) {
   const seatQrBucket = makeBucket();
   const combinedBucket = makeBucket();
   const byPaymentMode = {
-    CASH: { count: 0, total: 0 },
-    ONLINE: { count: 0, total: 0 },
-    CARD: { count: 0, total: 0 },
-    OTHER: { count: 0, total: 0 }
+    CASH: { label: 'Cash', count: 0, subtotal: 0, totalGst: 0, total: 0 },
+    ONLINE: { label: 'Online / UPI', count: 0, subtotal: 0, totalGst: 0, total: 0 },
+    CARD: { label: 'Card / Credit', count: 0, subtotal: 0, totalGst: 0, total: 0 },
+    OTHER: { label: 'Other', count: 0, subtotal: 0, totalGst: 0, total: 0 }
   };
+  const dailyMap = new Map();
 
   filtered.forEach(r => {
     addToBucket(combinedBucket, r);
@@ -703,23 +739,72 @@ function buildFoodSalesReport(params = {}) {
     else addToBucket(seatQrBucket, r);
     const pm = byPaymentMode[r.paymentCategory] || byPaymentMode.OTHER;
     pm.count += 1;
+    pm.subtotal = round2(pm.subtotal + r.subtotal);
+    pm.totalGst = round2(pm.totalGst + r.totalGst);
     pm.total = round2(pm.total + r.grandTotal);
+
+    const dKey = r.isoDate || 'Unknown';
+    if (!dailyMap.has(dKey)) {
+      dailyMap.set(dKey, {
+        isoDate: dKey,
+        displayDate: r.displayDate || dKey,
+        orders: 0,
+        taxableAmount: 0,
+        cgst: 0,
+        sgst: 0,
+        totalGst: 0,
+        cash: 0,
+        online: 0,
+        card: 0,
+        totalRevenue: 0
+      });
+    }
+    const dayRow = dailyMap.get(dKey);
+    dayRow.orders += 1;
+    dayRow.taxableAmount = round2(dayRow.taxableAmount + r.subtotal);
+    dayRow.cgst = round2(dayRow.cgst + r.cgst);
+    dayRow.sgst = round2(dayRow.sgst + r.sgst);
+    dayRow.totalGst = round2(dayRow.totalGst + r.totalGst);
+    if (r.paymentCategory === 'CASH') dayRow.cash = round2(dayRow.cash + r.grandTotal);
+    else if (r.paymentCategory === 'CARD') dayRow.card = round2(dayRow.card + r.grandTotal);
+    else dayRow.online = round2(dayRow.online + r.grandTotal);
+    dayRow.totalRevenue = round2(dayRow.totalRevenue + r.grandTotal);
   });
+
+  const dailyBreakdown = Array.from(dailyMap.values()).sort((a, b) => String(b.isoDate).localeCompare(String(a.isoDate)));
+  const dailyGrandTotal = {
+    orders: combinedBucket.count,
+    taxableAmount: combinedBucket.subtotal,
+    cgst: combinedBucket.cgst,
+    sgst: combinedBucket.sgst,
+    totalGst: combinedBucket.totalGst,
+    cash: byPaymentMode.CASH.total,
+    online: round2(byPaymentMode.ONLINE.total + byPaymentMode.OTHER.total),
+    card: byPaymentMode.CARD.total,
+    totalRevenue: combinedBucket.grandTotal
+  };
 
   const now = new Date();
   const printedDate = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
-  const printedTime = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+  const printedTime = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+  const dateRangeLabel = (fromDate && toDate)
+    ? (fromDate === toDate ? formatDisplayDate(fromDate) : `${formatDisplayDate(fromDate)} – ${formatDisplayDate(toDate)}`)
+    : (fromDate ? `From ${formatDisplayDate(fromDate)}` : (toDate ? `Up to ${formatDisplayDate(toDate)}` : 'All Dates'));
 
   return {
     ok: true,
     header: {
+      companyName: company.name || 'Royal Cinema Complex',
+      branchName: branch.name || 'Main',
       cinemaName: `${company.name || 'Royal Cinema'} — ${branch.name || 'Main'}`,
       address: branch.address || company.city || '',
       phone: branch.phone || company.phone || '-',
       gstin: company.gstin || '-',
-      dateLabel: dateFilter ? formatDisplayDate(dateFilter) : 'All Dates',
+      fromDate: fromDate || '',
+      toDate: toDate || '',
+      dateLabel: dateRangeLabel,
       sourceLabel: sourceFilter === 'COUNTER' ? 'Counter POS Only' : (sourceFilter === 'SEAT_QR' ? 'Seat / Table QR Menu Only' : 'Combined (Counter + Seat/Table QR)'),
-      paymentLabel: paymentFilter === 'ALL' ? 'All Modes' : paymentFilter,
+      paymentLabel: paymentFilter === 'ALL' ? 'All' : paymentFilter,
       locationLabel: locationFilter === 'ALL' ? 'All Screens / Tables / Counter' : locationFilter,
       printedOn: `${printedDate} ${printedTime}`
     },
@@ -729,6 +814,8 @@ function buildFoodSalesReport(params = {}) {
       combined: combinedBucket,
       byPaymentMode
     },
+    dailyBreakdown,
+    dailyGrandTotal,
     orders: filtered,
     availableFilters: {
       branches: branches.map(b => ({ id: b.id, name: b.name })),

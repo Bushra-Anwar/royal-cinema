@@ -250,6 +250,167 @@
       color: #b91c1c;
       font-weight: 700;
     }
+    .dcr-sheet.food-mode {
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0;
+      overflow: hidden;
+      width: 100%;
+      max-width: 1200px;
+      min-height: auto;
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+    }
+    .food-top-banner {
+      background: #0f2942;
+      color: #ffffff;
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .food-body {
+      padding: 16px 18px;
+      background: #ffffff;
+    }
+    .food-header-card {
+      display: grid;
+      grid-template-columns: 1.1fr 1.2fr 1fr;
+      gap: 14px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: #f8fafc;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+    .food-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .food-kpi-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: #ffffff;
+      border-left: 4px solid #0f2942;
+    }
+    .food-kpi-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #64748b;
+      letter-spacing: 0.4px;
+      margin-bottom: 4px;
+    }
+    .food-kpi-val {
+      font-size: 19px;
+      font-weight: 800;
+      color: #0f2942;
+      font-variant-numeric: tabular-nums;
+    }
+    .food-two-col {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .food-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #ffffff;
+      margin-bottom: 14px;
+    }
+    .food-card-head {
+      background: #0f2942;
+      color: #ffffff;
+      padding: 8px 12px;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    table.food-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    table.food-table th {
+      background: #f1f5f9;
+      color: #1e293b;
+      font-weight: 700;
+      padding: 7px 8px;
+      border-bottom: 1px solid #cbd5e1;
+      text-align: left;
+      white-space: nowrap;
+    }
+    table.food-table td {
+      padding: 7px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      color: #0f172a;
+      vertical-align: top;
+    }
+    table.food-table th.num, table.food-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    table.food-table th.ctr, table.food-table td.ctr { text-align: center; }
+    table.food-table tr.grand-row td {
+      background: #eff6ff;
+      font-weight: 800;
+      color: #0f2942;
+      border-top: 1.5px solid #94a3b8;
+    }
+    .food-quick-btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .food-quick-btn.active {
+      background: #0f2942;
+      border-color: #0f2942;
+      color: #ffffff;
+    }
+    .csv-menu-wrap { position: relative; display: inline-block; }
+    .csv-menu-dropdown {
+      position: absolute;
+      right: 0;
+      top: 36px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(15,23,42,0.14);
+      min-width: 220px;
+      z-index: 50;
+      display: none;
+      overflow: hidden;
+    }
+    .csv-menu-dropdown.open { display: block; }
+    .csv-menu-dropdown button {
+      width: 100%;
+      text-align: left;
+      padding: 9px 12px;
+      border: none;
+      border-bottom: 1px solid #f1f5f9;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .csv-menu-dropdown button:hover { background: #f1f5f9; }
+    @media (max-width: 900px) {
+      .food-header-card, .food-kpi-grid, .food-two-col { grid-template-columns: 1fr; }
+    }
     @media print {
       body { background: #ffffff; }
       .no-print { display: none !important; }
@@ -260,6 +421,9 @@
         min-height: auto;
         padding: 4mm;
       }
+      .dcr-sheet.food-mode { border: none; max-width: 100%; }
+      table.food-table thead { display: table-header-group; }
+      table.food-table tr, .food-kpi-card, .food-header-card { break-inside: avoid; page-break-inside: avoid; }
       @page { size: A4 portrait; margin: 6mm; }
     }
   </style>
@@ -300,9 +464,28 @@
       <input id="fDistributor" type="text" placeholder="Distributor Name">
     </div>
     <div class="tb-field food-only-field" style="display:none;">
-      <label for="fFoodSource">Food Source</label>
+      <label for="fFoodFromDate">From Date</label>
+      <input id="fFoodFromDate" type="date" onchange="onFoodCustomDateChange()">
+    </div>
+    <div class="tb-field food-only-field" style="display:none;">
+      <label for="fFoodToDate">To Date</label>
+      <input id="fFoodToDate" type="date" onchange="onFoodCustomDateChange()">
+    </div>
+    <div class="tb-field food-only-field" style="display:none;">
+      <label>Quick Range</label>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;">
+        <button type="button" class="food-quick-btn active" data-range="all" onclick="setFoodQuickRange('all', this)">All</button>
+        <button type="button" class="food-quick-btn" data-range="today" onclick="setFoodQuickRange('today', this)">Today</button>
+        <button type="button" class="food-quick-btn" data-range="yesterday" onclick="setFoodQuickRange('yesterday', this)">Yesterday</button>
+        <button type="button" class="food-quick-btn" data-range="last7" onclick="setFoodQuickRange('last7', this)">Last 7 Days</button>
+        <button type="button" class="food-quick-btn" data-range="thisMonth" onclick="setFoodQuickRange('thisMonth', this)">This Month</button>
+        <button type="button" class="food-quick-btn" data-range="lastMonth" onclick="setFoodQuickRange('lastMonth', this)">Last Month</button>
+      </div>
+    </div>
+    <div class="tb-field food-only-field" style="display:none;">
+      <label for="fFoodSource">Sales Channel</label>
       <select id="fFoodSource" onchange="loadDcrReport()">
-        <option value="ALL">All Food (Counter + Seat/Table QR)</option>
+        <option value="ALL">Combined (Counter + Seat/Table QR)</option>
         <option value="COUNTER">Counter POS Orders Only</option>
         <option value="SEAT_QR">Seat / Table QR Menu Only</option>
       </select>
@@ -322,7 +505,7 @@
         <option value="ALL">All Locations</option>
       </select>
     </div>
-    <div class="tb-field">
+    <div class="tb-field dcr-only-field">
       <label for="fDate">Report Date</label>
       <input id="fDate" type="date" onchange="loadDcrReport()">
     </div>
@@ -345,7 +528,15 @@
     <button type="button" class="tb-btn primary" onclick="loadDcrReport()">Generate Report</button>
     <button type="button" class="tb-btn dark" id="downloadPdfBtn" onclick="downloadDcrPdf()">Download PDF</button>
     <button type="button" class="tb-btn" onclick="window.print()">Print</button>
-    <button type="button" class="tb-btn" onclick="exportDcrCsv()">Export CSV</button>
+    <button type="button" class="tb-btn dcr-only-field" onclick="exportDcrCsv()">Export CSV</button>
+    <div class="csv-menu-wrap food-only-field" style="display:none;">
+      <button type="button" class="tb-btn" onclick="toggleFoodCsvMenu(event)">Export CSV &#9662;</button>
+      <div id="foodCsvDropdown" class="csv-menu-dropdown">
+        <button type="button" onclick="exportFoodCsv('detailed')">A. Detailed Orders CSV</button>
+        <button type="button" onclick="exportFoodCsv('daily')">B. Date-wise Summary CSV</button>
+        <button type="button" onclick="exportFoodCsv('payment')">C. Payment Summary CSV</button>
+      </div>
+    </div>
   </div>
 
   <div class="page-wrap">
@@ -366,10 +557,59 @@
       document.getElementById('fReportType').value = 'food';
     }
 
+    let foodSearchQuery = '';
+    function toggleFoodCsvMenu(ev) {
+      if (ev) ev.stopPropagation();
+      document.getElementById('foodCsvDropdown')?.classList.toggle('open');
+    }
+    document.addEventListener('click', () => {
+      document.getElementById('foodCsvDropdown')?.classList.remove('open');
+    });
+
+    function toIstIso(dt) {
+      try { return dt.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); } catch (_) { return dt.toISOString().slice(0, 10); }
+    }
+    function setFoodQuickRange(range, btnEl) {
+      document.querySelectorAll('.food-quick-btn').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      const now = new Date();
+      let from = '', to = '';
+      if (range === 'today') {
+        from = to = toIstIso(now);
+      } else if (range === 'yesterday') {
+        const y = new Date(now.getTime() - 86400000);
+        from = to = toIstIso(y);
+      } else if (range === 'last7') {
+        const s = new Date(now.getTime() - 6 * 86400000);
+        from = toIstIso(s);
+        to = toIstIso(now);
+      } else if (range === 'thisMonth') {
+        const isoNow = toIstIso(now);
+        from = isoNow.slice(0, 7) + '-01';
+        to = isoNow;
+      } else if (range === 'lastMonth') {
+        const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const end = new Date(now.getFullYear(), now.getMonth(), 0);
+        from = toIstIso(d);
+        to = toIstIso(end);
+      }
+      const fEl = document.getElementById('fFoodFromDate');
+      const tEl = document.getElementById('fFoodToDate');
+      if (fEl) fEl.value = from;
+      if (tEl) tEl.value = to;
+      loadDcrReport();
+    }
+    function onFoodCustomDateChange() {
+      document.querySelectorAll('.food-quick-btn').forEach(b => b.classList.remove('active'));
+      loadDcrReport();
+    }
+
     function syncToolbarFields() {
       const isFood = document.getElementById('fReportType')?.value === 'food';
       document.querySelectorAll('.dcr-only-field').forEach(el => { el.style.display = isFood ? 'none' : 'flex'; });
       document.querySelectorAll('.food-only-field').forEach(el => { el.style.display = isFood ? 'flex' : 'none'; });
+      const sheet = document.getElementById('dcrSheet');
+      if (sheet) sheet.classList.toggle('food-mode', isFood);
     }
     syncToolbarFields();
 
@@ -382,6 +622,7 @@
       const sheet = document.getElementById('dcrSheet');
       const isFood = document.getElementById('fReportType')?.value === 'food';
       if (sheet) {
+        sheet.classList.toggle('food-mode', isFood);
         sheet.innerHTML = `<div class="status-msg" style="color:#4b5563;">Loading ${isFood ? 'Food &amp; F&amp;B Sales Report' : 'Distributor Collection Report'}...</div>`;
       }
       if (isFood) {
@@ -390,7 +631,9 @@
           source: document.getElementById('fFoodSource')?.value || 'ALL',
           paymentMode: document.getElementById('fFoodPayment')?.value || 'ALL',
           location: document.getElementById('fFoodLocation')?.value || 'ALL',
-          date: document.getElementById('fDate').value || ''
+          fromDate: document.getElementById('fFoodFromDate')?.value || '',
+          toDate: document.getElementById('fFoodToDate')?.value || '',
+          search: foodSearchQuery || ''
         });
         try {
           const res = await fetch('/api/reports/food-sales?' + params.toString(), { credentials: 'include', cache: 'no-store' });
@@ -523,124 +766,269 @@
       }
     }
 
+    function renderFoodOrdersRows(orders) {
+      if (!orders || orders.length === 0) {
+        return '<tr><td colspan="12" class="ctr" style="padding:18px;color:#64748b;">No food orders found for the selected filters.</td></tr>';
+      }
+      return orders.map(o => `
+        <tr>
+          <td style="font-weight:700;color:#0f2942;white-space:nowrap;">${esc(o.orderId)}</td>
+          <td style="white-space:nowrap;">${esc(o.displayDate || o.isoDate)}<br><span style="font-size:10px;color:#64748b;">${esc(o.displayTime || o.isoTime)}</span></td>
+          <td>${esc(o.customerName)}<br><span style="font-size:10px;color:#64748b;">${esc(o.customerPhone)}</span></td>
+          <td class="ctr">${esc(o.channelLabel)}</td>
+          <td>${esc(o.location)}</td>
+          <td>${esc(o.itemsSummary)}</td>
+          <td class="ctr" style="font-weight:600;">${esc(o.paymentMode)}</td>
+          <td class="num">₹${fmt(o.subtotal)}</td>
+          <td class="num">₹${fmt(o.cgst)}</td>
+          <td class="num">₹${fmt(o.sgst)}</td>
+          <td class="num">₹${fmt(o.totalGst)}</td>
+          <td class="num" style="font-weight:700;color:#0f2942;">₹${fmt(o.grandTotal)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function filterFoodOrdersClientSide(val) {
+      foodSearchQuery = String(val || '').trim();
+      const tbody = document.getElementById('foodDetailedOrdersBody');
+      if (!tbody || !lastFoodReportData) return;
+      const q = foodSearchQuery.toLowerCase();
+      const list = (lastFoodReportData.orders || []).filter(o => {
+        if (!q) return true;
+        return `${o.orderId} ${o.kotId} ${o.customerName} ${o.customerPhone} ${o.itemsSummary} ${o.location}`.toLowerCase().includes(q);
+      });
+      tbody.innerHTML = renderFoodOrdersRows(list);
+    }
+
     function renderFoodSheet(d) {
       const h = d.header;
       const s = d.summary;
-      const rowsHtml = (d.orders || []).length > 0
-        ? d.orders.map(o => `
-          <tr>
-            <td class="bold">${esc(o.orderId)}</td>
-            <td>${esc(o.dateTimeDisplay)}</td>
-            <td>${esc(o.customerName)}<br><span style="font-size:8.5px;color:#4b5563;">${esc(o.customerPhone)}</span></td>
-            <td class="ctr">${esc(o.channelLabel)}</td>
-            <td>${esc(o.location)}</td>
-            <td>${esc(o.itemsSummary)}</td>
-            <td class="ctr bold">${esc(o.paymentMode)}</td>
-            <td class="num">${fmt(o.subtotal)}</td>
-            <td class="num">${fmt(o.totalGst)}</td>
-            <td class="num bold">${fmt(o.grandTotal)}</td>
-          </tr>
-        `).join('')
-        : '<tr><td colspan="10" class="ctr" style="padding:14px;">No food orders found for the selected filters.</td></tr>';
+      const daily = d.dailyBreakdown || [];
+      const gt = d.dailyGrandTotal || {};
 
-      document.getElementById('dcrSheet').innerHTML = `
-        <div class="dcr-top">
-          <div>
-            <div class="dcr-cinema-title">${esc(h.cinemaName)}</div>
-            <div class="dcr-meta-line">${esc(h.address || 'Cinema Complex')}</div>
-            <div class="dcr-meta-line" style="margin-top:6px;"><strong>Phone :</strong> &nbsp; ${esc(h.phone || '-')}</div>
-            <div class="dcr-meta-line"><strong>GSTIN :</strong> &nbsp; ${esc(h.gstin || '-')}</div>
-          </div>
-          <div>
-            <div class="dcr-center-title">FOOD &amp; F&amp;B SALES REPORT</div>
-            <div class="dcr-center-box">
-              <div>${esc(h.cinemaName)}</div>
-              <div>${esc(h.sourceLabel)}</div>
-              <div>Payment: ${esc(h.paymentLabel)} · ${esc(h.locationLabel)}</div>
+      const dailyRowsHtml = daily.length > 0
+        ? daily.map(day => `
+          <tr>
+            <td style="font-weight:600;white-space:nowrap;">${esc(day.displayDate)}</td>
+            <td class="ctr">${day.orders}</td>
+            <td class="num">₹${fmt(day.taxableAmount)}</td>
+            <td class="num">₹${fmt(day.cgst)}</td>
+            <td class="num">₹${fmt(day.sgst)}</td>
+            <td class="num">₹${fmt(day.totalGst)}</td>
+            <td class="num">₹${fmt(day.cash)}</td>
+            <td class="num">₹${fmt(day.online)}</td>
+            <td class="num">₹${fmt(day.card)}</td>
+            <td class="num" style="font-weight:700;">₹${fmt(day.totalRevenue)}</td>
+          </tr>
+        `).join('') + `
+          <tr class="grand-row">
+            <td>Grand Total</td>
+            <td class="ctr">${gt.orders || 0}</td>
+            <td class="num">₹${fmt(gt.taxableAmount)}</td>
+            <td class="num">₹${fmt(gt.cgst)}</td>
+            <td class="num">₹${fmt(gt.sgst)}</td>
+            <td class="num">₹${fmt(gt.totalGst)}</td>
+            <td class="num">₹${fmt(gt.cash)}</td>
+            <td class="num">₹${fmt(gt.online)}</td>
+            <td class="num">₹${fmt(gt.card)}</td>
+            <td class="num">₹${fmt(gt.totalRevenue)}</td>
+          </tr>
+        `
+        : '<tr><td colspan="10" class="ctr" style="padding:14px;color:#64748b;">No daily records for the selected range.</td></tr>';
+
+      const sheet = document.getElementById('dcrSheet');
+      sheet.classList.add('food-mode');
+      sheet.innerHTML = `
+        <div class="food-top-banner">
+          <div style="font-weight:800;font-size:14px;letter-spacing:0.4px;">ROYAL CINEMA ERP &nbsp;·&nbsp; Food &amp; F&amp;B Financial Report</div>
+          <div style="font-size:11px;opacity:0.9;">Period: <strong>${esc(h.dateLabel)}</strong></div>
+        </div>
+        <div class="food-body">
+          <div class="food-header-card">
+            <div>
+              <div style="font-size:14px;font-weight:800;color:#0f2942;">${esc(h.companyName || h.cinemaName)}</div>
+              <div style="font-size:11px;color:#475569;margin-top:2px;">Branch: ${esc(h.branchName || '-')} ${h.address ? '· ' + esc(h.address) : ''}</div>
+              <div style="font-size:11px;color:#475569;margin-top:2px;">Phone: ${esc(h.phone || '-')} &nbsp;|&nbsp; GSTIN: ${esc(h.gstin || '-')}</div>
+            </div>
+            <div style="text-align:center;">
+              <div style="font-size:15px;font-weight:800;color:#0f2942;">Food &amp; F&amp;B Sales Report</div>
+              <div style="font-size:11.5px;color:#334155;margin-top:2px;">${esc(h.sourceLabel)}</div>
+              <div style="display:inline-block;margin-top:5px;padding:3px 10px;border-radius:999px;background:#e0f2fe;color:#0369a1;font-size:10.5px;font-weight:700;">
+                Payment: ${esc(h.paymentLabel)} &nbsp;|&nbsp; ${esc(h.locationLabel)}
+              </div>
+            </div>
+            <div style="font-size:11px;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;justify-self:end;">
+              <span style="color:#64748b;font-weight:600;">Date Range:</span><strong style="color:#0f2942;">${esc(h.dateLabel)}</strong>
+              <span style="color:#64748b;font-weight:600;">Total Orders:</span><strong style="color:#0f2942;">${s.combined.count}</strong>
+              <span style="color:#64748b;font-weight:600;">Total GST:</span><strong style="color:#0f2942;">₹${fmt(s.combined.totalGst)}</strong>
+              <span style="color:#64748b;font-weight:600;">Net Revenue:</span><strong style="color:#0f2942;">₹${fmt(s.combined.grandTotal)}</strong>
             </div>
           </div>
-          <div class="dcr-right-grid">
-            <span class="lbl">Date :</span><span class="val">${esc(h.dateLabel)}</span>
-            <span class="lbl">Orders :</span><span class="val">${s.combined.count}</span>
-            <span class="lbl">Total GST :</span><span class="val">₹${fmt(s.combined.totalGst)}</span>
-            <span class="lbl">Net Total :</span><span class="val">₹${fmt(s.combined.grandTotal)}</span>
+
+          <div class="food-kpi-grid">
+            <div class="food-kpi-card">
+              <div class="food-kpi-lbl">Total Revenue (Incl. GST)</div>
+              <div class="food-kpi-val">₹${fmt(s.combined.grandTotal)}</div>
+            </div>
+            <div class="food-kpi-card">
+              <div class="food-kpi-lbl">Total Orders</div>
+              <div class="food-kpi-val">${s.combined.count}</div>
+            </div>
+            <div class="food-kpi-card">
+              <div class="food-kpi-lbl">Taxable Subtotal</div>
+              <div class="food-kpi-val">₹${fmt(s.combined.subtotal)}</div>
+            </div>
+            <div class="food-kpi-card">
+              <div class="food-kpi-lbl">Total GST (CGST + SGST)</div>
+              <div class="food-kpi-val">₹${fmt(s.combined.totalGst)}</div>
+            </div>
           </div>
-        </div>
 
-        <table class="dcr-table" style="margin-bottom:8px;">
-          <thead>
-            <tr>
-              <th>CHANNEL / PAYMENT BREAKDOWN</th>
-              <th>ORDERS</th>
-              <th>TAXABLE SUBTOTAL</th>
-              <th>CGST (2.5%)</th>
-              <th>SGST (2.5%)</th>
-              <th>TOTAL GST (5%)</th>
-              <th>REVENUE (INCL. GST)</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="bold">Counter POS Orders</td>
-              <td class="ctr">${s.counter.count}</td>
-              <td class="num">${fmt(s.counter.subtotal)}</td>
-              <td class="num">${fmt(s.counter.cgst)}</td>
-              <td class="num">${fmt(s.counter.sgst)}</td>
-              <td class="num">${fmt(s.counter.totalGst)}</td>
-              <td class="num bold">${fmt(s.counter.grandTotal)}</td>
-            </tr>
-            <tr>
-              <td class="bold">Seat / Table QR Food Menu</td>
-              <td class="ctr">${s.seatQr.count}</td>
-              <td class="num">${fmt(s.seatQr.subtotal)}</td>
-              <td class="num">${fmt(s.seatQr.cgst)}</td>
-              <td class="num">${fmt(s.seatQr.sgst)}</td>
-              <td class="num">${fmt(s.seatQr.totalGst)}</td>
-              <td class="num bold">${fmt(s.seatQr.grandTotal)}</td>
-            </tr>
-            <tr class="bold" style="background:#f9fafb;">
-              <td>COMBINED FOOD TOTAL (WITH GST)</td>
-              <td class="ctr">${s.combined.count}</td>
-              <td class="num">${fmt(s.combined.subtotal)}</td>
-              <td class="num">${fmt(s.combined.cgst)}</td>
-              <td class="num">${fmt(s.combined.sgst)}</td>
-              <td class="num">${fmt(s.combined.totalGst)}</td>
-              <td class="num">${fmt(s.combined.grandTotal)}</td>
-            </tr>
-            <tr>
-              <td colspan="7" style="font-size:9.5px;">
-                <strong>Payment Modes:</strong>
-                Cash: ₹${fmt(s.byPaymentMode.CASH.total)} (${s.byPaymentMode.CASH.count}) &nbsp;|&nbsp;
-                Online / UPI: ₹${fmt(s.byPaymentMode.ONLINE.total)} (${s.byPaymentMode.ONLINE.count}) &nbsp;|&nbsp;
-                Card / Credit: ₹${fmt(s.byPaymentMode.CARD.total)} (${s.byPaymentMode.CARD.count})
-              </td>
-            </tr>
-          </tbody>
-        </table>
+          <div class="food-two-col">
+            <div class="food-card" style="margin-bottom:0;">
+              <div class="food-card-head"><span>Sales Channel Breakdown</span></div>
+              <table class="food-table">
+                <thead>
+                  <tr>
+                    <th>Channel</th>
+                    <th class="ctr">Orders</th>
+                    <th class="num">Taxable</th>
+                    <th class="num">CGST (2.5%)</th>
+                    <th class="num">SGST (2.5%)</th>
+                    <th class="num">Total GST</th>
+                    <th class="num">Revenue (Incl. GST)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style="font-weight:600;">Counter POS Orders</td>
+                    <td class="ctr">${s.counter.count}</td>
+                    <td class="num">₹${fmt(s.counter.subtotal)}</td>
+                    <td class="num">₹${fmt(s.counter.cgst)}</td>
+                    <td class="num">₹${fmt(s.counter.sgst)}</td>
+                    <td class="num">₹${fmt(s.counter.totalGst)}</td>
+                    <td class="num" style="font-weight:700;">₹${fmt(s.counter.grandTotal)}</td>
+                  </tr>
+                  <tr>
+                    <td style="font-weight:600;">Seat / Table QR Food Menu</td>
+                    <td class="ctr">${s.seatQr.count}</td>
+                    <td class="num">₹${fmt(s.seatQr.subtotal)}</td>
+                    <td class="num">₹${fmt(s.seatQr.cgst)}</td>
+                    <td class="num">₹${fmt(s.seatQr.sgst)}</td>
+                    <td class="num">₹${fmt(s.seatQr.totalGst)}</td>
+                    <td class="num" style="font-weight:700;">₹${fmt(s.seatQr.grandTotal)}</td>
+                  </tr>
+                  <tr class="grand-row">
+                    <td>Combined Food Total</td>
+                    <td class="ctr">${s.combined.count}</td>
+                    <td class="num">₹${fmt(s.combined.subtotal)}</td>
+                    <td class="num">₹${fmt(s.combined.cgst)}</td>
+                    <td class="num">₹${fmt(s.combined.sgst)}</td>
+                    <td class="num">₹${fmt(s.combined.totalGst)}</td>
+                    <td class="num">₹${fmt(s.combined.grandTotal)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
 
-        <table class="dcr-table">
-          <thead>
-            <tr>
-              <th>ORDER ID</th>
-              <th>DATE &amp; TIME</th>
-              <th>CUSTOMER</th>
-              <th>SOURCE</th>
-              <th>SCREEN / SEAT / TABLE</th>
-              <th>ITEMS ORDERED</th>
-              <th>PAYMENT</th>
-              <th>SUBTOTAL</th>
-              <th>GST (5%)</th>
-              <th>TOTAL (WITH GST)</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rowsHtml}
-          </tbody>
-        </table>
+            <div class="food-card" style="margin-bottom:0;">
+              <div class="food-card-head"><span>Payment Collection</span></div>
+              <table class="food-table">
+                <thead>
+                  <tr>
+                    <th>Payment Mode</th>
+                    <th class="ctr">Txns</th>
+                    <th class="num">Taxable</th>
+                    <th class="num">GST</th>
+                    <th class="num">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style="font-weight:600;">Cash</td>
+                    <td class="ctr">${s.byPaymentMode.CASH.count}</td>
+                    <td class="num">₹${fmt(s.byPaymentMode.CASH.subtotal)}</td>
+                    <td class="num">₹${fmt(s.byPaymentMode.CASH.totalGst)}</td>
+                    <td class="num" style="font-weight:700;">₹${fmt(s.byPaymentMode.CASH.total)}</td>
+                  </tr>
+                  <tr>
+                    <td style="font-weight:600;">Online / UPI</td>
+                    <td class="ctr">${s.byPaymentMode.ONLINE.count}</td>
+                    <td class="num">₹${fmt(s.byPaymentMode.ONLINE.subtotal)}</td>
+                    <td class="num">₹${fmt(s.byPaymentMode.ONLINE.totalGst)}</td>
+                    <td class="num" style="font-weight:700;">₹${fmt(s.byPaymentMode.ONLINE.total)}</td>
+                  </tr>
+                  <tr>
+                    <td style="font-weight:600;">Card / Credit</td>
+                    <td class="ctr">${s.byPaymentMode.CARD.count}</td>
+                    <td class="num">₹${fmt(s.byPaymentMode.CARD.subtotal)}</td>
+                    <td class="num">₹${fmt(s.byPaymentMode.CARD.totalGst)}</td>
+                    <td class="num" style="font-weight:700;">₹${fmt(s.byPaymentMode.CARD.total)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-        <div class="print-footer">
-          <span><strong>ROYAL CINEMA ERP</strong> &nbsp; Printed On : ${esc(h.printedOn)}</span>
-          <span>Combined Revenue (Incl. GST): ₹${fmt(s.combined.grandTotal)}</span>
+          <div class="food-card">
+            <div class="food-card-head"><span>Date-wise Sales Summary</span></div>
+            <div style="overflow-x:auto;">
+              <table class="food-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th class="ctr">Total Orders</th>
+                    <th class="num">Taxable Amount</th>
+                    <th class="num">CGST</th>
+                    <th class="num">SGST</th>
+                    <th class="num">Total GST</th>
+                    <th class="num">Cash</th>
+                    <th class="num">Online / UPI</th>
+                    <th class="num">Card / Credit</th>
+                    <th class="num">Total Revenue</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${dailyRowsHtml}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="food-card">
+            <div class="food-card-head">
+              <span>Detailed Orders (${(d.orders || []).length})</span>
+              <input type="text" class="no-print" value="${esc(foodSearchQuery)}" oninput="filterFoodOrdersClientSide(this.value)" placeholder="Search Order ID or Customer..." style="height:26px;padding:0 10px;border-radius:6px;border:1px solid #334155;background:#ffffff;color:#0f172a;font-size:11px;width:210px;" />
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="food-table">
+                <thead>
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Date &amp; Time</th>
+                    <th>Customer</th>
+                    <th class="ctr">Source</th>
+                    <th>Screen / Seat / Table</th>
+                    <th>Items Ordered</th>
+                    <th class="ctr">Payment</th>
+                    <th class="num">Subtotal</th>
+                    <th class="num">CGST (2.5%)</th>
+                    <th class="num">SGST (2.5%)</th>
+                    <th class="num">Total GST</th>
+                    <th class="num">Total (With GST)</th>
+                  </tr>
+                </thead>
+                <tbody id="foodDetailedOrdersBody">
+                  ${renderFoodOrdersRows(d.orders || [])}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="print-footer" style="margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0;">
+            <span><strong>ROYAL CINEMA ERP</strong> &nbsp; Generated On : ${esc(h.printedOn)}</span>
+            <span>Combined Revenue (Incl. GST): <strong>₹${fmt(s.combined.grandTotal)}</strong></span>
+          </div>
         </div>
       `;
     }
@@ -863,28 +1251,98 @@
       `;
     }
 
+    function downloadCsvFile(filename, rows) {
+      const csvBody = rows.map(row => row.map(v => {
+        if (typeof v === 'number') return Number.isFinite(v) ? v.toFixed(2) : '0.00';
+        const str = String(v ?? '');
+        return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+      }).join(',')).join('\r\n');
+      const blob = new Blob(['\uFEFF' + csvBody], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    function exportFoodCsv(type) {
+      document.getElementById('foodCsvDropdown')?.classList.remove('open');
+      if (!lastFoodReportData) return;
+      const d = lastFoodReportData;
+      const s = d.summary;
+      const fTag = (d.header.fromDate || 'all') + (d.header.toDate && d.header.toDate !== d.header.fromDate ? `_to_${d.header.toDate}` : '');
+      const num2 = (n) => Number(Number(n || 0).toFixed(2));
+
+      if (type === 'daily') {
+        const rows = [
+          ['Date', 'Orders', 'Taxable Amount', 'CGST', 'SGST', 'Total GST', 'Cash Collection', 'Online/UPI Collection', 'Card/Credit Collection', 'Total Revenue']
+        ];
+        (d.dailyBreakdown || []).forEach(day => {
+          rows.push([
+            day.isoDate,
+            String(day.orders),
+            num2(day.taxableAmount),
+            num2(day.cgst),
+            num2(day.sgst),
+            num2(day.totalGst),
+            num2(day.cash),
+            num2(day.online),
+            num2(day.card),
+            num2(day.totalRevenue)
+          ]);
+        });
+        downloadCsvFile(`Food_Datewise_Summary_${fTag}.csv`, rows);
+        return;
+      }
+
+      if (type === 'payment') {
+        const rows = [
+          ['Payment Mode', 'Transaction Count', 'Taxable Amount', 'GST', 'Total Collection']
+        ];
+        ['CASH', 'ONLINE', 'CARD', 'OTHER'].forEach(k => {
+          const pm = s.byPaymentMode[k];
+          if (!pm || (k === 'OTHER' && pm.count === 0)) return;
+          rows.push([pm.label || k, String(pm.count), num2(pm.subtotal), num2(pm.totalGst), num2(pm.total)]);
+        });
+        downloadCsvFile(`Food_Payment_Summary_${fTag}.csv`, rows);
+        return;
+      }
+
+      const q = foodSearchQuery.toLowerCase();
+      const filteredOrders = (d.orders || []).filter(o => {
+        if (!q) return true;
+        return `${o.orderId} ${o.kotId} ${o.customerName} ${o.customerPhone} ${o.itemsSummary} ${o.location}`.toLowerCase().includes(q);
+      });
+      const rows = [
+        ['Order ID', 'Order Date', 'Order Time', 'Customer', 'Branch', 'Source', 'Screen', 'Seat/Table', 'Items', 'Payment Mode', 'Taxable Subtotal', 'CGST Rate', 'CGST Amount', 'SGST Rate', 'SGST Amount', 'Total GST', 'Total Including GST']
+      ];
+      filteredOrders.forEach(o => {
+        rows.push([
+          o.orderId,
+          o.isoDate || '',
+          o.isoTime || '00:00:00',
+          o.customerName,
+          o.branchName || d.header.branchName || '',
+          o.channelLabel,
+          o.screenName || '',
+          o.seatOrTable || o.location || '',
+          o.itemsSummary,
+          o.paymentMode,
+          num2(o.subtotal),
+          o.cgstRate || '2.5%',
+          num2(o.cgst),
+          o.sgstRate || '2.5%',
+          num2(o.sgst),
+          num2(o.totalGst),
+          num2(o.grandTotal)
+        ]);
+      });
+      downloadCsvFile(`Food_Detailed_Orders_${fTag}.csv`, rows);
+    }
+
     function exportDcrCsv() {
       const isFood = document.getElementById('fReportType')?.value === 'food';
       if (isFood) {
-        if (!lastFoodReportData) return;
-        const d = lastFoodReportData;
-        const s = d.summary;
-        const rows = [
-          ['Food & F&B Sales Report', d.header.cinemaName, d.header.sourceLabel, d.header.paymentLabel, d.header.dateLabel],
-          ['Order ID', 'Date & Time', 'Customer Name', 'Mobile', 'Source', 'Screen / Seat / Table', 'Items Ordered', 'Payment Mode', 'Subtotal', 'CGST (2.5%)', 'SGST (2.5%)', 'Total GST (5%)', 'Total (Incl. GST)']
-        ];
-        (d.orders || []).forEach(o => {
-          rows.push([o.orderId, o.dateTimeDisplay, o.customerName, o.customerPhone, o.channelLabel, o.location, o.itemsSummary, o.paymentMode, o.subtotal, o.cgst, o.sgst, o.totalGst, o.grandTotal]);
-        });
-        rows.push(['Counter POS Total', '', '', '', 'Counter POS', '', `${s.counter.count} orders`, '', s.counter.subtotal, s.counter.cgst, s.counter.sgst, s.counter.totalGst, s.counter.grandTotal]);
-        rows.push(['Seat / Table QR Menu Total', '', '', '', 'Seat / Table QR', '', `${s.seatQr.count} orders`, '', s.seatQr.subtotal, s.seatQr.cgst, s.seatQr.sgst, s.seatQr.totalGst, s.seatQr.grandTotal]);
-        rows.push(['Combined Total Revenue (With GST)', '', '', '', 'All Food', '', `${s.combined.count} orders`, '', s.combined.subtotal, s.combined.cgst, s.combined.sgst, s.combined.totalGst, s.combined.grandTotal]);
-        const csv = rows.map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `Food_Sales_${document.getElementById('fDate').value || 'all'}.csv`;
-        a.click();
+        exportFoodCsv('detailed');
         return;
       }
 
