@@ -2238,7 +2238,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         <!-- Top Row: Book a Demo link -->
         <div class="top-demo-row">
           <span>Don't have an account?</span>
-          <a href="javascript:void(0)" onclick="openDemoModal()" class="top-demo-link">Book a Demo <i data-lucide="arrow-right" class="btn-arrow-lucide"></i></a>
+          <a href="#demo" onclick="openDemoModal(); return false;" class="top-demo-link">Book a Demo <i data-lucide="arrow-right" class="btn-arrow-lucide"></i></a>
         </div>
 
         <!-- Switcher Pills: Sign In vs Client & Subscription -->
@@ -2272,7 +2272,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
                 <input type="checkbox" id="rememberMe" class="remember-checkbox" checked>
                 <span>Remember me</span>
               </label>
-              <a href="javascript:void(0)" onclick="openForgotPassModal()" class="forgot-pass-link">Forgot Password?</a>
+              <a href="#forgot" onclick="openForgotPassModal(); return false;" class="forgot-pass-link">Forgot Password?</a>
             </div>
 
             <div class="error" id="loginError" role="alert"></div>
@@ -3705,19 +3705,38 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     booking: { title: '📱 Customer Booking App', file: 'customer-ticket-booking.html', role: 'CUSTOMER' }
   };
 
-  // --- Mode Switcher (Login vs Onboard) ---
+  // --- Mode Switcher (Login vs Onboard) with smooth transition ---
+  function animateAuthPanel(el) {
+    if (!el) return;
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(8px)';
+    el.style.transition = 'opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1), transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)';
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        el.style.opacity = '1';
+        el.style.transform = 'translateY(0)';
+      });
+    });
+  }
+
   $('tabModeLogin').addEventListener('click', () => {
     $('tabModeLogin').classList.add('active');
+    $('tabModeLogin').classList.remove('inactive');
     $('tabModeOnboard').classList.remove('active');
+    $('tabModeOnboard').classList.add('inactive');
     $('loginFormContainer').classList.remove('hidden');
     $('onboardFormContainer').classList.add('hidden');
+    animateAuthPanel($('loginFormContainer'));
   });
 
   $('tabModeOnboard').addEventListener('click', () => {
     $('tabModeOnboard').classList.add('active');
+    $('tabModeOnboard').classList.remove('inactive');
     $('tabModeLogin').classList.remove('active');
+    $('tabModeLogin').classList.add('inactive');
     $('onboardFormContainer').classList.remove('hidden');
     $('loginFormContainer').classList.add('hidden');
+    animateAuthPanel($('onboardFormContainer'));
 
     // Preset dates
     const today = new Date().toISOString().slice(0, 10);

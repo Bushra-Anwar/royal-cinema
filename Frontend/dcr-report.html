@@ -396,7 +396,7 @@
           const res = await fetch('/api/reports/food-sales?' + params.toString(), { credentials: 'include', cache: 'no-store' });
           const data = await res.json();
           if (!res.ok || !data.ok) {
-            sheet.innerHTML = `<div class="status-msg">${esc((data && data.error) || 'Please sign in as Cinema Manager to view Food Sales Report.')}<br><br><a href="/client-login.html" style="color:#ea580c;">Go to Login &rarr;</a></div>`;
+            sheet.innerHTML = `<div class="status-msg">${esc((data && data.error) || 'Please sign in as Cinema Manager to view Food Sales Report.')}<br><br><a href="/erp.html" style="color:#ea580c;">Go to Login &rarr;</a></div>`;
             return;
           }
           lastFoodReportData = data;
@@ -425,7 +425,7 @@
         const res = await fetch('/api/reports/distributor-collection?' + params.toString(), { credentials: 'include', cache: 'no-store' });
         const data = await res.json();
         if (!res.ok || !data.ok) {
-          sheet.innerHTML = `<div class="status-msg">${esc((data && data.error) || 'Please sign in as Cinema Manager to view DCR Report.')}<br><br><a href="/client-login.html" style="color:#ea580c;">Go to Login &rarr;</a></div>`;
+          sheet.innerHTML = `<div class="status-msg">${esc((data && data.error) || 'Please sign in as Cinema Manager to view DCR Report.')}<br><br><a href="/erp.html" style="color:#ea580c;">Go to Login &rarr;</a></div>`;
           return;
         }
         lastReportData = data.report;

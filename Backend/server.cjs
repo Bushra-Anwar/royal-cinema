@@ -78,9 +78,11 @@ const server = http.createServer(async (req, res) => {
   ) {
     safePath = '/super-admin-portal.html';
   } else if (
-    normalizedLower === '/manager' || normalizedLower === '/command-center'
+    normalizedLower === '/manager' || normalizedLower === '/command-center' ||
+    normalizedLower === '/client-login' || normalizedLower === '/client-login.html' ||
+    normalizedLower === '/login'
   ) {
-    safePath = '/workspaces/city_lite_cinema_erp_command_center_role_login.html';
+    safePath = '/erp.html';
   } else if (
     normalizedLower === '/staff' || normalizedLower === '/counter' || normalizedLower === '/pos'
   ) {
