@@ -26,7 +26,6 @@ module.exports = async (req, res) => {
   }
 
   try {
-    await backend.db.initStorage();
     const handled = await backend.router.handleApiRequest(req, res);
     if (!handled && !res.writableEnded) {
       res.statusCode = 404;

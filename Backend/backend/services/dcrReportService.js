@@ -1,4 +1,7 @@
 const db = require('../database/db');
+const path = require('node:path');
+const { getDataDir } = require('../config/paths');
+const { summarizeTicketSales } = require('./ticketSalesAnalytics');
 
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -21,6 +24,15 @@ const DEFAULT_SHOW_SLOTS = [
 
 function round2(n) {
   return Number((Number(n) || 0).toFixed(2));
+}
+
+function normalizedTime(value) {
+  const text = String(value || '').trim().toUpperCase();
+  const match = text.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/);
+  if (!match) return text;
+  let hour = Number(match[1]);
+  if (match[3]) hour = hour % 12 + (match[3] === 'PM' ? 12 : 0);
+  return String(hour).padStart(2, '0') + ':' + match[2];
 }
 
 function formatDcrDate(isoDate) {
@@ -119,7 +131,7 @@ function buildDistributorCollectionReport(params = {}) {
   const screenFilter = String(params.screen || 'ALL').trim();
   const showTimeFilter = String(params.showTime || 'ALL').trim();
   const movieFilter = String(params.movie || '').trim();
-  const distributorOverride = String(params.distributor || '').trim();
+  const distributorFilter = String(params.distributor || '').trim();
   const weekNum = Math.max(1, parseInt(params.week || '1', 10) || 1);
   const runNum = Math.max(1, parseInt(params.run || '1', 10) || 1);
   const inrTax = round2(params.inrTax || 0);
@@ -131,14 +143,14 @@ function buildDistributorCollectionReport(params = {}) {
     return true;
   });
 
-  const schedules = (db.getMovieSchedules ? (db.getMovieSchedules() || []) : []).filter(sc => {
+  let schedules = (db.getMovieSchedules ? (db.getMovieSchedules() || []) : []).filter(sc => {
     if (company.id && sc.companyId && sc.companyId !== company.id) return false;
     if (branch.id && sc.branchId && sc.branchId !== branch.id) return false;
     return true;
   });
 
-  const allTenantBookings = (db.getBookings ? (db.getBookings() || []) : []).filter(b => {
-    if (!b || String(b.status || '').toUpperCase() === 'CANCELLED' || String(b.status || '').toUpperCase() === 'RELEASED') return false;
+  let allTenantBookings = (db.getBookings ? (db.getBookings() || []) : []).filter(b => {
+    if (!b || String(b.status || '').toUpperCase() === 'RELEASED') return false;
     if (company.id && b.companyId && b.companyId !== company.id) return false;
     if (params.branchId && branch.id && b.branchId && b.branchId !== branch.id) {
       const bKnownBranch = branches.some(br => br.id === b.branchId);
@@ -153,6 +165,32 @@ function buildDistributorCollectionReport(params = {}) {
     }
     return true;
   });
+
+  const records = db.readJson(path.join(getDataDir(), 'erp_records.json')) || [];
+  const distributors = new Map(records.filter(r => r.type === 'distributors' && (!r.companyId || r.companyId === company.id))
+    .map(r => [r.id, r.payload?.companyName || '']));
+  const catalog = records.filter(r => r.type === 'movies_catalog' && (!r.companyId || r.companyId === company.id));
+  const movieDistributors = new Map();
+  for (const r of catalog) {
+    const p = r.payload || {};
+    const name = distributors.get(p.distributorId) || p.distributorName || '';
+    if (name) movieDistributors.set(String(p.title || '').trim().toLowerCase(), name);
+  }
+  const distributorOf = item => {
+    const title = String(item.movieTitle || item.movie || '').trim().toLowerCase();
+    return distributors.get(item.distributorId) || item.distributorName ||
+      (typeof item.distributor === 'string' ? item.distributor : item.distributor?.name) ||
+      movieDistributors.get(title) || '';
+  };
+  const availableDistributors = Array.from(new Set([
+    ...distributors.values(), ...movieDistributors.values(),
+    ...schedules.map(distributorOf), ...allTenantBookings.map(distributorOf)
+  ].filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  if (distributorFilter) {
+    const matches = item => distributorOf(item).toLowerCase() === distributorFilter.toLowerCase();
+    schedules = schedules.filter(matches);
+    allTenantBookings = allTenantBookings.filter(matches);
+  }
 
   const movieSet = new Set();
   screens.forEach(s => {
@@ -172,6 +210,20 @@ function buildDistributorCollectionReport(params = {}) {
     ? allTenantBookings.filter(b => String(b.movieTitle || b.movie || '').toLowerCase() === movieFilter.toLowerCase())
     : allTenantBookings;
 
+  filteredBookings = filteredBookings.filter(b => !['CANCELLED','REFUNDED'].includes(String(b.status || '').toUpperCase()));
+  if (params.category) filteredBookings = filteredBookings.filter(b =>
+    (b.pricingSnapshot?.quotes || []).some(q => String(q.categoryId || '').toLowerCase() === String(params.category).toLowerCase()) ||
+    String(b.ticketCategory || b.category || '').toLowerCase() === String(params.category).toLowerCase());
+  if (params.offer) filteredBookings = filteredBookings.filter(b =>
+    (b.pricingSnapshot?.quotes || []).some(q => String(q.offerName || '').toLowerCase() === String(params.offer).toLowerCase()));
+  if (params.payment) filteredBookings = filteredBookings.filter(b =>
+    String(b.paymentStatus || '').toLowerCase() === String(params.payment).toLowerCase());
+  const analytics = params.includeAnalytics === false ? undefined : summarizeTicketSales(allTenantBookings, {
+    from: params.dateFrom || targetDate, to: params.dateTo || targetDate,
+    movie: movieFilter, distributor: distributorFilter, screen: screenFilter,
+    showTime: showTimeFilter, category: params.category || '', offer: params.offer || '', payment: params.payment || ''
+  }, distributorOf);
+
   if (showTimeFilter && showTimeFilter !== 'ALL') {
     const targetSlotKey = classifyShowSlot(showTimeFilter).key;
     filteredBookings = filteredBookings.filter(b => {
@@ -181,15 +233,24 @@ function buildDistributorCollectionReport(params = {}) {
   }
 
   const matchingSchedule = schedules.find(s => String(s.movieTitle || s.movie || '').toLowerCase() === selectedMovie.toLowerCase()) || schedules[0] || {};
-  const distributorName = distributorOverride || matchingSchedule.distributor || '-';
+  const distributorName = distributorFilter || movieDistributors.get(selectedMovie.toLowerCase()) || distributorOf(matchingSchedule) || '-';
 
   // Build real screen list from cinema_screens -> branch.screens -> fallback Screen 1
   const branchScreenNames = Array.isArray(branch.screens) ? branch.screens : [];
-  const resolvedScreens = screens.length > 0
+  let resolvedScreens = screens.length > 0
     ? screens
     : (branchScreenNames.length > 0
         ? branchScreenNames.map((nm, i) => ({ name: nm, screenNumber: i + 1 }))
         : [{ name: 'Screen 1', screenNumber: 1 }]);
+  if (!screens.length && !branchScreenNames.length) {
+    const recorded = new Map();
+    for (const item of [...schedules, ...allTenantBookings]) {
+      const name = String(item.screenName || item.screen || '').trim();
+      const id = String(item.screenId || '').trim();
+      if (name || id) recorded.set(id || name, { id, name: name || id });
+    }
+    if (recorded.size) resolvedScreens = [...recorded.values()];
+  }
 
   const activeScreens = screenFilter === 'ALL'
     ? resolvedScreens
@@ -199,12 +260,12 @@ function buildDistributorCollectionReport(params = {}) {
   // Use real showtimes from movie schedules if available for this movie/branch
   const scheduleSlots = [];
   const seenSlotTimes = new Set();
-  schedules
+  [...schedules, ...filteredBookings]
     .filter(sc => !movieFilter || String(sc.movieTitle || sc.movie || '').toLowerCase() === selectedMovie.toLowerCase())
     .forEach((sc, idx) => {
-      const tm = String(sc.showTime || sc.time || '').trim();
-      if (tm && !seenSlotTimes.has(tm)) {
-        seenSlotTimes.add(tm);
+      const tm = String(sc.showTime || sc.showtime || sc.time || '').trim();
+      if (tm && !seenSlotTimes.has(normalizedTime(tm))) {
+        seenSlotTimes.add(normalizedTime(tm));
         const cls = classifyShowSlot(tm);
         scheduleSlots.push({ key: `${cls.key}_${idx}`, matchKey: cls.key, label: sc.showLabel || cls.label, time: tm });
       }
@@ -263,9 +324,11 @@ function buildDistributorCollectionReport(params = {}) {
     const scrNum = extractScreenNum(scrName) || String(scrObj.screenNumber || '');
     for (const slot of showSlots) {
       const slotBookings = filteredBookings.filter(b => {
-        if (hasDateFilter && bookingDateOf(b) !== targetDate) return false;
+        if (bookingDateOf(b) !== targetDate) return false;
         const bScreen = String(b.screenName || b.screen || b.screenId || 'Screen 1').trim();
-        if (screenEntries.length > 1) {
+        if (scrObj.id && b.screenId) {
+          if (String(scrObj.id) !== String(b.screenId)) return false;
+        } else if (screenEntries.length > 1) {
           const exactMatch = bScreen.toLowerCase() === scrName.toLowerCase();
           const bNum = extractScreenNum(bScreen);
           const numMatch = Boolean(scrNum && bNum && bNum === scrNum);
@@ -277,10 +340,7 @@ function buildDistributorCollectionReport(params = {}) {
           if (!exactMatch && !numMatch && (anyScreenMatches || scrIdx !== 0)) return false;
         }
         const bTime = String(b.showTime || b.showtime || b.slot || '').trim();
-        if (scheduleSlots.length > 0 && bTime) {
-          return bTime.toLowerCase() === slot.time.toLowerCase() || classifyShowSlot(bTime).key === slot.matchKey;
-        }
-        return classifyShowSlot(bTime).key === slot.matchKey;
+        return Boolean(bTime) && normalizedTime(bTime) === normalizedTime(slot.time);
       });
 
       const classMap = getScreenBaseClasses(scrObj);
@@ -290,7 +350,7 @@ function buildDistributorCollectionReport(params = {}) {
 
       for (const b of slotBookings) {
         const seatsCount = Array.isArray(b.seats) && b.seats.length > 0 ? b.seats.length : 1;
-        const gross = Number(b.totalAmount || 0);
+        const gross = round2(Number(b.totalAmount || 0) - Number(b.foodTotal || 0));
         const rate = seatsCount > 0 ? round2(gross / seatsCount) : 0;
         const clsName = String(b.seatClass || b.category || 'Standard').trim() || 'Standard';
         const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), rate);
@@ -400,7 +460,7 @@ function buildDistributorCollectionReport(params = {}) {
       const bd = bookingDateOf(b);
       if (bd >= weekStartIso && bd < targetDate) {
         const seatsCount = Array.isArray(b.seats) && b.seats.length > 0 ? b.seats.length : 1;
-        const gross = Number(b.totalAmount || 0);
+        const gross = round2(Number(b.totalAmount || 0) - Number(b.foodTotal || 0));
         const rate = seatsCount > 0 ? round2(gross / seatsCount) : 0;
         const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), rate);
         const svc = Number(b.serviceCharge || b.convenienceFee || 0) > 0
@@ -438,7 +498,7 @@ function buildDistributorCollectionReport(params = {}) {
     let net = 0;
     for (const b of dayBookings) {
       const seatsCount = Array.isArray(b.seats) && b.seats.length > 0 ? b.seats.length : 1;
-      const gross = Number(b.totalAmount || 0);
+      const gross = round2(Number(b.totalAmount || 0) - Number(b.foodTotal || 0));
       const rate = seatsCount > 0 ? round2(gross / seatsCount) : 0;
       const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), rate);
       admits += seatsCount;
@@ -509,6 +569,7 @@ function buildDistributorCollectionReport(params = {}) {
         run: runNum
       },
       shows,
+      analytics,
       todaysTotal: {
         totalSold: todayAdmits,
         nett: todayNett,
@@ -554,7 +615,8 @@ function buildDistributorCollectionReport(params = {}) {
     availableFilters: {
       branches: branches.map(b => ({ id: b.id, name: b.name })),
       screens: resolvedScreens.map(s => s.name || `Screen ${s.screenNumber || 1}`),
-      movies: availableMovies
+      movies: availableMovies,
+      distributors: availableDistributors
     }
   };
 }
@@ -613,7 +675,20 @@ function buildFoodSalesReport(params = {}) {
     }
   };
 
-  const rawOrders = (db.getFoodOrders ? (db.getFoodOrders() || []) : []).filter(o => {
+  const recordedOrders = db.getFoodOrders ? (db.getFoodOrders() || []) : [];
+  const orderBookingRefs = new Set(recordedOrders.map(o => o.bookingReference || o.bookingRef).filter(Boolean));
+  const bundledFood = (db.getBookings ? (db.getBookings() || []) : []).filter(b =>
+    b && Number(b.foodTotal) > 0 && Array.isArray(b.foodItems) && b.foodItems.length &&
+    !['CANCELLED', 'CANCELED', 'REFUNDED', 'RELEASED', 'FAILED'].includes(String(b.status || '').toUpperCase()) &&
+    !orderBookingRefs.has(b.bookingReference)
+  ).map(b => ({
+    id: b.bookingReference, orderId: b.bookingReference, companyId: b.companyId, branchId: b.branchId,
+    customerName: b.customerName, customerPhone: b.customerMobile || b.phone, screenName: b.screenName,
+    items: b.foodItems, totalAmount: b.foodTotal, paymentStatus: b.paymentStatus,
+    paymentMethod: b.paymentMethod, source: b.bookingChannel || 'TICKET_BUNDLE',
+    createdAt: b.confirmedAt || b.createdAt
+  }));
+  const rawOrders = [...recordedOrders, ...bundledFood].filter(o => {
     if (!o) return false;
     const pStat = String(o.paymentStatus || '').toUpperCase();
     const kStat = String(o.kdsStatus || o.status || '').toUpperCase();
@@ -834,7 +909,580 @@ function buildFoodSalesReport(params = {}) {
   };
 }
 
+function formatShortDateDisplay(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '-';
+  try {
+    const [y, m, d] = iso.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  } catch (_) {
+    return iso;
+  }
+}
+
+function toIstIsoDate(value) {
+  if (!value) return '';
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) return value.trim();
+  const dt = new Date(value);
+  if (Number.isNaN(dt.getTime())) return String(value).slice(0, 10);
+  try {
+    return dt.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  } catch (_) {
+    return dt.toISOString().slice(0, 10);
+  }
+}
+
+function buildTaxSummaryReport(params = {}) {
+  const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+  const company = companies.find(c => c && c.id === params.companyId) || companies[0] || { id: 'comp-citylite', name: 'Royal Cinema' };
+  const branches = (company && Array.isArray(company.branches) && company.branches.length > 0)
+    ? company.branches
+    : [{ id: 'br-main', name: company.name || 'Main Branch', address: company.city || '', phone: company.phone || '' }];
+  const branch = branches.find(b => b && b.id === params.branchId) || branches[0];
+
+  const fromDate = String(params.fromDate || '').trim();
+  const toDate = String(params.toDate || '').trim();
+  const screenFilter = String(params.screen || 'ALL').trim();
+  const includeFood = params.includeFood !== 'false';
+
+  const allScreens = db.getCinemaScreens ? (db.getCinemaScreens() || []) : [];
+  const branchScreens = allScreens.filter(s => s && s.companyId === company.id && (!branch || !s.branchId || s.branchId === branch.id));
+
+  const allBookings = db.getBookings ? (db.getBookings() || []) : [];
+  const activeBookings = allBookings.filter(b => {
+    if (!b || b.companyId !== company.id) return false;
+    if (params.branchId && b.branchId && b.branchId !== params.branchId) return false;
+    const st = String(b.status || b.paymentStatus || '').toUpperCase();
+    if (st === 'CANCELLED' || st === 'REFUNDED' || st === 'FAILED') return false;
+    const iso = toIstIsoDate(b.showDate || b.date || b.createdAt);
+    if (fromDate && iso < fromDate) return false;
+    if (toDate && iso > toDate) return false;
+    const scr = String(b.screenName || b.screen || 'Screen 1').trim();
+    if (screenFilter !== 'ALL' && scr !== screenFilter) return false;
+    return true;
+  });
+
+  const groupMap = new Map();
+  const addEntry = ({ item, percentage, screen, isoDate, admit, netAmount, cgstAmount, sgstAmount, grossSale, threeDNet = 0, threeDTax = 0, threeDGross = 0 }) => {
+    const key = `${item}||${screen}||${isoDate}`;
+    if (!groupMap.has(key)) {
+      groupMap.set(key, {
+        item,
+        percentage,
+        screen,
+        isoDate,
+        date: formatShortDateDisplay(isoDate),
+        admit: 0,
+        netAmount: 0,
+        cgstAmount: 0,
+        sgstAmount: 0,
+        grossSale: 0,
+        threeDNet: 0,
+        threeDTax: 0,
+        threeDGross: 0,
+        finalNet: 0,
+        finalTax: 0,
+        finalGross: 0
+      });
+    }
+    const row = groupMap.get(key);
+    row.admit += Number(admit || 0);
+    row.netAmount = round2(row.netAmount + netAmount);
+    row.cgstAmount = round2(row.cgstAmount + cgstAmount);
+    row.sgstAmount = round2(row.sgstAmount + sgstAmount);
+    row.grossSale = round2(row.grossSale + grossSale);
+    row.threeDNet = round2(row.threeDNet + threeDNet);
+    row.threeDTax = round2(row.threeDTax + threeDTax);
+    row.threeDGross = round2(row.threeDGross + threeDGross);
+    row.finalNet = round2(row.netAmount + row.threeDNet);
+    row.finalTax = round2(row.cgstAmount + row.sgstAmount + row.threeDTax);
+    row.finalGross = round2(row.grossSale + row.threeDGross);
+  };
+
+  activeBookings.forEach(b => {
+    const admit = Array.isArray(b.seats) && b.seats.length > 0 ? b.seats.length : Math.max(1, Number(b.seatCount || b.seatsCount || 1));
+    const gross = round2(b.ticketRevenue || b.ticketTotal || b.baseTicketTotal || b.totalAmount || 0);
+    const ratePerSeat = admit > 0 ? gross / admit : gross;
+    const gstRate = ratePerSeat > 100 ? 0.18 : 0.12;
+    const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), ratePerSeat);
+    const is3D = String(b.format || b.movieFormat || '').toUpperCase().includes('3D') || Number(b.glassCharge3D || 0) > 0;
+    const g3d = round2(b.glassCharge3D || 0);
+    const n3d = g3d > 0 ? round2(g3d / 1.18) : 0;
+    const t3d = g3d > 0 ? round2(g3d - n3d) : 0;
+
+    addEntry({
+      item: gstRate === 0.18 ? 'Sale @ 18%' : 'Sale @ 12%',
+      percentage: gstRate === 0.18 ? '9%' : '6%',
+      screen: String(b.screenName || b.screen || 'Screen 1').trim(),
+      isoDate: toIstIsoDate(b.showDate || b.date || b.createdAt),
+      admit,
+      netAmount: split.nett,
+      cgstAmount: split.cgst,
+      sgstAmount: split.sgst,
+      grossSale: gross,
+      threeDNet: is3D ? n3d : 0,
+      threeDTax: is3D ? t3d : 0,
+      threeDGross: is3D ? g3d : 0
+    });
+  });
+
+  if (includeFood) {
+    const allFoodOrders = db.getFoodOrders ? (db.getFoodOrders() || []) : [];
+    allFoodOrders.forEach(o => {
+      if (!o || o.companyId !== company.id) return;
+      if (params.branchId && o.branchId && o.branchId !== params.branchId) return;
+      const st = String(o.status || '').toUpperCase();
+      if (st === 'CANCELLED' || st === 'REFUNDED' || st === 'FAILED') return;
+      const iso = toIstIsoDate(o.createdAt || o.paidAt || o.date);
+      if (fromDate && iso < fromDate) return;
+      if (toDate && iso > toDate) return;
+      const scr = String(o.screenName || o.screen || 'Concessions F&B').trim();
+      if (screenFilter !== 'ALL' && scr !== screenFilter) return;
+
+      const gross = round2(o.totalAmount || o.grandTotal || o.total || 0);
+      const nett = (o.subtotal != null && Number(o.subtotal) > 0) ? round2(o.subtotal) : round2(gross / 1.05);
+      const taxTotal = round2(gross - nett);
+      const cgst = o.cgst != null && Number(o.cgst) > 0 ? round2(o.cgst) : round2(taxTotal / 2);
+      const sgst = o.sgst != null && Number(o.sgst) > 0 ? round2(o.sgst) : round2(taxTotal - cgst);
+      const qty = Array.isArray(o.items) ? o.items.reduce((s, it) => s + Number(it.qty || it.quantity || 1), 0) : 1;
+
+      addEntry({
+        item: 'Sale @ 5% (F&B)',
+        percentage: '2.5%',
+        screen: scr,
+        isoDate: iso,
+        admit: qty,
+        netAmount: nett,
+        cgstAmount: cgst,
+        sgstAmount: sgst,
+        grossSale: gross
+      });
+    });
+  }
+
+  const rows = Array.from(groupMap.values()).sort((a, b) => {
+    if (b.isoDate !== a.isoDate) return b.isoDate.localeCompare(a.isoDate);
+    if (a.screen !== b.screen) return a.screen.localeCompare(b.screen);
+    return b.item.localeCompare(a.item);
+  });
+
+  const sumRows = (list) => list.reduce((acc, r) => ({
+    admit: acc.admit + r.admit,
+    netAmount: round2(acc.netAmount + r.netAmount),
+    cgstAmount: round2(acc.cgstAmount + r.cgstAmount),
+    sgstAmount: round2(acc.sgstAmount + r.sgstAmount),
+    grossSale: round2(acc.grossSale + r.grossSale),
+    threeDNet: round2(acc.threeDNet + r.threeDNet),
+    threeDTax: round2(acc.threeDTax + r.threeDTax),
+    threeDGross: round2(acc.threeDGross + r.threeDGross),
+    finalNet: round2(acc.finalNet + r.finalNet),
+    finalTax: round2(acc.finalTax + r.finalTax),
+    finalGross: round2(acc.finalGross + r.finalGross)
+  }), { admit: 0, netAmount: 0, cgstAmount: 0, sgstAmount: 0, grossSale: 0, threeDNet: 0, threeDTax: 0, threeDGross: 0, finalNet: 0, finalTax: 0, finalGross: 0 });
+
+  const totals = sumRows(rows);
+
+  const screenMap = new Map();
+  const slabMap = new Map();
+  rows.forEach(r => {
+    const sKey = `${r.screen}||${r.percentage}`;
+    if (!screenMap.has(sKey)) {
+      screenMap.set(sKey, { screen: r.screen, percentage: r.percentage, admit: 0, netAmount: 0, cgstAmount: 0, sgstAmount: 0, grossSale: 0, threeDNet: 0, threeDTax: 0, threeDGross: 0, finalNet: 0, finalTax: 0, finalGross: 0 });
+    }
+    const sr = screenMap.get(sKey);
+    sr.admit += r.admit;
+    sr.netAmount = round2(sr.netAmount + r.netAmount);
+    sr.cgstAmount = round2(sr.cgstAmount + r.cgstAmount);
+    sr.sgstAmount = round2(sr.sgstAmount + r.sgstAmount);
+    sr.grossSale = round2(sr.grossSale + r.grossSale);
+    sr.threeDNet = round2(sr.threeDNet + r.threeDNet);
+    sr.threeDTax = round2(sr.threeDTax + r.threeDTax);
+    sr.threeDGross = round2(sr.threeDGross + r.threeDGross);
+    sr.finalNet = round2(sr.finalNet + r.finalNet);
+    sr.finalTax = round2(sr.finalTax + r.finalTax);
+    sr.finalGross = round2(sr.finalGross + r.finalGross);
+
+    const iKey = `${r.item}||${r.percentage}`;
+    if (!slabMap.has(iKey)) {
+      slabMap.set(iKey, { item: r.item, percentage: r.percentage, admit: 0, netAmount: 0, cgstAmount: 0, sgstAmount: 0, grossSale: 0, threeDNet: 0, threeDTax: 0, threeDGross: 0, finalNet: 0, finalTax: 0, finalGross: 0 });
+    }
+    const ir = slabMap.get(iKey);
+    ir.admit += r.admit;
+    ir.netAmount = round2(ir.netAmount + r.netAmount);
+    ir.cgstAmount = round2(ir.cgstAmount + r.cgstAmount);
+    ir.sgstAmount = round2(ir.sgstAmount + r.sgstAmount);
+    ir.grossSale = round2(ir.grossSale + r.grossSale);
+    ir.threeDNet = round2(ir.threeDNet + r.threeDNet);
+    ir.threeDTax = round2(ir.threeDTax + r.threeDTax);
+    ir.threeDGross = round2(ir.threeDGross + r.threeDGross);
+    ir.finalNet = round2(ir.finalNet + r.finalNet);
+    ir.finalTax = round2(ir.finalTax + r.finalTax);
+    ir.finalGross = round2(ir.finalGross + r.finalGross);
+  });
+
+  const screenSummary = Array.from(screenMap.values()).sort((a, b) => a.screen.localeCompare(b.screen) || b.percentage.localeCompare(a.percentage));
+  const slabSummary = Array.from(slabMap.values()).sort((a, b) => b.item.localeCompare(a.item));
+
+  const now = new Date();
+  const printedOn = `${now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })} ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })}`;
+  const dateLabel = (fromDate && toDate)
+    ? (fromDate === toDate ? formatShortDateDisplay(fromDate) : `${formatShortDateDisplay(fromDate)} – ${formatShortDateDisplay(toDate)}`)
+    : (fromDate ? `From ${formatShortDateDisplay(fromDate)}` : (toDate ? `Up to ${formatShortDateDisplay(toDate)}` : 'All Dates'));
+
+  return {
+    ok: true,
+    header: {
+      companyName: company.name || 'Royal Cinema',
+      branchName: branch.name || 'Main',
+      cinemaName: `${company.name || 'Royal Cinema'} — ${branch.name || 'Main'}`,
+      address: branch.address || company.city || '',
+      phone: branch.phone || company.phone || '-',
+      gstin: company.gstin || '-',
+      fromDate,
+      toDate,
+      dateLabel,
+      screenFilter,
+      includeFood,
+      printedOn
+    },
+    rows,
+    totals,
+    screenSummary,
+    slabSummary,
+    availableFilters: {
+      branches: branches.map(b => ({ id: b.id, name: b.name })),
+      screens: Array.from(new Set([
+        ...branchScreens.map(s => s.name || `Screen ${s.screenNumber || 1}`),
+        ...rows.map(r => r.screen)
+      ])).filter(Boolean)
+    }
+  };
+}
+
+function buildPerformanceMisReport(params = {}) {
+  const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+  const company = companies.find(c => c && c.id === params.companyId) || companies[0] || { id: 'comp-citylite', name: 'Royal Cinema' };
+  const branches = (company && Array.isArray(company.branches) && company.branches.length > 0)
+    ? company.branches
+    : [{ id: 'br-main', name: company.name || 'Main Branch', address: company.city || '', phone: company.phone || '' }];
+  const branch = branches.find(b => b && b.id === params.branchId) || branches[0];
+
+  const fromDate = String(params.fromDate || '').trim();
+  const toDate = String(params.toDate || '').trim();
+
+  const allScreens = db.getCinemaScreens ? (db.getCinemaScreens() || []) : [];
+  const branchScreens = allScreens.filter(s => s && s.companyId === company.id && (!branch || !s.branchId || s.branchId === branch.id));
+  const seatsInCinema = branchScreens.reduce((s, scr) => s + Number(scr.totalSeats || scr.capacity || 100), 0) || 120;
+
+  const allBookings = db.getBookings ? (db.getBookings() || []) : [];
+  const activeBookings = allBookings.filter(b => {
+    if (!b || b.companyId !== company.id) return false;
+    if (params.branchId && b.branchId && b.branchId !== params.branchId) return false;
+    const st = String(b.status || b.paymentStatus || '').toUpperCase();
+    if (st === 'CANCELLED' || st === 'REFUNDED' || st === 'FAILED') return false;
+    const iso = toIstIsoDate(b.showDate || b.date || b.createdAt);
+    if (fromDate && iso < fromDate) return false;
+    if (toDate && iso > toDate) return false;
+    return true;
+  });
+
+  const allFoodOrders = db.getFoodOrders ? (db.getFoodOrders() || []) : [];
+  const activeFoodOrders = allFoodOrders.filter(o => {
+    if (!o || o.companyId !== company.id) return false;
+    if (params.branchId && o.branchId && o.branchId !== params.branchId) return false;
+    const st = String(o.status || '').toUpperCase();
+    if (st === 'CANCELLED' || st === 'REFUNDED' || st === 'FAILED') return false;
+    const iso = toIstIsoDate(o.createdAt || o.paidAt || o.date);
+    if (fromDate && iso < fromDate) return false;
+    if (toDate && iso > toDate) return false;
+    return true;
+  });
+
+  const foodProducts = db.getFoodProducts ? (db.getFoodProducts() || []) : [];
+  const productCostMap = new Map();
+  foodProducts.forEach(p => {
+    if (!p) return;
+    const key = String(p.id || p.name || '').toLowerCase();
+    const cost = Number(p.costPrice || p.stdCost || (Number(p.price || 0) * 0.22));
+    productCostMap.set(key, { cost, category: p.category || 'CONCESSIONS' });
+    if (p.name) productCostMap.set(String(p.name).toLowerCase(), { cost, category: p.category || 'CONCESSIONS' });
+  });
+
+  let boxAdmits = 0;
+  let comps = 0;
+  let boxNet = 0;
+  let boxCgst = 0;
+  let boxSgst = 0;
+  let boxGross = 0;
+  let threeDNet = 0;
+  let threeDCgst = 0;
+  let threeDSgst = 0;
+  let threeDGross = 0;
+  let svcNet = 0;
+  let svcCgst = 0;
+  let svcSgst = 0;
+  let svcGross = 0;
+
+  const movieMap = new Map();
+  const sourceMap = new Map();
+  const sessionKeys = new Set();
+
+  const addSource = (src, txns, units, net, gross) => {
+    if (!sourceMap.has(src)) sourceMap.set(src, { source: src, transactions: 0, units: 0, net: 0, gross: 0 });
+    const s = sourceMap.get(src);
+    s.transactions += txns;
+    s.units += units;
+    s.net = round2(s.net + net);
+    s.gross = round2(s.gross + gross);
+  };
+
+  activeBookings.forEach(b => {
+    const seats = Array.isArray(b.seats) && b.seats.length > 0 ? b.seats.length : Math.max(1, Number(b.seatCount || b.seatsCount || 1));
+    const isComp = Boolean(b.isComplimentary || String(b.paymentMethod || '').toUpperCase() === 'COMP');
+    if (isComp) comps += seats;
+    boxAdmits += seats;
+
+    const gross = round2(b.ticketRevenue || b.ticketTotal || b.baseTicketTotal || b.totalAmount || 0);
+    const ratePerSeat = seats > 0 ? gross / seats : gross;
+    const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), ratePerSeat);
+
+    boxNet = round2(boxNet + split.nett);
+    boxCgst = round2(boxCgst + split.cgst);
+    boxSgst = round2(boxSgst + split.sgst);
+    boxGross = round2(boxGross + gross);
+
+    const svcRaw = round2(b.serviceCharge || b.convenienceFee || 0);
+    if (svcRaw > 0) {
+      const sNet = round2(svcRaw / 1.18);
+      const sTax = round2(svcRaw - sNet);
+      svcNet = round2(svcNet + sNet);
+      svcCgst = round2(svcCgst + round2(sTax / 2));
+      svcSgst = round2(svcSgst + round2(sTax - round2(sTax / 2)));
+      svcGross = round2(svcGross + svcRaw);
+    }
+
+    const g3d = round2(b.glassCharge3D || 0);
+    if (g3d > 0) {
+      const n3 = round2(g3d / 1.18);
+      const t3 = round2(g3d - n3);
+      threeDNet = round2(threeDNet + n3);
+      threeDCgst = round2(threeDCgst + round2(t3 / 2));
+      threeDSgst = round2(threeDSgst + round2(t3 - round2(t3 / 2)));
+      threeDGross = round2(threeDGross + g3d);
+    }
+
+    const mName = String(b.movieTitle || b.movie || 'Feature Film').trim();
+    const sDate = toIstIsoDate(b.showDate || b.date || b.createdAt);
+    const sTime = String(b.showtime || b.showTime || 'Show').trim();
+    const sScr = String(b.screenName || b.screen || 'Screen 1').trim();
+    const sessKey = `${mName}||${sScr}||${sDate}||${sTime}`;
+    sessionKeys.add(sessKey);
+
+    if (!movieMap.has(mName)) {
+      movieMap.set(mName, { movieName: mName, sessionsSet: new Set(), admits: 0, comps: 0, net: 0, gross: 0 });
+    }
+    const mv = movieMap.get(mName);
+    mv.sessionsSet.add(sessKey);
+    mv.admits += seats;
+    if (isComp) mv.comps += seats;
+    mv.net = round2(mv.net + split.nett);
+    mv.gross = round2(mv.gross + gross);
+
+    const ch = String(b.bookingChannel || b.source || 'COUNTER').toUpperCase();
+    const srcLabel = ch.includes('ONLINE') || ch.includes('WEB') || ch.includes('KIOSK') ? 'Online / Customer Kiosk' : 'Box Office Counter POS';
+    addSource(srcLabel, 1, seats, split.nett, gross);
+  });
+
+  let concQty = 0;
+  let concStdCost = 0;
+  let concNet = 0;
+  let concCgst = 0;
+  let concSgst = 0;
+  let concGross = 0;
+  const concCatMap = new Map();
+
+  activeFoodOrders.forEach(o => {
+    const gross = round2(o.totalAmount || o.grandTotal || o.total || 0);
+    const nett = (o.subtotal != null && Number(o.subtotal) > 0) ? round2(o.subtotal) : round2(gross / 1.05);
+    const taxTotal = round2(gross - nett);
+    const cgst = o.cgst != null && Number(o.cgst) > 0 ? round2(o.cgst) : round2(taxTotal / 2);
+    const sgst = o.sgst != null && Number(o.sgst) > 0 ? round2(o.sgst) : round2(taxTotal - cgst);
+
+    concNet = round2(concNet + nett);
+    concCgst = round2(concCgst + cgst);
+    concSgst = round2(concSgst + sgst);
+    concGross = round2(concGross + gross);
+
+    const itemsArr = Array.isArray(o.items) ? o.items : [];
+    let orderQty = 0;
+    if (itemsArr.length > 0) {
+      itemsArr.forEach(it => {
+        const qty = Number(it.qty || it.quantity || 1);
+        const unitPrice = Number(it.unitPrice || it.price || 0);
+        const itemGross = round2(qty * unitPrice);
+        const itemNet = round2(itemGross / 1.05);
+        const itemTax = round2(itemGross - itemNet);
+        const prodInfo = productCostMap.get(String(it.productId || it.name || '').toLowerCase());
+        const itemCost = round2(qty * (prodInfo ? prodInfo.cost : unitPrice * 0.22));
+        const cat = String(it.category || (prodInfo && prodInfo.category) || 'CONCESSIONS').toUpperCase();
+
+        orderQty += qty;
+        concStdCost = round2(concStdCost + itemCost);
+
+        if (!concCatMap.has(cat)) concCatMap.set(cat, { category: cat, qtySold: 0, net: 0, tax: 0, gross: 0, stdCost: 0 });
+        const cRow = concCatMap.get(cat);
+        cRow.qtySold += qty;
+        cRow.net = round2(cRow.net + itemNet);
+        cRow.tax = round2(cRow.tax + itemTax);
+        cRow.gross = round2(cRow.gross + itemGross);
+        cRow.stdCost = round2(cRow.stdCost + itemCost);
+      });
+    } else {
+      orderQty = 1;
+      const fallbackCost = round2(nett * 0.22);
+      concStdCost = round2(concStdCost + fallbackCost);
+      if (!concCatMap.has('CONCESSIONS')) concCatMap.set('CONCESSIONS', { category: 'CONCESSIONS', qtySold: 0, net: 0, tax: 0, gross: 0, stdCost: 0 });
+      const cRow = concCatMap.get('CONCESSIONS');
+      cRow.qtySold += 1;
+      cRow.net = round2(cRow.net + nett);
+      cRow.tax = round2(cRow.tax + taxTotal);
+      cRow.gross = round2(cRow.gross + gross);
+      cRow.stdCost = round2(cRow.stdCost + fallbackCost);
+    }
+    concQty += orderQty;
+
+    const src = String(o.source || o.channel || '').toUpperCase();
+    const srcLabel = (src.includes('QR') || src.includes('SEAT') || src.includes('TABLE') || o.seatLabel || o.tableNumber)
+      ? 'Seat / Table QR Menu'
+      : 'F&B Counter POS';
+    addSource(srcLabel, 1, orderQty, nett, gross);
+  });
+
+  const totalBoxNet = round2(boxNet + threeDNet + svcNet);
+  const totalBoxCgst = round2(boxCgst + threeDCgst + svcCgst);
+  const totalBoxSgst = round2(boxSgst + threeDSgst + svcSgst);
+  const totalBoxGross = round2(boxGross + threeDGross + svcGross);
+
+  const grandNet = round2(totalBoxNet + concNet);
+  const grandCgst = round2(totalBoxCgst + concCgst);
+  const grandSgst = round2(totalBoxSgst + concSgst);
+  const grandGross = round2(totalBoxGross + concGross);
+
+  const ticketTxns = activeBookings.length;
+  const concTxns = activeFoodOrders.length;
+  const paidAdmits = Math.max(0, boxAdmits - comps);
+  const totalSessions = Math.max(sessionKeys.size, 1);
+  const occupancyRatePct = seatsInCinema > 0 ? round2((boxAdmits / (totalSessions * seatsInCinema)) * 100) : 0;
+
+  const profitAtStdCost = round2(concNet - concStdCost);
+  const averageProfitPct = concNet > 0 ? round2((profitAtStdCost / concNet) * 100) : 0;
+  const averageProfitPerItem = concQty > 0 ? round2(profitAtStdCost / concQty) : 0;
+  const profitPerHead = boxAdmits > 0 ? round2(profitAtStdCost / boxAdmits) : 0;
+
+  const moviesBreakdown = Array.from(movieMap.values()).map(mv => {
+    const sessions = mv.sessionsSet.size || 1;
+    const cap = sessions * seatsInCinema;
+    return {
+      movieName: mv.movieName,
+      sessions,
+      admits: mv.admits,
+      comps: mv.comps,
+      net: mv.net,
+      gross: mv.gross,
+      occupPct: cap > 0 ? round2((mv.admits / cap) * 100) : 0,
+      atp: mv.admits > 0 ? round2(mv.gross / mv.admits) : 0
+    };
+  }).sort((a, b) => b.gross - a.gross);
+
+  const concessionsBreakdown = Array.from(concCatMap.values()).map(c => {
+    const profit = round2(c.net - c.stdCost);
+    return {
+      ...c,
+      profit,
+      profitPct: c.net > 0 ? round2((profit / c.net) * 100) : 0
+    };
+  }).sort((a, b) => b.gross - a.gross);
+
+  const now = new Date();
+  const printedOn = `${now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })} ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })}`;
+  const dateLabel = (fromDate && toDate)
+    ? (fromDate === toDate ? formatShortDateDisplay(fromDate) : `${formatShortDateDisplay(fromDate)} – ${formatShortDateDisplay(toDate)}`)
+    : (fromDate ? `From ${formatShortDateDisplay(fromDate)}` : (toDate ? `Up to ${formatShortDateDisplay(toDate)}` : 'All Dates'));
+
+  return {
+    ok: true,
+    header: {
+      companyName: company.name || 'Royal Cinema',
+      branchName: branch.name || 'Main',
+      cinemaName: `${company.name || 'Royal Cinema'} — ${branch.name || 'Main'}`,
+      address: branch.address || company.city || '',
+      phone: branch.phone || company.phone || '-',
+      gstin: company.gstin || '-',
+      fromDate,
+      toDate,
+      dateLabel,
+      printedOn
+    },
+    baseInfo: {
+      boxOfficeAdmitsInclComps: boxAdmits,
+      comps,
+      transactionsWithTickets: ticketTxns,
+      transactionsWithConcessions: concTxns,
+      seatsInCinema,
+      quantityOfItemsSold: concQty,
+      concessionsStdCost: concStdCost,
+      rows: [
+        { label: 'Box Office Sales', net: boxNet, cgst: boxCgst, sgst: boxSgst, gross: boxGross },
+        { label: '3D Amount', net: threeDNet, cgst: threeDCgst, sgst: threeDSgst, gross: threeDGross },
+        { label: 'Service Charge', net: svcNet, cgst: svcCgst, sgst: svcSgst, gross: svcGross },
+        { label: 'Voucher Sales', net: 0, cgst: 0, sgst: 0, gross: 0 },
+        { label: 'Box Office Sundries', net: 0, cgst: 0, sgst: 0, gross: 0 }
+      ],
+      totalBoxOfficeSales: { net: totalBoxNet, cgst: totalBoxCgst, sgst: totalBoxSgst, gross: totalBoxGross },
+      concessionsSales: { net: concNet, cgst: concCgst, sgst: concSgst, gross: concGross },
+      grandTotal: { net: grandNet, cgst: grandCgst, sgst: grandSgst, gross: grandGross }
+    },
+    indicators: {
+      itemsPerHead: boxAdmits > 0 ? round2(concQty / boxAdmits) : 0,
+      itemsPerTransaction: concTxns > 0 ? round2(concQty / concTxns) : 0,
+      occupancyRatePct,
+      admissionsStrikeRatePct: boxAdmits > 0 ? round2((concTxns / boxAdmits) * 100) : 0,
+      transactionStrikeRatePct: ticketTxns > 0 ? round2((concTxns / ticketTxns) * 100) : 0,
+      spendPerHead: { net: boxAdmits > 0 ? round2(concNet / boxAdmits) : 0, gross: boxAdmits > 0 ? round2(concGross / boxAdmits) : 0 },
+      avgPricePerConcession: { net: concQty > 0 ? round2(concNet / concQty) : 0, gross: concQty > 0 ? round2(concGross / concQty) : 0 },
+      avgValuePerConcTrans: { net: concTxns > 0 ? round2(concNet / concTxns) : 0, gross: concTxns > 0 ? round2(concGross / concTxns) : 0 },
+      atpInclComps: { net: boxAdmits > 0 ? round2(boxNet / boxAdmits) : 0, gross: boxAdmits > 0 ? round2(boxGross / boxAdmits) : 0 },
+      atpNotInclComps: { net: paidAdmits > 0 ? round2(boxNet / paidAdmits) : 0, gross: paidAdmits > 0 ? round2(boxGross / paidAdmits) : 0 },
+      boxRevenuePerSeat: { net: seatsInCinema > 0 ? round2(totalBoxNet / seatsInCinema) : 0, gross: seatsInCinema > 0 ? round2(totalBoxGross / seatsInCinema) : 0 },
+      totalRevenuePerSeat: { net: seatsInCinema > 0 ? round2(grandNet / seatsInCinema) : 0, gross: seatsInCinema > 0 ? round2(grandGross / seatsInCinema) : 0 }
+    },
+    concessionProfit: {
+      profitAtStdCost,
+      averageProfitPct,
+      averageProfitPerItem,
+      profitPerHead
+    },
+    moviesBreakdown,
+    moviesGrandTotal: {
+      sessions: sessionKeys.size,
+      admits: boxAdmits,
+      comps,
+      net: boxNet,
+      gross: boxGross,
+      occupPct: occupancyRatePct,
+      atp: boxAdmits > 0 ? round2(boxGross / boxAdmits) : 0
+    },
+    concessionsBreakdown,
+    bookingSourceSummary: Array.from(sourceMap.values()),
+    availableFilters: {
+      branches: branches.map(b => ({ id: b.id, name: b.name }))
+    }
+  };
+}
+
 module.exports = {
   buildDistributorCollectionReport,
-  buildFoodSalesReport
+  buildFoodSalesReport,
+  buildTaxSummaryReport,
+  buildPerformanceMisReport
 };

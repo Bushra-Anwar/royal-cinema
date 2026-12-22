@@ -3,6 +3,7 @@ const crypto = require('node:crypto');
 const db = require('../database/db');
 const { getDataDir } = require('../config/paths');
 const supportRbacService = require('./supportRbacService');
+const { summarizeTicketSales } = require('./ticketSalesAnalytics');
 
 function round2(n) {
   return Number((Number(n) || 0).toFixed(2));
@@ -13,11 +14,65 @@ function getErpRecordsPath() {
 }
 
 function getErpRecords() {
-  return db.readJson(getErpRecordsPath()) || [];
+  return structuredClone(db.readJson(getErpRecordsPath()) || []);
 }
 
-function saveErpRecords(records) {
-  db.writeJson(getErpRecordsPath(), Array.isArray(records) ? records : []);
+async function saveErpRecords(records) {
+  await db.writeJsonAsync(getErpRecordsPath(), Array.isArray(records) ? records : []);
+}
+
+function movieMediaPath(id) {
+  return path.join(getDataDir(), 'movie_media_' + id + '.json');
+}
+
+async function persistMovieImage(value, companyId) {
+  const text = String(value || '').trim();
+  if (!text.startsWith('data:')) return text;
+  const match = text.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/i);
+  if (!match) throw new Error('Choose a PNG, JPEG, WebP or GIF image.');
+  const bytes = Buffer.from(match[2], 'base64');
+  if (!bytes.length || bytes.length > 2 * 1024 * 1024) throw new Error('Movie images must be under 2 MB.');
+  const id = crypto.createHash('sha256').update(String(companyId || '')).update(bytes).digest('hex');
+  await db.writeJsonAsync(movieMediaPath(id), { contentType: match[1].toLowerCase(), bytes });
+  return 'movie-media:' + id;
+}
+
+function displayMovieImage(value) {
+  const ref = String(value || '');
+  if (!/^movie-media:[a-f0-9]{64}$/.test(ref)) return ref;
+  const media = db.readJson(movieMediaPath(ref.slice('movie-media:'.length)));
+  if (!media?.bytes) return '';
+  const bytes = Buffer.isBuffer(media.bytes) ? media.bytes :
+    Buffer.from(typeof media.bytes.value === 'function' ? media.bytes.value() : (media.bytes.buffer || media.bytes));
+  return 'data:' + media.contentType + ';base64,' + bytes.toString('base64');
+}
+
+function displayMovieMedia(movie) {
+  return { ...movie, posterUrl: displayMovieImage(movie.posterUrl),
+    posterStorageRef: String(movie.posterUrl || '').startsWith('movie-media:') ? movie.posterUrl : '',
+    backdropStorageRef: String(movie.backdropUrl || '').startsWith('movie-media:') ? movie.backdropUrl : '',
+    additionalImageRefs: Array.isArray(movie.additionalImages) ? movie.additionalImages : [],
+    backdropUrl: displayMovieImage(movie.backdropUrl), bannerUrl: displayMovieImage(movie.bannerUrl),
+    additionalImages: (Array.isArray(movie.additionalImages) ? movie.additionalImages : []).map(displayMovieImage) };
+}
+
+function movieActivity(record) {
+  if (Array.isArray(record.activity)) return [...record.activity];
+  const entries = [];
+  if (record.updatedAt && record.createdAt && record.updatedAt !== record.createdAt) {
+    entries.push({ action:'Edited', at:record.updatedAt, actor:record.updatedBy || '',
+      branchId:record.branchId || null });
+  }
+  if (record.createdAt) entries.push({ action:'Created', at:record.createdAt,
+    actor:record.createdBy || '', branchId:record.branchId || null });
+  return entries;
+}
+
+function isMovieArchived({ movieId, movieTitle, companyId }) {
+  const title = String(movieTitle || '').trim().toLowerCase();
+  return getErpRecords().some(r => r.type === 'movies_catalog' && belongsToTenant(r, companyId, null) &&
+    ((movieId && r.id === movieId) || (title && String(r.payload?.title || '').trim().toLowerCase() === title)) &&
+    String(r.payload?.availabilityStatus || r.payload?.status || '').toUpperCase() === 'ARCHIVED');
 }
 
 function belongsToTenant(rec, companyId, branchId) {
@@ -142,7 +197,11 @@ function getMoviesBootstrap({ companyId, branchId }) {
   const bookings = (db.getBookings ? (db.getBookings() || []) : []).filter(b => belongsToTenant(b, companyId, branchId));
   const erp = getErpRecords().filter(r => belongsToTenant(r, companyId, branchId));
 
-  let movies = erp.filter(r => r.type === 'movies_catalog').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
+  let movies = erp.filter(r => r.type === 'movies_catalog').map(r => displayMovieMedia({
+    id: r.id, ...r.payload, companyId: r.companyId, branchId: r.branchId,
+    createdAt: r.createdAt, createdBy: r.createdBy, updatedAt: r.updatedAt, updatedBy: r.updatedBy,
+    activity: movieActivity(r)
+  }));
   // Auto-include any movie titles from existing schedules that aren't in movies_catalog yet
   const titleSet = new Set(movies.map(m => String(m.title || '').toLowerCase()));
   for (const sc of schedules) {
@@ -163,6 +222,9 @@ function getMoviesBootstrap({ companyId, branchId }) {
   }
 
   const distributors = erp.filter(r => r.type === 'distributors').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
+  const distributorNames = new Map(distributors.map(d => [d.id, d.companyName]));
+  for (const movie of movies) if (movie.distributorId && distributorNames.has(movie.distributorId))
+    movie.distributorName = distributorNames.get(movie.distributorId);
   const agreements = erp.filter(r => r.type === 'movie_agreements').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
   const pricingPlans = erp.filter(r => r.type === 'pricing_plans').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
   const allocations = erp.filter(r => r.type === 'screen_allocations').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
@@ -186,6 +248,26 @@ function getMoviesBootstrap({ companyId, branchId }) {
     perfByMovie[mv].net = round2(perfByMovie[mv].gross - perfByMovie[mv].refunds);
   }
 
+  const movieReportRows = new Map();
+  const distNames = new Map(distributors.map(d => [d.id, d.companyName]));
+  for (const booking of bookings) {
+    const movie = movies.find(m => m.id === booking.movieId ||
+      String(m.title || '').toLowerCase() === String(booking.movieTitle || booking.movie || '').toLowerCase());
+    const distributor = booking.distributorName || distNames.get(movie?.distributorId) || movie?.distributorName || '';
+    const day = String(booking.showDate || booking.confirmedAt || booking.createdAt || '').slice(0,10);
+    if (!day) continue;
+    const key = [day, movie?.id || booking.movieTitle || '', distributor, booking.branchId || '',
+      booking.screenId || booking.screenName || '', booking.showtime || booking.showTime || ''].join('|');
+    const row = movieReportRows.get(key) || { date:day, movie:movie?.title || booking.movieTitle || 'Unknown',
+      distributor:distributor || 'Unassigned', branchId:booking.branchId || null,
+      screenId:booking.screenId || '', screen:booking.screenName || booking.screenId || '',
+      showtime:booking.showtime || booking.showTime || '', tickets:0, gross:0, discount:0, refunds:0, tax:0, net:0 };
+    const totals = summarizeTicketSales([booking]).totals;
+    for (const field of ['tickets','gross','discount','refunds','tax','net'])
+      row[field] = Math.round((row[field] + (field === 'discount' ? totals.discounts : totals[field] || 0)) * 100) / 100;
+    movieReportRows.set(key,row);
+  }
+
   const conflicts = detectScheduleConflicts({ companyId, branchId, movies, agreements, screens, schedules });
 
   return {
@@ -200,6 +282,7 @@ function getMoviesBootstrap({ companyId, branchId }) {
     settlements,
     conflicts,
     performance: Object.values(perfByMovie),
+    movieReportRows: Array.from(movieReportRows.values()).sort((a,b)=>b.date.localeCompare(a.date)),
     generatedAt: new Date().toISOString()
   };
 }
@@ -215,32 +298,97 @@ async function saveMovie({ companyId, branchId, body = {}, actor }) {
     if (dup) return { ok: false, statusCode: 409, error: `Movie "${title}" already exists in the library.` };
   }
 
+  // Resolve or auto-create distributor if distributorName is supplied
+  let distributorId = body.distributorId || null;
+  let distributorName = String(body.distributorName || '').trim();
+  if (!distributorId && distributorName) {
+    const existingDist = erp.find(r => r.type === 'distributors' && belongsToTenant(r, companyId, null) && String(r.payload?.companyName || '').toLowerCase() === distributorName.toLowerCase());
+    if (existingDist) {
+      distributorId = existingDist.id;
+      distributorName = existingDist.payload.companyName;
+    } else {
+      const newDist = {
+        id: 'dst_' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'),
+        type: 'distributors',
+        companyId: companyId || null,
+        branchId: body.branchId || branchId || null,
+        createdBy: actorName,
+        createdAt: new Date().toISOString(),
+        payload: {
+          companyName: distributorName,
+          contactPerson: String(body.distributorContactPerson || '').trim(),
+          phone: String(body.distributorPhone || '').trim(),
+          email: String(body.distributorEmail || '').trim(),
+          address: String(body.distributorAddress || '').trim(),
+          gstin: String(body.distributorGstin || '').trim(),
+          status: 'ACTIVE',
+          active: true
+        }
+      };
+      erp.unshift(newDist);
+      distributorId = newDist.id;
+    }
+  } else if (distributorId) {
+    const distRec = erp.find(r => r.id === distributorId && r.type === 'distributors');
+    if (distRec) distributorName = distRec.payload?.companyName || distributorName;
+  }
+
+  const rawAvail = String(body.availabilityStatus || body.status || 'NOW_PLAYING').trim().toUpperCase().replace(/\s+/g, '_');
+  const availabilityStatus = ['NOW_PLAYING', 'COMING_SOON', 'NOT_AVAILABLE', 'ARCHIVED'].includes(rawAvail) ? rawAvail : 'NOW_PLAYING';
+  const formatsArr = Array.isArray(body.formats)
+    ? body.formats
+    : String(body.format || body.formats || '2D').split(',').map(x => x.trim()).filter(Boolean);
+
+  const posterUrl = await persistMovieImage(body.posterUrl, companyId);
+  const backdropUrl = await persistMovieImage(body.backdropUrl || body.bannerUrl, companyId);
+  const additionalImages = await Promise.all((Array.isArray(body.additionalImages) ? body.additionalImages : [])
+    .map(image => persistMovieImage(image, companyId)));
   const payload = {
     title,
+    originalTitle: String(body.originalTitle || '').trim(),
+    additionalImages: additionalImages.filter(Boolean),
     synopsis: String(body.synopsis || '').trim(),
     durationMinutes: Math.max(30, Number(body.durationMinutes || 140)),
     releaseDate: String(body.releaseDate || '').trim(),
     language: String(body.language || 'Hindi').trim(),
     audioLanguages: String(body.audioLanguages || body.language || 'Hindi').trim(),
     genre: String(body.genre || 'Drama').trim(),
-    certification: String(body.certification || 'UA').trim(),
+    certification: String(body.certificate || body.certification || 'UA').trim(),
+    rating: String(body.rating || '8.5').trim(),
+    trailerUrl: String(body.trailerUrl || '').trim(),
     country: String(body.country || 'India').trim(),
     productionCompany: String(body.productionCompany || '').trim(),
     director: String(body.director || '').trim(),
     cast: String(body.cast || '').trim(),
     subtitles: Boolean(body.subtitles),
-    formats: Array.isArray(body.formats) ? body.formats : String(body.formats || '2D').split(',').map(x => x.trim()).filter(Boolean),
-    posterUrl: String(body.posterUrl || '').trim(),
-    bannerUrl: String(body.bannerUrl || '').trim(),
-    distributorId: body.distributorId || null,
-    status: String(body.status || 'PUBLISHED').toUpperCase()
+    formats: formatsArr.length ? formatsArr : ['2D'],
+    format: formatsArr[0] || '2D',
+    soundFormat: String(body.soundFormat || 'Dolby Atmos').trim(),
+    posterUrl,
+    backdropUrl,
+    bannerUrl: backdropUrl,
+    branchId: body.branchId || branchId || null,
+    screenId: body.screenId || null,
+    distributorId,
+    distributorName,
+    availabilityStatus,
+    status: availabilityStatus === 'ARCHIVED' ? 'ARCHIVED' : 'PUBLISHED',
+    archivedAt: availabilityStatus === 'ARCHIVED' ? new Date().toISOString() : null
   };
 
-  let saved;
+  let saved, wasArchived = false, previousArchive = {};
   if (body.id && !String(body.id).startsWith('mv_auto_')) {
-    const idx = erp.findIndex(r => r.id === body.id && r.type === 'movies_catalog');
-    if (idx === -1) return { ok: false, statusCode: 404, error: 'Movie not found.' };
+    const idx = erp.findIndex(r => r.id === body.id && r.type === 'movies_catalog' && belongsToTenant(r, companyId, null));
+    if (idx === -1) return { ok: false, statusCode: 404, error: 'Movie not found for your cinema.' };
+    erp[idx].activity = movieActivity(erp[idx]);
+    wasArchived = erp[idx].payload?.availabilityStatus === 'ARCHIVED';
+    if (wasArchived) previousArchive = {
+      archivedAt:erp[idx].payload.archivedAt, archivedBy:erp[idx].payload.archivedBy,
+      archiveBranchId:erp[idx].payload.archiveBranchId, archiveReason:erp[idx].payload.archiveReason
+    };
     erp[idx].payload = { ...erp[idx].payload, ...payload };
+    erp[idx].branchId = payload.branchId || erp[idx].branchId;
+    erp[idx].updatedBy = actorName;
     erp[idx].updatedAt = new Date().toISOString();
     saved = erp[idx];
   } else {
@@ -248,23 +396,71 @@ async function saveMovie({ companyId, branchId, body = {}, actor }) {
       id: 'mov_' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'),
       type: 'movies_catalog',
       companyId: companyId || null,
-      branchId: branchId || null,
+      branchId: payload.branchId || null,
       createdBy: actorName,
+      updatedBy: actorName,
       createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       payload
     };
     erp.unshift(saved);
   }
-  saveErpRecords(erp);
+  saved.activity = body.id && !String(body.id).startsWith('mv_auto_') ? movieActivity(saved) : [];
+  if (availabilityStatus === 'ARCHIVED' && wasArchived) Object.assign(saved.payload, previousArchive);
+  if (availabilityStatus === 'ARCHIVED' && !wasArchived) {
+    saved.payload.archivedBy = actorName;
+    saved.payload.archiveBranchId = actor?.branchId || payload.branchId || branchId || null;
+    saved.payload.archiveReason = String(body.archiveReason || '').trim();
+  }
+  saved.activity.unshift({ action: availabilityStatus === 'ARCHIVED' && !wasArchived ? 'Archived' : body.id && !String(body.id).startsWith('mv_auto_') ? 'Edited' : 'Created',
+    at: new Date().toISOString(), actor: actorName, branchId: payload.branchId || branchId || null,
+    screenId: payload.screenId || null, reason: availabilityStatus === 'ARCHIVED' ? String(body.archiveReason || '') : '' });
+  await saveErpRecords(erp);
   await db.flushWrites();
-  supportRbacService.recordAuditLog({ actorName, action: body.id ? 'MOVIE_UPDATED' : 'MOVIE_CREATED', targetResource: saved.id, details: { title } });
-  return { ok: true, movie: { id: saved.id, ...saved.payload } };
+  supportRbacService.recordAuditLog({ actorName, action: body.id ? 'MOVIE_UPDATED' : 'MOVIE_CREATED', targetResource: saved.id, details: { title, availabilityStatus } });
+  return { ok: true, movie: { id: saved.id, companyId: saved.companyId, branchId: saved.branchId, ...saved.payload } };
+}
+
+async function archiveMovie({ companyId, movieId, restore = false, availabilityStatus = 'NOW_PLAYING', reason = '', actor }) {
+  if (!movieId) return { ok: false, statusCode: 400, error: 'Movie ID is required.' };
+  const erp = getErpRecords();
+  const idx = erp.findIndex(r => r.id === movieId && r.type === 'movies_catalog' && belongsToTenant(r, companyId, null));
+  if (idx === -1) return { ok: false, statusCode: 404, error: 'Movie not found for your cinema.' };
+  const actorName = actor?.name || actor?.username || 'Manager';
+  const now = new Date().toISOString();
+  if (restore) {
+    erp[idx].payload.availabilityStatus = availabilityStatus || 'NOW_PLAYING';
+    erp[idx].payload.status = 'PUBLISHED';
+    erp[idx].payload.archivedAt = null;
+  } else {
+    erp[idx].payload.availabilityStatus = 'ARCHIVED';
+    erp[idx].payload.status = 'ARCHIVED';
+    erp[idx].payload.archivedAt = now;
+    erp[idx].payload.archivedBy = actorName;
+    erp[idx].payload.archiveBranchId = actor?.branchId || erp[idx].branchId || null;
+    erp[idx].payload.archiveReason = String(reason || '').trim();
+  }
+  const previousActivity = movieActivity(erp[idx]);
+  erp[idx].activity = [{ action:restore ? 'Restored' : 'Archived', at:now, actor:actorName,
+    branchId:actor?.branchId || erp[idx].branchId || null, reason:String(reason || '').trim() }, ...previousActivity];
+  erp[idx].updatedBy = actorName;
+  erp[idx].updatedAt = now;
+  await saveErpRecords(erp);
+  await db.flushWrites();
+  supportRbacService.recordAuditLog({ actorName, action: restore ? 'MOVIE_RESTORED' : 'MOVIE_ARCHIVED', targetResource: movieId, details: { title: erp[idx].payload.title } });
+  return { ok: true, movie: { id: erp[idx].id, ...erp[idx].payload } };
 }
 
 async function saveDistributor({ companyId, branchId, body = {}, actor }) {
-  const companyName = String(body.companyName || '').trim();
-  if (!companyName) return { ok: false, statusCode: 400, error: 'Distributor company name is required.' };
+  const companyName = String(body.companyName || body.name || '').trim();
+  if (!companyName) return { ok: false, statusCode: 400, error: 'Distributor name is required.' };
   const erp = getErpRecords();
+  const actorName = actor?.name || actor?.username || 'Manager';
+  if (!body.id) {
+    const dup = erp.find(r => r.type === 'distributors' && belongsToTenant(r, companyId, null) && String(r.payload?.companyName || '').toLowerCase() === companyName.toLowerCase());
+    if (dup) return { ok: false, statusCode: 409, error: `Distributor "${companyName}" already exists.` };
+  }
+  const status = String(body.status || (body.active === false ? 'ARCHIVED' : 'ACTIVE')).toUpperCase();
   const payload = {
     companyName,
     contactPerson: String(body.contactPerson || '').trim(),
@@ -273,30 +469,131 @@ async function saveDistributor({ companyId, branchId, body = {}, actor }) {
     email: String(body.email || '').trim(),
     gstin: String(body.gstin || '').trim(),
     bankAccount: String(body.bankAccount || '').trim(),
-    active: body.active !== false
+    notes: String(body.notes || '').trim(),
+    status,
+    active: status !== 'ARCHIVED',
+    archivedAt: status === 'ARCHIVED' ? new Date().toISOString() : null
   };
   let saved;
   if (body.id) {
-    const idx = erp.findIndex(r => r.id === body.id && r.type === 'distributors');
-    if (idx === -1) return { ok: false, statusCode: 404, error: 'Distributor not found.' };
+    const idx = erp.findIndex(r => r.id === body.id && r.type === 'distributors' && belongsToTenant(r, companyId, null));
+    if (idx === -1) return { ok: false, statusCode: 404, error: 'Distributor not found for your cinema.' };
     erp[idx].payload = { ...erp[idx].payload, ...payload };
+    erp[idx].updatedBy = actorName;
+    erp[idx].updatedAt = new Date().toISOString();
     saved = erp[idx];
   } else {
     saved = {
-      id: 'dst_' + Date.now().toString(36),
+      id: 'dst_' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'),
       type: 'distributors',
       companyId: companyId || null,
       branchId: branchId || null,
-      createdBy: actor?.name || 'Manager',
+      createdBy: actorName,
+      updatedBy: actorName,
       createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       payload
     };
     erp.unshift(saved);
   }
-  saveErpRecords(erp);
+  await saveErpRecords(erp);
   await db.flushWrites();
-  supportRbacService.recordAuditLog({ actorName: actor?.name || 'Manager', action: 'DISTRIBUTOR_SAVED', targetResource: saved.id, details: { companyName } });
+  supportRbacService.recordAuditLog({ actorName, action: 'DISTRIBUTOR_SAVED', targetResource: saved.id, details: { companyName } });
   return { ok: true, distributor: { id: saved.id, ...saved.payload } };
+}
+
+async function archiveDistributor({ companyId, distributorId, restore = false, actor }) {
+  if (!distributorId) return { ok: false, statusCode: 400, error: 'Distributor ID is required.' };
+  const erp = getErpRecords();
+  const idx = erp.findIndex(r => r.id === distributorId && r.type === 'distributors' && belongsToTenant(r, companyId, null));
+  if (idx === -1) return { ok: false, statusCode: 404, error: 'Distributor not found.' };
+  const now = new Date().toISOString();
+  const actorName = actor?.name || actor?.username || 'Manager';
+  erp[idx].payload.status = restore ? 'ACTIVE' : 'ARCHIVED';
+  erp[idx].payload.active = restore;
+  erp[idx].payload.archivedAt = restore ? null : now;
+  erp[idx].updatedBy = actorName;
+  erp[idx].updatedAt = now;
+  await saveErpRecords(erp);
+  await db.flushWrites();
+  supportRbacService.recordAuditLog({ actorName, action: restore ? 'DISTRIBUTOR_RESTORED' : 'DISTRIBUTOR_ARCHIVED', targetResource: distributorId, details: { companyName: erp[idx].payload.companyName } });
+  return { ok: true, distributor: { id: erp[idx].id, ...erp[idx].payload } };
+}
+
+function getPublicMovies({ companyId, branchId } = {}) {
+  const erp = getErpRecords();
+  const distMap = new Map();
+  erp.filter(r => r && r.type === 'distributors' && (!companyId || !r.companyId || r.companyId === companyId))
+    .forEach(d => distMap.set(d.id, { id: d.id, ...d.payload }));
+  const movies = erp
+    .filter(r => r && r.type === 'movies_catalog' && belongsToTenant(r, companyId, null))
+    .filter(r => {
+      const avail = String(r.payload?.availabilityStatus || r.payload?.status || 'NOW_PLAYING').toUpperCase();
+      if (avail === 'ARCHIVED' || avail === 'NOT_AVAILABLE') return false;
+      if (branchId && r.branchId && r.branchId !== branchId) return false;
+      return true;
+    })
+    .map(r => {
+      const p = r.payload || {};
+      const dist = p.distributorId ? distMap.get(p.distributorId) : null;
+      return displayMovieMedia({
+        id: r.id,
+        companyId: r.companyId,
+        branchId: r.branchId || p.branchId || null,
+        screenId: p.screenId || null,
+        title: p.title,
+        synopsis: p.synopsis || '',
+        durationMinutes: Number(p.durationMinutes || 140),
+        releaseDate: p.releaseDate || '',
+        language: p.language || 'Hindi',
+        genre: p.genre || 'Drama',
+        certificate: p.certification || 'UA',
+        rating: p.rating || '8.5',
+        trailerUrl: p.trailerUrl || '',
+        formats: Array.isArray(p.formats) ? p.formats : [p.format || '2D'],
+        soundFormat: p.soundFormat || 'Dolby Atmos',
+        posterUrl: p.posterUrl || '',
+        backdropUrl: p.backdropUrl || p.bannerUrl || '',
+        availabilityStatus: String(p.availabilityStatus || 'NOW_PLAYING').toUpperCase(),
+        distributorName: dist?.companyName || p.distributorName || '',
+        distributor: dist ? {
+          name: dist.companyName,
+          contactPerson: dist.contactPerson || '',
+          phone: dist.phone || '',
+          email: dist.email || ''
+        } : (p.distributorName ? { name: p.distributorName } : null)
+      });
+    });
+  // Older cinemas may have scheduled titles without a catalogue record.
+  // Keep those real schedules visible while respecting archived catalogue titles.
+  const catalogTitles = new Set(erp.filter(r => r.type === 'movies_catalog')
+    .map(r => String(r.payload?.title || '').trim().toLowerCase()));
+  const schedules = (db.getMovieSchedules ? db.getMovieSchedules() : []) || [];
+  for (const show of schedules) {
+    if (!belongsToTenant(show, companyId, branchId)) continue;
+    if (['CANCELLED', 'CANCELED', 'INACTIVE', 'ARCHIVED'].includes(String(show.status || '').toUpperCase())) continue;
+    const title = String(show.movieTitle || show.movie || '').trim();
+    const key = title.toLowerCase();
+    if (!title || catalogTitles.has(key)) continue;
+    catalogTitles.add(key);
+    movies.push({
+      id: 'mv_auto_' + key.replace(/[^a-z0-9]+/g, '_'),
+      companyId: show.companyId || companyId || null,
+      branchId: show.branchId || null,
+      screenId: show.screenId || null,
+      title,
+      durationMinutes: Number(show.durationMinutes || 140),
+      language: show.language || 'Hindi',
+      genre: show.genre || 'Feature Film',
+      certificate: show.certificate || 'UA',
+      posterUrl: show.posterUrl || '',
+      trailerUrl: show.trailerUrl || '',
+      formats: [show.format || '2D'],
+      availabilityStatus: 'NOW_PLAYING',
+      distributorName: show.distributorName || ''
+    });
+  }
+  return { ok: true, movies };
 }
 
 async function saveAgreement({ companyId, branchId, body = {}, actor }) {
@@ -341,7 +638,7 @@ async function saveAgreement({ companyId, branchId, body = {}, actor }) {
     };
     erp.unshift(saved);
   }
-  saveErpRecords(erp);
+  await saveErpRecords(erp);
   await db.flushWrites();
   supportRbacService.recordAuditLog({ actorName: actor?.name || 'Manager', action: 'MOVIE_AGREEMENT_SAVED', targetResource: saved.id, details: payload });
   return { ok: true, agreement: { id: saved.id, ...saved.payload } };
@@ -353,16 +650,24 @@ async function savePricingPlan({ companyId, branchId, body = {}, actor }) {
   const erp = getErpRecords();
   const payload = {
     name,
-    regularPrice: Math.max(0, Number(body.regularPrice || 150)),
-    premiumPrice: Math.max(0, Number(body.premiumPrice || 220)),
-    reclinerPrice: Math.max(0, Number(body.reclinerPrice || 350)),
-    weekdayPrice: Math.max(0, Number(body.weekdayPrice || 150)),
-    weekendPrice: Math.max(0, Number(body.weekendPrice || 200)),
-    morningPrice: Math.max(0, Number(body.morningPrice || 120)),
-    eveningPrice: Math.max(0, Number(body.eveningPrice || 190)),
+    regularPrice: body.defaultPrice != null ? (body.regularPrice == null || body.regularPrice === '' ? null : Math.max(0, Number(body.regularPrice))) : Math.max(0, Number(body.regularPrice ?? 150)),
+    premiumPrice: body.defaultPrice != null ? (body.premiumPrice == null || body.premiumPrice === '' ? null : Math.max(0, Number(body.premiumPrice))) : Math.max(0, Number(body.premiumPrice ?? 220)),
+    reclinerPrice: body.defaultPrice != null ? (body.reclinerPrice == null || body.reclinerPrice === '' ? null : Math.max(0, Number(body.reclinerPrice))) : Math.max(0, Number(body.reclinerPrice ?? 350)),
+    weekdayPrice: body.defaultPrice != null ? (body.weekdayPrice == null || body.weekdayPrice === '' ? null : Math.max(0, Number(body.weekdayPrice))) : Math.max(0, Number(body.weekdayPrice ?? 150)),
+    weekendPrice: body.defaultPrice != null ? (body.weekendPrice == null || body.weekendPrice === '' ? null : Math.max(0, Number(body.weekendPrice))) : Math.max(0, Number(body.weekendPrice ?? 200)),
+    morningPrice: body.defaultPrice != null ? (body.morningPrice == null || body.morningPrice === '' ? null : Math.max(0, Number(body.morningPrice))) : Math.max(0, Number(body.morningPrice ?? 120)),
+    eveningPrice: body.defaultPrice != null ? (body.eveningPrice == null || body.eveningPrice === '' ? null : Math.max(0, Number(body.eveningPrice))) : Math.max(0, Number(body.eveningPrice ?? 190)),
     bookingFee: Math.max(0, Number(body.bookingFee || 0)),
     validityFrom: String(body.validityFrom || '').trim(),
-    validityTo: String(body.validityTo || '').trim()
+    validityTo: String(body.validityTo || '').trim(),
+    defaultPrice: body.defaultPrice == null ? undefined : Number(body.defaultPrice),
+    categoryPrices: body.categoryPrices || {},
+    screenPrices: body.screenPrices || {},
+    dayPrices: body.dayPrices || {},
+    holidayPrices: body.holidayPrices || {},
+    showPrices: body.showPrices || {},
+    moviePrices: body.moviePrices || {},
+    offers: Array.isArray(body.offers) ? body.offers : []
   };
   let saved;
   if (body.id) {
@@ -382,7 +687,7 @@ async function savePricingPlan({ companyId, branchId, body = {}, actor }) {
     };
     erp.unshift(saved);
   }
-  saveErpRecords(erp);
+  await saveErpRecords(erp);
   await db.flushWrites();
   supportRbacService.recordAuditLog({ actorName: actor?.name || 'Manager', action: 'PRICING_PLAN_SAVED', targetResource: saved.id, details: payload });
   return { ok: true, pricingPlan: { id: saved.id, ...saved.payload } };
@@ -411,7 +716,7 @@ async function saveScreenAllocation({ companyId, branchId, body = {}, actor }) {
     payload
   };
   erp.unshift(saved);
-  saveErpRecords(erp);
+  await saveErpRecords(erp);
   await db.flushWrites();
   return { ok: true, allocation: { id: saved.id, ...saved.payload } };
 }
@@ -435,6 +740,9 @@ async function saveShowSchedule({ companyId, branchId, body = {}, actor }) {
   const erp = getErpRecords().filter(r => belongsToTenant(r, companyId, branchId));
   const movies = erp.filter(r => r.type === 'movies_catalog').map(r => r.payload);
   const mvMeta = movies.find(m => String(m.title || '').toLowerCase() === movieTitle.toLowerCase());
+  if (String(mvMeta?.availabilityStatus || mvMeta?.status || '').toUpperCase() === 'ARCHIVED') {
+    return { ok: false, statusCode: 409, error: 'Archived movies cannot be scheduled. Restore the movie first.' };
+  }
   const durationMinutes = Number(body.durationMinutes || mvMeta?.durationMinutes || 140);
   const bufferMinutes = Number(body.bufferMinutes ?? 20);
   const status = String(body.status || 'PUBLISHED').toUpperCase();
@@ -614,7 +922,7 @@ async function generateSettlement({ companyId, branchId, movieTitle, distributor
     }
   };
   erp.unshift(record);
-  saveErpRecords(erp);
+  await saveErpRecords(erp);
   await db.flushWrites();
   supportRbacService.recordAuditLog({ actorName: actor?.name || 'Manager', action: 'DISTRIBUTOR_SETTLEMENT_GENERATED', targetResource: record.id, details: record.payload });
   return { ok: true, settlement: { id: record.id, ...record.payload } };
@@ -635,16 +943,20 @@ async function recordSettlementPayment({ companyId, settlementId, amountPaid, pa
   s.paymentRef = String(paymentRef || ('UTR-' + Date.now().toString().slice(-6))).trim();
   s.paymentMode = String(paymentMode || 'RTGS/NEFT').trim();
   s.paidAt = new Date().toISOString();
-  saveErpRecords(erp);
+  await saveErpRecords(erp);
   await db.flushWrites();
   supportRbacService.recordAuditLog({ actorName: actor?.name || 'Manager', action: 'DISTRIBUTOR_SETTLEMENT_PAID', targetResource: settlementId, details: { pay, paymentRef: s.paymentRef } });
   return { ok: true, settlement: { id: erp[idx].id, ...s } };
 }
 
 module.exports = {
+  isMovieArchived,
   getMoviesBootstrap,
+  getPublicMovies,
   saveMovie,
+  archiveMovie,
   saveDistributor,
+  archiveDistributor,
   saveAgreement,
   savePricingPlan,
   saveScreenAllocation,

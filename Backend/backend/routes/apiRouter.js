@@ -90,6 +90,7 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/food-products/public' ||
     pathname === '/api/fnb/menu' ||
     pathname === '/api/public/cinema-screens' ||
+    pathname === '/api/public/movies' ||
     pathname === '/api/cinema-seating/layouts' ||
     pathname === '/api/qr-seats/resolve' ||
     pathname === '/api/qr-seats/lookup' ||
@@ -1123,22 +1124,21 @@ async function handleApiRequestInner(req, res) {
       sendJson(res, 400, { ok: false, error: 'Booking is already cancelled.' });
       return true;
     }
-    bookings[idx].status = 'CANCELLED';
     const cancellationFee = Math.max(0, Number(body.cancellationFee || 0));
-    bookings[idx].cancellationFee = cancellationFee;
-    bookings[idx].refundAmount = Math.max(0, Number((Number(bookings[idx].totalAmount || 0) - cancellationFee).toFixed(2)));
-    bookings[idx].cancelReason = String(body.reason || 'Customer requested cancellation').trim();
-    bookings[idx].cancelledBy = authSession?.name || authSession?.username || 'Manager';
-    bookings[idx].cancelledAt = new Date().toISOString();
-    if (db.saveBookings) db.saveBookings(bookings);
-    if (db.flushWrites) await db.flushWrites();
-    supportRbacService.recordAuditLog({
-      actorName: bookings[idx].cancelledBy,
-      action: 'BOOKING_CANCELLED_REFUNDED',
-      targetResource: bookings[idx].id || targetId,
-      details: { companyId: bookings[idx].companyId, refundAmount: bookings[idx].refundAmount, reason: bookings[idx].cancelReason }
+    const cancelled = await db.async.updateBooking(bookings[idx], {
+      status: 'CANCELLED', cancellationFee,
+      refundAmount: Math.max(0, Number((Number(bookings[idx].totalAmount || 0) - cancellationFee).toFixed(2))),
+      cancelReason: String(body.reason || 'Customer requested cancellation').trim(),
+      cancelledBy: authSession?.name || authSession?.username || 'Manager',
+      cancelledAt: new Date().toISOString()
     });
-    sendJson(res, 200, { ok: true, booking: bookings[idx] });
+    supportRbacService.recordAuditLog({
+      actorName: cancelled.cancelledBy,
+      action: 'BOOKING_CANCELLED_REFUNDED',
+      targetResource: cancelled.id || targetId,
+      details: { companyId: cancelled.companyId, refundAmount: cancelled.refundAmount, reason: cancelled.cancelReason }
+    });
+    sendJson(res, 200, { ok: true, booking: cancelled });
     return true;
   }
 
@@ -2718,6 +2718,22 @@ async function handleApiRequestInner(req, res) {
   // ═══════════════════════════════════════════════════════════
   // CLIENT PORTAL: SCREENS, VISUAL SEAT LAYOUT BUILDER & SCHEDULES
   // ═══════════════════════════════════════════════════════════
+  if (pathname === '/api/public/ticket-quote' && method === 'POST') {
+    const body = await readBody(req);
+    try {
+      const quote = require('../services/ticketPricingService').quoteForShow(body);
+      sendJson(res, 200, { ok: true, quote });
+    } catch (error) { sendJson(res, 400, { ok: false, error: error.message }); }
+    return true;
+  }
+
+  if (pathname === '/api/public/movies' && method === 'GET') {
+    const companyId = parsedUrl.query.companyId || authSession?.companyId || null;
+    const branchId = parsedUrl.query.branchId || null;
+    sendJson(res, 200, moviesScheduleService.getPublicMovies({ companyId, branchId }));
+    return true;
+  }
+
   if (pathname === '/api/public/cinema-screens' && method === 'GET') {
     const screens = cinemaScreenService.listScreens({
       companyId: parsedUrl.query.companyId || null,
@@ -2728,7 +2744,11 @@ async function handleApiRequestInner(req, res) {
       companyId: parsedUrl.query.companyId || null,
       branchId: parsedUrl.query.branchId || null
     });
-    sendJson(res, 200, { ok: true, screens, schedules });
+    const publishedScreenIds = new Set(screens.map(screen => screen.id));
+    const publicSchedules = schedules.filter(show => publishedScreenIds.has(show.screenId) &&
+      ['ACTIVE', 'PUBLISHED'].includes(String(show.status || 'ACTIVE').toUpperCase()))
+      .map(show => ({ ...show, bookedSeats: bookingService.bookedSeatsForSchedule(show) }));
+    sendJson(res, 200, { ok: true, screens, schedules: publicSchedules });
     return true;
   }
 
@@ -3008,6 +3028,9 @@ async function handleApiRequestInner(req, res) {
       showTime: parsedUrl.query.showTime || 'ALL',
       movie: parsedUrl.query.movie || '',
       distributor: parsedUrl.query.distributor || '',
+      includeAnalytics: parsedUrl.query.includeAnalytics !== 'false',
+      dateFrom: parsedUrl.query.dateFrom || '', dateTo: parsedUrl.query.dateTo || '',
+      category: parsedUrl.query.category || '', offer: parsedUrl.query.offer || '', payment: parsedUrl.query.payment || '',
       date: parsedUrl.query.date || '',
       week: parsedUrl.query.week || '1',
       run: parsedUrl.query.run || '1',
@@ -3031,6 +3054,34 @@ async function handleApiRequestInner(req, res) {
       fromDate: parsedUrl.query.fromDate || '',
       toDate: parsedUrl.query.toDate || '',
       search: parsedUrl.query.search || ''
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+
+  if (pathname === '/api/reports/tax-summary' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const out = dcrReportService.buildTaxSummaryReport({
+      companyId,
+      branchId,
+      fromDate: parsedUrl.query.fromDate || '',
+      toDate: parsedUrl.query.toDate || '',
+      screen: parsedUrl.query.screen || 'ALL',
+      includeFood: parsedUrl.query.includeFood !== 'false' ? 'true' : 'false'
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+
+  if (pathname === '/api/reports/performance-mis' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const out = dcrReportService.buildPerformanceMisReport({
+      companyId,
+      branchId,
+      fromDate: parsedUrl.query.fromDate || '',
+      toDate: parsedUrl.query.toDate || ''
     });
     sendJson(res, 200, out);
     return true;
@@ -3367,6 +3418,36 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  if ((pathname === '/api/movies-erp/movies/archive' || pathname === '/api/movies-erp/movies/restore') && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const restore = pathname.endsWith('/restore');
+    const out = await moviesScheduleService.archiveMovie({
+      companyId,
+      movieId: body.movieId || body.id,
+      restore,
+      reason: body.reason || '',
+      availabilityStatus: body.availabilityStatus || 'NOW_PLAYING',
+      actor: authSession
+    });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if ((pathname === '/api/movies-erp/distributors/archive' || pathname === '/api/movies-erp/distributors/restore') && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const restore = pathname.endsWith('/restore');
+    const out = await moviesScheduleService.archiveDistributor({
+      companyId,
+      distributorId: body.distributorId || body.id,
+      restore,
+      actor: authSession
+    });
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
   if (pathname === '/api/movies-erp/distributors' && method === 'POST') {
     const body = await readBody(req);
     const companyId = resolveTenantCompanyId(authSession, body.companyId);
@@ -3382,6 +3463,23 @@ async function handleApiRequestInner(req, res) {
     const branchId = authSession?.branchId || body.branchId || null;
     const out = await moviesScheduleService.saveAgreement({ companyId, branchId, body, actor: authSession });
     sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/movies-erp/pricing/quote' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = authSession?.branchId || body.branchId || null;
+    const plans = moviesScheduleService.getMoviesBootstrap({ companyId, branchId }).pricingPlans || [];
+    const plan = plans.find(p => p.id === body.planId);
+    if (!plan) { sendJson(res, 404, { ok: false, error: 'Pricing plan not found.' }); return true; }
+    try {
+      const { calculateTicketPrice } = require('../services/ticketPricingEngine');
+      const quote = calculateTicketPrice(plan, body, plan.offers || []);
+      sendJson(res, 200, { ok: true, quote });
+    } catch (error) {
+      sendJson(res, 400, { ok: false, error: error.message });
+    }
     return true;
   }
 

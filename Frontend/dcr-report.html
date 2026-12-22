@@ -465,6 +465,8 @@
       <select id="fReportType" onchange="onReportTypeChange()">
         <option value="dcr">Ticket DCR Report</option>
         <option value="food">Food &amp; F&amp;B Report (Counter / Seat QR)</option>
+        <option value="tax">Tax Summary Report (CA / GST)</option>
+        <option value="mis">Performance Report (MIS)</option>
       </select>
     </div>
     <div class="tb-field">
@@ -491,8 +493,13 @@
     </div>
     <div class="tb-field dcr-only-field">
       <label for="fDistributor">Distributor</label>
-      <input id="fDistributor" type="text" placeholder="Distributor Name">
+      <select id="fDistributor" onchange="document.getElementById('fMovie').value='';loadDcrReport()"><option value="">All Distributors</option></select>
     </div>
+    <div class="tb-field dcr-only-field"><label for="fTicketFrom">Sales From</label><input id="fTicketFrom" type="date" onchange="loadDcrReport()"></div>
+    <div class="tb-field dcr-only-field"><label for="fTicketTo">Sales To</label><input id="fTicketTo" type="date" onchange="loadDcrReport()"></div>
+    <div class="tb-field dcr-only-field"><label for="fTicketCategory">Ticket Category</label><input id="fTicketCategory" placeholder="Category" onchange="loadDcrReport()"></div>
+    <div class="tb-field dcr-only-field"><label for="fOffer">Offer</label><input id="fOffer" placeholder="Offer name" onchange="loadDcrReport()"></div>
+    <div class="tb-field dcr-only-field"><label for="fPayment">Payment</label><select id="fPayment" onchange="loadDcrReport()"><option value="">All</option><option>PAID</option><option>PENDING</option><option>FAILED</option></select></div>
     <div class="tb-field food-only-field" style="display:none;">
       <label for="fFoodFromDate">From Date</label>
       <input id="fFoodFromDate" type="date" onchange="onFoodCustomDateChange()">
@@ -555,10 +562,40 @@
       <label for="fMsTax">MS Tax</label>
       <input id="fMsTax" type="number" step="0.01" min="0" value="0">
     </div>
+    <div class="tb-field ca-only-field" style="display:none;">
+      <label for="fCaFromDate">From Date</label>
+      <input id="fCaFromDate" type="date" onchange="onCaCustomDateChange()">
+    </div>
+    <div class="tb-field ca-only-field" style="display:none;">
+      <label for="fCaToDate">To Date</label>
+      <input id="fCaToDate" type="date" onchange="onCaCustomDateChange()">
+    </div>
+    <div class="tb-field ca-only-field" style="display:none;">
+      <label>Quick Range</label>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;">
+        <button type="button" class="food-quick-btn ca-quick-btn active" data-range="all" onclick="setCaQuickRange('all', this)">All</button>
+        <button type="button" class="food-quick-btn ca-quick-btn" data-range="today" onclick="setCaQuickRange('today', this)">Today</button>
+        <button type="button" class="food-quick-btn ca-quick-btn" data-range="yesterday" onclick="setCaQuickRange('yesterday', this)">Yesterday</button>
+        <button type="button" class="food-quick-btn ca-quick-btn" data-range="last7" onclick="setCaQuickRange('last7', this)">Last 7 Days</button>
+        <button type="button" class="food-quick-btn ca-quick-btn" data-range="thisMonth" onclick="setCaQuickRange('thisMonth', this)">This Month</button>
+        <button type="button" class="food-quick-btn ca-quick-btn" data-range="lastMonth" onclick="setCaQuickRange('lastMonth', this)">Last Month</button>
+      </div>
+    </div>
+    <div class="tb-field tax-only-field" style="display:none;">
+      <label for="fTaxScreen">Screen</label>
+      <select id="fTaxScreen" onchange="loadDcrReport()"><option value="ALL">All Screens</option></select>
+    </div>
+    <div class="tb-field tax-only-field" style="display:none;">
+      <label for="fTaxIncludeFood">Scope</label>
+      <select id="fTaxIncludeFood" onchange="loadDcrReport()">
+        <option value="true">Tickets + F&amp;B (All GST Slabs)</option>
+        <option value="false">Tickets Only (18% &amp; 12%)</option>
+      </select>
+    </div>
     <button type="button" class="tb-btn primary" onclick="loadDcrReport()">Generate Report</button>
     <button type="button" class="tb-btn dark" id="downloadPdfBtn" onclick="downloadDcrPdf()">Download PDF</button>
     <button type="button" class="tb-btn" onclick="window.print()">Print</button>
-    <button type="button" class="tb-btn dcr-only-field" onclick="exportDcrCsv()">Export CSV</button>
+    <button type="button" class="tb-btn non-food-csv-btn" onclick="exportDcrCsv()">Export CSV</button>
     <div class="csv-menu-wrap food-only-field" style="display:none;">
       <button type="button" class="tb-btn" onclick="toggleFoodCsvMenu(event)">Export CSV &#9662;</button>
       <div id="foodCsvDropdown" class="csv-menu-dropdown">
@@ -578,13 +615,15 @@
   <script>
     let lastReportData = null;
     let lastFoodReportData = null;
+    let lastTaxReportData = null;
+    let lastMisReportData = null;
     const fmt = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-    document.getElementById('fDate').value = '';
+    document.getElementById('fDate').value = toIstIso(new Date());
     const urlReportType = new URLSearchParams(window.location.search).get('report');
-    if (urlReportType === 'food') {
-      document.getElementById('fReportType').value = 'food';
+    if (urlReportType === 'food' || urlReportType === 'tax' || urlReportType === 'mis') {
+      document.getElementById('fReportType').value = urlReportType;
     }
 
     let foodSearchQuery = '';
@@ -635,25 +674,121 @@
     }
 
     function syncToolbarFields() {
-      const isFood = document.getElementById('fReportType')?.value === 'food';
-      document.querySelectorAll('.dcr-only-field').forEach(el => { el.style.display = isFood ? 'none' : 'flex'; });
+      const rType = document.getElementById('fReportType')?.value || 'dcr';
+      const isDcr = rType === 'dcr';
+      const isFood = rType === 'food';
+      const isTax = rType === 'tax';
+      const isMis = rType === 'mis';
+      const isCa = isTax || isMis;
+      document.querySelectorAll('.dcr-only-field').forEach(el => { el.style.display = isDcr ? 'flex' : 'none'; });
       document.querySelectorAll('.food-only-field').forEach(el => { el.style.display = isFood ? 'flex' : 'none'; });
+      document.querySelectorAll('.ca-only-field').forEach(el => { el.style.display = isCa ? 'flex' : 'none'; });
+      document.querySelectorAll('.tax-only-field').forEach(el => { el.style.display = isTax ? 'flex' : 'none'; });
+      document.querySelectorAll('.non-food-csv-btn').forEach(el => { el.style.display = isFood ? 'none' : 'inline-flex'; });
       const sheet = document.getElementById('dcrSheet');
-      if (sheet) sheet.classList.toggle('food-mode', isFood);
+      if (sheet) sheet.classList.toggle('food-mode', isFood || isCa);
     }
     syncToolbarFields();
+
+    function setCaQuickRange(range, btnEl) {
+      document.querySelectorAll('.ca-quick-btn').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      const now = new Date();
+      let from = '', to = '';
+      if (range === 'today') {
+        from = to = toIstIso(now);
+      } else if (range === 'yesterday') {
+        const y = new Date(now.getTime() - 86400000);
+        from = to = toIstIso(y);
+      } else if (range === 'last7') {
+        from = toIstIso(new Date(now.getTime() - 6 * 86400000));
+        to = toIstIso(now);
+      } else if (range === 'thisMonth') {
+        const isoNow = toIstIso(now);
+        from = isoNow.slice(0, 7) + '-01';
+        to = isoNow;
+      } else if (range === 'lastMonth') {
+        from = toIstIso(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+        to = toIstIso(new Date(now.getFullYear(), now.getMonth(), 0));
+      }
+      const fEl = document.getElementById('fCaFromDate');
+      const tEl = document.getElementById('fCaToDate');
+      if (fEl) fEl.value = from;
+      if (tEl) tEl.value = to;
+      loadDcrReport();
+    }
+    function onCaCustomDateChange() {
+      document.querySelectorAll('.ca-quick-btn').forEach(b => b.classList.remove('active'));
+      loadDcrReport();
+    }
 
     function onReportTypeChange() {
       syncToolbarFields();
       loadDcrReport();
     }
 
+    let reportRequestController;
     async function loadDcrReport() {
+      reportRequestController?.abort();
+      const controller = new AbortController();
+      reportRequestController = controller;
       const sheet = document.getElementById('dcrSheet');
-      const isFood = document.getElementById('fReportType')?.value === 'food';
+      const rType = document.getElementById('fReportType')?.value || 'dcr';
+      const isFood = rType === 'food';
+      const isTax = rType === 'tax';
+      const isMis = rType === 'mis';
       if (sheet) {
-        sheet.classList.toggle('food-mode', isFood);
-        sheet.innerHTML = `<div class="status-msg" style="color:#4b5563;">Loading ${isFood ? 'Food &amp; F&amp;B Sales Report' : 'Distributor Collection Report'}...</div>`;
+        sheet.classList.toggle('food-mode', isFood || isTax || isMis);
+        const label = isFood ? 'Food &amp; F&amp;B Sales Report' : (isTax ? 'Tax Summary Report (CA / GST)' : (isMis ? 'Performance Report (MIS)' : 'Distributor Collection Report'));
+        sheet.innerHTML = `<div class="status-msg" style="color:#4b5563;">Loading ${label}...</div>`;
+      }
+      if (isTax) {
+        const params = new URLSearchParams({
+          branchId: document.getElementById('fBranch').value || '',
+          fromDate: document.getElementById('fCaFromDate')?.value || '',
+          toDate: document.getElementById('fCaToDate')?.value || '',
+          screen: document.getElementById('fTaxScreen')?.value || 'ALL',
+          includeFood: document.getElementById('fTaxIncludeFood')?.value || 'true'
+        });
+        try {
+          const res = await fetch('/api/reports/tax-summary?' + params.toString(), { credentials: 'include', cache: 'no-store', signal: controller.signal });
+          const data = await res.json();
+          if (controller.signal.aborted) return;
+          if (!res.ok || !data.ok) {
+            sheet.innerHTML = `<div class="status-msg">${esc((data && data.error) || 'Please sign in as Cinema Manager to view Tax Summary Report.')}<br><br><a href="/erp.html" style="color:#ea580c;">Go to Login &rarr;</a></div>`;
+            return;
+          }
+          lastTaxReportData = data;
+          populateTaxFilters(data.availableFilters || {});
+          renderTaxSummarySheet(data);
+        } catch (_) {
+          if (controller.signal.aborted) return;
+          sheet.innerHTML = '<div class="status-msg">Network error loading Tax Summary Report.</div>';
+        }
+        return;
+      }
+      if (isMis) {
+        const params = new URLSearchParams({
+          branchId: document.getElementById('fBranch').value || '',
+          fromDate: document.getElementById('fCaFromDate')?.value || '',
+          toDate: document.getElementById('fCaToDate')?.value || ''
+        });
+        try {
+          const res = await fetch('/api/reports/performance-mis?' + params.toString(), { credentials: 'include', cache: 'no-store', signal: controller.signal });
+          const data = await res.json();
+          if (controller.signal.aborted) return;
+          if (!res.ok || !data.ok) {
+            sheet.innerHTML = `<div class="status-msg">${esc((data && data.error) || 'Please sign in as Cinema Manager to view Performance Report (MIS).')}<br><br><a href="/erp.html" style="color:#ea580c;">Go to Login &rarr;</a></div>`;
+            return;
+          }
+          lastMisReportData = data;
+          populateTaxFilters(data.availableFilters || {});
+          renderPerformanceMisSheet(data);
+        } catch (_) {
+          if (controller.signal.aborted) return;
+          sheet.innerHTML = '<div class="status-msg">Network error loading Performance Report (MIS).</div>';
+        }
+        return;
       }
       if (isFood) {
         const params = new URLSearchParams({
@@ -666,8 +801,9 @@
           search: foodSearchQuery || ''
         });
         try {
-          const res = await fetch('/api/reports/food-sales?' + params.toString(), { credentials: 'include', cache: 'no-store' });
+          const res = await fetch('/api/reports/food-sales?' + params.toString(), { credentials: 'include', cache: 'no-store', signal: controller.signal });
           const data = await res.json();
+          if (controller.signal.aborted) return;
           if (!res.ok || !data.ok) {
             sheet.innerHTML = `<div class="status-msg">${esc((data && data.error) || 'Please sign in as Cinema Manager to view Food Sales Report.')}<br><br><a href="/erp.html" style="color:#ea580c;">Go to Login &rarr;</a></div>`;
             return;
@@ -676,17 +812,21 @@
           populateFoodFilters(data.availableFilters || {});
           renderFoodSheet(data);
         } catch (_) {
+          if (controller.signal.aborted) return;
           sheet.innerHTML = '<div class="status-msg">Network error loading Food &amp; F&amp;B Sales Report.</div>';
         }
         return;
       }
 
       const params = new URLSearchParams({
+        includeAnalytics: 'false',
         branchId: document.getElementById('fBranch').value || '',
         screen: document.getElementById('fScreen').value || 'ALL',
         showTime: document.getElementById('fShowTime')?.value || 'ALL',
         movie: document.getElementById('fMovie').value.trim(),
         distributor: document.getElementById('fDistributor').value.trim(),
+        dateFrom: document.getElementById('fTicketFrom').value, dateTo: document.getElementById('fTicketTo').value,
+        category: document.getElementById('fTicketCategory').value.trim(), offer: document.getElementById('fOffer').value.trim(), payment: document.getElementById('fPayment').value,
         date: document.getElementById('fDate').value || '',
         week: document.getElementById('fWeek').value || '1',
         run: document.getElementById('fRun').value || '1',
@@ -695,8 +835,9 @@
       });
 
       try {
-        const res = await fetch('/api/reports/distributor-collection?' + params.toString(), { credentials: 'include', cache: 'no-store' });
+        const res = await fetch('/api/reports/distributor-collection?' + params.toString(), { credentials: 'include', cache: 'no-store', signal: controller.signal });
         const data = await res.json();
+        if (controller.signal.aborted) return;
         if (!res.ok || !data.ok) {
           sheet.innerHTML = `<div class="status-msg">${esc((data && data.error) || 'Please sign in as Cinema Manager to view DCR Report.')}<br><br><a href="/erp.html" style="color:#ea580c;">Go to Login &rarr;</a></div>`;
           return;
@@ -705,6 +846,7 @@
         populateFilters(data.availableFilters || {});
         renderDcrSheet(data.report);
       } catch (_) {
+        if (controller.signal.aborted) return;
         sheet.innerHTML = '<div class="status-msg">Network error loading Distributor Collection Report.</div>';
       }
     }
@@ -721,8 +863,11 @@
 
     async function downloadDcrPdf() {
       const sheet = document.getElementById('dcrSheet');
-      const isFood = document.getElementById('fReportType')?.value === 'food';
-      const activeData = isFood ? lastFoodReportData : lastReportData;
+      const rType = document.getElementById('fReportType')?.value || 'dcr';
+      const isFood = rType === 'food';
+      const isTax = rType === 'tax';
+      const isMis = rType === 'mis';
+      const activeData = isFood ? lastFoodReportData : (isTax ? lastTaxReportData : (isMis ? lastMisReportData : lastReportData));
       if (!activeData || !sheet) return;
       if (typeof window.html2pdf !== 'function') {
         window.print();
@@ -730,18 +875,18 @@
       }
       const btn = document.getElementById('downloadPdfBtn');
       if (btn) { btn.disabled = true; btn.textContent = 'Generating PDF...'; }
-      if (isFood) sheet.classList.add('pdf-export-compact');
+      if (isFood || isTax || isMis) sheet.classList.add('pdf-export-compact');
       try {
         const safeName = String(activeData.header?.cinemaName || 'Cinema').replace(/[^A-Za-z0-9_-]+/g, '_');
-        const dt = activeData.header?.date || document.getElementById('fDate').value || new Date().toISOString().slice(0, 10);
-        const prefix = isFood ? 'Food_Report' : 'DCR';
+        const dt = activeData.header?.date || activeData.header?.fromDate || document.getElementById('fDate').value || new Date().toISOString().slice(0, 10);
+        const prefix = isFood ? 'Food_Report' : (isTax ? 'Tax_Summary' : (isMis ? 'Performance_MIS' : 'DCR'));
         await window.html2pdf().set({
           margin: [6, 5, 6, 5],
           filename: `${prefix}_${safeName}_${dt}.pdf`,
           image: { type: 'jpeg', quality: 0.98 },
           pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.dcr-top', '.split-tables', '.deductions-box', '.sig-row', '.food-kpi-card', '.food-header-card'] },
           html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+          jsPDF: { unit: 'mm', format: 'a4', orientation: isTax ? 'landscape' : 'portrait' }
         }).from(sheet).save();
       } catch (_) {
         window.print();
@@ -749,6 +894,486 @@
         sheet.classList.remove('pdf-export-compact');
         if (btn) { btn.disabled = false; btn.textContent = 'Download PDF'; }
       }
+    }
+
+    function populateTaxFilters(filters) {
+      const bSel = document.getElementById('fBranch');
+      if (bSel && bSel.options.length === 0 && Array.isArray(filters.branches)) {
+        bSel.innerHTML = filters.branches.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('');
+      }
+      const sSel = document.getElementById('fTaxScreen');
+      if (sSel && Array.isArray(filters.screens)) {
+        const prev = sSel.value || 'ALL';
+        sSel.innerHTML = '<option value="ALL">All Screens</option>' + filters.screens.map(sc => `<option value="${esc(sc)}">${esc(sc)}</option>`).join('');
+        if (filters.screens.includes(prev)) sSel.value = prev;
+      }
+    }
+
+    function renderTaxSummarySheet(data) {
+      const h = data.header || {};
+      const rows = data.rows || [];
+      const t = data.totals || {};
+      const screenSummary = data.screenSummary || [];
+      const slabSummary = data.slabSummary || [];
+
+      const mainRowsHtml = rows.length > 0 ? rows.map(r => `
+        <tr>
+          <td style="font-weight:600;">${esc(r.item)}</td>
+          <td>${esc(r.screen)}</td>
+          <td class="ctr">${esc(r.date)}</td>
+          <td class="num">${r.admit}</td>
+          <td class="num">${fmt(r.netAmount)}</td>
+          <td class="num">${fmt(r.cgstAmount)}</td>
+          <td class="num">${fmt(r.sgstAmount)}</td>
+          <td class="num" style="font-weight:600;">${fmt(r.grossSale)}</td>
+          <td class="num">${fmt(r.threeDNet)}</td>
+          <td class="num">${fmt(r.threeDTax)}</td>
+          <td class="num">${fmt(r.threeDGross)}</td>
+          <td class="num">${fmt(r.finalNet)}</td>
+          <td class="num">${fmt(r.finalTax)}</td>
+          <td class="num" style="font-weight:700;">${fmt(r.finalGross)}</td>
+          <td class="ctr" style="font-weight:700;">${esc(r.percentage)}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="15" class="ctr" style="padding:16px;color:#78716c;">No tax records found for the selected date range and screen.</td></tr>';
+
+      const screenRowsHtml = screenSummary.length > 0 ? screenSummary.map(r => `
+        <tr>
+          <td style="font-weight:600;">${esc(r.screen)}</td>
+          <td class="ctr">${esc(r.percentage)}</td>
+          <td class="num">${r.admit}</td>
+          <td class="num">${fmt(r.netAmount)}</td>
+          <td class="num">${fmt(r.cgstAmount)}</td>
+          <td class="num">${fmt(r.sgstAmount)}</td>
+          <td class="num">${fmt(r.grossSale)}</td>
+          <td class="num">${fmt(r.threeDNet)}</td>
+          <td class="num">${fmt(r.threeDTax)}</td>
+          <td class="num">${fmt(r.threeDGross)}</td>
+          <td class="num">${fmt(r.finalNet)}</td>
+          <td class="num">${fmt(r.finalTax)}</td>
+          <td class="num" style="font-weight:700;">${fmt(r.finalGross)}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="13" class="ctr" style="padding:10px;color:#78716c;">No screen summary data.</td></tr>';
+
+      const slabRowsHtml = slabSummary.length > 0 ? slabSummary.map(r => `
+        <tr>
+          <td style="font-weight:600;">${esc(r.item)}</td>
+          <td class="ctr">${esc(r.percentage)}</td>
+          <td class="num">${r.admit}</td>
+          <td class="num">${fmt(r.netAmount)}</td>
+          <td class="num">${fmt(r.cgstAmount)}</td>
+          <td class="num">${fmt(r.sgstAmount)}</td>
+          <td class="num">${fmt(r.grossSale)}</td>
+          <td class="num">${fmt(r.threeDNet)}</td>
+          <td class="num">${fmt(r.threeDTax)}</td>
+          <td class="num">${fmt(r.threeDGross)}</td>
+          <td class="num">${fmt(r.finalNet)}</td>
+          <td class="num">${fmt(r.finalTax)}</td>
+          <td class="num" style="font-weight:700;">${fmt(r.finalGross)}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="13" class="ctr" style="padding:10px;color:#78716c;">No GST slab summary data.</td></tr>';
+
+      const sheet = document.getElementById('dcrSheet');
+      sheet.innerHTML = `
+        <div class="food-top-banner">
+          <div style="font-weight:800;font-size:14px;letter-spacing:0.4px;">ROYAL CINEMA ERP &nbsp;·&nbsp; Tax Summary Report (CA / GST)</div>
+          <div style="font-size:11px;opacity:0.9;">Period: <strong>${esc(h.dateLabel)}</strong></div>
+        </div>
+        <div class="food-body">
+          <div class="food-header-card">
+            <div>
+              <div style="font-size:14px;font-weight:800;color:#181412;">${esc(h.companyName || h.cinemaName)}</div>
+              <div style="font-size:11px;color:#57534e;margin-top:2px;">Branch: ${esc(h.branchName || '-')} ${h.address ? '· ' + esc(h.address) : ''}</div>
+              <div style="font-size:11px;color:#57534e;margin-top:2px;">Phone: ${esc(h.phone || '-')} &nbsp;|&nbsp; GSTIN: ${esc(h.gstin || '-')}</div>
+            </div>
+            <div style="text-align:center;">
+              <div style="font-size:15px;font-weight:800;color:#181412;">Tax Summary Report</div>
+              <div style="font-size:11px;color:#44403c;margin-top:2px;">Screen: <strong>${esc(h.screenFilter || 'ALL')}</strong> &nbsp;|&nbsp; ${h.includeFood ? 'Tickets + F&amp;B' : 'Tickets Only'}</div>
+            </div>
+            <div style="font-size:11px;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;justify-self:end;">
+              <span style="color:#78716c;font-weight:600;">From / To:</span><strong style="color:#181412;">${esc(h.dateLabel)}</strong>
+              <span style="color:#78716c;font-weight:600;">Final Net:</span><strong style="color:#181412;">₹${fmt(t.finalNet)}</strong>
+              <span style="color:#78716c;font-weight:600;">Final Tax:</span><strong style="color:#181412;">₹${fmt(t.finalTax)}</strong>
+              <span style="color:#78716c;font-weight:600;">Final Gross:</span><strong style="color:#c2410c;">₹${fmt(t.finalGross)}</strong>
+            </div>
+          </div>
+
+          <div class="food-card">
+            <div class="food-card-head">
+              <span>Date, Screen &amp; GST Slab Breakdown</span>
+              <span style="font-size:10.5px;color:#78716c;font-weight:600;">${rows.length} row(s)</span>
+            </div>
+            <div class="food-table-wrap">
+              <table class="food-table">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Screen</th>
+                    <th class="ctr">Date</th>
+                    <th class="num">Admit</th>
+                    <th class="num">Net Amount</th>
+                    <th class="num">CGST Amount</th>
+                    <th class="num">SGST Amount</th>
+                    <th class="num">Gross Sale</th>
+                    <th class="num">3D Net</th>
+                    <th class="num">3D Tax</th>
+                    <th class="num">3D Gross</th>
+                    <th class="num">Final Net</th>
+                    <th class="num">Final Tax</th>
+                    <th class="num">Final Gross</th>
+                    <th class="ctr">Percentage</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${mainRowsHtml}
+                  <tr class="grand-row">
+                    <td colspan="3">Total :</td>
+                    <td class="num">${t.admit || 0}</td>
+                    <td class="num">${fmt(t.netAmount)}</td>
+                    <td class="num">${fmt(t.cgstAmount)}</td>
+                    <td class="num">${fmt(t.sgstAmount)}</td>
+                    <td class="num">${fmt(t.grossSale)}</td>
+                    <td class="num">${fmt(t.threeDNet)}</td>
+                    <td class="num">${fmt(t.threeDTax)}</td>
+                    <td class="num">${fmt(t.threeDGross)}</td>
+                    <td class="num">${fmt(t.finalNet)}</td>
+                    <td class="num">${fmt(t.finalTax)}</td>
+                    <td class="num">${fmt(t.finalGross)}</td>
+                    <td class="ctr">-</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="food-card">
+            <div class="food-card-head"><span>Screen-wise &times; GST Rate Summary</span></div>
+            <div class="food-table-wrap">
+              <table class="food-table">
+                <thead>
+                  <tr>
+                    <th>Screen</th>
+                    <th class="ctr">Percentage</th>
+                    <th class="num">Admit</th>
+                    <th class="num">Net Amount</th>
+                    <th class="num">CGST Amount</th>
+                    <th class="num">SGST Amount</th>
+                    <th class="num">Gross Sale</th>
+                    <th class="num">3D Net</th>
+                    <th class="num">3D Tax</th>
+                    <th class="num">3D Gross</th>
+                    <th class="num">Final Net</th>
+                    <th class="num">Final Tax</th>
+                    <th class="num">Final Gross</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${screenRowsHtml}
+                  <tr class="grand-row">
+                    <td colspan="2">Total :</td>
+                    <td class="num">${t.admit || 0}</td>
+                    <td class="num">${fmt(t.netAmount)}</td>
+                    <td class="num">${fmt(t.cgstAmount)}</td>
+                    <td class="num">${fmt(t.sgstAmount)}</td>
+                    <td class="num">${fmt(t.grossSale)}</td>
+                    <td class="num">${fmt(t.threeDNet)}</td>
+                    <td class="num">${fmt(t.threeDTax)}</td>
+                    <td class="num">${fmt(t.threeDGross)}</td>
+                    <td class="num">${fmt(t.finalNet)}</td>
+                    <td class="num">${fmt(t.finalTax)}</td>
+                    <td class="num">${fmt(t.finalGross)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="food-card">
+            <div class="food-card-head"><span>GST Slab Summary (Item-wise)</span></div>
+            <div class="food-table-wrap">
+              <table class="food-table">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th class="ctr">Percentage</th>
+                    <th class="num">Admit</th>
+                    <th class="num">Net Amount</th>
+                    <th class="num">CGST Amount</th>
+                    <th class="num">SGST Amount</th>
+                    <th class="num">Gross Sale</th>
+                    <th class="num">3D Net</th>
+                    <th class="num">3D Tax</th>
+                    <th class="num">3D Gross</th>
+                    <th class="num">Final Net</th>
+                    <th class="num">Final Tax</th>
+                    <th class="num">Final Gross</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${slabRowsHtml}
+                  <tr class="grand-row">
+                    <td colspan="2">Total :</td>
+                    <td class="num">${t.admit || 0}</td>
+                    <td class="num">${fmt(t.netAmount)}</td>
+                    <td class="num">${fmt(t.cgstAmount)}</td>
+                    <td class="num">${fmt(t.sgstAmount)}</td>
+                    <td class="num">${fmt(t.grossSale)}</td>
+                    <td class="num">${fmt(t.threeDNet)}</td>
+                    <td class="num">${fmt(t.threeDTax)}</td>
+                    <td class="num">${fmt(t.threeDGross)}</td>
+                    <td class="num">${fmt(t.finalNet)}</td>
+                    <td class="num">${fmt(t.finalTax)}</td>
+                    <td class="num">${fmt(t.finalGross)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#78716c;padding-top:6px;border-top:1px solid #e6d8c5;">
+            <span><strong>ROYAL CINEMA ERP</strong> &nbsp;·&nbsp; Printed On: ${esc(h.printedOn)}</span>
+            <span>CA / GST Reconciliation Total: <strong>₹${fmt(t.finalGross)}</strong></span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPerformanceMisSheet(data) {
+      const h = data.header || {};
+      const b = data.baseInfo || {};
+      const ind = data.indicators || {};
+      const cp = data.concessionProfit || {};
+      const movies = data.moviesBreakdown || [];
+      const mgt = data.moviesGrandTotal || {};
+      const concCats = data.concessionsBreakdown || [];
+      const sources = data.bookingSourceSummary || [];
+
+      const sheet = document.getElementById('dcrSheet');
+      sheet.innerHTML = `
+        <div class="food-top-banner">
+          <div style="font-weight:800;font-size:14px;letter-spacing:0.4px;">ROYAL CINEMA ERP &nbsp;·&nbsp; Performance Report (MIS)</div>
+          <div style="font-size:11px;opacity:0.9;">Period: <strong>${esc(h.dateLabel)}</strong></div>
+        </div>
+        <div class="food-body">
+          <div class="food-header-card">
+            <div>
+              <div style="font-size:14px;font-weight:800;color:#181412;">${esc(h.companyName || h.cinemaName)}</div>
+              <div style="font-size:11px;color:#57534e;margin-top:2px;">Branch: ${esc(h.branchName || '-')} ${h.address ? '· ' + esc(h.address) : ''}</div>
+              <div style="font-size:11px;color:#57534e;margin-top:2px;">GSTIN: ${esc(h.gstin || '-')} &nbsp;|&nbsp; Phone: ${esc(h.phone || '-')}</div>
+            </div>
+            <div style="text-align:center;">
+              <div style="font-size:15px;font-weight:800;color:#181412;">Performance Report</div>
+              <div style="display:inline-block;margin-top:4px;padding:2px 14px;border-radius:999px;background:#f5e6cc;border:1px solid #cbbba8;color:#3d2e22;font-size:11px;font-weight:700;">MIS</div>
+            </div>
+            <div style="font-size:11px;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;justify-self:end;">
+              <span style="color:#78716c;font-weight:600;">Cinema:</span><strong style="color:#181412;">${esc(h.branchName || 'All')}</strong>
+              <span style="color:#78716c;font-weight:600;">From / To:</span><strong style="color:#181412;">${esc(h.dateLabel)}</strong>
+              <span style="color:#78716c;font-weight:600;">Grand Total:</span><strong style="color:#c2410c;">₹${fmt(b.grandTotal?.gross)}</strong>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1.25fr 1fr 0.85fr;gap:12px;margin-bottom:14px;">
+            <div class="food-card" style="margin-bottom:0;">
+              <div class="food-card-head"><span>Base Information</span></div>
+              <table class="food-table">
+                <tbody>
+                  <tr><td>Box Office Admits incl Comps</td><td class="num" style="font-weight:700;">${b.boxOfficeAdmitsInclComps || 0}</td></tr>
+                  <tr><td>Comps</td><td class="num">${b.comps || 0}</td></tr>
+                  <tr><td>Transactions With Tickets</td><td class="num">${b.transactionsWithTickets || 0}</td></tr>
+                  <tr><td>Transactions With Concessions</td><td class="num">${b.transactionsWithConcessions || 0}</td></tr>
+                  <tr><td>Seats in Cinema</td><td class="num">${b.seatsInCinema || 0}</td></tr>
+                  <tr><td>Quantity of Items Sold</td><td class="num">${b.quantityOfItemsSold || 0}</td></tr>
+                  <tr><td>Concessions Std Cost</td><td class="num">${fmt(b.concessionsStdCost)}</td></tr>
+                </tbody>
+              </table>
+              <table class="food-table" style="border-top:1px solid #d6c8b6;">
+                <thead>
+                  <tr><th>Revenue Head</th><th class="num">Net</th><th class="num">CGST</th><th class="num">SGST</th><th class="num">Gross</th></tr>
+                </thead>
+                <tbody>
+                  ${(b.rows || []).map(r => `
+                    <tr>
+                      <td>${esc(r.label)}</td>
+                      <td class="num">${fmt(r.net)}</td>
+                      <td class="num">${fmt(r.cgst)}</td>
+                      <td class="num">${fmt(r.sgst)}</td>
+                      <td class="num">${fmt(r.gross)}</td>
+                    </tr>
+                  `).join('')}
+                  <tr style="background:#faf3e8;font-weight:700;">
+                    <td>Total Box Office Sales</td>
+                    <td class="num">${fmt(b.totalBoxOfficeSales?.net)}</td>
+                    <td class="num">${fmt(b.totalBoxOfficeSales?.cgst)}</td>
+                    <td class="num">${fmt(b.totalBoxOfficeSales?.sgst)}</td>
+                    <td class="num">${fmt(b.totalBoxOfficeSales?.gross)}</td>
+                  </tr>
+                  <tr>
+                    <td>Concessions Sales</td>
+                    <td class="num">${fmt(b.concessionsSales?.net)}</td>
+                    <td class="num">${fmt(b.concessionsSales?.cgst)}</td>
+                    <td class="num">${fmt(b.concessionsSales?.sgst)}</td>
+                    <td class="num">${fmt(b.concessionsSales?.gross)}</td>
+                  </tr>
+                  <tr class="grand-row">
+                    <td>Total</td>
+                    <td class="num">${fmt(b.grandTotal?.net)}</td>
+                    <td class="num">${fmt(b.grandTotal?.cgst)}</td>
+                    <td class="num">${fmt(b.grandTotal?.sgst)}</td>
+                    <td class="num">${fmt(b.grandTotal?.gross)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="food-card" style="margin-bottom:0;">
+              <div class="food-card-head"><span>Performance Indicators</span></div>
+              <table class="food-table">
+                <tbody>
+                  <tr><td>Items per Head</td><td class="num" style="font-weight:600;">${fmt(ind.itemsPerHead)}</td></tr>
+                  <tr><td>Items per Transaction</td><td class="num" style="font-weight:600;">${fmt(ind.itemsPerTransaction)}</td></tr>
+                  <tr><td>Occupancy Rate %</td><td class="num" style="font-weight:600;">${fmt(ind.occupancyRatePct)}%</td></tr>
+                  <tr><td>Admissions Strike Rate %</td><td class="num">${fmt(ind.admissionsStrikeRatePct)}%</td></tr>
+                  <tr><td>Transaction Strike Rate %</td><td class="num">${fmt(ind.transactionStrikeRatePct)}%</td></tr>
+                </tbody>
+              </table>
+              <table class="food-table" style="border-top:1px solid #d6c8b6;">
+                <thead>
+                  <tr><th>Metric</th><th class="num">Net</th><th class="num">Gross</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Spend per Head</td><td class="num">${fmt(ind.spendPerHead?.net)}</td><td class="num">${fmt(ind.spendPerHead?.gross)}</td></tr>
+                  <tr><td>Average Price per Concession</td><td class="num">${fmt(ind.avgPricePerConcession?.net)}</td><td class="num">${fmt(ind.avgPricePerConcession?.gross)}</td></tr>
+                  <tr><td>Average Value per Conc Trans</td><td class="num">${fmt(ind.avgValuePerConcTrans?.net)}</td><td class="num">${fmt(ind.avgValuePerConcTrans?.gross)}</td></tr>
+                  <tr><td>ATP incl Comps</td><td class="num">${fmt(ind.atpInclComps?.net)}</td><td class="num">${fmt(ind.atpInclComps?.gross)}</td></tr>
+                  <tr><td>ATP not incl Comps</td><td class="num">${fmt(ind.atpNotInclComps?.net)}</td><td class="num">${fmt(ind.atpNotInclComps?.gross)}</td></tr>
+                  <tr><td>Box Revenue per Seat</td><td class="num">${fmt(ind.boxRevenuePerSeat?.net)}</td><td class="num">${fmt(ind.boxRevenuePerSeat?.gross)}</td></tr>
+                  <tr><td>Total Revenue per Seat</td><td class="num" style="font-weight:700;">${fmt(ind.totalRevenuePerSeat?.net)}</td><td class="num" style="font-weight:700;">${fmt(ind.totalRevenuePerSeat?.gross)}</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="food-card" style="margin-bottom:0;">
+              <div class="food-card-head"><span>Concession Profit Performance</span></div>
+              <table class="food-table">
+                <tbody>
+                  <tr><td>Profit at Standard Cost</td><td class="num" style="font-weight:700;">₹${fmt(cp.profitAtStdCost)}</td></tr>
+                  <tr><td>Average Profit %</td><td class="num" style="font-weight:700;">${fmt(cp.averageProfitPct)}%</td></tr>
+                  <tr><td>Average Profit per Item</td><td class="num">₹${fmt(cp.averageProfitPerItem)}</td></tr>
+                  <tr><td>Profit per Head</td><td class="num">₹${fmt(cp.profitPerHead)}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="food-card">
+            <div class="food-card-head"><span>Box Office (Movie-wise Performance)</span></div>
+            <div class="food-table-wrap">
+              <table class="food-table">
+                <thead>
+                  <tr>
+                    <th>Movie Title</th>
+                    <th class="num">Sessions</th>
+                    <th class="num">Admits</th>
+                    <th class="num">Comps</th>
+                    <th class="num">Net</th>
+                    <th class="num">Gross</th>
+                    <th class="num">Occup %</th>
+                    <th class="num">ATP</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${movies.length > 0 ? movies.map(mv => `
+                    <tr>
+                      <td style="font-weight:600;">${esc(mv.movieName)}</td>
+                      <td class="num">${mv.sessions}</td>
+                      <td class="num">${mv.admits}</td>
+                      <td class="num">${mv.comps}</td>
+                      <td class="num">${fmt(mv.net)}</td>
+                      <td class="num" style="font-weight:600;">${fmt(mv.gross)}</td>
+                      <td class="num">${fmt(mv.occupPct)}</td>
+                      <td class="num">${fmt(mv.atp)}</td>
+                    </tr>
+                  `).join('') : '<tr><td colspan="8" class="ctr" style="padding:12px;color:#78716c;">No movie box office records in selected range.</td></tr>'}
+                  <tr class="grand-row">
+                    <td>GRAND TOTAL</td>
+                    <td class="num">${mgt.sessions || 0}</td>
+                    <td class="num">${mgt.admits || 0}</td>
+                    <td class="num">${mgt.comps || 0}</td>
+                    <td class="num">${fmt(mgt.net)}</td>
+                    <td class="num">${fmt(mgt.gross)}</td>
+                    <td class="num">${fmt(mgt.occupPct)}</td>
+                    <td class="num">${fmt(mgt.atp)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="food-two-col">
+            <div class="food-card" style="margin-bottom:0;">
+              <div class="food-card-head"><span>Concessions Category Breakdown</span></div>
+              <div class="food-table-wrap">
+                <table class="food-table">
+                  <thead>
+                    <tr>
+                      <th>Category</th>
+                      <th class="num">Qty Sold</th>
+                      <th class="num">Net</th>
+                      <th class="num">Tax</th>
+                      <th class="num">Gross</th>
+                      <th class="num">Profit %</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${concCats.length > 0 ? concCats.map(c => `
+                      <tr>
+                        <td style="font-weight:600;">${esc(c.category)}</td>
+                        <td class="num">${c.qtySold}</td>
+                        <td class="num">${fmt(c.net)}</td>
+                        <td class="num">${fmt(c.tax)}</td>
+                        <td class="num" style="font-weight:600;">${fmt(c.gross)}</td>
+                        <td class="num">${fmt(c.profitPct)}%</td>
+                      </tr>
+                    `).join('') : '<tr><td colspan="6" class="ctr" style="padding:10px;color:#78716c;">No concession sales in selected range.</td></tr>'}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="food-card" style="margin-bottom:0;">
+              <div class="food-card-head"><span>Booking &amp; Channel Summary</span></div>
+              <div class="food-table-wrap">
+                <table class="food-table">
+                  <thead>
+                    <tr>
+                      <th>Channel / Source</th>
+                      <th class="num">Txns</th>
+                      <th class="num">Admits / Qty</th>
+                      <th class="num">Net</th>
+                      <th class="num">Gross</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${sources.length > 0 ? sources.map(s => `
+                      <tr>
+                        <td style="font-weight:600;">${esc(s.source)}</td>
+                        <td class="num">${s.transactions}</td>
+                        <td class="num">${s.units}</td>
+                        <td class="num">${fmt(s.net)}</td>
+                        <td class="num" style="font-weight:600;">${fmt(s.gross)}</td>
+                      </tr>
+                    `).join('') : '<tr><td colspan="5" class="ctr" style="padding:10px;color:#78716c;">No channel records.</td></tr>'}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#78716c;padding-top:10px;margin-top:12px;border-top:1px solid #e6d8c5;">
+            <span><strong>ROYAL CINEMA ERP</strong> &nbsp;·&nbsp; Printed On: ${esc(h.printedOn)}</span>
+            <span>MIS Grand Total Revenue (Incl. GST): <strong>₹${fmt(b.grandTotal?.gross)}</strong></span>
+          </div>
+        </div>
+      `;
     }
 
     function populateFilters(filters) {
@@ -764,6 +1389,13 @@
           opt.textContent = sc;
           sSel.appendChild(opt);
         });
+      }
+      const dSel = document.getElementById('fDistributor');
+      if (dSel && Array.isArray(filters.distributors)) {
+        const previous = dSel.value;
+        dSel.replaceChildren(new Option('All Distributors', ''));
+        filters.distributors.forEach(name => dSel.add(new Option(name, name)));
+        if (filters.distributors.includes(previous)) dSel.value = previous;
       }
       const mSel = document.getElementById('fMovie');
       if (mSel && Array.isArray(filters.movies)) {
@@ -1388,9 +2020,44 @@
     }
 
     function exportDcrCsv() {
-      const isFood = document.getElementById('fReportType')?.value === 'food';
-      if (isFood) {
+      const rType = document.getElementById('fReportType')?.value || 'dcr';
+      if (rType === 'food') {
         exportFoodCsv('detailed');
+        return;
+      }
+      if (rType === 'tax') {
+        if (!lastTaxReportData) return;
+        const d = lastTaxReportData;
+        const t = d.totals || {};
+        const num2 = (n) => Number(Number(n || 0).toFixed(2));
+        const rows = [
+          ['Item', 'Screen', 'Date', 'Admit', 'Net Amount', 'CGST Amount', 'SGST Amount', 'Gross Sale', '3D Net', '3D Tax', '3D Gross', 'Final Net', 'Final Tax', 'Final Gross', 'Percentage']
+        ];
+        (d.rows || []).forEach(r => {
+          rows.push([r.item, r.screen, r.isoDate || r.date, r.admit, num2(r.netAmount), num2(r.cgstAmount), num2(r.sgstAmount), num2(r.grossSale), num2(r.threeDNet), num2(r.threeDTax), num2(r.threeDGross), num2(r.finalNet), num2(r.finalTax), num2(r.finalGross), r.percentage]);
+        });
+        rows.push(['Total', '', '', t.admit || 0, num2(t.netAmount), num2(t.cgstAmount), num2(t.sgstAmount), num2(t.grossSale), num2(t.threeDNet), num2(t.threeDTax), num2(t.threeDGross), num2(t.finalNet), num2(t.finalTax), num2(t.finalGross), '']);
+        downloadCsvFile(`Tax_Summary_${d.header?.fromDate || 'all'}.csv`, rows);
+        return;
+      }
+      if (rType === 'mis') {
+        if (!lastMisReportData) return;
+        const d = lastMisReportData;
+        const b = d.baseInfo || {};
+        const num2 = (n) => Number(Number(n || 0).toFixed(2));
+        const rows = [
+          ['Section', 'Metric / Movie', 'Value / Sessions', 'Admits / Qty', 'Net', 'CGST / Tax', 'SGST', 'Gross']
+        ];
+        (b.rows || []).forEach(r => {
+          rows.push(['Revenue', r.label, '', '', num2(r.net), num2(r.cgst), num2(r.sgst), num2(r.gross)]);
+        });
+        rows.push(['Revenue', 'Total Box Office Sales', '', '', num2(b.totalBoxOfficeSales?.net), num2(b.totalBoxOfficeSales?.cgst), num2(b.totalBoxOfficeSales?.sgst), num2(b.totalBoxOfficeSales?.gross)]);
+        rows.push(['Revenue', 'Concessions Sales', '', '', num2(b.concessionsSales?.net), num2(b.concessionsSales?.cgst), num2(b.concessionsSales?.sgst), num2(b.concessionsSales?.gross)]);
+        rows.push(['Revenue', 'Grand Total', '', '', num2(b.grandTotal?.net), num2(b.grandTotal?.cgst), num2(b.grandTotal?.sgst), num2(b.grandTotal?.gross)]);
+        (d.moviesBreakdown || []).forEach(mv => {
+          rows.push(['Movie Box Office', mv.movieName, mv.sessions, mv.admits, num2(mv.net), '', '', num2(mv.gross)]);
+        });
+        downloadCsvFile(`Performance_MIS_${d.header?.fromDate || 'all'}.csv`, rows);
         return;
       }
 

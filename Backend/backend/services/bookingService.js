@@ -1,6 +1,7 @@
 const path = require('node:path');
+const { randomUUID } = require('node:crypto');
 const db = require('../database/db');
-const { getBookings, saveBookings, flushWrites } = db;
+const { getBookings, flushWrites } = db;
 const { getDataDir } = require('../config/paths');
 const cinemaScreenService = require('./cinemaScreenService');
 
@@ -11,10 +12,11 @@ function withShowLock(showKey, fn) {
   const prev = showLocks.get(showKey) || Promise.resolve();
   let release;
   const next = new Promise(resolve => { release = resolve; });
-  showLocks.set(showKey, prev.then(() => next, () => next));
+  const queued = prev.then(() => next, () => next);
+  showLocks.set(showKey, queued);
   return prev.then(fn, fn).finally(() => {
     release();
-    if (showLocks.get(showKey) === next) showLocks.delete(showKey);
+    if (showLocks.get(showKey) === queued) showLocks.delete(showKey);
   });
 }
 
@@ -35,11 +37,50 @@ function resolveShowKey(bookingData) {
   ).trim().toLowerCase();
 }
 
+function normalizedShowTime(value) {
+  const text = String(value || '').trim().toUpperCase();
+  const match = text.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/);
+  if (!match) return text;
+  let hour = Number(match[1]);
+  if (match[3]) hour = hour % 12 + (match[3] === 'PM' ? 12 : 0);
+  return String(hour).padStart(2, '0') + ':' + match[2];
+}
+
+function matchesScheduledShow(booking, show) {
+  return Boolean(show.screenId && show.branchId && show.showDate && show.movieTitle &&
+    booking.screenId === show.screenId && booking.branchId === show.branchId &&
+    String(booking.showDate || '').slice(0, 10) === String(show.showDate).slice(0, 10) &&
+    String(booking.movieTitle || booking.movie || '').trim().toLowerCase() === String(show.movieTitle).trim().toLowerCase() &&
+    normalizedShowTime(booking.showtime || booking.showTime) === normalizedShowTime(show.showTime || show.showtime));
+}
+
+function bookedSeatsForSchedule(show) {
+  return [...new Set((getBookings() || []).filter(booking =>
+    !['cancelled', 'canceled', 'failed', 'released'].includes(String(booking.status || '').toLowerCase()) &&
+    matchesScheduledShow(booking, show)
+  ).flatMap(normalizeSeats))];
+}
+
 async function confirmBooking(bookingData = {}) {
   const showKey = resolveShowKey(bookingData);
   return withShowLock(showKey, async () => {
+    if (require('./moviesScheduleService').isMovieArchived({
+      movieId: bookingData.movieId, movieTitle: bookingData.movieTitle || bookingData.movie,
+      companyId: bookingData.companyId
+    })) {
+      return { ok: false, success: false, statusCode: 409, error: 'This movie has been archived and cannot be booked.' };
+    }
     const requestedSeats = normalizeSeats(bookingData);
-    const bookings = getBookings();
+    const bookings = [...(getBookings() || [])];
+    const requestedReference = String(bookingData.bookingReference || '').trim();
+    const previous = requestedReference && bookings.find(b => b.bookingReference === requestedReference);
+    if (previous) {
+      const sameSeats = normalizeSeats(previous).sort().join(',') === [...requestedSeats].sort().join(',');
+      if (resolveShowKey(previous) === showKey && sameSeats && String(previous.status).toLowerCase() === 'confirmed') {
+        return { ok: true, success: true, statusCode: 200, booking: previous };
+      }
+      return { ok: false, success: false, statusCode: 409, error: 'This booking reference belongs to a different or cancelled booking.' };
+    }
 
     if (requestedSeats.length > 0) {
       if (bookingData.screenId) {
@@ -61,7 +102,8 @@ async function confirmBooking(bookingData = {}) {
         if (!b || typeof b !== 'object') continue;
         const st = String(b.status || '').toLowerCase();
         if (st === 'cancelled' || st === 'failed' || st === 'released') continue;
-        if (resolveShowKey(b) !== showKey) continue;
+        const hasScheduleIdentity = bookingData.screenId && bookingData.branchId && bookingData.showDate;
+        if (hasScheduleIdentity ? !matchesScheduledShow(b, bookingData) : resolveShowKey(b) !== showKey) continue;
         for (const s of normalizeSeats(b)) occupied.add(s);
       }
 
@@ -92,17 +134,78 @@ async function confirmBooking(bookingData = {}) {
     let resolvedCompanyId = bookingData.companyId || null;
     if (!resolvedCompanyId && (bookingData.screenId || bookingData.branchId)) {
       const allScreens = cinemaScreenService.listScreens({}) || [];
-      const matchedScreen = allScreens.find(s =>
-        (bookingData.screenId && s.id === bookingData.screenId) ||
-        (bookingData.branchId && s.branchId === bookingData.branchId)
-      );
+      const matchedScreen = bookingData.screenId
+        ? allScreens.find(s => s.id === bookingData.screenId)
+        : allScreens.find(s => bookingData.branchId && s.branchId === bookingData.branchId);
       if (matchedScreen && matchedScreen.companyId) {
         resolvedCompanyId = matchedScreen.companyId;
       }
     }
 
+    // Resolve categories and prices from the selected screen, even when the
+    // kiosk did not receive a preview quote.
+    let pricingSnapshot = null;
+    const screen = bookingData.screenId
+      ? cinemaScreenService.listScreens({ companyId: resolvedCompanyId }).find(s => s.id === bookingData.screenId)
+      : null;
+    const rows = Array.isArray(screen?.layout?.rows) ? screen.layout.rows : [];
+    if (bookingData.screenId && !screen && !['S1', 'S2'].includes(bookingData.screenId)) {
+      return { ok: false, success: false, statusCode: 404, error: 'Selected screen was not found.' };
+    }
+    if (rows.length && requestedSeats.length) {
+      const available = new Set();
+      for (const row of rows) {
+        const label = String(row.rowLabel || row.row || '').toUpperCase();
+        const seats = Array.isArray(row.seats) ? row.seats :
+          Object.values(row.blocks || {}).flat().filter(Boolean);
+        for (const seat of seats) {
+          if (String(seat.status || 'AVAILABLE').toUpperCase() !== 'AVAILABLE' || seat.blocked) continue;
+          const number = seat.seatNumber || seat.number;
+          const code = String(seat.seatLabel || seat.code || (number ? label + number : '')).toUpperCase();
+          if (code) available.add(code);
+        }
+      }
+      const invalid = requestedSeats.filter(seat => !available.has(seat));
+      if (invalid.length) return { ok: false, success: false, conflict: true, statusCode: 409,
+        conflictingSeats: invalid, error: 'Seats are not available on the selected screen: ' + invalid.join(', ') };
+      const { quoteForShow } = require('./ticketPricingService');
+      const groups = {};
+      for (const seat of requestedSeats) {
+        const row = rows.find(r => String(r.rowLabel || r.row || '').toUpperCase() === seat.replace(/\d+$/, ''));
+        const category = String(row?.category || 'STANDARD').toUpperCase();
+        groups[category] = (groups[category] || 0) + 1;
+      }
+      const entries = Object.entries(groups).map(([categoryId, quantity]) => [categoryId, quoteForShow({
+          companyId: resolvedCompanyId, branchId: bookingData.branchId, screenId: bookingData.screenId,
+          movieId: bookingData.movieId, movieTitle: bookingData.movieTitle, date: bookingData.showDate,
+          time: bookingData.showtime, showId: bookingData.showId, categoryId, quantity, coupon: bookingData.coupon
+      })]);
+      const quotes = entries.map(([, quote]) => quote).filter(Boolean);
+      if (quotes.length === entries.length) {
+        const serverQuotes = Object.fromEntries(entries);
+        const total = Number(quotes.reduce((n, q) => n + q.total, 0).toFixed(2));
+        if (Math.abs(total - Number(bookingData.ticketSubtotal || 0)) > 0.01) {
+          return { ok: false, success: false, statusCode: 409, priceChanged: true, pricingQuotes: serverQuotes,
+            error: 'Ticket price changed. Review the updated total before confirming.' };
+        }
+        pricingSnapshot = {
+          quotes, ticketTotal: Number(quotes.reduce((n, q) => n + q.total, 0).toFixed(2)),
+          discount: Number(quotes.reduce((n, q) => n + q.discount, 0).toFixed(2)),
+          calculatedAt: new Date().toISOString()
+        };
+      }
+    }
+
     const newBooking = {
       ...bookingData,
+      id: 'booking_' + randomUUID(),
+      pricingSnapshot,
+      ...(pricingSnapshot ? {
+        ticketSubtotal: pricingSnapshot.ticketTotal,
+        discountAmount: pricingSnapshot.discount,
+        totalAmount: Number((pricingSnapshot.ticketTotal + Number(bookingData.convenienceFee || 0) +
+          Number(bookingData.cgst || 0) + Number(bookingData.sgst || 0) + Number(bookingData.foodTotal || 0)).toFixed(2))
+      } : {}),
       companyId: resolvedCompanyId || bookingData.companyId || null,
       showId: bookingData.showId || showKey,
       seats: requestedSeats.length ? requestedSeats : bookingData.seats,
@@ -112,8 +215,7 @@ async function confirmBooking(bookingData = {}) {
     };
 
     try {
-      bookings.unshift(newBooking);
-      saveBookings(bookings.slice(0, 500));
+      await db.async.insertBooking(newBooking);
 
       // Auto-record E-Bill / Invoice so every ticket booking appears in E-Bill & Invoices
       if (typeof db.getEBills === 'function' && typeof db.saveEBills === 'function') {
@@ -224,29 +326,24 @@ async function releaseBooking({ bookingReference, showId, seats } = {}) {
   let updated = 0;
   const targetSeats = Array.isArray(seats) ? seats.map(s => String(s).trim().toUpperCase()) : [];
 
-  for (const b of bookings) {
+  for (const b of [...bookings]) {
     if (!b || typeof b !== 'object') continue;
     if (bookingReference && b.bookingReference === bookingReference) {
-      b.status = 'released';
-      b.releasedAt = new Date().toISOString();
+      await db.async.updateBooking(b, { status: 'released', releasedAt: new Date().toISOString() });
       updated++;
     } else if (showId && resolveShowKey(b) === String(showId).trim().toLowerCase() && targetSeats.length > 0) {
       const bSeats = normalizeSeats(b);
       if (bSeats.some(s => targetSeats.includes(s)) && b.status !== 'released') {
-        b.status = 'released';
-        b.releasedAt = new Date().toISOString();
+        await db.async.updateBooking(b, { status: 'released', releasedAt: new Date().toISOString() });
         updated++;
       }
     }
-  }
-  if (updated > 0) {
-    saveBookings(bookings);
-    if (typeof flushWrites === 'function') await flushWrites();
   }
   return { ok: true, releasedCount: updated };
 }
 
 module.exports = {
   confirmBooking,
-  releaseBooking
+  releaseBooking,
+  bookedSeatsForSchedule
 };

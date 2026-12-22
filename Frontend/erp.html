@@ -4218,7 +4218,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     const nav = $('workspaceNav');
     nav.innerHTML = '';
     const tabs = [
-      { id: 'booking', icon: 'monitor-smartphone', label: 'Customer Kiosk' },
+      { id: 'booking', icon: 'monitor-smartphone', label: 'Ticket Booking' },
       { id: 'food', icon: 'utensils', label: 'Food POS' },
       { id: 'foodMenu', icon: 'chef-hat', label: 'Food Menu' },
       { id: 'ticket', icon: 'ticket', label: 'Box Office' },
@@ -4244,7 +4244,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     const tabs = roleKey === 'ticket'
       ? [
           { id: 'ticket', icon: 'ticket', label: 'Box Office' },
-          { id: 'booking', icon: 'monitor-smartphone', label: 'Customer Kiosk' }
+          { id: 'booking', icon: 'monitor-smartphone', label: 'Ticket Booking' }
         ]
       : [
           { id: 'food', icon: 'utensils', label: 'Food POS' }
@@ -4653,7 +4653,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     if ($('erpSettingsView')) $('erpSettingsView').classList.add('hidden');
     if ($('erpAboutView')) $('erpAboutView').classList.add('hidden');
 
-    const titleMap = { overview: 'Subscription & Billing', food: 'Food Counter POS', foodMenu: 'Food Menu (QR)', ticket: 'Box Office Ticketing', clientPortal: 'E-Bill & Client Portal', booking: 'Customer Kiosk', settings: 'Settings', about: 'About Royal Cinema ERP' };
+    const titleMap = { overview: 'Subscription & Billing', food: 'Food Counter POS', foodMenu: 'Food Menu (QR)', ticket: 'Box Office Ticketing', clientPortal: 'E-Bill & Client Portal', booking: 'Ticket Booking', settings: 'Settings', about: 'About Royal Cinema ERP' };
     const tt = document.getElementById('topbarWorkspaceTitle');
     if (tt) tt.textContent = titleMap[tabKey] || 'Workspace';
     if (typeof window.toggleMobileSidebar === 'function') window.toggleMobileSidebar(false);

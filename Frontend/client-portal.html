@@ -490,6 +490,65 @@ body {
   .sched-form-grid { grid-template-columns: 1fr !important; }
 }
 </style>
+<style>
+.movie-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.erp-movie-card{border:1px solid #dce0ea;border-radius:12px;overflow:hidden;background:#fff;min-width:0;color:#202335}
+.erp-movie-poster{height:220px;width:100%;object-fit:cover;display:block;background:linear-gradient(140deg,#27203d,#6950a7);color:white}
+.erp-movie-fallback{display:grid;place-items:center;text-align:center;padding:12px;font-weight:800;font-size:19px}
+.erp-movie-info{padding:12px;display:grid;gap:5px}.erp-movie-info h3{font-size:16px;font-weight:800;margin:0}
+.erp-movie-info p{font-size:12px;color:#586176;margin:0}.erp-movie-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:5px}
+.erp-movie-actions button{border:1px solid #dcd8ed;border-radius:7px;background:#f8f6ff;color:#49318e;padding:5px 8px;font-size:12px;cursor:pointer}
+.erp-movie-status{font-size:11px;font-weight:700;border-radius:20px;padding:4px 9px;background:#def5e8;color:#17613e}
+#cpMovieModal .portal-card{max-width:900px!important;padding:20px!important;border-radius:15px!important}
+#cpMovieForm{gap:12px!important}.movie-form-tabs{display:flex;gap:4px;flex-wrap:wrap;background:#f0eef8;border-radius:9px;padding:4px}
+.movie-form-tabs button{border:0;background:transparent;color:#50516a;padding:9px 12px;font-weight:600;cursor:pointer;border-radius:7px}
+.movie-form-tabs button.active{background:#fff;color:#503298;box-shadow:0 1px 3px #d7d2e9}
+.movie-form-panel{display:none;gap:12px}.movie-form-panel.active{display:grid}
+.movie-form-basic{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:start}
+.movie-form-box{border:1px solid #e1e2ed;border-radius:10px;background:#fff;padding:13px;display:grid;gap:10px}
+.movie-form-box h4{font-size:14px;font-weight:800;margin:0;color:#262343}
+#cpMovieForm input:not([type=hidden]),#cpMovieForm select,#cpMovieForm textarea{box-sizing:border-box;max-width:100%}
+#cpMovieForm label{font-size:12px;font-weight:600;color:#30344a}
+#mvPosterPreview{max-width:150px!important;max-height:185px!important;border-radius:7px}
+#mvPosterFile{font-size:11px}
+#cpMovieModal .btn-sm-primary{background:#5437a0!important;color:#fff!important}
+.movie-quick-dist{grid-column:1 / -1}
+.movie-media-box{grid-template-columns:repeat(2,minmax(0,1fr))}
+.movie-media-box > *{grid-column:1 / -1}
+.movie-media-box > div:has(#mvPosterPreview),.movie-media-box > div:has(#mvPosterFile){grid-column:auto}
+.movie-media-box > div:has(#mvPosterFile){border:1px dashed #a99bd3;border-radius:8px;padding:10px;align-self:stretch}
+.movie-media-box > h4{grid-column:1 / -1}
+@media(max-width:650px){.movie-form-basic{grid-template-columns:1fr}.erp-movie-poster{height:190px}}
+</style>
+<style>
+.movie-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.movie-stat{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--brand-soft);display:grid;gap:3px}
+.movie-stat:nth-child(2){background:var(--emerald-soft)}.movie-stat:nth-child(3){background:var(--bg-app)}
+.movie-stat span{font-size:11px;font-weight:700;color:var(--ink-500)}.movie-stat strong{font-size:22px;color:var(--ink-900)}
+.movie-workspace{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:14px;align-items:start}
+.movie-section-title{font-size:16px;font-weight:800;color:var(--ink-900);margin:4px 0 12px}
+.movie-detail-panel,.movie-report-panel{background:var(--bg-surface);border:1px solid var(--border);border-radius:12px;padding:14px}
+.movie-report-panel{margin-top:16px}.movie-report-filters{display:flex;gap:9px;align-items:end;flex-wrap:wrap}
+.movie-report-filters label{display:grid;gap:3px;font-size:11px;font-weight:700;color:var(--ink-500)}
+.movie-report-filters input,.movie-report-filters select{border:1px solid var(--border);border-radius:7px;padding:7px;background:white;color:var(--ink-900)}
+.movie-report-table{width:100%;border-collapse:collapse;font-size:12px}.movie-report-table th,.movie-report-table td{padding:8px;text-align:left;border-bottom:1px solid var(--border-subtle);white-space:nowrap}
+.movie-report-table th{background:var(--brand-soft);color:var(--brand-orange)}
+.movie-detail-poster{width:100%;max-height:210px;object-fit:contain;border-radius:8px;background:var(--bg-app)}
+.movie-detail-meta{display:grid;gap:5px;font-size:12px;color:var(--ink-700);margin:8px 0}
+.movie-activity-list{display:grid;gap:6px;margin:8px 0;font-size:12px;color:var(--ink-500)}
+.erp-movie-card.selected{border-color:var(--brand-orange);box-shadow:0 0 0 1px var(--brand-orange)}
+.erp-movie-poster{cursor:pointer}.erp-movie-actions button{color:var(--brand-orange);background:var(--brand-soft);border-color:var(--border)}
+.erp-movie-status{background:var(--emerald-soft);color:#08704d}
+.movie-form-tabs{background:var(--brand-soft)!important}.movie-form-tabs button.active{color:var(--brand-orange)!important}
+.movie-form-box{border-color:var(--border);background:var(--bg-surface)}
+.movie-form-box h4,#cpMovieForm label{color:var(--ink-700)}
+.movie-form-tabs button.active{box-shadow:0 2px var(--brand-orange)}
+.erp-movie-fallback{background:var(--brand-gradient);color:white}
+.movie-media-box > div:has(#mvPosterFile){border-color:var(--brand-orange);background:var(--brand-soft)}
+#cpMovieModal .btn-sm-primary{background:var(--brand-gradient)!important;color:white!important}
+@media(max-width:1000px){.movie-workspace{grid-template-columns:1fr}}
+@media print{body{display:block!important;overflow:visible!important;height:auto!important}body.movie-printing *{visibility:hidden}body.movie-printing #movieReportPanel,body.movie-printing #movieReportPanel *{visibility:visible}body.movie-printing #movieReportPanel{position:absolute;left:0;top:0;width:100%}body.movie-printing .movie-report-filters{display:none}}
+</style>
 </head>
 <body>
 
@@ -792,6 +851,22 @@ body {
           <button onclick="switchPortalTab('ebill')" class="btn-sm-primary">
             <i data-lucide="file-text" class="btn-icon"></i> Open E-Bill Management &rarr;
           </button>
+        </div>
+
+        <div class="portal-card" style="margin-bottom:18px;background:linear-gradient(180deg,#FAF6F2 0%,#FFFDF9 100%);border:1px solid #CBBBA8;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+            <div>
+              <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#EA580C;">CA &amp; GST Financial Reports</div>
+              <div style="font-size:15px;font-weight:700;color:#181412;margin-top:2px;">Direct Accounting &amp; Tax Reports for Chartered Accountant</div>
+              <div style="font-size:12px;color:#57534e;margin-top:2px;">Real-time MongoDB-backed Tax Summary, Performance MIS, DCR &amp; Food Reports with A4 PDF &amp; Excel CSV.</div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <a href="/dcr-report.html?report=tax" target="_blank" class="btn-sm-primary" style="text-decoration:none;">Tax Summary Report (CA)</a>
+              <a href="/dcr-report.html?report=mis" target="_blank" class="btn-sm-primary" style="text-decoration:none;background:#181412;">Performance Report (MIS)</a>
+              <a href="/dcr-report.html" target="_blank" class="btn-sm-outline" style="text-decoration:none;">Ticket DCR</a>
+              <a href="/dcr-report.html?report=food" target="_blank" class="btn-sm-outline" style="text-decoration:none;">Food &amp; F&amp;B</a>
+            </div>
+          </div>
         </div>
 
         <div class="portal-card" style="padding:0; overflow:hidden">
@@ -1230,6 +1305,26 @@ body {
               <button type="button" onclick="generateExactBuilderSeats()" class="btn-sm-primary" style="height:34px;background:#ea580c;">Generate Exact Seats</button>
               <span style="font-size:11px;color:#9a3412;">Enter any exact seat count (e.g. 263) to auto-build rows without fixed +10 steps.</span>
             </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:end; padding:10px; margin-top:8px; background:#faf6f2; border:1px solid var(--border); border-radius:10px;">
+              <div><label style="font-size:10.5px;font-weight:700;display:block;">Add Seat Row</label><input id="seatCellRow" type="text" value="A" maxlength="3" style="width:62px;height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;"></div>
+              <div><label style="font-size:10.5px;font-weight:700;display:block;">Column / Block</label>
+                <select id="seatCellBlock" style="height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;">
+                  <option value="left">Left Block</option><option value="middle" selected>Middle Block</option><option value="right">Right Block</option>
+                </select>
+              </div>
+              <div><label style="font-size:10.5px;font-weight:700;display:block;">Seat No</label><input id="seatCellNum" type="number" min="1" max="99" value="1" style="width:72px;height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;"></div>
+              <button type="button" onclick="addSeatToRowColumn()" class="btn-sm-primary" style="height:34px;">+ Add Seat</button>
+              <div style="margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;align-items:end;">
+                <div><label style="font-size:10.5px;font-weight:700;display:block;">Filter Row</label><input id="seatFilterRow" type="text" placeholder="All" maxlength="3" oninput="renderSeatBuilderCanvas()" style="width:62px;height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;"></div>
+                <div><label style="font-size:10.5px;font-weight:700;display:block;">Filter Category</label>
+                  <select id="seatFilterCat" onchange="renderSeatBuilderCanvas()" style="height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;">
+                    <option value="ALL">All Categories</option><option>Recliner</option><option>Gold</option><option>Silver</option><option>Premium</option><option>Standard</option>
+                  </select>
+                </div>
+                <button type="button" onclick="document.getElementById('seatFilterRow').value='';document.getElementById('seatFilterCat').value='ALL';renderSeatBuilderCanvas();" class="btn-sm-outline" style="height:34px;">Clear</button>
+              </div>
+            </div>
           </div>
 
           <div id="builderErrorBanner" style="display:none; margin-bottom:12px; padding:10px 12px; border-radius:8px; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; font-size:12.5px; font-weight:700;"></div>
@@ -1237,28 +1332,225 @@ body {
         </div>
       </section>
 
-      <!-- ================= VIEW 10: MOVIES & SCHEDULES ================= -->
+      <!-- ================= VIEW 10: MOVIES, DISTRIBUTORS & SCHEDULES ================= -->
       <section id="tab-schedules" class="portal-tab-content" style="display:none">
         <div class="view-title-row">
           <div>
-            <h1 class="view-title">Movies &amp; Show Schedules</h1>
-            <p class="view-sub">Schedule shows on your published cinema screen layouts.</p>
+            <h1 class="view-title">Movies, Distributors &amp; Show Schedules</h1>
+            <p class="view-sub">Manage movies, distributors, and showtimes with automatic Ticket Booking sync.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" onclick="switchMoviesSubTab('movies')" id="subTabBtnMovies" class="btn-sm-primary">Manage Movies</button>
+            <button type="button" onclick="switchMoviesSubTab('distributors')" id="subTabBtnDistributors" class="btn-sm-outline">Distributors</button>
+            <button type="button" onclick="switchMoviesSubTab('shows')" id="subTabBtnShows" class="btn-sm-outline">Show Schedules</button>
+            <button type="button" onclick="switchMoviesSubTab('pricing')" id="subTabBtnPricing" class="btn-sm-outline">Pricing &amp; Offers</button>
           </div>
         </div>
-        <div class="portal-card" style="margin-bottom:16px;">
-          <h4 style="font-size:14px; font-weight:800; margin-bottom:10px;">Add Show Schedule (Published Screens Only)</h4>
-          <div class="sched-form-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
-            <select id="schedScreenSelect" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;"></select>
-            <input id="schedMovieTitle" type="text" placeholder="Movie Title" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
-            <input id="schedDate" type="date" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
-            <input id="schedTime" type="text" placeholder="Showtime (e.g. 07:30 PM)" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
-            <button type="button" onclick="createNewSchedule()" class="btn-sm-primary" style="height:38px; width:100%;">Publish Show</button>
+
+        <div id="moviesSubPanelPricing" style="display:none">
+          <div class="portal-card" style="display:grid;gap:12px">
+            <h2>Ticket Pricing &amp; Offers</h2>
+            <label>Pricing plan <select id="ppSelect" onchange="editPricingPlan()"></select></label>
+            <form id="ppForm" onsubmit="savePricingPlanForm(event)" style="display:grid;gap:12px">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+                <label>Plan name <input id="ppName" required></label>
+                <label>Default price ₹ <input id="ppDefault" type="number" min="0" step=".01" required></label>
+                <label>Weekday price ₹ <input id="ppWeekday" type="number" min="0" step=".01"></label>
+                <label>Weekend price ₹ <input id="ppWeekend" type="number" min="0" step=".01"></label>
+                <label>Valid from <input id="ppFrom" type="date"></label>
+                <label>Valid to <input id="ppTo" type="date"></label>
+              </div>
+              <details><summary>Day, screen, category, show, movie and holiday prices</summary>
+                <p>Enter prices as JSON maps. Day keys run from 0 for Sunday to 6 for Saturday. Screen, show and movie maps use IDs and category IDs or a default price.</p>
+                <div id="ppRuleFields" style="display:grid;gap:8px"></div>
+              </details>
+              <h3>Offers</h3>
+              <div id="ppOfferList" style="display:grid;gap:8px"></div>
+              <button type="button" class="btn-sm-outline" onclick="editPricingOffer(-1)">+ Add Offer</button>
+              <div id="ppOfferEditor" style="display:none;gap:10px;border:1px solid var(--border);padding:12px;border-radius:10px">
+                <div id="ppOfferFields" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px"></div>
+                <button type="button" class="btn-sm-outline" onclick="commitPricingOffer()">Apply Offer</button>
+                <button type="button" onclick="document.getElementById('ppOfferEditor').style.display='none'">Cancel</button>
+              </div>
+              <button class="btn-sm-primary" type="submit">Save Pricing Plan</button>
+              <p id="ppMessage" role="status"></p>
+            </form>
           </div>
         </div>
-        <div class="portal-card">
-          <div id="schedulesListWrap" style="font-size:13px; color:var(--ink-600);">No shows scheduled yet.</div>
+
+        <!-- SUBTAB A: MANAGE MOVIES -->
+        <div id="moviesSubPanelMovies">
+          <div class="portal-card" style="margin-bottom:14px;">
+            <div class="movie-form-tabs" style="margin-bottom:12px" role="tablist" aria-label="Movie listings">
+              <button type="button" id="mvTabActive" role="tab" onclick="switchMovieListing('active')">Active Movies</button>
+              <button type="button" id="mvTabArchived" role="tab" onclick="switchMovieListing('archived')">Archived Movies</button>
+            </div>
+            <p id="movieListingMessage" role="status" style="font-size:12px;color:var(--ink-500)"></p>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;">
+              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1;">
+                <input id="mvSearchInput" type="text" placeholder="Search movies..." oninput="renderMoviesAdminTable()" style="height:36px;min-width:180px;border:1px solid var(--border);border-radius:8px;padding:0 10px;font-size:12.5px;">
+                <select id="mvFilterLang" onchange="renderMoviesAdminTable()" style="height:36px;border:1px solid var(--border);border-radius:8px;padding:0 8px;font-size:12px;"><option value="ALL">All Languages</option><option>Hindi</option><option>English</option><option>Gujarati</option><option>Tamil</option><option>Telugu</option></select>
+                <select id="mvFilterStatus" onchange="renderMoviesAdminTable()" style="height:36px;border:1px solid var(--border);border-radius:8px;padding:0 8px;font-size:12px;"><option value="ALL">All Status</option><option value="NOW_PLAYING">Now Playing</option><option value="COMING_SOON">Coming Soon</option><option value="NOT_AVAILABLE">Not Available</option></select>
+                <select id="mvFilterDist" onchange="renderMoviesAdminTable()" style="height:36px;border:1px solid var(--border);border-radius:8px;padding:0 8px;font-size:12px;"><option value="ALL">All Distributors</option></select>
+                <select id="mvFilterBranch" onchange="renderMoviesAdminTable()" style="height:36px;border:1px solid var(--border);border-radius:8px;padding:0 8px;font-size:12px;"><option value="ALL">All Branches</option></select>
+                <select id="mvSortBy" onchange="renderMoviesAdminTable()" style="height:36px;border:1px solid var(--border);border-radius:8px;padding:0 8px;font-size:12px;"><option value="releaseDesc">Sort: Latest Release</option><option value="nameAsc">Sort: Name (A-Z)</option></select>
+              </div>
+              <button type="button" onclick="openMovieModal()" class="btn-sm-primary" style="height:36px;white-space:nowrap;">+ Add New Movie</button>
+            </div>
+            <div id="movieStats" class="movie-stat-grid"></div>
+            <div class="movie-workspace">
+              <div><h2 class="movie-section-title">Movie List</h2><div id="moviesAdminGrid" class="movie-card-grid"></div></div>
+              <aside class="movie-detail-panel" id="movieDetailPanel"><h2 class="movie-section-title">Movie Details</h2><div id="movieDetailContent">Select a movie to view details.</div></aside>
+            </div>
+            <section class="movie-report-panel" id="movieReportPanel">
+              <h2 class="movie-section-title">Movie Reports</h2>
+              <div class="movie-report-filters">
+                <label>Report <select id="mrType" onchange="renderMovieReport()"><option value="sales">Movie Sales</option><option value="activity">Movie Activity</option></select></label>
+                <label>From <input id="mrFrom" type="date" onchange="renderMovieReport()"></label>
+                <label>To <input id="mrTo" type="date" onchange="renderMovieReport()"></label>
+                <label>Distributor <select id="mrDistributor" onchange="renderMovieReport()"><option value="">All Distributors</option></select></label>
+                <label>Movie <select id="mrMovie" onchange="renderMovieReport()"><option value="">All Movies</option></select></label>
+                <button type="button" class="btn-sm-outline" onclick="renderMovieReport();document.getElementById('movieReportTableWrap').scrollIntoView({block:'nearest'})">Preview</button>
+                <button type="button" class="btn-sm-outline" onclick="printMovieReport()">Print</button>
+                <button type="button" class="btn-sm-primary" onclick="exportMovieReport()">Export CSV</button>
+              </div>
+              <div id="movieReportSummary" class="movie-stat-grid"></div>
+              <div id="movieReportTableWrap" style="overflow:auto"><table class="movie-report-table"><thead id="mrHead"></thead><tbody id="mrBody"></tbody></table></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- SUBTAB B: DISTRIBUTOR MANAGEMENT -->
+        <div id="moviesSubPanelDistributors" style="display:none;">
+          <div class="portal-card">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;">
+              <input id="distSearchInput" type="text" placeholder="Search distributors by name, contact, phone..." oninput="renderDistributorsAdminTable()" style="height:36px;min-width:240px;border:1px solid var(--border);border-radius:8px;padding:0 10px;font-size:12.5px;">
+              <button type="button" onclick="openDistributorModal()" class="btn-sm-primary" style="height:36px;">+ Add Distributor</button>
+            </div>
+            <div style="overflow-x:auto;">
+              <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+                <thead>
+                  <tr style="border-bottom:1.5px solid var(--border);text-align:left;color:var(--ink-500);font-size:11px;text-transform:uppercase;">
+                    <th style="padding:8px;">Distributor Name</th>
+                    <th style="padding:8px;">Contact Person</th>
+                    <th style="padding:8px;">Phone / Email</th>
+                    <th style="padding:8px;">GSTIN / Address</th>
+                    <th style="padding:8px;">Associated Movies</th>
+                    <th style="padding:8px;">Status</th>
+                    <th style="padding:8px;text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="distributorsAdminTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBTAB C: SHOW SCHEDULES (EXISTING) -->
+        <div id="moviesSubPanelShows" style="display:none;">
+          <div class="portal-card" style="margin-bottom:16px;">
+            <h4 style="font-size:14px; font-weight:800; margin-bottom:10px;">Add Show Schedule (Published Screens Only)</h4>
+            <div class="sched-form-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+              <select id="schedScreenSelect" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;"></select>
+              <input id="schedMovieTitle" list="schedActiveMovies" type="text" placeholder="Movie Title" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;"><datalist id="schedActiveMovies"></datalist>
+              <input id="schedDate" type="date" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
+              <input id="schedTime" type="text" placeholder="Showtime (e.g. 07:30 PM)" style="height:38px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:0 10px;">
+              <button type="button" onclick="createNewSchedule()" class="btn-sm-primary" style="height:38px; width:100%;">Publish Show</button>
+            </div>
+          </div>
+          <div class="portal-card">
+            <div id="schedulesListWrap" style="font-size:13px; color:var(--ink-600);">No shows scheduled yet.</div>
+          </div>
         </div>
       </section>
+
+      <!-- Add / Edit Movie Modal -->
+      <div id="cpMovieModal" style="display:none;position:fixed;inset:0;z-index:220;background:rgba(0,0,0,0.58);align-items:center;justify-content:center;padding:16px;overflow-y:auto;">
+        <div class="portal-card" style="max-width:740px;width:100%;max-height:92vh;overflow-y:auto;margin:auto;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h4 id="cpMovieModalTitle" style="font-size:16px;font-weight:800;">Add New Movie</h4>
+            <button type="button" onclick="closeMovieModal()" style="background:none;border:none;font-size:20px;cursor:pointer;">&times;</button>
+          </div>
+          <form id="cpMovieForm" onsubmit="submitMovieForm(event)" style="display:grid;gap:12px;">
+            <input type="hidden" id="mvId">
+            <div style="font-size:11px;font-weight:800;color:var(--brand-orange);text-transform:uppercase;">Basic Information</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+              <div><label>Original movie name <input id="mvOriginalTitle"></label></div>
+              <div><label style="font-size:11px;font-weight:700;">Movie Name *</label><input id="mvTitle" required style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><label style="font-size:11px;font-weight:700;">Language *</label><input id="mvLanguage" value="Hindi" required style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><label style="font-size:11px;font-weight:700;">Genre *</label><input id="mvGenre" value="Action · Drama" required style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><label style="font-size:11px;font-weight:700;">Duration (mins) *</label><input id="mvDuration" type="number" min="30" value="150" required style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><label style="font-size:11px;font-weight:700;">Release Date</label><input id="mvReleaseDate" type="date" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><label style="font-size:11px;font-weight:700;">Certificate</label><select id="mvCertificate" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 8px;"><option>UA</option><option>U</option><option>A</option><option>S</option></select></div>
+              <div><label style="font-size:11px;font-weight:700;">Rating (e.g. 8.8)</label><input id="mvRating" value="8.5" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><label style="font-size:11px;font-weight:700;">Trailer URL</label><input id="mvTrailerUrl" placeholder="YouTube URL or ID" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><button type="button" class="btn-sm-outline" onclick="previewPortalTrailer()">Preview Trailer</button>
+              <button type="button" class="btn-sm-outline" onclick="document.getElementById('mvTrailerUrl').value='';document.getElementById('mvTrailerPreview').replaceChildren()">Remove Trailer</button>
+              <div id="mvTrailerPreview"></div></div>
+              <div><label style="font-size:11px;font-weight:700;">Upload Poster (optional, up to 2 MB)</label><input id="mvPosterFile" type="file" accept="image/*" onchange="readMoviePoster(this)"><small id="mvPosterFileStatus"></small></div>
+              <div><label>Additional image URLs (one per line)<textarea id="mvExtraImages" rows="3"></textarea></label>
+                <label>Upload additional images<input id="mvExtraFiles" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple></label>
+              </div>
+              <div><img id="mvPosterPreview" alt="Poster preview" hidden style="max-width:110px;max-height:150px;object-fit:contain"></div>
+              <div><label style="font-size:11px;font-weight:700;">Poster Image URL</label><input id="mvPosterUrl" oninput="previewMoviePoster(this.value)" placeholder="https://..." style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><label style="font-size:11px;font-weight:700;">Backdrop Image URL</label><input id="mvBackdropUrl" placeholder="https://..." style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+            </div>
+            <div><label style="font-size:11px;font-weight:700;">Synopsis / Description</label><textarea id="mvSynopsis" rows="2" style="width:100%;border:1px solid var(--border);border-radius:8px;padding:8px 10px;"></textarea></div>
+
+            <div style="font-size:11px;font-weight:800;color:var(--brand-orange);text-transform:uppercase;">Distributor Information</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+              <div><label style="font-size:11px;font-weight:700;">Select Existing Distributor</label><select id="mvDistSelect" onchange="onMovieDistSelectChange()" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 8px;"><option value="">+ Create New Distributor</option></select></div>
+              <div><label style="font-size:11px;font-weight:700;">Distributor Name *</label><input id="mvDistName" required oninput="handleMovieDistributorNameInput()" placeholder="e.g. Yash Raj Films" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><label style="font-size:11px;font-weight:700;">Contact Person</label><input id="mvDistContact" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><label style="font-size:11px;font-weight:700;">Phone Number</label><input id="mvDistPhone" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><label style="font-size:11px;font-weight:700;">Email</label><input id="mvDistEmail" type="email" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><label style="font-size:11px;font-weight:700;">GSTIN (Optional)</label><input id="mvDistGstin" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+            </div>
+            <div><label style="font-size:11px;font-weight:700;">Distributor Address</label><input id="mvDistAddress" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+
+            <div style="font-size:11px;font-weight:800;color:var(--brand-orange);text-transform:uppercase;">Cinema &amp; Availability</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+              <div><label style="font-size:11px;font-weight:700;">Branch</label><select id="mvBranchSelect" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 8px;"></select></div>
+              <div><label style="font-size:11px;font-weight:700;">Screen</label><select id="mvScreenSelect" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 8px;"><option value="">All Screens</option></select></div>
+              <div><label style="font-size:11px;font-weight:700;">Format</label><select id="mvFormat" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 8px;"><option>2D</option><option>3D</option><option>IMAX</option><option>4DX</option></select></div>
+              <div><label style="font-size:11px;font-weight:700;">Sound Format</label><select id="mvSoundFormat" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 8px;"><option>Dolby Atmos</option><option>Dolby Digital</option><option>DTS:X</option></select></div>
+              <div><label style="font-size:11px;font-weight:700;">Availability Status</label><select id="mvAvailability" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 8px;"><option value="NOW_PLAYING">Now Playing</option><option value="COMING_SOON">Coming Soon</option><option value="NOT_AVAILABLE">Not Available</option><option value="ARCHIVED">Archived</option></select></div>
+            </div>
+            <div id="cpMovieFormErr" style="color:#b91c1c;font-size:12px;font-weight:700;"></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+              <button type="button" onclick="closeMovieModal()" class="btn-sm-outline">Cancel</button>
+              <button type="submit" class="btn-sm-primary">Save Movie</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Add / Edit Distributor Modal -->
+      <div id="cpDistributorModal" style="display:none;position:fixed;inset:0;z-index:220;background:rgba(0,0,0,0.58);align-items:center;justify-content:center;padding:16px;">
+        <div class="portal-card" style="max-width:520px;width:100%;margin:auto;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h4 id="cpDistModalTitle" style="font-size:16px;font-weight:800;">Add Distributor</h4>
+            <button type="button" onclick="closeDistributorModal()" style="background:none;border:none;font-size:20px;cursor:pointer;">&times;</button>
+          </div>
+          <form id="cpDistForm" onsubmit="submitDistributorForm(event)" style="display:grid;gap:10px;">
+            <input type="hidden" id="dstId">
+            <div><label style="font-size:11px;font-weight:700;">Distributor Name *</label><input id="dstName" required style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div><label style="font-size:11px;font-weight:700;">Contact Person</label><input id="dstContact" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><label style="font-size:11px;font-weight:700;">Phone</label><input id="dstPhone" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><label style="font-size:11px;font-weight:700;">Email</label><input id="dstEmail" type="email" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+              <div><label style="font-size:11px;font-weight:700;">GSTIN</label><input id="dstGstin" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+            </div>
+            <div><label style="font-size:11px;font-weight:700;">Address</label><input id="dstAddress" style="width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;"></div>
+            <label>Notes <textarea id="dstNotes" rows="2"></textarea></label>
+            <div id="cpDistFormErr" style="color:#b91c1c;font-size:12px;font-weight:700;"></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+              <button type="button" onclick="closeDistributorModal()" class="btn-sm-outline">Cancel</button>
+              <button type="submit" class="btn-sm-primary">Save Distributor</button>
+            </div>
+          </form>
+        </div>
+      </div>
 
       <!-- Create Screen Modal -->
       <div id="createScreenModal" style="display:none; position:fixed; inset:0; z-index:200; background:rgba(0,0,0,0.55); align-items:center; justify-content:center; padding:16px;">
@@ -1599,7 +1891,10 @@ body {
       document.getElementById('breadcrumbCurrent').textContent = breadcrumbMap[tabKey] || tabKey;
       if (tabKey === 'ebill') loadEBills();
       if (tabKey === 'screens') loadCinemaScreens();
-      if (tabKey === 'schedules') loadMovieSchedules();
+      if (tabKey === 'schedules') {
+        loadMovieSchedules();
+        loadMoviesAndDistributors();
+      }
       toggleCpMobileMenu(false);
     }
 
@@ -3122,19 +3417,60 @@ body {
       renderSeatBuilderCanvas();
     }
 
+    function addSeatToRowColumn() {
+      if (!activeBuilderScreen) return;
+      const rowLbl = String(document.getElementById('seatCellRow')?.value || 'A').trim().toUpperCase();
+      const blk = document.getElementById('seatCellBlock')?.value || 'middle';
+      const num = parseInt(document.getElementById('seatCellNum')?.value || '1', 10);
+      if (!rowLbl || !Number.isFinite(num) || num < 1) return;
+      const rows = activeBuilderScreen.layout.rows || (activeBuilderScreen.layout.rows = []);
+      let rowObj = rows.find(r => String(r.row || '').toUpperCase() === rowLbl);
+      const cat = document.getElementById('addRowCategory')?.value || 'Standard';
+      const priceMap = { Recliner: Number(document.getElementById('priceRecliner')?.value || 450), Gold: Number(document.getElementById('priceGold')?.value || 300), Silver: Number(document.getElementById('priceSilver')?.value || 200), Premium: Number(document.getElementById('pricePremium')?.value || 350), Standard: Number(document.getElementById('priceStandard')?.value || 180) };
+      if (!rowObj) {
+        rowObj = { row: rowLbl, category: cat, blocks: { left: [], middle: [], right: [] } };
+        rows.push(rowObj);
+      }
+      if (!rowObj.blocks) rowObj.blocks = { left: [], middle: [], right: [] };
+      if (!Array.isArray(rowObj.blocks[blk])) rowObj.blocks[blk] = [];
+      const exists = ['left', 'middle', 'right'].some(b => (rowObj.blocks[b] || []).some(s => String(s.seatNumber) === String(num)));
+      if (exists) {
+        alert(`Seat ${rowLbl}${num} already exists in Row ${rowLbl}.`);
+        return;
+      }
+      rowObj.blocks[blk].push({
+        seatNumber: num,
+        seatLabel: `${rowLbl}${num}`,
+        category: rowObj.category || cat,
+        price: priceMap[rowObj.category || cat] || 180,
+        status: 'AVAILABLE'
+      });
+      rowObj.blocks[blk].sort((a, b) => Number(a.seatNumber) - Number(b.seatNumber));
+      renderSeatBuilderCanvas();
+    }
+
     function renderSeatBuilderCanvas() {
       const canvas = document.getElementById('seatBuilderCanvas');
       if (!canvas || !activeBuilderScreen) return;
-      const rows = activeBuilderScreen.layout.rows || [];
+      const allRows = activeBuilderScreen.layout.rows || [];
+      const fRow = String(document.getElementById('seatFilterRow')?.value || '').trim().toUpperCase();
+      const fCat = document.getElementById('seatFilterCat')?.value || 'ALL';
+      const rows = allRows.filter(r => (!fRow || String(r.row || '').toUpperCase().includes(fRow)) && (fCat === 'ALL' || r.category === fCat));
       const gap = Number(document.getElementById('builderAisleGap')?.value || 18);
-      if (rows.length === 0) {
+      if (allRows.length === 0) {
         canvas.innerHTML = '<div style="text-align:center;color:var(--ink-500);padding:24px;font-size:13px;">Empty Auditorium Canvas. Use "+ Add Row" above to build your seat layout from scratch.</div>';
+        return;
+      }
+      if (rows.length === 0) {
+        canvas.innerHTML = '<div style="text-align:center;color:var(--ink-500);padding:24px;font-size:13px;">No rows match the selected Row / Category filter.</div>';
         return;
       }
       const catColor = { Recliner: '#fef3c7', Gold: '#ffedd5', Silver: '#f1f5f9', Premium: '#ede9fe', Standard: '#ffffff' };
       canvas.innerHTML = `
         <div style="display:flex;flex-direction:column;gap:8px;min-width:max-content;">
-          ${rows.map((r, rIdx) => `
+          ${rows.map((r) => {
+            const rIdx = allRows.indexOf(r);
+            return `
             <div style="display:flex;align-items:center;gap:10px;">
               <span style="width:28px;font-weight:800;font-size:12px;color:var(--ink-700);">${r.row}</span>
               <span style="width:64px;font-size:10px;font-weight:700;color:var(--ink-500);">${r.category}</span>
@@ -3157,7 +3493,8 @@ body {
                 </div>
               `}
             </div>
-          `).join('')}
+          `;
+          }).join('')}
           <div style="margin-top:14px;text-align:center;padding:8px;border-top:3px solid var(--brand-orange);font-size:11px;font-weight:800;letter-spacing:2px;color:var(--ink-500);">ALL EYES THIS WAY · SCREEN</div>
         </div>
       `;
@@ -3262,6 +3599,695 @@ body {
       }
       document.getElementById('schedMovieTitle').value = '';
       await loadMovieSchedules();
+    }
+
+    // ================= MANAGE MOVIES & DISTRIBUTORS =================
+    let _moviesErpData = { movies: [], distributors: [], screens: [] };
+
+    function switchMoviesSubTab(tab) {
+      const map = { movies: 'moviesSubPanelMovies', distributors: 'moviesSubPanelDistributors', shows: 'moviesSubPanelShows', pricing: 'moviesSubPanelPricing' };
+      const btnMap = { movies: 'subTabBtnMovies', distributors: 'subTabBtnDistributors', shows: 'subTabBtnShows', pricing: 'subTabBtnPricing' };
+      Object.keys(map).forEach(k => {
+        const p = document.getElementById(map[k]);
+        const b = document.getElementById(btnMap[k]);
+        if (p) p.style.display = k === tab ? 'block' : 'none';
+        if (b) b.className = k === tab ? 'btn-sm-primary' : 'btn-sm-outline';
+      });
+    }
+
+    const ppRules = ['categoryPrices','screenPrices','dayPrices','holidayPrices','showPrices','moviePrices'];
+    let ppOffers = [], ppEditingOffer = -1;
+    function ppRenderPlans() {
+      const sel = document.getElementById('ppSelect'), previous = sel.value;
+      sel.replaceChildren(new Option('+ New pricing plan', ''));
+      for (const plan of (_moviesErpData.pricingPlans || [])) sel.add(new Option(plan.name, plan.id));
+      if ([...sel.options].some(o => o.value === previous)) sel.value = previous;
+      editPricingPlan();
+    }
+    function ppBuildRules() {
+      const root = document.getElementById('ppRuleFields');
+      if (root.children.length) return;
+      for (const key of ppRules) {
+        const label = document.createElement('label'); label.textContent = key;
+        const field = document.createElement('textarea'); field.id = 'ppRule_' + key; field.rows = 2;
+        label.append(field); root.append(label);
+      }
+    }
+    function editPricingPlan() {
+      ppBuildRules();
+      const id = document.getElementById('ppSelect').value;
+      const p = (_moviesErpData.pricingPlans || []).find(x => x.id === id) || {};
+      for (const [key, value] of Object.entries({ppName:p.name || '', ppDefault:p.defaultPrice ?? p.regularPrice ?? '',
+        ppWeekday:p.weekdayPrice ?? '', ppWeekend:p.weekendPrice ?? '', ppFrom:p.validityFrom || '', ppTo:p.validityTo || ''}))
+        document.getElementById(key).value = value;
+      for (const key of ppRules) document.getElementById('ppRule_' + key).value = JSON.stringify(p[key] || {}, null, 2);
+      ppOffers = structuredClone(p.offers || []);
+      document.getElementById('ppOfferEditor').style.display = 'none';
+      ppRenderOffers();
+    }
+    function ppRenderOffers() {
+      const root = document.getElementById('ppOfferList'); root.replaceChildren();
+      ppOffers.forEach((offer, index) => {
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+        const text = document.createElement('span'); text.style.flex = '1';
+        const today = new Date().toLocaleDateString('sv-SE');
+        const status = offer.paused || offer.status === 'Paused' ? 'Paused' : offer.status === 'Draft' ? 'Draft' :
+          offer.endDate && offer.endDate < today ? 'Expired' : offer.startDate && offer.startDate > today ? 'Scheduled' : 'Active';
+        text.textContent = offer.name + ' · ' + offer.type + ' · ' + offer.value + ' · ' + status;
+        const edit = document.createElement('button'); edit.type='button'; edit.textContent='Edit'; edit.onclick=()=>editPricingOffer(index);
+        const pause = document.createElement('button'); pause.type='button'; pause.textContent=offer.paused?'Resume':'Pause';
+        pause.textContent = offer.paused || offer.status === 'Paused' ? 'Resume' : 'Pause';
+        pause.onclick=()=>{ const paused = offer.paused || offer.status === 'Paused'; offer.paused=!paused; offer.status=paused?'Active':'Paused'; ppRenderOffers(); };
+        row.append(text, edit, pause); root.append(row);
+      });
+    }
+    const ppOfferFields = [
+      ['name','Offer name','text'], ['description','Description','text'], ['code','Coupon code','text'],
+      ['type','Discount type','select'], ['status','Status','status'], ['value','Discount / price value','number'], ['priority','Priority','number'],
+      ['startDate','Start date','date'], ['endDate','End date','date'], ['startTime','Start time','time'], ['endTime','End time','time'],
+      ['weekdays','Weekdays 0–6, comma separated','text'], ['movieIds','Movie IDs, comma separated','text'],
+      ['distributorIds','Distributor IDs, comma separated','text'], ['screenIds','Screen IDs, comma separated','text'],
+      ['categoryIds','Category IDs, comma separated','text'], ['showIds','Show IDs, comma separated','text'],
+      ['minTickets','Minimum tickets','number'], ['maxTickets','Maximum tickets','number'], ['maxUsage','Maximum usage','number'],
+      ['buy','Buy quantity','number'], ['get','Free quantity','number']
+    ];
+    function editPricingOffer(index) {
+      ppEditingOffer = index;
+      const offer = ppOffers[index] || {};
+      const root = document.getElementById('ppOfferFields'); root.replaceChildren();
+      for (const [key, label, type] of ppOfferFields) {
+        const wrap = document.createElement('label'); wrap.textContent = label;
+        const field = document.createElement(type === 'select' || type === 'status' ? 'select' : 'input'); field.id = 'ppOffer_' + key;
+        if (type === 'select') for (const v of ['fixed_price','percent','fixed_amount','group_price','buy_x_get_y']) field.add(new Option(v,v));
+        else if (type === 'status') { for (const v of ['Active','Draft','Paused']) field.add(new Option(v,v)); }
+        else { field.type = type; if (type === 'number') { field.min='0'; field.step='any'; } }
+        field.value = Array.isArray(offer[key]) ? offer[key].join(',') : (offer[key] ?? (key === 'status' ? 'Active' : ''));
+        wrap.append(field); root.append(wrap);
+      }
+      document.getElementById('ppOfferEditor').style.display = 'grid';
+    }
+    function commitPricingOffer() {
+      const offer = { ...ppOffers[ppEditingOffer], id: ppOffers[ppEditingOffer]?.id || 'offer_' + Date.now() };
+      for (const [key, , type] of ppOfferFields) {
+        const value = document.getElementById('ppOffer_' + key).value.trim();
+        if (['weekdays','movieIds','distributorIds','screenIds','categoryIds','showIds'].includes(key))
+          offer[key] = value.split(',').map(x=>x.trim()).filter(Boolean);
+        else if (type === 'number') { if (value !== '') offer[key] = Number(value); else delete offer[key]; }
+        else offer[key] = value;
+      }
+      if (!offer.name || offer.value == null) { document.getElementById('ppMessage').textContent='Offer name and value are required.'; return; }
+      if (ppEditingOffer < 0) ppOffers.push(offer); else ppOffers[ppEditingOffer] = offer;
+      document.getElementById('ppOfferEditor').style.display='none'; ppRenderOffers();
+    }
+    const pendingFormSaves = new WeakSet();
+    async function runPortalFormSave(event, save, messageId) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      if (pendingFormSaves.has(form)) return;
+      pendingFormSaves.add(form);
+      const buttons = [...form.querySelectorAll('[type="submit"]')];
+      const disabled = buttons.map(button => button.disabled);
+      buttons.forEach(button => { button.disabled = true; });
+      try {
+        await save(event);
+      } catch (error) {
+        document.getElementById(messageId).textContent = error.message || 'Could not save. Please try again.';
+      } finally {
+        buttons.forEach((button, index) => { button.disabled = disabled[index]; });
+        pendingFormSaves.delete(form);
+      }
+    }
+
+    function savePricingPlanForm(event) {
+      return runPortalFormSave(event, savePricingPlanFields, 'ppMessage');
+    }
+    function submitMovieForm(event) {
+      return runPortalFormSave(event, submitMovieFields, 'cpMovieFormErr');
+    }
+    function submitDistributorForm(event) {
+      return runPortalFormSave(event, submitDistributorFields, 'cpDistFormErr');
+    }
+
+    async function savePricingPlanFields(event) {
+      event.preventDefault();
+      const val = id => document.getElementById(id).value;
+      const message = document.getElementById('ppMessage');
+      try {
+        const body = { id:val('ppSelect') || undefined, name:val('ppName'), defaultPrice:Number(val('ppDefault')),
+          weekdayPrice:val('ppWeekday') === '' ? null : Number(val('ppWeekday')),
+          weekendPrice:val('ppWeekend') === '' ? null : Number(val('ppWeekend')),
+          validityFrom:val('ppFrom'), validityTo:val('ppTo'), offers:ppOffers };
+        for (const key of ppRules) body[key] = JSON.parse(val('ppRule_' + key) || '{}');
+        const res = await fetch('/api/movies-erp/pricing', {method:'POST',credentials:'include',headers:getPortalHeaders(),body:JSON.stringify(body)});
+        const data = await res.json(); if (!res.ok || !data.ok) throw Error(data.error || 'Could not save pricing.');
+        await loadMoviesAndDistributors(); document.getElementById('ppSelect').value = data.pricingPlan.id;
+        editPricingPlan(); message.textContent = 'Pricing plan saved.';
+      } catch (error) { message.textContent = error.message; }
+    }
+
+    async function loadMoviesAndDistributors() {
+      try {
+        const res = await fetch('/api/movies-erp/bootstrap', { credentials: 'include', headers: getPortalHeaders(), cache: 'no-store' });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.ok) return;
+        _moviesErpData = data;
+        populateMovieFormDropdowns();
+        renderMoviesAdminTable();
+        renderDistributorsAdminTable();
+        ppRenderPlans();
+      } catch (_) {}
+    }
+
+    function populateMovieFormDropdowns() {
+      const scheduleMovies=document.getElementById('schedActiveMovies');
+      if(scheduleMovies){scheduleMovies.replaceChildren();for(const m of (_moviesErpData.movies||[])){
+        if(String(m.availabilityStatus||m.status||'').toUpperCase()==='ARCHIVED')continue;
+        scheduleMovies.add(new Option(m.title,m.title));
+      }}
+      const dists = _moviesErpData.distributors || [];
+      const fDist = document.getElementById('mvFilterDist');
+      if (fDist) {
+        fDist.innerHTML = '<option value="ALL">All Distributors</option>' + dists.map(d => `<option value="${d.id}">${d.companyName}</option>`).join('');
+      }
+      const mDist = document.getElementById('mvDistSelect');
+      if (mDist) {
+        mDist.innerHTML = '<option value="">+ Create New Distributor</option>' + dists.filter(d => d.status !== 'ARCHIVED').map(d => `<option value="${d.id}">${d.companyName}</option>`).join('');
+      }
+      const branches = (window.portalContext?.branches || []);
+      const fBr = document.getElementById('mvFilterBranch');
+      const mBr = document.getElementById('mvBranchSelect');
+      if (fBr && branches.length) fBr.innerHTML = '<option value="ALL">All Branches</option>' + branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+      if (mBr && branches.length) mBr.innerHTML = branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+      const mScr = document.getElementById('mvScreenSelect');
+      if (mScr) {
+        const scrs = _moviesErpData.screens || [];
+        mScr.innerHTML = '<option value="">All Screens</option>' + scrs.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      }
+    }
+
+    let movieListingTab = 'active';
+    function switchMovieListing(tab) {
+      movieListingTab=tab;
+      document.getElementById('mvTabActive').classList.toggle('active',tab==='active');
+      document.getElementById('mvTabArchived').classList.toggle('active',tab==='archived');
+      document.getElementById('mvTabActive').setAttribute('aria-selected',String(tab==='active'));
+      document.getElementById('mvTabArchived').setAttribute('aria-selected',String(tab==='archived'));
+      document.getElementById('mvFilterStatus').value='ALL';
+      document.getElementById('mvFilterStatus').style.display=tab==='archived'?'none':'';
+      renderMoviesAdminTable();
+    }
+    let selectedAdminMovie = '', movieReportExportRows = [];
+    const movieMoney = n => '₹' + Number(n || 0).toLocaleString('en-IN',{maximumFractionDigits:2});
+    const movieDate = v => { if(!v)return 'Not recorded'; const d=new Date(v); return Number.isNaN(d.getTime())?String(v):d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}); };
+    function movieBranch(id) {
+      return (window.portalContext?.branches || []).find(b=>b.id===id)?.name || id || 'All branches / not recorded';
+    }
+    function renderMovieStats() {
+      const root=document.getElementById('movieStats'); if(!root)return;
+      const movies=_moviesErpData.movies || [], rows=_moviesErpData.movieReportRows || [];
+      const month=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'}).slice(0,7);
+      const stats=[['Total Movies',movies.length],['Active Movies',movies.filter(m=>!m.availabilityStatus || m.availabilityStatus==='NOW_PLAYING').length],
+        ['Archived Movies',movies.filter(m=>m.availabilityStatus==='ARCHIVED').length],
+        ['Added This Month',movies.filter(m=>m.createdAt && new Date(m.createdAt).toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'}).slice(0,7)===month).length],
+        ['Net Collection This Month',movieMoney(rows.filter(r=>r.date.startsWith(month)).reduce((n,r)=>n+r.net,0))]];
+      root.replaceChildren();
+      for(const [label,value] of stats){const box=document.createElement('div');box.className='movie-stat';
+        const l=document.createElement('span'),v=document.createElement('strong');l.textContent=label;v.textContent=value;box.append(l,v);root.append(box);}
+    }
+    function showAdminMovieDetails(id) {
+      selectedAdminMovie=id;
+      const m=(_moviesErpData.movies||[]).find(x=>x.id===id),root=document.getElementById('movieDetailContent');
+      if(!root)return;root.replaceChildren();
+      document.querySelectorAll('.erp-movie-card').forEach(c=>c.classList.toggle('selected',c.dataset.movieId===id));
+      if(!m){root.textContent='Select a movie to view details.';return;}
+      if(m.posterUrl){const img=document.createElement('img');img.className='movie-detail-poster';img.src=m.posterUrl;img.alt=m.title;root.append(img);}
+      const title=document.createElement('h3');title.textContent=m.title;root.append(title);
+      const meta=document.createElement('div');meta.className='movie-detail-meta';
+      for(const text of [m.language+' · '+m.genre+' · '+m.durationMinutes+' min','Release: '+(m.releaseDate||'Not recorded'),
+        'Certificate: '+(m.certification||'-'),'Distributor: '+(m.distributorName||'-'),
+        'Added: '+movieDate(m.createdAt)+' · '+(m.createdBy||'Operator not recorded')+' · '+movieBranch(m.branchId),
+        'Last updated: '+movieDate(m.updatedAt),m.synopsis||'']){
+        const line=document.createElement('p');line.textContent=text;meta.append(line);
+      }
+      root.append(meta);
+      if(m.trailerUrl){const trailer=document.createElement('button');trailer.type='button';trailer.className='btn-sm-outline';trailer.textContent='Watch Trailer';
+        trailer.onclick=()=>{const url=String(m.trailerUrl);const target=/^[\w-]{11}$/.test(url)?'https://www.youtube.com/watch?v='+url:url;
+          if(/^https?:\/\//i.test(target))window.open(target,'_blank','noopener');};root.append(trailer);}
+      if(m.additionalImages?.length){const gallery=document.createElement('div');gallery.style.cssText='display:flex;gap:5px;flex-wrap:wrap';
+        for(const src of m.additionalImages){const img=document.createElement('img');img.src=src;img.alt='Additional movie image';img.style.cssText='width:54px;height:42px;object-fit:cover;border-radius:5px';gallery.append(img);}root.append(gallery);}
+      const edit=document.createElement('button');edit.type='button';edit.className='btn-sm-outline';edit.textContent='Edit Movie';edit.onclick=()=>openMovieModal(id);root.append(edit);
+      const heading=document.createElement('h4');heading.textContent='Activity History';root.append(heading);
+      const history=document.createElement('div');history.className='movie-activity-list';
+      for(const item of m.activity||[]){const line=document.createElement('p');line.textContent=[item.action,movieDate(item.at),item.actor||'Operator not recorded',movieBranch(item.branchId),item.screenId ? 'Screen: '+item.screenId : '',item.reason ? 'Reason: '+item.reason : ''].filter(Boolean).join(' · ');history.append(line);}
+      if(!history.children.length)history.textContent='No recorded activity.';
+      root.append(history);
+    }
+    function initMovieReport() {
+      const movies=_moviesErpData.movies||[], d=document.getElementById('mrDistributor'),m=document.getElementById('mrMovie');
+      if(!d||!m)return;
+      for(const [sel,label,values] of [[d,'All Distributors',[...new Set(movies.map(x=>x.distributorName).filter(Boolean))].sort()],
+        [m,'All Movies',movies.map(x=>x.title).sort()]]){
+        const prev=sel.value;sel.replaceChildren(new Option(label,''));for(const v of values)sel.add(new Option(v,v));
+        if(values.includes(prev))sel.value=prev;
+      }
+      renderMovieReport();
+    }
+    function renderMovieReport() {
+      const get=id=>document.getElementById(id)?.value||'';
+      const from=get('mrFrom'),to=get('mrTo'),dist=get('mrDistributor'),movie=get('mrMovie'),activity=get('mrType')==='activity';
+      const rows=activity ? (_moviesErpData.movies||[]).flatMap(m=>(m.activity||[]).map(a=>({
+        date:a.at||'',movie:m.title,distributor:m.distributorName||'',action:a.action,actor:a.actor||'Not recorded',branch:movieBranch(a.branchId)
+      }))) : (_moviesErpData.movieReportRows||[]);
+      const reportDay=v=>activity && v ? new Date(v).toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'}) : String(v||'').slice(0,10);
+      const filtered=rows.filter(r=>(!from||reportDay(r.date)>=from)&&(!to||reportDay(r.date)<=to)&&
+        (!dist||r.distributor===dist)&&(!movie||r.movie===movie)).sort((a,b)=>b.date.localeCompare(a.date));
+      const columns=activity ? [['date','Date / Time'],['movie','Movie'],['action','Action'],['actor','Operator'],['branch','Branch']] :
+        [['date','Date'],['movie','Movie'],['distributor','Distributor'],['branch','Branch'],['screen','Screen'],['showtime','Showtime'],['tickets','Tickets'],['gross','Gross'],['discount','Discount'],['refunds','Refunds'],['tax','Tax'],['net','Net']];
+      const head=document.getElementById('mrHead'),body=document.getElementById('mrBody');
+      head.replaceChildren();body.replaceChildren();
+      const h=document.createElement('tr');for(const [,label] of columns){const th=document.createElement('th');th.textContent=label;h.append(th);}head.append(h);
+      const moneyFields=['gross','discount','refunds','tax','net'];
+      const display=(r,key)=>key==='branch'?(r.branch||movieBranch(r.branchId)):key==='date'?(activity?movieDate(r.date):r.date):moneyFields.includes(key)?movieMoney(r[key]):String(r[key]??'');
+      movieReportExportRows=[columns.map(c=>c[1]),...filtered.map(r=>columns.map(([key])=>display(r,key)))];
+      for(const r of filtered){const tr=document.createElement('tr');for(const [key] of columns){const td=document.createElement('td');td.textContent=display(r,key);tr.append(td);}body.append(tr);}
+      if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=columns.length;td.textContent='No records match these filters.';tr.append(td);body.append(tr);}
+      const summary=document.getElementById('movieReportSummary');summary.replaceChildren();
+      const totals=activity?[['Activity records',filtered.length]]:[['Tickets',filtered.reduce((n,r)=>n+r.tickets,0)],
+        ['Gross',movieMoney(filtered.reduce((n,r)=>n+r.gross,0))],['Discounts',movieMoney(filtered.reduce((n,r)=>n+r.discount,0))],
+        ['Net',movieMoney(filtered.reduce((n,r)=>n+r.net,0))]];
+      for(const [label,value] of totals){const box=document.createElement('div');box.className='movie-stat';const l=document.createElement('span'),v=document.createElement('strong');l.textContent=label;v.textContent=value;box.append(l,v);summary.append(box);}
+    }
+    function exportMovieReport() {
+      const csv=movieReportExportRows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+      const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');
+      link.href=url;link.download='royal-cinema-movie-report.csv';link.click();URL.revokeObjectURL(url);
+    }
+    function printMovieReport() {
+      document.body.classList.add('movie-printing');
+      window.addEventListener('afterprint',()=>document.body.classList.remove('movie-printing'),{once:true});window.print();
+    }
+
+    function renderMoviesAdminTable() {
+      const root = document.getElementById('moviesAdminGrid'); if (!root) return;
+      renderMovieStats(); initMovieReport();
+      const allMovies=_moviesErpData.movies||[];
+      const archivedCount=allMovies.filter(m=>String(m.availabilityStatus||m.status||'').toUpperCase()==='ARCHIVED').length;
+      document.getElementById('mvTabActive').textContent='Active Movies ('+(allMovies.length-archivedCount)+')';
+      document.getElementById('mvTabArchived').textContent='Archived Movies ('+archivedCount+')';
+      document.getElementById('mvTabActive').classList.toggle('active',movieListingTab==='active');
+      document.getElementById('mvTabArchived').classList.toggle('active',movieListingTab==='archived');
+      const val = id => document.getElementById(id)?.value || 'ALL';
+      const q = (document.getElementById('mvSearchInput')?.value || '').trim().toLowerCase();
+      const lang=val('mvFilterLang'), status=val('mvFilterStatus'), dist=val('mvFilterDist'), branch=val('mvFilterBranch');
+      const list = (_moviesErpData.movies || []).filter(m =>
+        ((String(m.availabilityStatus || m.status || '').toUpperCase()==='ARCHIVED') === (movieListingTab==='archived')) &&
+        (!q || [m.title,m.genre,m.distributorName].join(' ').toLowerCase().includes(q)) &&
+        (lang==='ALL' || String(m.language).toLowerCase()===lang.toLowerCase()) &&
+        (status==='ALL' || (m.availabilityStatus || m.status)===status) &&
+        (dist==='ALL' || m.distributorId===dist) && (branch==='ALL' || !m.branchId || m.branchId===branch));
+      list.sort((a,b)=>val('mvSortBy')==='nameAsc' ? String(a.title).localeCompare(String(b.title)) : String(b.releaseDate||'').localeCompare(String(a.releaseDate||'')));
+      root.replaceChildren();
+      if (!list.length) { const empty=document.createElement('p'); empty.textContent=movieListingTab==='archived'?'No archived movies match these filters.':'No active movies match these filters.'; root.append(empty); selectedAdminMovie=''; showAdminMovieDetails(''); return; }
+      for (const m of list) {
+        const card=document.createElement('article'); card.className='erp-movie-card'; card.dataset.movieId=m.id; card.classList.toggle('selected',selectedAdminMovie===m.id);
+        if (m.posterUrl) {
+          const img=document.createElement('img'); img.className='erp-movie-poster'; img.src=m.posterUrl; img.alt=m.title + ' poster';
+          img.onerror=()=>{ const fallback=document.createElement('div'); fallback.className='erp-movie-poster erp-movie-fallback'; fallback.textContent=m.title; img.replaceWith(fallback); };
+          card.append(img);
+        } else { const poster=document.createElement('div'); poster.className='erp-movie-poster erp-movie-fallback'; poster.textContent=m.title; card.append(poster); }
+        const info=document.createElement('div'); info.className='erp-movie-info';
+        const title=document.createElement('h3'); title.textContent=m.title; info.append(title);
+        for (const value of [(m.language || 'Hindi')+' · '+(m.durationMinutes || 140)+' min', 'Distributor: '+(m.distributorName || '-'), 'Added: '+movieDate(m.createdAt)]) {
+          const line=document.createElement('p'); line.textContent=value; info.append(line);
+        }
+        const archivedMovie=String(m.availabilityStatus||m.status||'').toUpperCase()==='ARCHIVED';
+        const details=document.createElement('div'); details.className='movie-detail-meta';
+        const archiveEvent=(m.activity||[]).find(a=>a.action==='Archived');
+        const fields=[['Release',m.releaseDate||'Not recorded']];
+        if(archivedMovie)fields.push(['Archived',movieDate(m.archivedAt||archiveEvent?.at)],
+          ['Archived by',m.archivedBy||archiveEvent?.actor||'Not recorded'],
+          ['Branch',movieBranch(m.archiveBranchId||archiveEvent?.branchId||m.branchId)],
+          ['Reason',m.archiveReason||archiveEvent?.reason||'Not provided']);
+        for(const [label,value] of fields){const line=document.createElement('p');line.textContent=label+': '+value;details.append(line);}
+        info.append(details);
+        const actions=document.createElement('div'); actions.className='erp-movie-actions';
+        const badge=document.createElement('span'); badge.className='erp-movie-status';
+        const archived=archivedMovie; badge.textContent=archived?'Archived':m.availabilityStatus==='COMING_SOON'?'Coming Soon':'Active';
+        actions.append(badge);
+        for (const [label,fn] of (archived ? [['View Details',()=>showAdminMovieDetails(m.id)],['Restore',()=>toggleMovieArchive(m.id,true)]] : [['View Details',()=>showAdminMovieDetails(m.id)],['Edit',()=>openMovieModal(m.id)],['Archive',()=>toggleMovieArchive(m.id,false)]])) {
+          const button=document.createElement('button'); button.type='button'; button.textContent=label; button.onclick=fn; actions.append(button);
+        }
+        card.querySelector('.erp-movie-poster')?.addEventListener('click',()=>showAdminMovieDetails(m.id));
+        info.append(actions); card.append(info); root.append(card);
+      }
+      if (list.length && !list.some(m=>m.id===selectedAdminMovie)) showAdminMovieDetails(list[0].id);
+      if (!list.length) { selectedAdminMovie=''; showAdminMovieDetails(''); }
+    }
+
+    let uploadedMoviePoster = '';
+    let existingMoviePosterRef = '';
+    let existingMovieBackdropRef = '';
+    let posterReadVersion = 0;
+    function previewPortalTrailer() {
+      const value = document.getElementById('mvTrailerUrl').value.trim();
+      let id = /^[\w-]{11}$/.test(value) ? value : '';
+      try {
+        const url = new URL(value), host = url.hostname.toLowerCase().replace(/^www\./,'');
+        if (host === 'youtu.be') id = url.pathname.split('/')[1] || '';
+        else if (['youtube.com','m.youtube.com','youtube-nocookie.com'].includes(host))
+          id = url.searchParams.get('v') || url.pathname.split('/')[2] || '';
+      } catch (_) {}
+      const root = document.getElementById('mvTrailerPreview'); root.replaceChildren();
+      if (!/^[\w-]{11}$/.test(id)) { root.textContent = 'Enter a YouTube URL or video ID.'; return; }
+      const frame = document.createElement('iframe'); frame.src = 'https://www.youtube-nocookie.com/embed/' + id;
+      frame.title = 'Trailer preview'; frame.width = '100%'; frame.height = '220'; frame.allowFullscreen = true; root.append(frame);
+    }
+    function previewMoviePoster(url) {
+      const img = document.getElementById('mvPosterPreview');
+      img.hidden = !url;
+      if (url) img.src = url; else img.removeAttribute('src');
+    }
+    function readMoviePoster(input) {
+      const version = ++posterReadVersion;
+      const file = input.files?.[0];
+      const status = document.getElementById('mvPosterFileStatus');
+      uploadedMoviePoster = '';
+      if (!file) { status.textContent = ''; return; }
+      if (!file.type.startsWith('image/') || file.size > 2 * 1024 * 1024) {
+        input.value = ''; status.textContent = 'Choose an image under 2 MB.'; return;
+      }
+      status.textContent = 'Reading image...';
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (version !== posterReadVersion) return;
+        uploadedMoviePoster = String(reader.result || '');
+        status.textContent = file.name + ' ready';
+        previewMoviePoster(uploadedMoviePoster);
+      };
+      reader.onerror = () => { if (version === posterReadVersion) status.textContent = 'Could not read image.'; };
+      reader.readAsDataURL(file);
+    }
+
+    function viewPortalMovie(id) {
+      const m = (_moviesErpData.movies || []).find(x => x.id === id); if (!m) return;
+      const dialog = document.createElement('dialog');
+      dialog.style.cssText = 'max-width:500px;width:90%;padding:20px;border:1px solid var(--border);border-radius:12px';
+      const title = document.createElement('h2'); title.textContent = m.title; dialog.append(title);
+      if (m.posterUrl) { const img = document.createElement('img'); img.src=m.posterUrl; img.alt='Movie poster'; img.style.maxWidth='120px'; dialog.append(img); }
+      const info = document.createElement('p');
+      info.textContent = [m.originalTitle,m.language,m.genre,m.durationMinutes + ' min',m.releaseDate,m.certification,m.distributorName,m.availabilityStatus].filter(Boolean).join(' · ');
+      const desc = document.createElement('p'); desc.textContent = m.synopsis || '';
+      const close = document.createElement('button'); close.textContent='Close'; close.onclick=()=>dialog.close();
+      dialog.append(info,desc,close); document.body.append(dialog); dialog.onclose=()=>dialog.remove(); dialog.showModal();
+    }
+
+    function setupMovieFormTabs() {
+      const form = document.getElementById('cpMovieForm');
+      if (form.dataset.tabbed) return;
+      form.dataset.tabbed = 'true';
+      const original = [...form.children];
+      const basicGrid = original[2], synopsis = original[3], distHeading = original[4],
+        distGrid = original[5], distAddress = original[6], cinemaHeading = original[7], cinemaGrid = original[8];
+      const tabs = document.createElement('div'); tabs.className='movie-form-tabs';
+      const panels = {};
+      const names = [['basic','Basic Details'],['media','Trailer & Images'],['distributor','Distributor & Pricing'],['offers','Offers']];
+      for (const [key,label] of names) {
+        const button=document.createElement('button'); button.type='button'; button.textContent=label; button.dataset.tab=key;
+        button.onclick=()=>showMovieFormTab(key); tabs.append(button);
+        const panel=document.createElement('div'); panel.className='movie-form-panel'; panel.dataset.panel=key; panels[key]=panel;
+      }
+      const box = title => {
+        const el=document.createElement('div'); el.className='movie-form-box';
+        const heading=document.createElement('h4'); heading.textContent=title; el.append(heading); return el;
+      };
+      const basicBox=box('Movie Information'), fields=document.createElement('div');
+      fields.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px';
+      const mediaBox=box('Movie Poster & Trailer');
+      for (const child of [...basicGrid.children]) {
+        if (child.querySelector('#mvTrailerUrl, #mvPosterFile, #mvExtraImages, #mvPosterPreview, #mvPosterUrl, #mvBackdropUrl, #mvTrailerPreview')) mediaBox.append(child);
+        else fields.append(child);
+      }
+      mediaBox.classList.add('movie-media-box');
+      const mediaChild = selector => [...mediaBox.children].find(el => el.querySelector(selector));
+      const posterPreview=mediaChild('#mvPosterPreview'), upload=mediaChild('#mvPosterFile');
+      const posterUrl=mediaChild('#mvPosterUrl'), trailer=mediaChild('#mvTrailerUrl'), preview=mediaChild('#mvTrailerPreview');
+      const extras=mediaChild('#mvExtraImages'), backdrop=mediaChild('#mvBackdropUrl');
+      for (const el of [posterPreview,upload,posterUrl,trailer,preview,extras,backdrop]) if (el) mediaBox.append(el);
+      basicBox.append(fields,synopsis);
+      panels.basic.classList.add('movie-form-basic'); panels.basic.append(basicBox,mediaBox);
+      panels.media.append(box('Trailer & Images'));
+      const mediaSlot=panels.media.firstElementChild;
+      const distBox=box('Distributor Information');
+      distBox.append(distGrid,distAddress);
+      const add=document.createElement('button'); add.type='button'; add.className='btn-sm-outline'; add.textContent='+ New Distributor';
+      add.onclick=()=>{ document.getElementById('mvDistSelect').value=''; onMovieDistSelectChange(); document.getElementById('mvDistName').focus(); };
+      distBox.prepend(add);
+      const cinemaBox=box('Cinema & Availability'); cinemaBox.append(cinemaGrid);
+      panels.distributor.append(distBox,cinemaBox);
+      const quickDist=box('Distributor Information');
+      const selectWrapper=document.getElementById('mvDistSelect').closest('div');
+      quickDist.append(selectWrapper);
+      const addQuick=document.createElement('button'); addQuick.type='button'; addQuick.className='btn-sm-outline'; addQuick.textContent='+ New Distributor';
+      addQuick.onclick=()=>{ showMovieFormTab('distributor'); document.getElementById('mvDistSelect').value=''; onMovieDistSelectChange(); document.getElementById('mvDistName').focus(); };
+      quickDist.append(addQuick); quickDist.classList.add('movie-quick-dist'); panels.basic.append(quickDist);
+      const offerBox=box('Pricing & Offers');
+      const note=document.createElement('p'); note.textContent='Manage pricing plans and promotional offers in Pricing & Offers.';
+      const link=document.createElement('button'); link.type='button'; link.className='btn-sm-outline'; link.textContent='Open Pricing & Offers';
+      link.onclick=()=>{ closeMovieModal(); switchMoviesSubTab('pricing'); };
+      offerBox.append(note,link); panels.offers.append(offerBox);
+      for (const el of [basicGrid,distHeading,cinemaHeading,original[1]]) el.remove();
+      form.prepend(tabs,panels.basic,panels.media,panels.distributor,panels.offers);
+      form.addEventListener('invalid', event => {
+        const panel=event.target.closest('.movie-form-panel'); if (panel) showMovieFormTab(panel.dataset.panel);
+      }, true);
+      form._mediaBox=mediaBox; form._mediaSlot=mediaSlot;
+      showMovieFormTab('basic');
+    }
+    function showMovieFormTab(key) {
+      const form=document.getElementById('cpMovieForm');
+      for (const panel of form.querySelectorAll('.movie-form-panel')) panel.classList.toggle('active',panel.dataset.panel===key);
+      for (const button of form.querySelectorAll('.movie-form-tabs button')) button.classList.toggle('active',button.dataset.tab===key);
+      if (form._mediaBox) {
+        if (key==='media') form._mediaSlot.append(form._mediaBox);
+        else { const basic=form.querySelector('[data-panel="basic"]'); basic.insertBefore(form._mediaBox, basic.querySelector('.movie-quick-dist')); }
+      }
+    }
+
+    function openMovieModal(movieId = '') {
+      setupMovieFormTabs();
+      showMovieFormTab('basic');
+      ++posterReadVersion;
+      uploadedMoviePoster = '';
+      document.getElementById('mvPosterFile').value = '';
+      document.getElementById('mvExtraFiles').value = '';
+      document.getElementById('mvPosterFileStatus').textContent = '';
+      const m = movieId ? (_moviesErpData.movies || []).find(x => x.id === movieId) : null;
+      existingMoviePosterRef = m?.posterStorageRef || '';
+      existingMovieBackdropRef = m?.backdropStorageRef || '';
+      document.getElementById('cpMovieModalTitle').textContent = m ? `Edit Movie: ${m.title}` : 'Add New Movie';
+      document.getElementById('mvId').value = m?.id || '';
+      document.getElementById('mvTitle').value = m?.title || '';
+      document.getElementById('mvOriginalTitle').value = m?.originalTitle || '';
+      document.getElementById('mvExtraImages').value = (m?.additionalImageRefs || m?.additionalImages || []).join('\n');
+      previewMoviePoster(m?.posterUrl || '');
+      document.getElementById('mvTrailerPreview').replaceChildren();
+      document.getElementById('mvLanguage').value = m?.language || 'Hindi';
+      document.getElementById('mvGenre').value = m?.genre || 'Action · Drama';
+      document.getElementById('mvDuration').value = m?.durationMinutes || 150;
+      document.getElementById('mvReleaseDate').value = m?.releaseDate || '';
+      document.getElementById('mvCertificate').value = m?.certification || 'UA';
+      document.getElementById('mvRating').value = m?.rating || '8.5';
+      document.getElementById('mvTrailerUrl').value = m?.trailerUrl || '';
+      document.getElementById('mvPosterUrl').value = existingMoviePosterRef ? '' : (m?.posterUrl || '');
+      document.getElementById('mvBackdropUrl').value = existingMovieBackdropRef ? '' : (m?.backdropUrl || m?.bannerUrl || '');
+      document.getElementById('mvSynopsis').value = m?.synopsis || '';
+      document.getElementById('mvBranchSelect').value = m?.branchId || '';
+      document.getElementById('mvScreenSelect').value = m?.screenId || '';
+      document.getElementById('mvDistSelect').value = m?.distributorId || '';
+      onMovieDistSelectChange();
+      if (!m?.distributorId && m?.distributorName) document.getElementById('mvDistName').value = m.distributorName;
+      document.getElementById('mvFormat').value = m?.format || (Array.isArray(m?.formats) ? m.formats[0] : '2D') || '2D';
+      document.getElementById('mvSoundFormat').value = m?.soundFormat || 'Dolby Atmos';
+      document.getElementById('mvAvailability').value = m?.availabilityStatus || 'NOW_PLAYING';
+      document.getElementById('cpMovieFormErr').textContent = '';
+      document.getElementById('cpMovieModal').style.display = 'flex';
+    }
+    function closeMovieModal() { document.getElementById('cpMovieModal').style.display = 'none'; }
+
+    function handleMovieDistributorNameInput() {
+      const select = document.getElementById('mvDistSelect');
+      const name = document.getElementById('mvDistName').value.trim();
+      const selected = (_moviesErpData.distributors || []).find(d => d.id === select.value);
+      if (selected && name !== selected.companyName) select.value = '';
+    }
+
+    function onMovieDistSelectChange() {
+      const id = document.getElementById('mvDistSelect')?.value || '';
+      const d = (_moviesErpData.distributors || []).find(x => x.id === id);
+      document.getElementById('mvDistName').value = d?.companyName || '';
+      document.getElementById('mvDistContact').value = d?.contactPerson || '';
+      document.getElementById('mvDistPhone').value = d?.phone || '';
+      document.getElementById('mvDistEmail').value = d?.email || '';
+      document.getElementById('mvDistGstin').value = d?.gstin || '';
+      document.getElementById('mvDistAddress').value = d?.address || '';
+    }
+
+    async function submitMovieFields(ev) {
+      ev.preventDefault();
+      const errEl = document.getElementById('cpMovieFormErr');
+      errEl.textContent = '';
+      const readUpload = file => new Promise((resolve, reject) => {
+        if (!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+          reject(Error('Choose PNG, JPEG, WebP or GIF images under 2 MB each.'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(Error('Could not read an additional image.'));
+        reader.readAsDataURL(file);
+      });
+      const posterFile = document.getElementById('mvPosterFile').files[0];
+      const posterUpload = posterFile ? await readUpload(posterFile) : '';
+      const extraFiles = [...document.getElementById('mvExtraFiles').files];
+      const extraUploads = await Promise.all(extraFiles.map(readUpload));
+      const payload = {
+        id: document.getElementById('mvId').value || undefined,
+        title: document.getElementById('mvTitle').value.trim(),
+        originalTitle: document.getElementById('mvOriginalTitle').value.trim(),
+        additionalImages: [...document.getElementById('mvExtraImages').value.split('\n').map(x=>x.trim()).filter(Boolean), ...extraUploads],
+        language: document.getElementById('mvLanguage').value.trim(),
+        genre: document.getElementById('mvGenre').value.trim(),
+        durationMinutes: Number(document.getElementById('mvDuration').value || 140),
+        releaseDate: document.getElementById('mvReleaseDate').value,
+        certificate: document.getElementById('mvCertificate').value,
+        rating: document.getElementById('mvRating').value.trim(),
+        trailerUrl: document.getElementById('mvTrailerUrl').value.trim(),
+        posterUrl: posterUpload || document.getElementById('mvPosterUrl').value.trim() || existingMoviePosterRef,
+        backdropUrl: document.getElementById('mvBackdropUrl').value.trim() || existingMovieBackdropRef,
+        synopsis: document.getElementById('mvSynopsis').value.trim(),
+        distributorId: document.getElementById('mvDistSelect').value || undefined,
+        distributorName: document.getElementById('mvDistName').value.trim(),
+        distributorContactPerson: document.getElementById('mvDistContact').value.trim(),
+        distributorPhone: document.getElementById('mvDistPhone').value.trim(),
+        distributorEmail: document.getElementById('mvDistEmail').value.trim(),
+        distributorGstin: document.getElementById('mvDistGstin').value.trim(),
+        distributorAddress: document.getElementById('mvDistAddress').value.trim(),
+        branchId: document.getElementById('mvBranchSelect').value || undefined,
+        screenId: document.getElementById('mvScreenSelect').value || undefined,
+        format: document.getElementById('mvFormat').value,
+        soundFormat: document.getElementById('mvSoundFormat').value,
+        availabilityStatus: document.getElementById('mvAvailability').value
+      };
+      const res = await fetch('/api/movies-erp/movies', {
+        method: 'POST', credentials: 'include', headers: getPortalHeaders(), body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        errEl.textContent = data.error || 'Could not save movie.';
+        return;
+      }
+      closeMovieModal();
+      await loadMoviesAndDistributors();
+    }
+
+    async function toggleMovieArchive(movieId, restore) {
+      const movie=(_moviesErpData.movies||[]).find(m=>m.id===movieId);
+      let reason='';
+      if(restore) {
+        if(!confirm('Restore "'+(movie?.title||'this movie')+'" to Active Movies?'))return;
+      } else {
+        reason=prompt('Archive "'+(movie?.title||'this movie')+'"? Enter an optional reason.','');
+        if(reason===null)return;
+      }
+      const message=document.getElementById('movieListingMessage');
+      try {
+        const res=await fetch(restore?'/api/movies-erp/movies/restore':'/api/movies-erp/movies/archive',{
+          method:'POST',credentials:'include',headers:getPortalHeaders(),body:JSON.stringify({movieId,reason})
+        });
+        const data=await res.json();
+        if(!res.ok||!data.ok)throw Error(data.error||'Could not update movie.');
+        movieListingTab=restore?'active':'archived';
+        await loadMoviesAndDistributors(); switchMovieListing(movieListingTab);
+        message.textContent=restore?'Movie restored.':'Movie archived.';
+      } catch(error){message.textContent=error.message||'Could not update movie.';}
+    }
+
+    function renderDistributorsAdminTable() {
+      const tbody = document.getElementById('distributorsAdminTableBody');
+      if (!tbody) return;
+      const q = String(document.getElementById('distSearchInput')?.value || '').trim().toLowerCase();
+      const list = (_moviesErpData.distributors || []).filter(d => !q || `${d.companyName} ${d.contactPerson || ''} ${d.phone || ''}`.toLowerCase().includes(q));
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="padding:18px;text-align:center;color:var(--ink-500);">No distributors added yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(d => {
+        const assoc = (_moviesErpData.movies || []).filter(m => m.distributorId === d.id || String(m.distributorName || '').toLowerCase() === String(d.companyName || '').toLowerCase());
+        const isArch = d.status === 'ARCHIVED' || d.active === false;
+        return `
+          <tr style="border-bottom:1px solid #f1eae4;">
+            <td style="padding:8px;font-weight:700;">${d.companyName}</td>
+            <td style="padding:8px;">${d.contactPerson || '-'}</td>
+            <td style="padding:8px;">${d.phone || '-'}<div style="font-size:11px;color:var(--ink-500);">${d.email || ''}</div></td>
+            <td style="padding:8px;">${d.gstin || '-'}<div style="font-size:11px;color:var(--ink-500);">${d.address || ''}</div></td>
+            <td style="padding:8px;"><strong>${assoc.length}</strong> movie(s)<div style="font-size:11px;color:var(--ink-500);">${assoc.map(m => m.title).slice(0, 3).join(', ')}</div></td>
+            <td style="padding:8px;">${isArch ? 'ARCHIVED' : 'ACTIVE'}</td>
+            <td style="padding:8px;text-align:right;white-space:nowrap;">
+              <button type="button" onclick="openDistributorModal('${d.id}')" class="btn-sm-outline" style="padding:4px 8px;font-size:11px;">Edit</button>
+              <button type="button" onclick="toggleDistributorArchive('${d.id}', ${isArch})" class="btn-sm-outline" style="padding:4px 8px;font-size:11px;">${isArch ? 'Restore' : 'Archive'}</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openDistributorModal(distId = '') {
+      const d = distId ? (_moviesErpData.distributors || []).find(x => x.id === distId) : null;
+      document.getElementById('cpDistModalTitle').textContent = d ? `Edit Distributor: ${d.companyName}` : 'Add Distributor';
+      document.getElementById('dstId').value = d?.id || '';
+      document.getElementById('dstName').value = d?.companyName || '';
+      document.getElementById('dstContact').value = d?.contactPerson || '';
+      document.getElementById('dstPhone').value = d?.phone || '';
+      document.getElementById('dstEmail').value = d?.email || '';
+      document.getElementById('dstGstin').value = d?.gstin || '';
+      document.getElementById('dstAddress').value = d?.address || '';
+      document.getElementById('dstNotes').value = d?.notes || '';
+      document.getElementById('cpDistFormErr').textContent = '';
+      document.getElementById('cpDistributorModal').style.display = 'flex';
+    }
+    function closeDistributorModal() { document.getElementById('cpDistributorModal').style.display = 'none'; }
+
+    async function submitDistributorFields(ev) {
+      ev.preventDefault();
+      const errEl = document.getElementById('cpDistFormErr');
+      errEl.textContent = '';
+      const payload = {
+        id: document.getElementById('dstId').value || undefined,
+        companyName: document.getElementById('dstName').value.trim(),
+        contactPerson: document.getElementById('dstContact').value.trim(),
+        phone: document.getElementById('dstPhone').value.trim(),
+        email: document.getElementById('dstEmail').value.trim(),
+        gstin: document.getElementById('dstGstin').value.trim(),
+        notes: document.getElementById('dstNotes').value.trim(),
+        address: document.getElementById('dstAddress').value.trim()
+      };
+      const res = await fetch('/api/movies-erp/distributors', {
+        method: 'POST', credentials: 'include', headers: getPortalHeaders(), body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        errEl.textContent = data.error || 'Could not save distributor.';
+        return;
+      }
+      closeDistributorModal();
+      await loadMoviesAndDistributors();
+    }
+
+    async function toggleDistributorArchive(distributorId, restore) {
+      const res = await fetch(restore ? '/api/movies-erp/distributors/restore' : '/api/movies-erp/distributors/archive', {
+        method: 'POST', credentials: 'include', headers: getPortalHeaders(), body: JSON.stringify({ distributorId })
+      });
+      if (res.ok) await loadMoviesAndDistributors();
     }
   </script>
 </body>

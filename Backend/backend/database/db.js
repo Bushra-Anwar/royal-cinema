@@ -594,10 +594,13 @@ module.exports = {
   flushWrites: () => mongoStore.flushPendingWrites(),
   async: {
     getCollection: mongoStore.getCollectionAsync,
-    saveCollection: mongoStore.saveCollectionAsync
+    saveCollection: mongoStore.saveCollectionAsync,
+    insertBooking: mongoStore.insertBooking,
+    updateBooking: mongoStore.updateBooking
   },
   readJson,
   writeJson,
+  writeJsonAsync: (filePath, data) => mongoStore.saveCollectionAsync(filePath, data),
   getCompanies,
   saveCompanies,
   getClients,

@@ -96,49 +96,55 @@ async function ensureCollectionsAndIndexes(db) {
     'legal_documents', 'legal_consents', 'legal_grievances', 'legal_compliance_matrix'
   ];
 
+  const indexJobs = [];
   for (const colName of idIndexed) {
-    await db.collection(colName).createIndex({ id: 1 }, { sparse: true }).catch(() => {});
+    indexJobs.push(() => db.collection(colName).createIndex({ id: 1 }, { sparse: true }));
   }
 
-  await db.collection('users').createIndex({ email: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('users').createIndex({ phone: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('clients').createIndex({ companyId: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('clients').createIndex({ email: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('clients').createIndex({ phone: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('clients').createIndex({ createdAt: -1 }).catch(() => {});
-  await db.collection('subscriptions').createIndex({ clientId: 1, createdAt: -1 }).catch(() => {});
-  await db.collection('subscriptions').createIndex({ companyId: 1, createdAt: -1 }).catch(() => {});
-  await db.collection('subscriptions').createIndex({ status: 1, createdAt: -1 }).catch(() => {});
-  await db.collection('subscriptions').createIndex({ paymentId: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('subscriptions').createIndex({ idempotencyKey: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('cancellation_requests').createIndex({ clientId: 1, createdAt: -1 }).catch(() => {});
-  await db.collection('cancellation_requests').createIndex({ companyId: 1, createdAt: -1 }).catch(() => {});
-  await db.collection('cancellation_requests').createIndex({ subscriptionId: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('cancellation_requests').createIndex({ cancellationStatus: 1, createdAt: -1 }).catch(() => {});
-  await db.collection('saas_staff').createIndex({ email: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('qr_seats').createIndex({ token: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('bookings').createIndex({ companyId: 1, createdAt: -1 }).catch(() => {});
-  await db.collection('bookings').createIndex({ customerId: 1, createdAt: -1 }).catch(() => {});
-  await db.collection('bookings').createIndex({ customerEmail: 1, createdAt: -1 }).catch(() => {});
-  await db.collection('bookings').createIndex({ bookingRef: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('bookings').createIndex({ showId: 1, status: 1 }).catch(() => {});
-  await db.collection('food_orders').createIndex({ companyId: 1, createdAt: -1 }).catch(() => {});
-  await db.collection('food_products').createIndex({ companyId: 1, branchId: 1, active: 1, displayOrder: 1 }).catch(() => {});
-  await db.collection('food_orders').createIndex({ customerId: 1, createdAt: -1 }).catch(() => {});
-  await db.collection('food_orders').createIndex({ branchId: 1, kdsStatus: 1, createdAt: -1 }).catch(() => {});
-  await db.collection('food_orders').createIndex({ idempotencyKey: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('food_payments').createIndex({ idempotencyKey: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('food_payments').createIndex({ orderId: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('seat_leases').createIndex({ showId: 1, seatId: 1 }).catch(() => {});
-  await db.collection('seat_leases').createIndex({ expiresAt: 1 }).catch(() => {});
-  await db.collection('audit_logs').createIndex({ createdAt: -1 }).catch(() => {});
-  await db.collection('ebills').createIndex({ companyId: 1, invoiceNumber: 1 }).catch(() => {});
-  await db.collection('email_otps').createIndex({ email: 1, purpose: 1 }).catch(() => {});
-  await db.collection('email_otps').createIndex({ expiresAt: 1 }).catch(() => {});
-  await db.collection('legal_documents').createIndex({ slug: 1 }, { unique: true, sparse: true }).catch(() => {});
-  await db.collection('legal_consents').createIndex({ userId: 1, documentSlug: 1, createdAt: -1 }).catch(() => {});
-  await db.collection('legal_grievances').createIndex({ referenceNumber: 1 }, { sparse: true }).catch(() => {});
-  await db.collection('legal_grievances').createIndex({ userId: 1, createdAt: -1 }).catch(() => {});
+  indexJobs.push(() => db.collection('users').createIndex({ email: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('users').createIndex({ phone: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('clients').createIndex({ companyId: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('clients').createIndex({ email: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('clients').createIndex({ phone: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('clients').createIndex({ createdAt: -1 }));
+  indexJobs.push(() => db.collection('subscriptions').createIndex({ clientId: 1, createdAt: -1 }));
+  indexJobs.push(() => db.collection('subscriptions').createIndex({ companyId: 1, createdAt: -1 }));
+  indexJobs.push(() => db.collection('subscriptions').createIndex({ status: 1, createdAt: -1 }));
+  indexJobs.push(() => db.collection('subscriptions').createIndex({ paymentId: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('subscriptions').createIndex({ idempotencyKey: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('cancellation_requests').createIndex({ clientId: 1, createdAt: -1 }));
+  indexJobs.push(() => db.collection('cancellation_requests').createIndex({ companyId: 1, createdAt: -1 }));
+  indexJobs.push(() => db.collection('cancellation_requests').createIndex({ subscriptionId: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('cancellation_requests').createIndex({ cancellationStatus: 1, createdAt: -1 }));
+  indexJobs.push(() => db.collection('saas_staff').createIndex({ email: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('qr_seats').createIndex({ token: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('bookings').createIndex({ companyId: 1, createdAt: -1 }));
+  indexJobs.push(() => db.collection('bookings').createIndex({ customerId: 1, createdAt: -1 }));
+  indexJobs.push(() => db.collection('bookings').createIndex({ customerEmail: 1, createdAt: -1 }));
+  indexJobs.push(() => db.collection('bookings').createIndex({ bookingRef: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('bookings').createIndex({ showId: 1, status: 1 }));
+  indexJobs.push(() => db.collection('food_orders').createIndex({ companyId: 1, createdAt: -1 }));
+  indexJobs.push(() => db.collection('food_products').createIndex({ companyId: 1, branchId: 1, active: 1, displayOrder: 1 }));
+  indexJobs.push(() => db.collection('food_orders').createIndex({ customerId: 1, createdAt: -1 }));
+  indexJobs.push(() => db.collection('food_orders').createIndex({ branchId: 1, kdsStatus: 1, createdAt: -1 }));
+  indexJobs.push(() => db.collection('food_orders').createIndex({ idempotencyKey: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('food_payments').createIndex({ idempotencyKey: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('food_payments').createIndex({ orderId: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('seat_leases').createIndex({ showId: 1, seatId: 1 }));
+  indexJobs.push(() => db.collection('seat_leases').createIndex({ expiresAt: 1 }));
+  indexJobs.push(() => db.collection('audit_logs').createIndex({ createdAt: -1 }));
+  indexJobs.push(() => db.collection('ebills').createIndex({ companyId: 1, invoiceNumber: 1 }));
+  indexJobs.push(() => db.collection('email_otps').createIndex({ email: 1, purpose: 1 }));
+  indexJobs.push(() => db.collection('email_otps').createIndex({ expiresAt: 1 }));
+  indexJobs.push(() => db.collection('legal_documents').createIndex({ slug: 1 }, { unique: true, sparse: true }));
+  indexJobs.push(() => db.collection('legal_consents').createIndex({ userId: 1, documentSlug: 1, createdAt: -1 }));
+  indexJobs.push(() => db.collection('legal_grievances').createIndex({ referenceNumber: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('legal_grievances').createIndex({ userId: 1, createdAt: -1 }));
+
+  // Limit concurrent index checks during cold starts.
+  for (let i = 0; i < indexJobs.length; i += 6) {
+    await Promise.all(indexJobs.slice(i, i + 6).map(job => job().catch(() => {})));
+  }
 
   indexesEnsured = true;
 }
@@ -272,8 +278,30 @@ async function getCollectionAsync(fileKeyOrPath) {
 
 async function saveCollectionAsync(fileKeyOrPath, data) {
   const key = collectionKeyFromPath(fileKeyOrPath);
+  await persistCollectionToMongo(key, data);
   memoryCache.set(key, data);
-  return persistCollectionToMongo(key, data);
+  return true;
+}
+
+async function insertBooking(booking) {
+  const db = await mongoClient.getDatabase();
+  await db.collection('bookings').insertOne({ ...booking, _rcKey: booking.id });
+  const current = memoryCache.get('bookings.json') || [];
+  memoryCache.set('bookings.json', [booking, ...current.filter(item => item.id !== booking.id)]);
+}
+
+async function updateBooking(booking, changes) {
+  const filter = booking.id ? { id: booking.id } :
+    booking.bookingReference ? { bookingReference: booking.bookingReference } :
+    booking.bookingRef ? { bookingRef: booking.bookingRef } : null;
+  if (!filter) throw new Error('Booking reference is missing.');
+  const db = await mongoClient.getDatabase();
+  const result = await db.collection('bookings').updateOne(filter, { $set: changes });
+  if (!result.matchedCount) throw new Error('Booking not found.');
+  const current = memoryCache.get('bookings.json') || [];
+  const matches = item => Object.entries(filter).every(([key, value]) => item[key] === value);
+  memoryCache.set('bookings.json', current.map(item => matches(item) ? { ...item, ...changes } : item));
+  return { ...booking, ...changes };
 }
 
 async function flushPendingWrites() {
@@ -300,6 +328,8 @@ module.exports = {
   saveCollection,
   getCollectionAsync,
   saveCollectionAsync,
+  insertBooking,
+  updateBooking,
   flushPendingWrites,
   getStoreMeta
 };

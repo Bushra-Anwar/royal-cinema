@@ -2155,10 +2155,10 @@
           <a href="#experienceSection" onclick="scrollLandingTo('experienceSection'); return false;">Experience</a>
           <a href="#offersSection" onclick="scrollLandingTo('offersSection'); return false;">Offers</a>
           <a href="#cinemaLocations" onclick="showScreen('screen-branches'); return false;">Cinemas</a>
-          <a href="#support" onclick="openCustomerSupportModal(); return false;"><i data-lucide="headset" class="nav-icon"></i> Help &amp; Support</a>
         </nav>
 
         <div class="nav-actions royal-customer-actions">
+          <button type="button" id="headerMovieManager" class="header-btn" style="display:inline-flex!important;align-items:center;gap:5px;background:#fff1dd!important;color:#7c3500!important;border:2px solid #e87900!important;font-weight:800;white-space:nowrap;" onclick="openKioskMovieManager()" title="Add, edit or remove movies">⚙ Manage Movies</button>
           <button class="header-btn royal-location-btn" onclick="showScreen('screen-branches')" aria-label="Choose cinema location">
             <i data-lucide="map-pin" class="rc-icon-btn" aria-hidden="true"></i> <span id="headerBranchName">Palanpur</span>
           </button>
@@ -2193,18 +2193,21 @@
 
         <!-- SCREEN 1: CHOOSE MOVIE (Image 3 Screen 1) -->
         <section class="view-screen active" id="screen-movies">
+      <div style="display:flex;justify-content:flex-end;padding:12px 16px">
+        <button type="button" class="header-btn primary" onclick="openKioskMovieManager()">Manage Movies · Add / Edit / Remove</button>
+      </div>
           <section class="royal-hero" aria-label="Featured movie">
             <div class="royal-hero-copy">
               <div class="royal-eyebrow"><span></span> NOW PLAYING AT ROYAL CINEMA</div>
               <h1>Every story deserves<br><em>the big screen.</em></h1>
               <p>Feel every frame, every sound, every emotion. Your next cinema night starts here.</p>
               <div class="royal-hero-actions">
-                <button class="btn-action-primary royal-book-featured" onclick="selectMovieForDetail('mov_1')"><svg class="royal-action-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5h14v3a2 2 0 0 0 0 4v2H3v-2a2 2 0 0 0 0-4v-3Z"/><path d="M9 6v1.5M9 9v1.5M9 12v1.5"/></svg> Book tickets</button>
-                <button class="royal-watch-featured" onclick="openMovieTrailer('mov_1')"><span class="royal-play-icon" aria-hidden="true">▶</span> Explore movie</button>
+                <button class="btn-action-primary royal-book-featured" onclick="selectMovieForDetail(MOVIES[0]?.id)"><svg class="royal-action-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5h14v3a2 2 0 0 0 0 4v2H3v-2a2 2 0 0 0 0-4v-3Z"/><path d="M9 6v1.5M9 9v1.5M9 12v1.5"/></svg> Book tickets</button>
+                <button class="royal-watch-featured" onclick="openMovieTrailer(MOVIES[0]?.id)"><span class="royal-play-icon" aria-hidden="true">▶</span> Explore movie</button>
               </div>
               <div class="royal-tech-notes"><span><b>4K</b><small>Laser projection</small></span><i></i><span><b>Dolby</b><small>Atmos sound</small></span><i></i><span><b>7.1</b><small>Surround audio</small></span></div>
             </div>
-            <button class="royal-hero-poster" id="featuredHeroPoster" onclick="selectMovieForDetail('mov_1')" aria-label="Book the featured movie">
+            <button class="royal-hero-poster" id="featuredHeroPoster" onclick="selectMovieForDetail(MOVIES[0]?.id)" aria-label="Book the featured movie">
               <span class="royal-rating-chip">★ <b id="featuredHeroRating">8.2</b><small>Rating</small></span>
               <span class="royal-poster-shade"></span>
               <span class="royal-poster-copy"><small>NOW SHOWING</small><strong id="featuredHeroTitle">JAWAN</strong><span>ONLY IN CINEMAS</span></span>
@@ -2242,7 +2245,7 @@
 
           <section class="royal-promo-strip" id="offersSection">
             <div><span class="royal-eyebrow">A LITTLE EXTRA MAGIC</span><h2>Make movie night a little more special.</h2><p>Find your next favourite story, then pick your seats in a few clicks.</p></div>
-            <button class="btn-action-primary" onclick="selectMovieForDetail('mov_1')">Explore movies <span aria-hidden="true">→</span></button>
+            <button class="btn-action-primary" onclick="selectMovieForDetail(MOVIES[0]?.id)">Explore movies <span aria-hidden="true">→</span></button>
           </section>
 
           <section class="royal-experience" id="experienceSection">
@@ -2385,7 +2388,9 @@
 
                 <div style="display:flex; flex-direction:column; gap:6px;">
                   <div class="invoice-row"><span>Tickets Subtotal</span><span id="sideSubtotal">₹0.00</span></div>
-                  <div class="invoice-row"><span>Convenience Fee</span><span id="sideFee">₹0.00</span></div>
+                  <div class="invoice-row"><label for="ticketCoupon">Offer code</label><input id="ticketCoupon" placeholder="Optional coupon" style="max-width:140px" onchange="updateCartAndPricing()"></div>
+              <div class="invoice-row" id="ticketOfferLine" hidden></div>
+              <div class="invoice-row"><span>Convenience Fee</span><span id="sideFee">₹0.00</span></div>
                   <div class="invoice-row"><span>CGST (Central Tax)</span><span id="sideCgst">₹0.00</span></div>
                   <div class="invoice-row"><span>SGST (Gujarat Tax)</span><span id="sideSgst">₹0.00</span></div>
                   <div class="invoice-row" id="sideFoodRow" hidden><span>Food &amp; combos</span><span id="sideFoodTotal">₹0.00</span></div>
@@ -2873,7 +2878,7 @@
   <section class="rc-trailer-shell" role="dialog" aria-modal="true" aria-labelledby="rcTrailerTitle">
     <div class="rc-trailer-top"><div><small>OFFICIAL MOVIE TRAILER</small><h2 id="rcTrailerTitle">Jawan</h2></div><button class="rc-auth-close" style="position:static;flex:0 0 auto" type="button" onclick="closeMovieTrailer()" aria-label="Close trailer">×</button></div>
     <div class="rc-trailer-frame"><iframe id="movieTrailerFrame" title="Movie trailer" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
-    <div class="rc-trailer-foot"><span>Trailer preview · Playback provided by YouTube</span><button class="header-btn" type="button" onclick="closeMovieTrailer();selectMovieForDetail('mov_1')">Book this movie →</button></div>
+    <div class="rc-trailer-foot"><span>Trailer preview · Playback provided by YouTube</span><button class="header-btn" type="button" onclick="closeMovieTrailer();selectMovieForDetail(MOVIES[0]?.id)">Book this movie →</button></div>
   </section>
 </div>
 <div class="modal-backdrop" id="thermalReceiptModal">
@@ -3471,8 +3476,9 @@
       { id: 'branch_mhs', code: 'MHS', name: 'City Lite Cinema · Mehsana', city: 'Mehsana', address: 'Modhera Cross Road 384002', gstin: '24AABCC1234F3Z3', screens: [{ id: 'S1', name: 'Screen 1 - Dolby Atmos', type: 'Dolby Atmos', seats: 70 }] },
       { id: 'branch_sur', code: 'SUR', name: 'City Lite Cinema · Surat', city: 'Surat', address: 'Ring Road, Surat 395002', gstin: '24AABCC1234F4Z2', screens: [{ id: 'S1', name: 'Screen 1 - Laser 4K', type: 'Laser 4K', seats: 110 }] }
     ];
-    let activeBranch = BRANCHES[0];
-    let activeScreen = activeBranch.screens[0];
+    let activeBranch = BRANCHES[0] || { id: '', name: 'No published cinema', city: 'Cinema', screens: [] };
+    let activeScreen = activeBranch.screens[0] || { id: '', name: 'No published screen', type: '—' };
+    let publishedCinemaSchedules = null;
     window.__publishedCinemaScreens = [];
 
     (async function syncPublishedClientScreens() {
@@ -3480,6 +3486,7 @@
         const res = await fetch('/api/public/cinema-screens');
         if (!res.ok) return;
         const data = await res.json();
+        if (data && data.ok && Array.isArray(data.schedules)) publishedCinemaSchedules = data.schedules;
         if (data && data.ok && Array.isArray(data.screens) && data.screens.length > 0) {
           window.__publishedCinemaScreens = data.screens;
           const mapped = data.screens.map(s => ({
@@ -3489,13 +3496,89 @@
             seats: s.totalCapacity || 0,
             branchId: s.branchId,
             branchName: s.branchName,
+            companyId: s.companyId,
+            screenNumber: s.screenNumber,
             layout: s.layout
           }));
-          const byBranch = mapped.filter(s => !activeBranch.id || s.branchId === activeBranch.id);
-          activeBranch.screens = byBranch.length > 0 ? byBranch : mapped;
-          activeScreen = activeBranch.screens[0];
+          const previousBranchId = activeBranch.id;
+          const previousScreenId = activeScreen.id;
+          const groups = new Map();
+          for (const screen of mapped) {
+            if (!screen.branchId) continue;
+            if (!groups.has(screen.branchId)) {
+              const existing = BRANCHES.find(branch => branch.id === screen.branchId);
+              groups.set(screen.branchId, {
+                ...(existing || {}),
+                id: screen.branchId,
+                companyId: screen.companyId,
+                name: screen.branchName || existing?.name || screen.branchId,
+                code: existing?.code || screen.branchName || screen.branchId,
+                city: existing?.city || screen.branchName || screen.branchId,
+                screens: [],
+                published: true
+              });
+            }
+            groups.get(screen.branchId).screens.push(screen);
+          }
+          if (!groups.size) return;
+          for (const branch of groups.values()) {
+            branch.screens.sort((a, b) => Number(a.screenNumber || 0) - Number(b.screenNumber || 0));
+          }
+          BRANCHES.splice(0, BRANCHES.length, ...groups.values());
+          activeBranch = BRANCHES.find(branch => branch.id === previousBranchId) || BRANCHES[0];
+          const previousNumber = String(previousScreenId).match(/^S(\d+)$/i)?.[1];
+          activeScreen = activeBranch.screens.find(screen => screen.id === previousScreenId) ||
+            (previousNumber && activeBranch.screens.find(screen => Number(screen.screenNumber) === Number(previousNumber))) ||
+            activeBranch.screens[0];
+          if (activeScreen.id !== previousScreenId) selectedSeats.clear();
+          syncScheduledShowTime();
           if (typeof renderScreenPicker === 'function') renderScreenPicker();
+          renderSeatScreenPicker();
+          renderBranchesList();
+          refreshOccupiedSeatsForShow();
+          if (document.getElementById('screen-seats')?.classList.contains('active')) refreshSeatScreenView();
         }
+      } catch (_) {}
+    })();
+
+    (async function syncPublishedPublicMovies() {
+      try {
+        const res = await fetch('/api/public/movies', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (!data || !data.ok || !Array.isArray(data.movies)) return;
+        const fmtDur = (mins) => {
+          const m = Number(mins || 140);
+          const h = Math.floor(m / 60);
+          const rem = m % 60;
+          return `${h}h ${String(rem).padStart(2, '0')}m`;
+        };
+        const liveMovies = data.movies.map(m => ({
+          id: m.id,
+          title: m.title,
+          lang: m.language || 'Hindi',
+          genre: m.genre || 'Drama',
+          duration: fmtDur(m.durationMinutes),
+          rating: m.rating || '8.5',
+          poster: m.posterUrl || '',
+          backdropUrl: m.backdropUrl || '',
+          cert: m.certificate || 'UA',
+          trailer: m.trailerUrl || '',
+          formats: m.formats || ['2D'],
+          soundFormat: m.soundFormat || 'Dolby Atmos',
+          availabilityStatus: m.availabilityStatus || 'NOW_PLAYING',
+          distributorName: m.distributorName || '',
+          distributor: m.distributor || null,
+          desc: m.synopsis || 'Now showing in Royal Cinema with premium projection and sound.'
+        }));
+        if (!liveMovies.length) return;
+        const previousMovieId = selectedMovie.id;
+        MOVIES.splice(0, MOVIES.length, ...liveMovies);
+        selectedMovie = MOVIES.find(movie => movie.id === previousMovieId) || MOVIES[0] ||
+          { id: '', title: 'No movies available', rating: '', lang: '', genre: '' };
+        if (selectedMovie.id !== previousMovieId) selectedSeats.clear();
+        syncScheduledShowTime();
+        renderMoviesCatalog();
       } catch (_) {}
     })();
 
@@ -3520,8 +3603,16 @@
       { id: 'mov_7', title: 'Itta', lang: 'Hindi', genre: 'Drama · Action', duration: '2h 25m', rating: '8.5', poster: '', cert: 'UA', director: 'Royal Studios', cast: [['Lead Cast','Protagonist'],['Supporting Cast','Co-Star']], desc: 'A gripping drama of courage, resilience, and determination.' }
     ];
 
-    let selectedMovie = MOVIES[0];
-    let selectedDate = '02';
+    let selectedMovie = MOVIES[0] || { id: '', title: 'No published movies', lang: '', genre: '', rating: '' };
+    function localDateISO(offset = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+    }
+    function displayShowDate(value, options = { day: '2-digit', month: 'long' }) {
+      return new Date(value + 'T12:00:00').toLocaleDateString('en-IN', options);
+    }
+    let selectedDate = localDateISO();
     let selectedShowtime = '3:00 PM';
     let activePaymentMode = 'CASH';
     const FOOD_MENU = [
@@ -3553,33 +3644,94 @@
         ...['O','P'].map(row => ({ row, sections: [[1,5],[6,15],[16,20]], tier: 'SILVER' }))
       ]
     };
-    // The two supplied auditorium plans are assigned opposite to the earlier draft: Screen 1 gets the A–P plan, Screen 2 gets the A–I Gold/Silver plan.
+    function convertSavedRowsToSeatLayout(rows) {
+      if (!Array.isArray(rows) || rows.length === 0) return null;
+      return rows.map(r => {
+        if (Array.isArray(r.seats)) {
+          const rowLbl = String(r.rowLabel || r.row || 'A').trim().toUpperCase();
+          const available = r.seats.filter(seat => seat && !seat.blocked && String(seat.status || '').toUpperCase() !== 'DISABLED');
+          const customEntries = available.map((seat, index) => ({
+            number: Number(seat.number || seat.seatNumber || String(seat.code || '').replace(/^[A-Za-z]+/, '')) || index + 1,
+            sectionIndex: 0, sectionOffset: index
+          }));
+          const priceMap = {};
+          available.forEach((seat, index) => {
+            if (Number(seat.price) > 0) priceMap[String(customEntries[index].number)] = Number(seat.price);
+          });
+          return { row: rowLbl, tier: String(r.category || 'STANDARD').toUpperCase(),
+            sections: customEntries.length ? [[customEntries[0].number, customEntries[customEntries.length - 1].number]] : [], customEntries, priceMap };
+        }
+        const rowLbl = String(r.row || 'A').trim().toUpperCase();
+        const tier = String(r.category || 'Standard').trim().toUpperCase();
+        const blkKeys = ['left', 'middle', 'right'];
+        const sections = [];
+        const customEntries = [];
+        const priceMap = {};
+        let secIdx = 0;
+        blkKeys.forEach(k => {
+          const arr = Array.isArray(r.blocks?.[k]) ? r.blocks[k] : [];
+          const activeSeats = arr.filter(s => s && String(s.status || 'AVAILABLE').toUpperCase() !== 'DISABLED');
+          if (activeSeats.length > 0) {
+            const nums = activeSeats.map(s => Number(s.seatNumber)).filter(n => Number.isFinite(n));
+            if (nums.length > 0) sections.push([Math.min(...nums), Math.max(...nums)]);
+            activeSeats.forEach((s, offset) => {
+              const num = Number(s.seatNumber) || (offset + 1);
+              customEntries.push({ number: num, sectionIndex: secIdx, sectionOffset: offset });
+              if (Number(s.price) > 0) priceMap[String(num)] = Number(s.price);
+            });
+            secIdx++;
+          }
+        });
+        return { row: rowLbl, sections: sections.length ? sections : [[1, 10]], tier, customEntries, priceMap };
+      });
+    }
+
     function getActiveSeatLayout() {
-      const layoutId = activeScreen?.id === 'S1' ? 'S2' : activeScreen?.id === 'S2' ? 'S1' : 'S2';
-      return SEAT_LAYOUTS[layoutId] || SEAT_LAYOUTS.S2;
+      if (activeScreen && activeScreen.layout && Array.isArray(activeScreen.layout.rows) && activeScreen.layout.rows.length > 0) {
+        const converted = convertSavedRowsToSeatLayout(activeScreen.layout.rows);
+        if (converted && converted.length > 0) return converted;
+      }
+      const nameNumber = String(activeScreen?.name || '').match(/(?:screen|audi(?:torium)?)\s*[-#:]?\s*(\d+)/i);
+      const scrNum = Number(activeScreen?.screenNumber || nameNumber?.[1] || String(activeScreen?.id || '').match(/^S(\d+)$/i)?.[1] || 0);
+      // The original auditorium plans assign the 324-seat A–P layout to
+      // Screen 1 and the 92-seat A–I layout to Screen 2.
+      if (activeScreen?.id === 'S1' && scrNum === 1) return SEAT_LAYOUTS.S2;
+      if (activeScreen?.id === 'S2' && scrNum === 2) return SEAT_LAYOUTS.S1;
+      return [];
     }
     function getSeatRow(row) { return getActiveSeatLayout().find(item => item.row === row); }
     function getRowSeatEntries(rowDef) {
+      if (Array.isArray(rowDef?.customEntries)) {
+        return rowDef.customEntries;
+      }
       const entries = [];
-      rowDef.sections.forEach((range, sectionIndex) => {
+      (rowDef?.sections || []).forEach((range, sectionIndex) => {
         let sectionOffset = 0;
         for (let number = range[0]; number <= range[1]; number++) entries.push({ number, sectionIndex, sectionOffset: sectionOffset++ });
       });
       return entries;
     }
-    const SEAT_TIER_PRICES = { RECLINER: 360, GOLD: 240, SILVER: 180 };
+    const SEAT_TIER_PRICES = { RECLINER: 360, GOLD: 240, SILVER: 180, PREMIUM: 350, STANDARD: 180 };
 
     function getSeatCategory(row) {
-      return getSeatRow(row)?.tier || 'SILVER';
+      return getSeatRow(row)?.tier || 'STANDARD';
     }
-    function getSeatPrice(id) { return SEAT_TIER_PRICES[getSeatCategory(id[0])]; }
+    function getSeatPrice(id) {
+      const m = String(id || '').match(/^([A-Za-z]+)(\d+)$/);
+      if (m) {
+        const rowDef = getSeatRow(m[1].toUpperCase());
+        if (rowDef && rowDef.priceMap && rowDef.priceMap[m[2]]) return Number(rowDef.priceMap[m[2]]);
+        if (rowDef && SEAT_TIER_PRICES[rowDef.tier]) return SEAT_TIER_PRICES[rowDef.tier];
+      }
+      return SEAT_TIER_PRICES[getSeatCategory(String(id || '')[0])] || 180;
+    }
 
     // Seat occupancy belongs to one branch, screen, movie, date and showtime only.
     let occupiedSeats = new Set();
     function getSeatScreeningKey(booking = {}) {
       booking = booking || {};
       return [booking.branchId || activeBranch.id, booking.screenId || activeScreen.id, booking.movieId || selectedMovie.id,
-        booking.showDate || `${selectedDate} April`, booking.showtime || selectedShowtime].join('|').toLowerCase();
+        booking.showDate || selectedDate, booking.showtime || selectedShowtime].join('|').toLowerCase();
     }
     function getSeatOccupancyIndex() {
       try {
@@ -3595,10 +3747,41 @@
         localStorage.setItem('royalCinemaSeatResetV1', 'done');
       }
     } catch (e) { }
+    let occupancyRequest = 0;
+    function currentShowId() {
+      return [activeBranch.id, activeScreen.id, selectedMovie.id, selectedDate, selectedShowtime].join('|');
+    }
     function refreshOccupiedSeatsForShow() {
+      if (!activeScreen.id || !selectedMovie.id || !selectedShowtime) return Promise.resolve(null);
       const key = getSeatScreeningKey();
       const index = getSeatOccupancyIndex();
       occupiedSeats = new Set(Array.isArray(index[key]) ? index[key] : []);
+      const request = ++occupancyRequest;
+      if (['S1', 'S2'].includes(activeScreen.id) || location.protocol === 'file:') return Promise.resolve(null);
+      const params = new URLSearchParams({ branchId: activeBranch.id });
+      if (activeBranch.companyId) params.set('companyId', activeBranch.companyId);
+      return fetch('/api/public/cinema-screens?' + params.toString(), { credentials: 'include', cache: 'no-store' })
+        .then(res => res.ok ? res.json() : null)
+        .then(data => {
+          const show = data?.schedules?.find(item => item.screenId === activeScreen.id &&
+            item.branchId === activeBranch.id && item.showDate === selectedDate &&
+            String(item.movieTitle || '').toLowerCase() === String(selectedMovie.title || '').toLowerCase() &&
+            item.showTime === selectedShowtime);
+          if (request !== occupancyRequest || !Array.isArray(show?.bookedSeats)) return null;
+          occupiedSeats = new Set(show.bookedSeats);
+          const lostSeats = [...selectedSeats].filter(seat => occupiedSeats.has(seat));
+          for (const seat of occupiedSeats) selectedSeats.delete(seat);
+          if (lostSeats.length && document.getElementById('screen-payment')?.classList.contains('active')) {
+            showScreen('screen-seats');
+            toast('These seats are no longer available: ' + lostSeats.join(', '));
+          }
+          if (document.getElementById('screen-seats')?.classList.contains('active')) {
+            render2DSeatMatrix('seatMap2DContainer');
+            refresh3DColors();
+            updateCartAndPricing();
+          }
+          return { bookedSeats: show.bookedSeats };
+        }).catch(() => null);
     }
     refreshOccupiedSeatsForShow();
 
@@ -3746,7 +3929,8 @@
       const context = screenLabelCanvas.getContext('2d');
       if (!context) return;
       const screenIndex = Math.max(0, activeBranch.screens.findIndex(screen => screen.id === activeScreen.id)) + 1;
-      const screenName = `SCREEN ${screenIndex}`;
+      const namedNumber = String(activeScreen.name || '').match(/(?:screen|audi(?:torium)?)\s*[-#:]?\s*(\d+)/i)?.[1];
+      const screenName = `SCREEN ${activeScreen.screenNumber || namedNumber || screenIndex}`;
       const details = `${activeBranch.city.toUpperCase()}  ·  ${activeScreen.type.toUpperCase()}`;
       const gradient = context.createLinearGradient(0, 0, screenLabelCanvas.width, screenLabelCanvas.height);
       gradient.addColorStop(0, '#20142a');
@@ -3967,6 +4151,7 @@
         rowDef.sections.forEach((range, sectionIndex) => {
           if (sectionIndex) { const gap = document.createElement('span'); gap.className = 'seat-section-gap'; gap.setAttribute('aria-hidden','true'); rowEl.appendChild(gap); }
           for (let c = range[0]; c <= range[1]; c++) {
+            if (Array.isArray(rowDef.customEntries) && !rowDef.customEntries.some(entry => entry.number === c && entry.sectionIndex === sectionIndex)) continue;
             const seatId = `${row}${c}`;
             const btn = document.createElement('button');
             btn.className = `seat-btn tier-${rowDef.tier.toLowerCase()}`;
@@ -4252,32 +4437,71 @@
     /**
      * GST Calculation Engine
      */
+    let pricingQuoteKey = '', pricingQuotes = {}, pricingQuotePending = false;
+    function pricingSelectionKey() {
+      return [activeBranch.id, activeScreen.id, selectedMovie.id, selectedDate, selectedShowtime, document.getElementById('ticketCoupon')?.value.trim() || '', [...selectedSeats].sort().join(',')].join('|');
+    }
+    async function refreshTicketQuotes() {
+      const key = pricingSelectionKey();
+      if (key === pricingQuoteKey) return;
+      pricingQuoteKey = key; pricingQuotes = {}; pricingQuotePending = selectedSeats.size > 0;
+      if (!selectedSeats.size) return;
+      const groups = {};
+      for (const seat of selectedSeats) {
+        const categoryId = getSeatCategory(seat[0]);
+        groups[categoryId] = (groups[categoryId] || 0) + 1;
+      }
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4000);
+      try {
+        const entries = await Promise.all(Object.entries(groups).map(async ([categoryId, quantity]) => {
+          const res = await fetch('/api/public/ticket-quote', { method:'POST', credentials:'include',
+            signal: controller.signal,
+            headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+              companyId: activeBranch.companyId || activeScreen.companyId || '', branchId:activeBranch.id,
+              screenId:activeScreen.id, movieId:selectedMovie.id, movieTitle:selectedMovie.title,
+              date:selectedDate, time:selectedShowtime, showId:currentShowId(), categoryId, quantity, coupon:document.getElementById('ticketCoupon')?.value.trim() || ''
+            }) });
+          const data = await res.json(); return [categoryId, res.ok ? data.quote : null];
+        }));
+        if (key === pricingQuoteKey && key === pricingSelectionKey()) pricingQuotes = Object.fromEntries(entries.filter(([,q])=>q));
+      } catch (_) {}
+      finally {
+        clearTimeout(timeout);
+        if (key === pricingQuoteKey) { pricingQuotePending = false; updateCartAndPricing(); }
+      }
+    }
+
     function calculateInvoice() {
-      let subtotal = 0, cgst = 0, sgst = 0;
+      let subtotal = 0, cgst = 0, sgst = 0, discount = 0;
       selectedSeats.forEach(seatId => {
-        const price = getSeatPrice(seatId);
+        const quote = pricingQuotes[getSeatCategory(seatId[0])];
+        const price = quote ? quote.total / quote.quantity : getSeatPrice(seatId);
         subtotal += price;
         const rate = price <= 100 ? 0.12 : 0.18;
         cgst += price * (rate / 2);
         sgst += price * (rate / 2);
       });
+      for (const quote of Object.values(pricingQuotes)) discount += Number(quote.discount || 0);
+
       const convenience = selectedSeats.size > 0 ? selectedSeats.size * 15 : 0;
       const feeGst = convenience * 0.18;
       cgst += feeGst / 2;
       sgst += feeGst / 2;
       const foodSubtotal = getFoodSubtotal();
       const total = subtotal + convenience + cgst + sgst + foodSubtotal;
-      return { count: selectedSeats.size, subtotal, convenience, cgst, sgst, foodSubtotal, total };
+      return { count: selectedSeats.size, subtotal, discount, convenience, cgst, sgst, foodSubtotal, total };
     }
 
     function updateCartAndPricing() {
+      refreshTicketQuotes();
       const inv = calculateInvoice();
       const listEl = document.getElementById('selectedSeatsScrollList');
       if (selectedSeats.size === 0) {
         listEl.innerHTML = '<div style="font-size:11px; color:var(--text-sub); text-align:center; padding:10px;">Select seats on the map.</div>';
       } else {
         listEl.innerHTML = Array.from(selectedSeats).map(s => {
-          const price = getSeatPrice(s);
+          const price = pricingQuotes[getSeatCategory(s[0])]?.unitPrice ?? getSeatPrice(s);
           const tier = getSeatCategory(s[0]);
           return `
         <div class="seat-receipt-row">
@@ -4291,6 +4515,8 @@
         }).join('');
       }
 
+      const offerLine = document.getElementById('ticketOfferLine');
+      if (offerLine) { offerLine.hidden = !inv.discount; offerLine.textContent = Object.values(pricingQuotes).filter(q=>q.discount).map(q=>q.offerName + ' −₹' + q.discount.toFixed(2)).join(' · '); }
       document.getElementById('sideSubtotal').textContent = `₹${inv.subtotal.toFixed(2)}`;
       document.getElementById('sideFee').textContent = `₹${inv.convenience.toFixed(2)}`;
       document.getElementById('sideCgst').textContent = `₹${inv.cgst.toFixed(2)}`;
@@ -4315,6 +4541,10 @@
       calculateCashChange();
     }
 
+    function cashPaise(amount) {
+      return Math.round((Number(amount) + Number.EPSILON) * 100);
+    }
+
     function calculateCashChange() {
       const inv = calculateInvoice();
       const inputValue = document.getElementById('inputCashGiven').value.trim();
@@ -4328,14 +4558,16 @@
         output.textContent = 'Enter amount to calculate change';
         return;
       }
-      if (given < inv.total) {
+      const duePaise = cashPaise(inv.total);
+      const givenPaise = cashPaise(given);
+      if (givenPaise < duePaise) {
         label.textContent = 'Amount still due:';
-        output.textContent = `₹${(inv.total - given).toFixed(2)} more to collect`;
+        output.textContent = `₹${((duePaise - givenPaise) / 100).toFixed(2)} more to collect`;
         status.classList.add('is-short');
         return;
       }
       label.textContent = 'Change to return:';
-      output.textContent = `₹${(given - inv.total).toFixed(2)}`;
+      output.textContent = `₹${((givenPaise - duePaise) / 100).toFixed(2)}`;
       status.classList.add('is-change');
     }
 
@@ -4374,8 +4606,8 @@
         toast('Confirm the cash has been collected before issuing the ticket.');
         return;
       }
-      if (cashGiven < inv.total) {
-        toast(`₹${(inv.total - cashGiven).toFixed(2)} more is due. Collect the remaining cash before confirming.`);
+      if (cashPaise(cashGiven) < cashPaise(inv.total)) {
+        toast(`₹${((cashPaise(inv.total) - cashPaise(cashGiven)) / 100).toFixed(2)} more is due. Collect the remaining cash before confirming.`);
         return;
       }
       finalizeBookingConfirmation('CASH (VERIFIED AT COUNTER)');
@@ -4385,7 +4617,10 @@
       finalizeBookingConfirmation(`${modeName} (PAYMENT GATEWAY CAPTURED)`);
     }
 
+    let bookingConfirmationPending = false;
+    let checkoutReference = '', checkoutKey = '', cashCheckoutKey = '';
     function finalizeBookingConfirmation(payModeLabel) {
+      if (bookingConfirmationPending) return;
       if (selectedSeats.size === 0) {
         toast('Select at least one seat before confirming payment.');
         showScreen('screen-seats');
@@ -4394,7 +4629,13 @@
 
       const inv = calculateInvoice();
       const confirmedSeatArr = Array.from(selectedSeats);
-      const clientBookingRef = `RC${Date.now().toString().slice(-9)}${Math.floor(10 + Math.random() * 90)}`;
+      const key = currentShowId() + '|' + [...selectedSeats].sort().join(',');
+      if (!checkoutReference || checkoutKey !== key) {
+        checkoutKey = key;
+        checkoutReference = 'RC' + (globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 14)
+          || Date.now().toString(36) + Math.random().toString(36).slice(2, 8)).toUpperCase();
+      }
+      const clientBookingRef = checkoutReference;
       const bookingPayload = {
         bookingReference: clientBookingRef,
         companyId: activeBranch.companyId || activeScreen.companyId || '',
@@ -4404,9 +4645,9 @@
         screenName: activeScreen.name,
         movieId: selectedMovie.id,
         movieTitle: selectedMovie.title,
-        showDate: `${selectedDate} April`,
+        showDate: selectedDate,
         showtime: selectedShowtime,
-        showId: 'show_pal_1',
+        showId: currentShowId(),
         seats: confirmedSeatArr,
         seatCodes: confirmedSeatArr,
         customerId: (currentUser && (currentUser.id || currentUser.userId)) || '',
@@ -4417,6 +4658,9 @@
         customerMobile: currentUser.mobile || '+91 98765 43210',
         phone: currentUser.mobile || '+91 98765 43210',
         ticketSubtotal: inv.subtotal,
+        discountAmount: inv.discount || 0,
+        pricingQuotes,
+        coupon: document.getElementById('ticketCoupon')?.value.trim() || '',
         convenienceFee: inv.convenience,
         cgst: inv.cgst,
         sgst: inv.sgst,
@@ -4438,7 +4682,7 @@
           : 'Your booking is confirmed. Save your ticket and show it at the cinema entry.';
         const bookedFood = Array.from(foodOrder.values()).map(item => ({ id: item.id, name: item.name, quantity: item.quantity, price: item.price }));
         const foodToken = bookedFood.length ? `FD-${Math.random().toString(36).slice(2, 8).toUpperCase()}` : '';
-        const bookingRecord = { ...bookingPayload, bookingReference: bkg.bookingReference, movieId: selectedMovie.id, movieTitle: selectedMovie.title, branchName: activeBranch.name, screenId: activeScreen.id, screenName: activeScreen.name, screenType: activeScreen.type, showDate: `${selectedDate} April`, showtime: selectedShowtime, foodItems: bookedFood, foodTotal: inv.foodSubtotal, foodToken, foodPayment: bookedFood.length ? 'Paid with tickets' : '', ticketSubtotal: inv.subtotal, convenienceFee: inv.convenience, cgst: inv.cgst, sgst: inv.sgst, status: 'upcoming', totalAmount: inv.total, createdAt: new Date().toISOString() };
+        const bookingRecord = { ...bookingPayload, bookingReference: bkg.bookingReference, movieId: selectedMovie.id, movieTitle: selectedMovie.title, branchName: activeBranch.name, screenId: activeScreen.id, screenName: activeScreen.name, screenType: activeScreen.type, showDate: selectedDate, showtime: selectedShowtime, foodItems: bookedFood, foodTotal: inv.foodSubtotal, foodToken, foodPayment: bookedFood.length ? 'Paid with tickets' : '', ticketSubtotal: inv.subtotal, convenienceFee: inv.convenience, cgst: inv.cgst, sgst: inv.sgst, status: 'upcoming', totalAmount: inv.total, createdAt: new Date().toISOString() };
 
         try {
           const saved = JSON.parse(localStorage.getItem('royalCinemaBookings') || '[]');
@@ -4478,7 +4722,7 @@
               <div class="ticket-chips-row">
                 <div><span style="color:#666; font-size:9px;">ROW</span><strong>${seat[0]}</strong></div>
                 <div><span style="color:#666; font-size:9px;">SEAT</span><strong>${seat.slice(1)}</strong></div>
-                <div><span style="color:#666; font-size:9px;">DATE</span><strong>${selectedDate} Apr</strong></div>
+                <div><span style="color:#666; font-size:9px;">DATE</span><strong>${displayShowDate(selectedDate, { day: '2-digit', month: 'short' })}</strong></div>
                 <div><span style="color:#666; font-size:9px;">TIME</span><strong>${selectedShowtime}</strong></div>
               </div>
               <div style="font-size:9px; color:#666; display:flex; justify-content:space-between;">
@@ -4496,18 +4740,20 @@
         window.lastBookingRecord = bookingRecord;
         _liveBookingsCache = Array.isArray(_liveBookingsCache) ? [bookingRecord, ..._liveBookingsCache.filter(x => x.bookingReference !== bookingRecord.bookingReference)] : [bookingRecord];
         setTimeout(() => { _liveBookingsCache = null; refreshLiveCustomerBookings(); }, 300);
-        syncThermalReceipt(bookingRecord);
+        try { syncThermalReceipt(bookingRecord); } catch (error) { console.error('Receipt update failed:', error); }
 
         document.getElementById('thRef').textContent = `REF: ${bkg.bookingReference}`;
         document.getElementById('thSeats').textContent = `SEATS: ${confirmedSeatArr.join(', ')}`;
         document.getElementById('thTotal').textContent = `₹${inv.total.toFixed(2)}`;
         selectedSeats.clear();
         foodOrder.clear();
-        refresh3DColors();
-        render2DSeatMatrix('seatMap2DContainer');
-        render2DSeatMatrix('counterSeatMap');
-        updateCartAndPricing();
         showScreen('screen-ticket');
+        try {
+          refresh3DColors();
+          render2DSeatMatrix('seatMap2DContainer');
+          render2DSeatMatrix('counterSeatMap');
+          updateCartAndPricing();
+        } catch (error) { console.error('Seat view update failed:', error); }
         toast(demoMode ? 'Demo only: sample ticket saved on this device; no live payment was made.' : 'Payment confirmed. Your ticket is ready.');
       };
 
@@ -4518,6 +4764,7 @@
         const tok = localStorage.getItem('royal_erp_token');
         if (tok) confirmHdrs['Authorization'] = 'Bearer ' + tok;
       } catch (_) {}
+      bookingConfirmationPending = true;
       fetch('/api/bookings/confirm', {
         method: 'POST',
         credentials: 'include',
@@ -4526,14 +4773,40 @@
       })
         .then(async response => {
           const data = await response.json().catch(() => ({}));
+          if (response.status === 409 && data.priceChanged && data.pricingQuotes) {
+            pricingQuotes = data.pricingQuotes;
+            updateCartAndPricing();
+            setCashAmountToDue();
+            document.getElementById('chkCashReceived').checked = false;
+            toast('Ticket price updated. Review the total and cash received before confirming.');
+            return null;
+          }
+          if (response.status === 409 && Array.isArray(data.conflictingSeats) && data.conflictingSeats.length) {
+            for (const seat of data.conflictingSeats) {
+              occupiedSeats.add(seat);
+              selectedSeats.delete(seat);
+            }
+            showScreen('screen-seats');
+            refreshOccupiedSeatsForShow().then(() => {
+              for (const seat of data.conflictingSeats) occupiedSeats.add(seat);
+              render2DSeatMatrix('seatMap2DContainer');
+              refresh3DColors();
+            });
+            toast('Unavailable: ' + data.conflictingSeats.join(', ') + '. Check My tickets for an existing booking, or choose other seats. Return any cash collected for a failed booking.');
+            return null;
+          }
           if (!response.ok || !data || data.ok === false || data.success === false) {
             throw new Error((data && (data.error || data.message)) || 'Could not confirm booking on server.');
           }
           return data;
         })
         .then(data => {
-          if (data && (data.ok || data.success) && data.booking) {
+          if (!data) return;
+          if ((data.ok || data.success) && data.booking) {
             finishBooking(data.booking, false);
+            checkoutReference = '';
+            checkoutKey = '';
+            cashCheckoutKey = '';
           } else {
             toast('Booking confirmation failed. Please try again.');
           }
@@ -4541,7 +4814,8 @@
         .catch(error => {
           console.error('Booking confirm error:', error);
           toast((error && error.message) || 'Could not save booking. Please try again.');
-        });
+        })
+        .finally(() => { bookingConfirmationPending = false; });
     }
     function scrollLandingTo(sectionId) {
       const screen = document.getElementById('screen-movies');
@@ -4598,7 +4872,9 @@
 
     function selectMovieForDetail(movieId) {
       if (selectedMovie.id !== movieId) selectedSeats.clear();
+      if (!MOVIES.length) return;
       selectedMovie = MOVIES.find(m => m.id === movieId) || MOVIES[0];
+      syncScheduledShowTime();
       refreshOccupiedSeatsForShow();
       document.getElementById('detailTitle').textContent = selectedMovie.title;
       document.getElementById('detailDesc').textContent = selectedMovie.desc;
@@ -4614,9 +4890,12 @@
       document.getElementById('detailAudienceRating').textContent = `${selectedMovie.cert} · ★ ${selectedMovie.rating}`;
       document.getElementById('detailCastGrid').innerHTML = `<div class="rc-credit-list">${(selectedMovie.cast || []).map(person => `<div class="rc-credit-person" style="background-image:linear-gradient(0deg,var(--bg-surface),transparent 80%),url('${selectedMovie.poster}')"><b>${person[0]}</b><small>${person[1]}</small></div>`).join('')}<div class="rc-credit-person"><b>${selectedMovie.director || 'Cinema Team'}</b><small>Director</small></div></div>`;
       document.getElementById('detailBranchLabel').textContent = activeBranch.city;
-      document.getElementById('detailAudioTracks').textContent = `${selectedMovie.lang} · Original audio · English subtitles`;
-      document.getElementById('detailDirectorHeading').textContent = `${selectedMovie.director || 'Royal Cinema'} · ${activeBranch.city}`;
-      document.getElementById('detailDirectorText').textContent = `${selectedMovie.director || 'Our cinema team'} brings ${selectedMovie.title} to the big screen with premium sound and laser projection.`;
+      document.getElementById('detailAudioTracks').textContent = `${selectedMovie.lang} · ${selectedMovie.soundFormat || 'Dolby Atmos'} · ${(selectedMovie.formats || ['2D']).join(', ')}`;
+      const distInfo = selectedMovie.distributor?.name || selectedMovie.distributorName || '';
+      document.getElementById('detailDirectorHeading').textContent = distInfo ? `Distributor: ${distInfo}` : `${selectedMovie.director || 'Royal Cinema'} · ${activeBranch.city}`;
+      document.getElementById('detailDirectorText').textContent = distInfo
+        ? `${distInfo}${selectedMovie.distributor?.phone ? ' · ' + selectedMovie.distributor.phone : ''}${selectedMovie.distributor?.email ? ' · ' + selectedMovie.distributor.email : ''} · Distributed for ${activeBranch.name}.`
+        : `${selectedMovie.director || 'Our cinema team'} brings ${selectedMovie.title} to the big screen with premium sound and laser projection.`;
       document.getElementById('detailTrailerPreview').style.backgroundImage = `linear-gradient(0deg,rgba(10,7,12,.18),rgba(10,7,12,.18)),${getMoviePosterCss(selectedMovie)}`;
       let favorites = [];
       try { favorites = JSON.parse(localStorage.getItem('royalCinemaFavorites') || '[]'); } catch (e) { favorites = []; }
@@ -4639,11 +4918,14 @@
     }
 
     function pickScreen(screenId) {
-      const nextScreen = activeBranch.screens.find(s => s.id === screenId) || activeBranch.screens[0];
+      const nextScreen = activeBranch.screens.find(s => s.id === screenId);
+      if (!nextScreen) return;
       if (nextScreen.id !== activeScreen.id) selectedSeats.clear();
       activeScreen = nextScreen;
+      syncScheduledShowTime();
       refreshOccupiedSeatsForShow();
       renderTheatreCards();
+      renderTimeChips();
       renderSeatScreenPicker();
       if (document.getElementById('screen-seats').classList.contains('active')) refreshSeatScreenView();
       updateCartAndPricing();
@@ -4653,16 +4935,16 @@
     function renderSeatScreenPicker() {
       const picker = document.getElementById('seatScreenPicker');
       if (!picker) return;
-      picker.innerHTML = activeBranch.screens.map((screen, index) => `
+      picker.innerHTML = activeBranch.screens.map(screen => `
         <button type="button" class="${screen.id === activeScreen.id ? 'active' : ''}" aria-pressed="${screen.id === activeScreen.id}" onclick="pickScreen('${screen.id}')">
-          <span class="screen-icon" aria-hidden="true">▣</span><span>Screen ${index + 1}</span>
+          <span class="screen-icon" aria-hidden="true">▣</span><span>${screen.name}</span>
         </button>`).join('');
     }
 
     function refreshSeatScreenView() {
       document.getElementById('sideMovieTitle').textContent = selectedMovie.title;
-      document.getElementById('sideMovieMeta').textContent = `${activeScreen.name} · ${selectedDate} April · ${selectedShowtime}`;
-      document.getElementById('seatScreenSub').textContent = `${activeScreen.name} · ${selectedDate} April · ${selectedShowtime}`;
+      document.getElementById('sideMovieMeta').textContent = `${activeScreen.name} · ${displayShowDate(selectedDate)} · ${selectedShowtime}`;
+      document.getElementById('seatScreenSub').textContent = `${activeScreen.name} · ${displayShowDate(selectedDate)} · ${selectedShowtime}`;
       document.getElementById('canvasScreenName').textContent = `${activeScreen.name} (${activeBranch.city})`;
       document.querySelector('.curved-screen-indicator').textContent = `CINEMA SCREEN · ${activeScreen.name.toUpperCase()}`;
       update3DScreenLabel();
@@ -4674,35 +4956,86 @@
 
     function renderDateChips() {
       const container = document.getElementById('dateScrollRow');
-      const days = ['THU', 'FRI', 'SAT', 'SUN', 'MON', 'TUE', 'WED'];
+      const pill = document.querySelector('.rc-date-heading .rc-live-pill');
+      if (pill) pill.textContent = displayShowDate(selectedDate, { month: 'long', year: 'numeric' });
       container.innerHTML = Array.from({ length: 7 }, (_, i) => {
-        const num = String(i + 2).padStart(2, '0');
-        return `
-      <div class="date-chip ${num === selectedDate ? 'active' : ''}" onclick="pickDateChip('${num}')">
-        <small>${days[i]}</small>
-        <strong>${num}</strong>
-        <small>APR</small>
-      </div>
-    `;
+        const date = localDateISO(i);
+        return `<div class="date-chip ${date === selectedDate ? 'active' : ''}" onclick="pickDateChip('${date}')">
+          <small>${displayShowDate(date, { weekday: 'short' }).toUpperCase()}</small>
+          <strong>${displayShowDate(date, { day: '2-digit' })}</strong>
+          <small>${displayShowDate(date, { month: 'short' }).toUpperCase()}</small>
+        </div>`;
       }).join('');
     }
 
     function pickDateChip(d) {
       selectedDate = d;
       selectedSeats.clear();
+      syncScheduledShowTime();
       refreshOccupiedSeatsForShow();
       renderDateChips();
-      toast(`Date: ${d} April 2026`);
+      renderTimeChips();
+      toast(`Date: ${displayShowDate(d, { day: '2-digit', month: 'long', year: 'numeric' })}`);
+    }
+
+    function advanceBookingDay() {
+      const today = localDateISO();
+      if (selectedDate >= today) return;
+      selectedDate = today;
+      selectedSeats.clear();
+      refreshOccupiedSeatsForShow();
+      renderDateChips();
+      if (document.getElementById('screen-seats').classList.contains('active')) refreshSeatScreenView();
+      updateCartAndPricing();
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) advanceBookingDay(); });
+    window.setInterval(advanceBookingDay, 60000);
+    window.setInterval(() => {
+      if (!document.hidden && document.getElementById('screen-seats')?.classList.contains('active')) refreshOccupiedSeatsForShow();
+    }, 15000);
+
+    function scheduledTimesForScreen() {
+      // Preserve the original kiosk's screen definitions when no published
+      // schedules have been configured. Published screens use their own shows.
+      if (['S1', 'S2'].includes(activeScreen.id) && !publishedCinemaSchedules?.length) {
+        return ['10:30 AM', '1:00 PM', '3:00 PM', '6:15 PM', '9:30 PM'];
+      }
+      if (publishedCinemaSchedules === null) return [];
+      return [...new Set(publishedCinemaSchedules.filter(show =>
+        show.screenId === activeScreen.id && show.branchId === activeBranch.id &&
+        show.showDate === selectedDate &&
+        String(show.movieTitle || '').trim().toLowerCase() === String(selectedMovie.title || '').trim().toLowerCase() &&
+        ['ACTIVE','PUBLISHED'].includes(String(show.status || 'ACTIVE').toUpperCase())
+      ).map(show => String(show.showTime || '').trim()).filter(Boolean))];
+    }
+
+    function syncScheduledShowTime() {
+      const times = scheduledTimesForScreen();
+      if (!times.includes(selectedShowtime)) {
+        selectedShowtime = times[0] || '';
+        selectedSeats.clear();
+      }
     }
 
     function renderTimeChips() {
-      const times = ['10:30 AM', '1:00 PM', '3:00 PM', '6:15 PM', '9:30 PM'];
-      document.getElementById('timeChipsGrid').innerHTML = times.map((t, idx) => `
-    <div class="time-chip ${t === selectedShowtime ? 'active' : ''}" onclick="pickTimeChip('${t}')">
-      <strong>${t}</strong>
-      <small>${idx === 2 ? 'Filling Fast' : 'Available'}</small>
-    </div>
-  `).join('');
+      const grid = document.getElementById('timeChipsGrid');
+      if (!grid) return;
+      grid.replaceChildren();
+      const times = scheduledTimesForScreen();
+      if (!times.length) {
+        const message = document.createElement('small');
+        message.textContent = publishedCinemaSchedules === null ? 'Loading showtimes…' : 'No scheduled shows for this screen and date.';
+        grid.append(message);
+        return;
+      }
+      for (const time of times) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'time-chip' + (time === selectedShowtime ? ' active' : '');
+        chip.textContent = time;
+        chip.addEventListener('click', () => pickTimeChip(time));
+        grid.append(chip);
+      }
     }
 
     function pickTimeChip(t) {
@@ -4713,16 +5046,68 @@
     }
 
     function goToSeatsScreen() {
+      if (!scheduledTimesForScreen().includes(selectedShowtime)) {
+        toast('No scheduled show selected. Choose a screen, date and available showtime.');
+        return;
+      }
       refreshSeatScreenView();
       showScreen('screen-seats');
     }
 
-    function goToPaymentScreen() {
+    let paymentAvailabilityCheckPending = false;
+    async function goToPaymentScreen() {
       if (selectedSeats.size === 0) {
         toast('Select at least one seat first.');
         return;
       }
+      if (!scheduledTimesForScreen().includes(selectedShowtime)) {
+        toast('This show is not scheduled on the selected screen and date.');
+        showScreen('screen-detail');
+        renderTimeChips();
+        return;
+      }
+      if (location.protocol === 'file:') {
+        toast('Live ticket booking requires the running ERP server. Open the app through its local server URL.');
+        return;
+      }
+      if (pricingQuotePending) {
+        if (paymentAvailabilityCheckPending) return;
+        paymentAvailabilityCheckPending = true;
+        const deadline = Date.now() + 4500;
+        try {
+          while (pricingQuotePending && Date.now() < deadline) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+        } finally { paymentAvailabilityCheckPending = false; }
+        if (!selectedSeats.size) return;
+      }
+      if (paymentAvailabilityCheckPending) return;
+      const checkedShow = currentShowId();
+      const requestedSeats = [...selectedSeats];
+      paymentAvailabilityCheckPending = true;
+      let availability, availabilityTimer;
+      try {
+        availability = await Promise.race([
+          refreshOccupiedSeatsForShow(),
+          new Promise(resolve => { availabilityTimer = setTimeout(() => resolve(undefined), 1200); })
+        ]);
+      }
+      finally { clearTimeout(availabilityTimer); paymentAvailabilityCheckPending = false; }
+      if (availability === null) {
+        toast('Live seat preview is unavailable. Booking confirmation will check the seats.');
+      }
+      if (checkedShow !== currentShowId() || requestedSeats.some(seat => availability?.bookedSeats.includes(seat)) || !selectedSeats.size) {
+        toast('Selected seats are no longer available. Please choose available seats.');
+        showScreen('screen-seats');
+        return;
+      }
       updateCartAndPricing();
+      const cashKey = currentShowId() + '|' + [...selectedSeats].sort().join(',');
+      if (cashCheckoutKey !== cashKey) {
+        cashCheckoutKey = cashKey;
+        setCashAmountToDue();
+        document.getElementById('chkCashReceived').checked = false;
+      }
       showScreen('screen-payment');
     }
 
@@ -4751,13 +5136,19 @@
 
     function renderMoviesCatalog(list = MOVIES) {
       const container = document.getElementById('movieCardsGrid');
-      const featured = MOVIES[0];
+      const featured = MOVIES[0] || { title: 'No movies available', rating: '' };
       const featuredPoster = document.getElementById('featuredHeroPoster');
       const featuredTitle = document.getElementById('featuredHeroTitle');
       const featuredRating = document.getElementById('featuredHeroRating');
       if (featuredPoster) featuredPoster.style.backgroundImage = getMoviePosterCss(featured);
       if (featuredTitle) featuredTitle.textContent = featured.title.toUpperCase();
       if (featuredRating) featuredRating.textContent = featured.rating;
+      if (!list.length) {
+        const message = document.createElement('p');
+        message.textContent = 'No published movies are available. Please check the cinema catalogue.';
+        container.replaceChildren(message);
+        return;
+      }
       container.innerHTML = list.map(m => `
     <article class="movie-card" onclick="selectMovieForDetail('${m.id}')">
       <div class="movie-poster-box" style="background-image:${getMoviePosterCss(m)}">
@@ -4784,16 +5175,33 @@
     function switchCategory(btn, cat) {
       document.querySelectorAll('.pill-tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      renderMoviesCatalog(cat === 'soon' ? MOVIES.slice(2) : MOVIES);
+      renderMoviesCatalog(MOVIES.filter(m => cat === 'soon' ? m.availabilityStatus === 'COMING_SOON' : m.availabilityStatus !== 'COMING_SOON'));
     }
 
     function openMovieTrailer(movieId) {
       const movie = MOVIES.find(item => item.id === movieId);
       if (!movie) return;
       if (!movie.trailer) { window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(`${movie.title} official trailer`)}`, '_blank', 'noopener'); return; }
+      const trailer = String(movie.trailer).trim();
+      let videoId = /^[\w-]{11}$/.test(trailer) ? trailer : '';
+      if (!videoId) {
+        try {
+          const url = new URL(trailer);
+          const host = url.hostname.toLowerCase().replace(/^www\./, '');
+          if (host === 'youtu.be') videoId = url.pathname.split('/')[1] || '';
+          else if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+            videoId = url.searchParams.get('v') || url.pathname.split('/').filter(Boolean)[1] || '';
+          }
+        } catch (_) {}
+      }
+      if (!/^[\w-]{11}$/.test(videoId)) {
+        if (/^https?:\/\//i.test(trailer)) window.open(trailer, '_blank', 'noopener');
+        else toast('Please enter a valid trailer URL or YouTube ID.');
+        return;
+      }
       document.getElementById('rcTrailerTitle').textContent = `${movie.title} · Official Trailer`;
       const frame = document.getElementById('movieTrailerFrame');
-      frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(movie.trailer)}?autoplay=1&rel=0`;
+      frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0`;
       document.getElementById('movieTrailerModal').classList.add('open');
     }
 
@@ -4834,12 +5242,12 @@
       <div style="font-size:10px; color:var(--red); font-weight:800; margin-bottom:4px;">${b.code}</div>
       <h3 style="font-size:15px; font-weight:800; margin-bottom:6px;">${b.name}</h3>
       <div style="font-size:11px; color:var(--text-muted); line-height:1.5; margin-bottom:10px;">
-        ${b.address}<br>
-        GSTIN: ${b.gstin}<br>
+        ${b.address || ''}<br>
+        ${b.gstin ? 'GSTIN: ' + b.gstin + '<br>' : ''}
         Screens: ${b.screens.map(s => s.name).join(', ')}
       </div>
       <div style="font-size:11px; font-weight:700; color:${b.id === 'branch_pal' ? 'var(--green)' : 'var(--text-muted)'};">
-        ${b.id === activeBranch.id ? '✓ Active Branch' : b.id === 'branch_pal' ? 'Open Palanpur cinema →' : 'Coming soon'}
+        ${b.id === activeBranch.id ? '✓ Active Branch' : b.published || b.id === 'branch_pal' ? 'Open cinema →' : 'Coming soon'}
       </div>
     </div>
   `).join('');
@@ -4848,7 +5256,7 @@
     function switchCinemaBranch(branchId) {
       const requestedBranch = BRANCHES.find(b => b.id === branchId);
       if (!requestedBranch) return;
-      if (requestedBranch.id !== 'branch_pal') {
+      if (!requestedBranch.published && requestedBranch.id !== 'branch_pal') {
         toast(`${requestedBranch.city} cinema is coming soon. Palanpur remains selected.`);
         return;
       }
@@ -4883,7 +5291,7 @@
       document.getElementById('thPayModeBadge').textContent = `PAY: ${booking.paymentMethod || '—'}${booking.demoMode ? ' · DEMO' : ''}`;
       document.getElementById('thMovie').textContent = `${movie ? movie.title : (booking.movieTitle || 'Movie')} (${movie ? movie.lang : 'Cinema'})`.toUpperCase();
       document.getElementById('thBranchName').textContent = `${booking.branchName || activeBranch.name} (${booking.screenName || activeScreen.name})`;
-      document.getElementById('thScreenTime').textContent = `${booking.screenName || activeScreen.name} · ${booking.showDate || selectedDate + ' April'} · ${booking.showtime || selectedShowtime}`;
+      document.getElementById('thScreenTime').textContent = `${booking.screenName || activeScreen.name} · ${booking.showDate || displayShowDate(selectedDate)} · ${booking.showtime || selectedShowtime}`;
       document.getElementById('thSeats').textContent = `SEATS: ${(booking.seatCodes || []).join(', ') || '—'}`;
       document.getElementById('thSubtotal').textContent = `₹${base.toFixed(2)}`;
       document.getElementById('thConvenience').textContent = `₹${fee.toFixed(2)}`;
@@ -5173,100 +5581,6 @@
     });
   
 
-    // --- Coupon & Discount Engine ---
-    let activeAppliedCoupon = null;
-    let activeDiscountAmount = 0;
-
-    const VALID_COUPONS = {
-      'ROYAL20': { type: 'percent', value: 0.20, label: '20% Royal Privilege Discount' },
-      'FLAT100': { type: 'flat', value: 100, label: '₹100 Flat Premiere Savings' },
-      'SUPER50': { type: 'flat', value: 50, label: '₹50 Matinee Concession Off' },
-      'POPCORN50': { type: 'flat', value: 50, label: '₹50 F&B Combo Off' }
-    };
-
-    window.applyCouponCode = function() {
-      const input = document.getElementById('couponCodeInput');
-      const status = document.getElementById('couponStatusMsg');
-      const badge = document.getElementById('couponBadge');
-      if (!input || !status) return;
-      const code = (input.value || '').trim().toUpperCase();
-      if (!code) {
-        status.style.color = '#ef4444';
-        status.textContent = 'Please enter a coupon code.';
-        return;
-      }
-      const match = VALID_COUPONS[code];
-      if (match) {
-        activeAppliedCoupon = { code, ...match };
-        status.style.color = '#22c55e';
-        status.textContent = '✓ ' + match.label + ' successfully applied!';
-        if (badge) badge.style.display = 'inline-block';
-        if (typeof calculateInvoice === 'function') calculateInvoice();
-        if (typeof toast === 'function') toast('🏷️ Coupon ' + code + ' applied!');
-      } else {
-        status.style.color = '#ef4444';
-        status.textContent = 'Invalid promo code. Try ROYAL20 or FLAT100.';
-      }
-    };
-
-    // Update calculateInvoice to account for active discount
-    const origCalcInvoice = window.calculateInvoice;
-    window.calculateInvoice = function() {
-      let subtotal = 0, cgst = 0, sgst = 0;
-      selectedSeats.forEach(seatId => {
-        const price = getSeatPrice(seatId);
-        subtotal += price;
-        const rate = price <= 100 ? 0.12 : 0.18;
-        cgst += price * (rate / 2);
-        sgst += price * (rate / 2);
-      });
-      const seatsArr = Array.isArray(selectedSeats) ? selectedSeats : Array.from(selectedSeats || []);
-      const conv = seatsArr.length > 0 ? seatsArr.length * 15 : 0;
-      const feeGst = conv * 0.18;
-      cgst += feeGst / 2;
-      sgst += feeGst / 2;
-      const foodTotal = getFoodSubtotal();
-      let total = subtotal + conv + cgst + sgst + foodTotal;
-
-      // Apply coupon discount if valid
-      activeDiscountAmount = 0;
-      const discRow = document.getElementById('payDiscountRow');
-      const discAmt = document.getElementById('payDiscountAmount');
-      const lblCode = document.getElementById('lblCouponCode');
-
-      if (activeAppliedCoupon) {
-        if (activeAppliedCoupon.type === 'percent') {
-          activeDiscountAmount = Math.round(subtotal * activeAppliedCoupon.value);
-        } else {
-          activeDiscountAmount = Math.min(activeAppliedCoupon.value, Math.max(0, total - 10));
-        }
-        total = Math.max(0, total - activeDiscountAmount);
-        if (discRow) discRow.style.display = 'flex';
-        if (discAmt) discAmt.textContent = '-₹' + activeDiscountAmount.toFixed(2);
-        if (lblCode) lblCode.textContent = activeAppliedCoupon.code;
-      } else {
-        if (discRow) discRow.style.display = 'none';
-      }
-
-      document.getElementById('paySeatCount').textContent = seatsArr.length;
-      document.getElementById('paySeatsStr').textContent = seatsArr.join(', ') || '—';
-      document.getElementById('payBaseSubtotal').textContent = '₹' + subtotal.toFixed(2);
-      document.getElementById('payConvenience').textContent = '₹' + conv.toFixed(2);
-      document.getElementById('payCgst').textContent = '₹' + cgst.toFixed(2);
-      document.getElementById('paySgst').textContent = '₹' + sgst.toFixed(2);
-      const foodRow = document.getElementById('payFoodRow');
-      if (foodRow) foodRow.hidden = foodTotal <= 0;
-      const foodDisp = document.getElementById('payFoodTotal');
-      if (foodDisp) foodDisp.textContent = '₹' + foodTotal.toFixed(2);
-      document.getElementById('payTotalAmount').textContent = '₹' + total.toFixed(2);
-      return { count: seatsArr.length, subtotal, convenience: conv, cgst, sgst, foodSubtotal: foodTotal, total };
-
-      const cashDue = document.getElementById('cashDueText');
-      if (cashDue) cashDue.textContent = '₹' + total.toFixed(2);
-      const cashExact = document.getElementById('cashExactAmount');
-      if (cashExact) cashExact.textContent = '₹' + total.toFixed(2);
-    };
-
     // --- Customer Support Ticket Modal Functions ---
     window.openCustomerSupportModal = function() {
       const m = document.getElementById('customerSupportModal');
@@ -5458,6 +5772,221 @@
   <script src="/assets/js/royal-icons.js" defer></script>
   <script src="/assets/js/royal-responsive.js" defer></script>
   <script src="/assets/js/royal-live-sync.js" defer></script>
+
+  <style>
+    #kioskMovieManager{position:fixed;inset:0;margin:auto;width:min(900px,94vw);max-width:none;max-height:90vh;padding:0;border:1px solid var(--ice-silver-border);border-radius:16px;background:#fff;color:var(--aubergine);box-shadow:0 18px 70px #19142f42;overflow:auto;font:14px/1.45 inherit}
+    #kioskMovieManager::backdrop{background:#20203670}
+    .km-head,.km-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 20px;background:#fff}
+    .km-head{border-bottom:1px solid #e3e1ed}.km-head h2{margin:0;font-size:20px;font-weight:800;color:var(--aubergine)}
+    #kioskMovieManager button{cursor:pointer;border:1px solid #d9d5e8;border-radius:8px;padding:8px 12px;background:#fff;color:var(--aubergine);font-weight:700}
+    #kioskMovieManager .km-primary{background:var(--marigold-dark);color:#fff;border-color:var(--marigold-dark)}
+    .km-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:8px 16px;background:var(--marigold-tint);border-bottom:1px solid #dedbea}
+    .km-tabs button{border:0;background:transparent;color:#55516b}.km-tabs button.active{background:#fff;color:var(--marigold-dark);box-shadow:0 2px var(--marigold)}
+    .km-body{padding:16px 20px;display:grid;gap:12px;background:#faf9fd}
+    .km-panel{display:none}.km-panel.active{display:grid;gap:12px}
+    .km-basic{grid-template-columns:1.1fr .9fr;align-items:start}
+    .km-box{border:1px solid var(--ice-silver-border-light);border-radius:10px;background:white;padding:14px;display:grid;gap:10px;min-width:0}
+    .km-box h3{font-size:15px;margin:0;font-weight:800;color:#282443}
+    .km-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .km-box label{display:grid;gap:4px;font-size:12px;font-weight:700;color:#37344e}
+    #kioskMovieManager input:not([type=file]),#kioskMovieManager select,#kioskMovieManager textarea{width:100%;min-width:0;box-sizing:border-box;border:1px solid #d6d7e5;border-radius:7px;background:#fff;color:var(--aubergine);padding:8px 10px;font:inherit}
+    .km-poster-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:145px}
+    .km-poster-preview{width:100%;height:155px;object-fit:cover;border-radius:8px;background:var(--ice-silver);display:block}
+    .km-upload{border:1px dashed var(--marigold-dark);border-radius:8px;background:var(--ice-silver-surface);align-content:center;text-align:center;padding:8px;color:var(--aubergine)!important}
+    .km-upload input{width:100%;font-size:10px}
+    .km-wide{grid-column:1/-1}.km-footer{border-top:1px solid #e1dfeb;justify-content:flex-end}
+    #kioskMovieMessage{margin:0;padding:0 20px;color:#594a78;font-size:12px}
+    #kioskMovieMessage:not(:empty){padding:9px 20px;background:var(--marigold-tint)}
+    .km-list-wrap{padding:16px 20px;display:grid;gap:12px}
+    .km-list-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.km-list-head input{flex:1}
+    #kioskMovieList{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}
+    .km-card{border:1px solid #dedbea;border-radius:10px;overflow:hidden;background:#fff;display:grid;align-content:start}
+    .km-card img,.km-card-placeholder{height:170px;width:100%;object-fit:cover;background:linear-gradient(135deg,var(--aubergine),var(--marigold-dark));color:white}
+    .km-card-placeholder{display:grid;place-items:center;text-align:center;padding:8px;box-sizing:border-box}
+    .km-card-info{display:grid;gap:5px;padding:10px;font-size:12px}.km-card-info strong{font-size:15px}
+    .km-card-actions{display:flex;gap:5px;flex-wrap:wrap}.km-card-actions button{padding:5px 7px;font-size:11px}
+    #kioskMovieForm[hidden],#kioskMovieListWrap[hidden]{display:none!important}
+    @media(max-width:650px){.km-basic.active,.km-fields{grid-template-columns:1fr}.km-wide{grid-column:auto}.km-head,.km-body,.km-footer,.km-list-wrap{padding:12px}}
+  </style>
+  <dialog id="kioskMovieManager">
+    <div class="km-head"><h2 id="kioskMovieHeading">Movie Management</h2><button type="button" onclick="document.getElementById('kioskMovieManager').close()" aria-label="Close">✕</button></div>
+    <p id="kioskMovieMessage" role="status"></p>
+    <div id="kioskMovieListWrap" class="km-list-wrap">
+      <div class="km-list-head"><input id="kmSearch" placeholder="Search movies or distributors" oninput="renderKioskMovieCards()"><button class="km-primary" type="button" onclick="editKioskMovie()">+ Add Movie</button></div>
+      <div id="kioskMovieList"></div>
+    </div>
+    <form id="kioskMovieForm" hidden onsubmit="saveKioskMovie(event)">
+      <div class="km-tabs">
+        <button type="button" data-km-tab="basic" onclick="showKioskMovieTab('basic')">Basic Details</button>
+        <button type="button" data-km-tab="media" onclick="showKioskMovieTab('media')">Trailer &amp; Images</button>
+        <button type="button" data-km-tab="dist" onclick="showKioskMovieTab('dist')">Distributor &amp; Pricing</button>
+        <button type="button" data-km-tab="offers" onclick="showKioskMovieTab('offers')">Offers</button>
+      </div>
+      <div class="km-body">
+        <div id="kmPanelBasic" class="km-panel km-basic">
+          <div class="km-box"><h3>Movie Information</h3>
+            <label>Movie name * <input id="kmTitle" required></label>
+            <label>Original name <input id="kmOriginal"></label>
+            <div class="km-fields">
+              <label>Language <input id="kmLanguage" value="Hindi"></label>
+              <label>Genre <input id="kmGenre" value="Drama"></label>
+              <label>Duration (min) <input id="kmDuration" type="number" min="30" value="140" required></label>
+              <label>Release date <input id="kmRelease" type="date"></label>
+            </div>
+            <label>Certificate <select id="kmCertificate"><option>UA</option><option>U</option><option>A</option><option>S</option></select></label>
+            <label>Description <textarea id="kmSynopsis" rows="3"></textarea></label>
+          </div>
+          <div class="km-box"><h3>Movie Poster</h3>
+            <div class="km-poster-row"><img id="kmPreview" class="km-poster-preview" alt="Poster preview" hidden style="display:none">
+              <label class="km-upload">↑ Upload Poster <input id="kmFile" type="file" accept="image/*" onchange="previewKioskPoster()"><small>PNG, JPG · up to 2 MB</small></label></div>
+            <label>Poster image URL <input id="kmPoster" oninput="previewKioskPoster()"></label>
+            <label>Trailer (YouTube link) <input id="kmTrailer" placeholder="YouTube URL or ID"></label>
+            <div><button type="button" onclick="previewKioskTrailer()">Preview Trailer</button> <button type="button" onclick="document.getElementById('kmTrailer').value='';document.getElementById('kmTrailerPreview').replaceChildren()">Remove</button></div>
+            <div id="kmTrailerPreview"></div>
+          </div>
+          <div class="km-box km-wide"><h3>Distributor Information</h3>
+            <label>Distributor * <input id="kmDistributor" required list="kmDistributors"></label><datalist id="kmDistributors"></datalist>
+          </div>
+        </div>
+        <div id="kmPanelMedia" class="km-panel"><div class="km-box"><h3>Additional Images</h3>
+          <label>Backdrop URL <input id="kmBackdrop"></label>
+          <label>Additional image URLs, one per line <textarea id="kmExtras" rows="4"></textarea></label>
+          <button type="button" onclick="showKioskMovieTab('basic')">Edit poster &amp; trailer</button>
+        </div></div>
+        <div id="kmPanelDist" class="km-panel"><div class="km-box"><h3>Distributor &amp; Pricing</h3>
+          <label>Distributor name * <input id="kmDistributorMirror" list="kmDistributors" oninput="document.getElementById('kmDistributor').value=this.value"></label>
+          <p>Pricing plans are configured in Client Portal under Pricing &amp; Offers.</p>
+        </div></div>
+        <div id="kmPanelOffers" class="km-panel"><div class="km-box"><h3>Offers</h3><div id="kmOfferSummary"></div>
+          <p>Manage offer rules in Client Portal under Pricing &amp; Offers.</p></div></div>
+      </div>
+      <div class="km-footer"><button type="button" onclick="hideKioskMovieForm()">Cancel</button><button type="submit" class="km-primary">Save Movie</button></div>
+    </form>
+  </dialog>
+  <script>
+    let kioskMovies = [], kioskEditId = '', kioskDistributors = [], kioskPlans = [], kioskPreviewOnly = false, posterVersion = 0;
+    const km = id => document.getElementById(id);
+    function kioskMessage(text) { km('kioskMovieMessage').textContent = text; }
+    function hideKioskMovieForm() {
+      km('kioskMovieForm').hidden = true; km('kioskMovieListWrap').hidden = false;
+      km('kioskMovieHeading').textContent = 'Movie Management';
+    }
+    function showKioskMovieTab(tab) {
+      for (const [key,id] of Object.entries({basic:'kmPanelBasic',media:'kmPanelMedia',dist:'kmPanelDist',offers:'kmPanelOffers'}))
+        km(id).classList.toggle('active',key===tab);
+      document.querySelectorAll('[data-km-tab]').forEach(b=>b.classList.toggle('active',b.dataset.kmTab===tab));
+      if (tab==='dist') km('kmDistributorMirror').value=km('kmDistributor').value;
+    }
+    function previewKioskPoster() {
+      const version=++posterVersion, file=km('kmFile').files[0], img=km('kmPreview');
+      const display = src => { if(version!==posterVersion)return; img.src=src; img.hidden=!src; img.style.display=src?'block':'none'; };
+      if (file) { const reader=new FileReader(); reader.onload=()=>display(String(reader.result)); reader.readAsDataURL(file); }
+      else display(km('kmPoster').value.trim());
+    }
+    function previewKioskTrailer() {
+      const v=km('kmTrailer').value.trim(); let id=/^[\w-]{11}$/.test(v)?v:'';
+      try { const u=new URL(v), h=u.hostname.replace(/^www\./,''); if(h==='youtu.be')id=u.pathname.split('/')[1]; else if(['youtube.com','m.youtube.com'].includes(h))id=u.searchParams.get('v')||u.pathname.split('/')[2]; } catch (_) {}
+      const root=km('kmTrailerPreview'); root.replaceChildren();
+      if(!/^[\w-]{11}$/.test(id||'')){root.textContent='Enter a valid YouTube link or ID.';return;}
+      const frame=document.createElement('iframe'); frame.src='https://www.youtube-nocookie.com/embed/'+id; frame.title='Trailer preview'; frame.width='100%'; frame.height='180'; frame.allowFullscreen=true; root.append(frame);
+    }
+    function renderKioskMovieCards() {
+      const list=km('kioskMovieList'), query=km('kmSearch').value.trim().toLowerCase(); list.replaceChildren();
+      for (const movie of kioskMovies.filter(m=>[m.title,m.distributorName].join(' ').toLowerCase().includes(query))) {
+        const card=document.createElement('article'); card.className='km-card';
+        if(movie.posterUrl){const img=document.createElement('img');img.src=movie.posterUrl;img.alt=movie.title;card.append(img);}
+        else {const img=document.createElement('div');img.className='km-card-placeholder';img.textContent=movie.title;card.append(img);}
+        const info=document.createElement('div');info.className='km-card-info';
+        const name=document.createElement('strong');name.textContent=movie.title;info.append(name);
+        for(const text of [(movie.language||movie.lang||'Hindi')+' · '+(movie.durationMinutes||140)+' min','Distributor: '+(movie.distributorName||'-'),movie.availabilityStatus==='ARCHIVED'?'Archived':'Active']){
+          const line=document.createElement('span');line.textContent=text;info.append(line);
+        }
+        const actions=document.createElement('div');actions.className='km-card-actions';
+        const edit=document.createElement('button');edit.type='button';edit.textContent='Edit';edit.onclick=()=>editKioskMovie(movie.id);
+        const toggle=document.createElement('button');toggle.type='button';const archived=movie.availabilityStatus==='ARCHIVED';
+        toggle.textContent=archived?'Restore':'Archive';toggle.onclick=()=>toggleKioskMovie(movie.id,archived);
+        actions.append(edit,toggle);info.append(actions);card.append(info);list.append(card);
+      }
+    }
+    async function openKioskMovieManager() {
+      km('kioskMovieManager').showModal(); hideKioskMovieForm(); await loadKioskMovies();
+    }
+    async function loadKioskMovies() {
+      kioskMessage('Loading movies...');
+      try {
+        if(location.protocol==='file:') throw Error('File preview');
+        const res=await fetch('/api/movies-erp/bootstrap',{credentials:'include',cache:'no-store'});
+        const data=await res.json(); if(!res.ok||!data.ok)throw Error(data.error||'Could not load movies.');
+        kioskMovies=data.movies||[]; kioskDistributors=data.distributors||[]; kioskPlans=data.pricingPlans||[]; kioskPreviewOnly=false;
+        kioskMessage('');
+      } catch (_) {
+        kioskPreviewOnly=true;
+        kioskMovies=MOVIES.map(m=>({...m,language:m.lang,durationMinutes:140,posterUrl:m.poster||'',trailerUrl:m.trailer||''}));
+        kioskDistributors=[]; kioskPlans=[];
+        kioskMessage('Preview mode. Connect the ERP server to save changes.');
+      }
+      const dl=km('kmDistributors');dl.replaceChildren();
+      for(const d of kioskDistributors){const o=document.createElement('option');o.value=d.companyName;dl.append(o);}
+      renderKioskMovieCards();
+    }
+    function editKioskMovie(id='') {
+      kioskEditId=id; const movie=kioskMovies.find(m=>m.id===id)||{};
+      km('kioskMovieHeading').textContent=id?'Edit Movie':'Add New Movie';
+      for(const [field,value] of Object.entries({kmTitle:movie.title||'',kmOriginal:movie.originalTitle||'',
+        kmDistributor:movie.distributorName||'',kmLanguage:movie.language||'Hindi',kmGenre:movie.genre||'Drama',
+        kmDuration:movie.durationMinutes||140,kmRelease:movie.releaseDate||'',kmCertificate:movie.certification||'UA',
+        kmTrailer:movie.trailerUrl||'',kmPoster:movie.posterUrl||'',kmSynopsis:movie.synopsis||'',
+        kmBackdrop:movie.backdropUrl||'',kmExtras:(movie.additionalImages||[]).join('\n')})) km(field).value=value;
+      km('kmFile').value='';km('kmTrailerPreview').replaceChildren();previewKioskPoster();
+      km('kioskMovieListWrap').hidden=true;km('kioskMovieForm').hidden=false;showKioskMovieTab('basic');
+      const offers=km('kmOfferSummary');offers.replaceChildren();
+      for(const plan of kioskPlans) for(const offer of (plan.offers||[])) {
+        if(offer.movieIds?.length && !offer.movieIds.includes(id))continue;
+        const line=document.createElement('p');line.textContent=offer.name+' · '+offer.type;offers.append(line);
+      }
+      if(!offers.children.length)offers.textContent='No offers configured for this movie.';
+    }
+    document.getElementById('kioskMovieForm').addEventListener('invalid',e=>{const panel=e.target.closest('.km-panel');if(panel)showKioskMovieTab(panel.id.replace('kmPanel','').toLowerCase());},true);
+    async function saveKioskMovie(event) {
+      event.preventDefault();
+      if(kioskPreviewOnly){kioskMessage('Preview only. Start the ERP server to save movies.');return;}
+      try {
+        const file = km('kmFile').files[0];
+        let poster = km('kmPoster').value.trim();
+        if (file) {
+          if (!file.type.startsWith('image/') || file.size > 2 * 1024 * 1024) throw Error('Choose an image under 2 MB.');
+          poster = await new Promise((resolve, reject) => {
+            const reader = new FileReader(); reader.onload = () => resolve(reader.result);
+            reader.onerror = reject; reader.readAsDataURL(file);
+          });
+        }
+        const original = kioskMovies.find(m => m.id === kioskEditId) || {};
+        const payload = { ...original, id: kioskEditId || undefined, title: km('kmTitle').value.trim(),
+          distributorName: km('kmDistributor').value.trim(),
+          distributorId: km('kmDistributor').value.trim() === original.distributorName ? original.distributorId : undefined,
+          originalTitle:km('kmOriginal').value, releaseDate:km('kmRelease').value, certification:km('kmCertificate').value,
+          backdropUrl:km('kmBackdrop').value, additionalImages:km('kmExtras').value.split('\n').map(x=>x.trim()).filter(Boolean),
+          language: km('kmLanguage').value, genre: km('kmGenre').value, durationMinutes: Number(km('kmDuration').value),
+          trailerUrl: km('kmTrailer').value.trim(), posterUrl: poster, synopsis: km('kmSynopsis').value };
+        const res = await fetch('/api/movies-erp/movies', { method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw Error(data.error || 'Could not save movie.');
+        hideKioskMovieForm(); await loadKioskMovies(); kioskMessage('Movie saved. Reload the kiosk to update listings.');
+      } catch (error) { kioskMessage(error.message || 'Could not save movie.'); }
+    }
+    async function toggleKioskMovie(movieId, restore) {
+      if(kioskPreviewOnly){kioskMessage('Preview only. Start the ERP server to update listings.');return;}
+      if (!restore && !confirm('Remove this movie from listings? You can restore it later.')) return;
+      try {
+        const res = await fetch('/api/movies-erp/movies/' + (restore ? 'restore' : 'archive'), {
+          method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ movieId })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw Error(data.error || 'Could not update movie.');
+        await loadKioskMovies(); kioskMessage('Listing updated. Reload the kiosk to refresh movies.');
+      } catch (error) { kioskMessage(error.message || 'Could not update movie.'); }
+    }
+  </script>
 </body>
 
 </html>
