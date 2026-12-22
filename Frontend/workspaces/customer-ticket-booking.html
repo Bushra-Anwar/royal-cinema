@@ -3483,13 +3483,15 @@
 
     (async function syncPublishedClientScreens() {
       try {
-        const res = await fetch('/api/public/cinema-screens');
+        const res = await fetch('/api/public/cinema-screens', { credentials: 'include', cache: 'no-store' });
         if (!res.ok) return;
         const data = await res.json();
         if (data && data.ok && Array.isArray(data.schedules)) publishedCinemaSchedules = data.schedules;
-        if (data && data.ok && Array.isArray(data.screens) && data.screens.length > 0) {
-          window.__publishedCinemaScreens = data.screens;
-          const mapped = data.screens.map(s => ({
+        const apiBranches = (data && data.ok && Array.isArray(data.branches)) ? data.branches : [];
+        const apiScreens = (data && data.ok && Array.isArray(data.screens)) ? data.screens : [];
+        if (apiBranches.length > 0 || apiScreens.length > 0) {
+          window.__publishedCinemaScreens = apiScreens;
+          const mapped = apiScreens.map(s => ({
             id: s.id,
             name: s.name,
             type: s.technology || s.auditoriumType || '4K Laser',
@@ -3500,9 +3502,23 @@
             screenNumber: s.screenNumber,
             layout: s.layout
           }));
-          const previousBranchId = activeBranch.id;
+          const previousBranchId = new URLSearchParams(window.location.search).get('branchId') || activeBranch.id;
           const previousScreenId = activeScreen.id;
           const groups = new Map();
+          for (const br of apiBranches) {
+            if (!br || !br.id) continue;
+            groups.set(br.id, {
+              id: br.id,
+              companyId: br.companyId,
+              code: br.code || String(br.name || br.id).slice(0, 3).toUpperCase(),
+              name: br.name || br.id,
+              city: br.city || br.name || br.id,
+              address: br.address || '',
+              gstin: br.gstin || '',
+              screens: [],
+              published: true
+            });
+          }
           for (const screen of mapped) {
             if (!screen.branchId) continue;
             if (!groups.has(screen.branchId)) {
@@ -3512,7 +3528,7 @@
                 id: screen.branchId,
                 companyId: screen.companyId,
                 name: screen.branchName || existing?.name || screen.branchId,
-                code: existing?.code || screen.branchName || screen.branchId,
+                code: existing?.code || String(screen.branchName || screen.branchId).slice(0, 3).toUpperCase(),
                 city: existing?.city || screen.branchName || screen.branchId,
                 screens: [],
                 published: true
@@ -3522,6 +3538,17 @@
           }
           if (!groups.size) return;
           for (const branch of groups.values()) {
+            if (branch.screens.length === 0) {
+              branch.screens.push({
+                id: 'S1',
+                name: 'Screen 1 - Dolby Atmos',
+                type: '4K Laser',
+                seats: 100,
+                branchId: branch.id,
+                companyId: branch.companyId,
+                screenNumber: 1
+              });
+            }
             branch.screens.sort((a, b) => Number(a.screenNumber || 0) - Number(b.screenNumber || 0));
           }
           BRANCHES.splice(0, BRANCHES.length, ...groups.values());
@@ -3531,19 +3558,37 @@
             (previousNumber && activeBranch.screens.find(screen => Number(screen.screenNumber) === Number(previousNumber))) ||
             activeBranch.screens[0];
           if (activeScreen.id !== previousScreenId) selectedSeats.clear();
+          const cityLabel = activeBranch.city || activeBranch.name || 'Cinema';
+          const chipEl = document.getElementById('currentBranchChip');
+          if (chipEl) chipEl.textContent = cityLabel;
+          const hdrNameEl = document.getElementById('headerBranchName');
+          if (hdrNameEl) hdrNameEl.textContent = cityLabel;
+          const hdrLblEl = document.getElementById('hdrBranchLabel');
+          if (hdrLblEl) hdrLblEl.textContent = `${cityLabel.toUpperCase()} · ${(activeScreen.name || 'SCREEN 1').toUpperCase()}`;
+          const catHeadEl = document.getElementById('catalogHeading');
+          if (catHeadEl) catHeadEl.textContent = `Now Showing at ${activeBranch.name}`;
+          const canvasLblEl = document.getElementById('canvasScreenName');
+          if (canvasLblEl) canvasLblEl.textContent = `${activeScreen.name} (${cityLabel})`;
           syncScheduledShowTime();
           if (typeof renderScreenPicker === 'function') renderScreenPicker();
           renderSeatScreenPicker();
           renderBranchesList();
           refreshOccupiedSeatsForShow();
+          render2DSeatMatrix('seatMap2DContainer');
+          render2DSeatMatrix('counterSeatMap');
+          if (typeof scene !== 'undefined' && scene) { buildAuditoriumGeometry(); build3DSeats(); refresh3DColors(); }
           if (document.getElementById('screen-seats')?.classList.contains('active')) refreshSeatScreenView();
+          if (typeof syncPublishedPublicMovies === 'function') syncPublishedPublicMovies(activeBranch.id, activeBranch.companyId);
         }
       } catch (_) {}
     })();
 
-    (async function syncPublishedPublicMovies() {
+    async function syncPublishedPublicMovies(branchIdArg, companyIdArg) {
       try {
-        const res = await fetch('/api/public/movies', { cache: 'no-store' });
+        const qs = new URLSearchParams();
+        if (branchIdArg) qs.set('branchId', branchIdArg);
+        if (companyIdArg) qs.set('companyId', companyIdArg);
+        const res = await fetch('/api/public/movies' + (qs.toString() ? '?' + qs.toString() : ''), { credentials: 'include', cache: 'no-store' });
         if (!res.ok) return;
         const data = await res.json().catch(() => null);
         if (!data || !data.ok || !Array.isArray(data.movies)) return;
@@ -3580,7 +3625,8 @@
         syncScheduledShowTime();
         renderMoviesCatalog();
       } catch (_) {}
-    })();
+    }
+    syncPublishedPublicMovies();
 
     function makeMoviePosterFallback(m) {
       const title = String(m?.title || 'Royal Cinema').replace(/[<>&'"]/g, '');
@@ -3659,12 +3705,15 @@
             if (Number(seat.price) > 0) priceMap[String(customEntries[index].number)] = Number(seat.price);
           });
           return { row: rowLbl, tier: String(r.category || 'STANDARD').toUpperCase(),
-            sections: customEntries.length ? [[customEntries[0].number, customEntries[customEntries.length - 1].number]] : [], customEntries, priceMap };
+            sections: customEntries.length ? [[customEntries[0].number, customEntries[customEntries.length - 1].number]] : [],
+            sectionSlots: customEntries.length ? [customEntries.length] : [],
+            customEntries, priceMap };
         }
         const rowLbl = String(r.row || 'A').trim().toUpperCase();
         const tier = String(r.category || 'Standard').trim().toUpperCase();
         const blkKeys = ['left', 'middle', 'right'];
         const sections = [];
+        const sectionSlots = [];
         const customEntries = [];
         const priceMap = {};
         let secIdx = 0;
@@ -3674,6 +3723,8 @@
           if (activeSeats.length > 0) {
             const nums = activeSeats.map(s => Number(s.seatNumber)).filter(n => Number.isFinite(n));
             if (nums.length > 0) sections.push([Math.min(...nums), Math.max(...nums)]);
+            else sections.push([1, activeSeats.length]);
+            sectionSlots.push(activeSeats.length);
             activeSeats.forEach((s, offset) => {
               const num = Number(s.seatNumber) || (offset + 1);
               customEntries.push({ number: num, sectionIndex: secIdx, sectionOffset: offset });
@@ -3682,8 +3733,27 @@
             secIdx++;
           }
         });
-        return { row: rowLbl, sections: sections.length ? sections : [[1, 10]], tier, customEntries, priceMap };
-      });
+        return { row: rowLbl, sections, sectionSlots, tier, customEntries, priceMap };
+      }).filter(r => r && r.customEntries && r.customEntries.length > 0);
+    }
+
+    function buildProportionalSeatLayout(totalCapacity) {
+      const cap = Math.max(1, Math.min(500, Number(totalCapacity || 0)));
+      const perRow = cap <= 40 ? 8 : (cap <= 120 ? 12 : 16);
+      const numRows = Math.ceil(cap / perRow);
+      const rows = [];
+      let remaining = cap;
+      for (let i = 0; i < numRows; i++) {
+        const rowChar = String.fromCharCode(65 + i);
+        const count = Math.min(perRow, remaining);
+        remaining -= count;
+        const tier = i === 0 ? 'RECLINER' : (i < Math.ceil(numRows * 0.4) ? 'GOLD' : 'SILVER');
+        const mid = Math.floor(count / 2);
+        const sections = count > 6 ? [[1, mid], [mid + 1, count]] : [[1, count]];
+        const sectionSlots = count > 6 ? [mid, count - mid] : [count];
+        rows.push({ row: rowChar, sections, sectionSlots, tier });
+      }
+      return rows;
     }
 
     function getActiveSeatLayout() {
@@ -3691,13 +3761,13 @@
         const converted = convertSavedRowsToSeatLayout(activeScreen.layout.rows);
         if (converted && converted.length > 0) return converted;
       }
+      const cap = Number(activeScreen?.seats || activeScreen?.totalCapacity || 0);
+      if (cap > 0) return buildProportionalSeatLayout(cap);
       const nameNumber = String(activeScreen?.name || '').match(/(?:screen|audi(?:torium)?)\s*[-#:]?\s*(\d+)/i);
       const scrNum = Number(activeScreen?.screenNumber || nameNumber?.[1] || String(activeScreen?.id || '').match(/^S(\d+)$/i)?.[1] || 0);
-      // The original auditorium plans assign the 324-seat A–P layout to
-      // Screen 1 and the 92-seat A–I layout to Screen 2.
       if (activeScreen?.id === 'S1' && scrNum === 1) return SEAT_LAYOUTS.S2;
       if (activeScreen?.id === 'S2' && scrNum === 2) return SEAT_LAYOUTS.S1;
-      return [];
+      return SEAT_LAYOUTS.S2;
     }
     function getSeatRow(row) { return getActiveSeatLayout().find(item => item.row === row); }
     function getRowSeatEntries(rowDef) {
@@ -3965,7 +4035,7 @@
         const entries = getRowSeatEntries(rowDef);
         const aisleUnits = 1.6;
         const sectionSlots = rowDef.sections.map((range, index) => rowDef.sectionSlots?.[index] || range[1] - range[0] + 1);
-        const totalUnits = sectionSlots.reduce((sum, slots) => sum + slots, 0) + (rowDef.sections.length - 1) * aisleUnits;
+        const totalUnits = Math.max(1, sectionSlots.reduce((sum, slots) => sum + slots, 0) + Math.max(0, rowDef.sections.length - 1) * aisleUnits);
         const seatSpacing = Math.min(1.05, 17.5 / totalUnits);
         const sectionStarts = [];
         let sectionOffset = 0;
@@ -5237,17 +5307,18 @@
 
     function renderBranchesList() {
       const container = document.getElementById('branchesListGrid');
+      if (!container) return;
       container.innerHTML = BRANCHES.map(b => `
-    <div class="theatre-card ${b.id === activeBranch.id ? 'active' : ''}" onclick="switchCinemaBranch('${b.id}')" style="padding:16px;">
-      <div style="font-size:10px; color:var(--red); font-weight:800; margin-bottom:4px;">${b.code}</div>
+    <div class="theatre-card ${b.id === activeBranch.id ? 'active' : ''}" onclick="switchCinemaBranch('${b.id}')" style="padding:16px;cursor:pointer;">
+      <div style="font-size:10px; color:var(--red); font-weight:800; margin-bottom:4px;">${b.code || ''}</div>
       <h3 style="font-size:15px; font-weight:800; margin-bottom:6px;">${b.name}</h3>
       <div style="font-size:11px; color:var(--text-muted); line-height:1.5; margin-bottom:10px;">
-        ${b.address || ''}<br>
+        ${b.address ? b.address + '<br>' : ''}
         ${b.gstin ? 'GSTIN: ' + b.gstin + '<br>' : ''}
-        Screens: ${b.screens.map(s => s.name).join(', ')}
+        Screens: ${(b.screens || []).map(s => s.name).join(', ')}
       </div>
-      <div style="font-size:11px; font-weight:700; color:${b.id === 'branch_pal' ? 'var(--green)' : 'var(--text-muted)'};">
-        ${b.id === activeBranch.id ? '✓ Active Branch' : b.published || b.id === 'branch_pal' ? 'Open cinema →' : 'Coming soon'}
+      <div style="font-size:11px; font-weight:700; color:${b.id === activeBranch.id ? 'var(--green)' : 'var(--red)'};">
+        ${b.id === activeBranch.id ? '✓ Active Branch' : 'Open cinema →'}
       </div>
     </div>
   `).join('');
@@ -5256,18 +5327,23 @@
     function switchCinemaBranch(branchId) {
       const requestedBranch = BRANCHES.find(b => b.id === branchId);
       if (!requestedBranch) return;
-      if (!requestedBranch.published && requestedBranch.id !== 'branch_pal') {
-        toast(`${requestedBranch.city} cinema is coming soon. Palanpur remains selected.`);
-        return;
-      }
       activeBranch = requestedBranch;
-      activeScreen = activeBranch.screens[0];
-      refreshOccupiedSeatsForShow();
-      document.getElementById('currentBranchChip').textContent = activeBranch.city;
-      document.getElementById('headerBranchName').textContent = activeBranch.city;
-      document.getElementById('hdrBranchLabel').textContent = `${activeBranch.city.toUpperCase()} · ${activeScreen.name.toUpperCase()}`;
-      document.getElementById('canvasScreenName').textContent = `${activeScreen.name} (${activeBranch.city})`;
+      activeScreen = (activeBranch.screens && activeBranch.screens[0]) || { id: 'S1', name: 'Screen 1', type: '4K Laser', seats: 100 };
       selectedSeats.clear();
+      refreshOccupiedSeatsForShow();
+      const cityLabel = activeBranch.city || activeBranch.name || 'Cinema';
+      document.getElementById('currentBranchChip').textContent = cityLabel;
+      document.getElementById('headerBranchName').textContent = cityLabel;
+      document.getElementById('hdrBranchLabel').textContent = `${cityLabel.toUpperCase()} · ${activeScreen.name.toUpperCase()}`;
+      document.getElementById('canvasScreenName').textContent = `${activeScreen.name} (${cityLabel})`;
+      const catHead = document.getElementById('catalogHeading');
+      if (catHead) catHead.textContent = `Now Showing at ${activeBranch.name}`;
+      if (typeof renderScreenPicker === 'function') renderScreenPicker();
+      renderSeatScreenPicker();
+      render2DSeatMatrix('seatMap2DContainer');
+      render2DSeatMatrix('counterSeatMap');
+      if (typeof scene !== 'undefined' && scene) { buildAuditoriumGeometry(); build3DSeats(); refresh3DColors(); }
+      if (typeof syncPublishedPublicMovies === 'function') syncPublishedPublicMovies(activeBranch.id, activeBranch.companyId);
       renderBranchesList();
       showScreen('screen-movies');
       toast(`Cinema Branch: ${activeBranch.name}`);

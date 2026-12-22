@@ -2735,20 +2735,41 @@ async function handleApiRequestInner(req, res) {
   }
 
   if (pathname === '/api/public/cinema-screens' && method === 'GET') {
+    const companyId = parsedUrl.query.companyId || authSession?.companyId || null;
+    const branchId = parsedUrl.query.branchId || null;
+    const publishedOnly = parsedUrl.query.publishedOnly === 'true' || !authSession?.companyId;
     const screens = cinemaScreenService.listScreens({
-      companyId: parsedUrl.query.companyId || null,
-      branchId: parsedUrl.query.branchId || null,
-      publishedOnly: true
+      companyId,
+      branchId,
+      publishedOnly
     });
     const schedules = cinemaScreenService.listMovieSchedules({
-      companyId: parsedUrl.query.companyId || null,
-      branchId: parsedUrl.query.branchId || null
+      companyId,
+      branchId
     });
-    const publishedScreenIds = new Set(screens.map(screen => screen.id));
-    const publicSchedules = schedules.filter(show => publishedScreenIds.has(show.screenId) &&
+    const screenIds = new Set(screens.map(screen => screen.id));
+    const publicSchedules = schedules.filter(show => (!publishedOnly || screenIds.has(show.screenId)) &&
       ['ACTIVE', 'PUBLISHED'].includes(String(show.status || 'ACTIVE').toUpperCase()))
       .map(show => ({ ...show, bookedSeats: bookingService.bookedSeatsForSchedule(show) }));
-    sendJson(res, 200, { ok: true, screens, schedules: publicSchedules });
+    const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+    const targetCompanies = companyId ? companies.filter(c => c && c.id === companyId) : companies;
+    const branches = [];
+    targetCompanies.forEach(c => {
+      (Array.isArray(c.branches) ? c.branches : []).forEach(b => {
+        if (!b || !b.id) return;
+        branches.push({
+          id: b.id,
+          companyId: c.id,
+          code: b.code || String(b.name || b.id).slice(0, 3).toUpperCase(),
+          name: b.name || c.name || b.id,
+          city: b.city || b.name || c.city || '',
+          address: b.address || c.city || '',
+          gstin: b.gstin || c.gstin || '',
+          screensCount: Number(b.screensCount || 1)
+        });
+      });
+    });
+    sendJson(res, 200, { ok: true, branches, screens, schedules: publicSchedules });
     return true;
   }
 
