@@ -2042,15 +2042,8 @@
           icon: 'indian-rupee',
           subItems: [
             'Revenue Dashboard',
-            'Total Revenue',
-            'Ticket Revenue',
-            'Food & Beverage Revenue',
-            'Other Income',
             'Revenue by Payment Mode',
-            'Revenue by Branch',
-            'Daily Revenue',
-            'Monthly & Yearly Revenue',
-            'Revenue Trends'
+            'Daily Revenue'
           ]
         },
         {
@@ -2060,14 +2053,7 @@
           subItems: [
             'Sales Dashboard',
             'Box Office Sales',
-            'Online Ticket Sales',
-            'Counter-wise Sales',
             'F&B Sales Overview',
-            'Food Product Sales',
-            'Food Category Sales',
-            'Combos & Offers Performance',
-            'Cashier-wise Sales',
-            'Order & Transaction Details',
             'Refunds & Cancellations'
           ]
         },
@@ -2077,16 +2063,8 @@
           icon: 'armchair',
           subItems: [
             'Occupancy Dashboard',
-            'Overall Occupancy',
-            'Movie-wise Occupancy',
             'Screen-wise Occupancy',
-            'Show-wise Occupancy',
-            'Seat Availability',
-            'Booked vs Available Seats',
-            'Peak Time Analysis',
-            'Weekday vs Weekend',
-            'Show Performance',
-            'Seat Map Analytics'
+            'Movie-wise Occupancy'
           ]
         },
         {
@@ -2095,19 +2073,8 @@
           icon: 'trending-up',
           subItems: [
             'Profit & Loss Dashboard',
-            'Total Income',
             'Total Expenses',
-            'Net Profit & Loss',
-            'Ticket Profitability',
-            'Food Cost & Profit',
-            'Department-wise Expenses',
-            'Staff & Salary Expenses',
-            'Operating Expenses',
-            'Distributor & Movie Costs',
-            'Tax & GST Expenses',
-            'Cash Flow Analysis',
-            'Budget vs Actual',
-            'Profit & Expense Reports'
+            'Tax & GST Expenses'
           ]
         },
         {
@@ -2116,18 +2083,8 @@
           icon: 'bell',
           subItems: [
             'All Alerts',
-            'Critical Alerts',
             'Low Stock Alerts',
-            'Out of Stock Alerts',
-            'Payment Failures',
-            'Pending Refunds',
-            'Cash Mismatch Alerts',
-            'Show Schedule Conflicts',
-            'Maintenance Alerts',
-            'GST & Compliance Alerts',
-            'Subscription Alerts',
-            'System Health Alerts',
-            'Alert History'
+            'Pending Refunds'
           ]
         },
         {
@@ -2136,25 +2093,11 @@
           icon: 'file-bar-chart',
           subItems: [
             'Reports Dashboard',
-            'Revenue Reports',
-            'Ticket Sales Reports',
-            'F&B Sales Reports',
-            'Occupancy Reports',
-            'Movie Performance Reports',
-            'Screen Performance Reports',
-            'Show Performance Reports',
-            'Profit & Loss Reports',
-            'Expense Reports',
-            'Payment & Collection Reports',
-            'Refund & Cancellation Reports',
+            'Daily Collection (DCR)',
             'GST & Tax Reports',
-            'Distributor Reports',
-            'Inventory Reports',
-            'Staff & Cashier Reports',
-            'Customer & Booking Reports',
-            'Branch-wise Reports',
-            'Custom Report Builder',
-            'Scheduled & Exported Reports'
+            'Performance Report (MIS)',
+            'F&B Sales Reports',
+            'Export GSTR-1 JSON'
           ]
         }
       ],
@@ -3059,7 +3002,7 @@
         openInlineDcrReport('dcr');
       } else if (subFilter === 'GST & Tax Reports') {
         openInlineDcrReport('tax');
-      } else if (subFilter === 'Revenue Reports' || subFilter === 'Profit & Loss Reports') {
+      } else if (subFilter === 'Performance Report (MIS)' || subFilter === 'Revenue Reports' || subFilter === 'Profit & Loss Reports') {
         openInlineDcrReport('mis');
       } else if (subFilter === 'F&B Sales Reports') {
         openInlineDcrReport('food');
