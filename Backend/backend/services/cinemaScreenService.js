@@ -27,7 +27,7 @@ function getScreenEntitlement({ companyId, branchId = null }) {
   const branchTotal = branches.reduce((s, b) => s + Number(b.screensCount || 0), 0);
   const maxScreens = branchId && branch
     ? Math.max(1, Number(branch.screensCount || company.screens || 1))
-    : Math.max(1, Number(company.screens || branchTotal || 1));
+    : Math.max(1, branchTotal || Number(company.screens || 1));
 
   const allScreens = db.getCinemaScreens().filter(s => s.companyId === company.id && (!branchId || s.branchId === branchId));
   const usedScreens = allScreens.length;

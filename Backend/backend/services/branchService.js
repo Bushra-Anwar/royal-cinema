@@ -58,12 +58,16 @@ function addBranch(companyId, branchData) {
     'Enterprise': { Monthly: '₹2,499', Yearly: '₹24,999', screens: 4, devices: 8 }
   };
 
-  const planInfo = priceMap[selectedPlan] || priceMap['Professional'];
-  const amount = planInfo[cycle];
+  const numScreens = Math.max(1, Math.min(30, parseInt(screensCount, 10) || (priceMap[selectedPlan]?.screens || 2)));
+  const planInfo = priceMap[selectedPlan] || {
+    Monthly: `₹${(numScreens * 850).toLocaleString('en-IN')}`,
+    Yearly: `₹${(numScreens * 8500).toLocaleString('en-IN')}`,
+    screens: numScreens,
+    devices: numScreens * 2
+  };
+  const amount = planInfo[cycle] || planInfo.Yearly;
   const validDurationMs = cycle === 'Yearly' ? 365 * 24 * 3600 * 1000 : 30 * 24 * 3600 * 1000;
   const validTill = new Date(Date.now() + validDurationMs).toISOString().slice(0, 10);
-
-  const numScreens = parseInt(screensCount) || planInfo.screens;
   const newBranch = {
     id: branchId,
     branchId,
@@ -73,17 +77,17 @@ function addBranch(companyId, branchData) {
     state: (state || 'Gujarat').trim(),
     screensCount: numScreens,
     screens: numScreens,
-    screenNames: Array.from({ length: numScreens }, (_, i) => `Audi ${i + 1}`),
+    screenNames: Array.from({ length: numScreens }, (_, i) => `Screen ${i + 1}`),
     branchAdmin: `${name.toLowerCase().replace(/[^a-z0-9]/g, '')}_admin@${c.name.toLowerCase().replace(/[^a-z0-9]/g, '')}.in`,
     status: 'active',
     subscription: {
-      planName: selectedPlan,
+      planName: selectedPlan === 'Custom' ? `Custom (${numScreens} Screens)` : selectedPlan,
       billingCycle: cycle,
       amountPaid: amount,
       paidDate: new Date().toISOString().slice(0, 10),
       validTill: validTill,
       status: 'Active',
-      devicesLimit: planInfo.devices
+      devicesLimit: planInfo.devices || (numScreens * 2)
     },
     devices: [
       { id: 'dev-' + Date.now().toString().slice(-4), name: 'Box Office Counter 01', lastActive: 'Just registered', status: 'Active' }
@@ -91,7 +95,37 @@ function addBranch(companyId, branchData) {
   };
 
   c.branches.push(newBranch);
+  c.screens = c.branches.reduce((sum, b) => sum + Number(b.screensCount || 1), 0);
   saveCompanies(companies);
+
+  try {
+    if (typeof db.getCinemaScreens === 'function' && typeof db.saveCinemaScreens === 'function') {
+      const allScreens = db.getCinemaScreens() || [];
+      const existingForBranch = allScreens.filter(s => s && s.companyId === c.id && s.branchId === newBranch.id);
+      if (existingForBranch.length < numScreens) {
+        const nowIso = new Date().toISOString();
+        for (let i = existingForBranch.length + 1; i <= numScreens; i++) {
+          allScreens.push({
+            id: `scr_${Date.now().toString(36)}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+            companyId: c.id,
+            branchId: newBranch.id,
+            branchName: newBranch.name,
+            name: `Screen ${i}`,
+            screenNumber: i,
+            auditoriumType: 'Standard',
+            technology: '4K Laser',
+            totalCapacity: 100,
+            description: `Screen ${i} at ${newBranch.name}`,
+            status: 'PUBLISHED',
+            layout: { rows: [], categoryPrices: { Recliner: 450, Gold: 300, Silver: 200, Premium: 350, Standard: 180 }, aisleGap: 18 },
+            createdAt: nowIso,
+            updatedAt: nowIso
+          });
+        }
+        db.saveCinemaScreens(allScreens);
+      }
+    }
+  } catch (_) {}
 
   // Generate automated invoice for new branch
   const invoices = getInvoices();

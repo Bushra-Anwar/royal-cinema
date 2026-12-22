@@ -1627,10 +1627,11 @@ body {
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
           <div>
             <label style="font-size:12px; font-weight:750">Plan Tier *</label>
-            <select id="newBranchPlan" style="width:100%; height:42px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
+            <select id="newBranchPlan" onchange="document.getElementById('newBranchCustomScreensWrap').style.display = this.value === 'Custom' ? 'block' : 'none';" style="width:100%; height:42px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
               <option value="Starter">Starter (1 Screen)</option>
               <option value="Professional" selected>Professional (2 Screens)</option>
               <option value="Enterprise">Enterprise (4 Screens)</option>
+              <option value="Custom">Custom Screens (3, 5, 6+ Screens)</option>
             </select>
           </div>
           <div>
@@ -1640,6 +1641,10 @@ body {
               <option value="Monthly">Monthly</option>
             </select>
           </div>
+        </div>
+        <div id="newBranchCustomScreensWrap" style="display:none;">
+          <label style="font-size:12px; font-weight:750">Number of Screens (e.g. 3, 5, 6) *</label>
+          <input type="number" id="newBranchCustomScreens" min="1" max="30" value="3" style="width:100%; height:42px; border:1.5px solid var(--border); border-radius:8px; padding:0 12px; margin-top:4px;">
         </div>
 
         <div style="margin-top:16px; display:flex; justify-content:flex-end; gap:10px;">
@@ -2523,20 +2528,25 @@ body {
     async function submitNewBranch() {
       const name = document.getElementById('newBranchName').value.trim();
       const city = document.getElementById('newBranchCity').value.trim();
+      const state = document.getElementById('newBranchState').value.trim() || 'Gujarat';
       const planName = document.getElementById('newBranchPlan').value;
       const billingCycle = document.getElementById('newBranchCycle').value;
+      const screensCount = planName === 'Custom'
+        ? Math.max(1, Math.min(30, parseInt(document.getElementById('newBranchCustomScreens')?.value || '3', 10) || 3))
+        : undefined;
 
       if (!name || !city) { alert('Please enter Branch Name and City'); return; }
 
       const res = await fetch('/api/client/branch/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ companyId: currentCompanyId, name, city, planName, billingCycle })
+        body: JSON.stringify({ companyId: currentCompanyId, name, city, state, planName, billingCycle, screensCount })
       });
       const data = await res.json();
       alert(data.message);
       closeModals();
       loadPortalData();
+      if (typeof loadCinemaScreens === 'function') loadCinemaScreens();
     }
 
     async function submitTicket() {

@@ -3515,6 +3515,7 @@
               city: br.city || br.name || br.id,
               address: br.address || '',
               gstin: br.gstin || '',
+              screensCount: Number(br.screensCount || 1),
               screens: [],
               published: true
             });
@@ -3538,15 +3539,16 @@
           }
           if (!groups.size) return;
           for (const branch of groups.values()) {
-            if (branch.screens.length === 0) {
+            const targetCount = Math.max(1, Number(branch.screensCount || branch.screens.length || 1));
+            for (let sIdx = branch.screens.length + 1; sIdx <= targetCount; sIdx++) {
               branch.screens.push({
-                id: 'S1',
-                name: 'Screen 1 - Dolby Atmos',
+                id: `S${sIdx}`,
+                name: `Screen ${sIdx} - Dolby Atmos`,
                 type: '4K Laser',
                 seats: 100,
                 branchId: branch.id,
                 companyId: branch.companyId,
-                screenNumber: 1
+                screenNumber: sIdx
               });
             }
             branch.screens.sort((a, b) => Number(a.screenNumber || 0) - Number(b.screenNumber || 0));
