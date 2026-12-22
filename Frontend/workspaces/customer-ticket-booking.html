@@ -3616,11 +3616,11 @@
           distributor: m.distributor || null,
           desc: m.synopsis || 'Now showing in Royal Cinema with premium projection and sound.'
         }));
-        if (!liveMovies.length) return;
+        if (!liveMovies.length && !data.strictTenant) return;
         const previousMovieId = selectedMovie.id;
         MOVIES.splice(0, MOVIES.length, ...liveMovies);
         selectedMovie = MOVIES.find(movie => movie.id === previousMovieId) || MOVIES[0] ||
-          { id: '', title: 'No movies available', rating: '', lang: '', genre: '' };
+          { id: '', title: 'No movies available for this branch', rating: '', lang: '', genre: '' };
         if (selectedMovie.id !== previousMovieId) selectedSeats.clear();
         syncScheduledShowTime();
         renderMoviesCatalog();

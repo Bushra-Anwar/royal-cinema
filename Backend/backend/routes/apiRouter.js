@@ -2730,7 +2730,9 @@ async function handleApiRequestInner(req, res) {
   if (pathname === '/api/public/movies' && method === 'GET') {
     const companyId = parsedUrl.query.companyId || authSession?.companyId || null;
     const branchId = parsedUrl.query.branchId || null;
-    sendJson(res, 200, moviesScheduleService.getPublicMovies({ companyId, branchId }));
+    const strictTenant = Boolean(companyId && (!authSession || authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER));
+    const out = moviesScheduleService.getPublicMovies({ companyId, branchId, strictTenant });
+    sendJson(res, 200, { ...out, strictTenant });
     return true;
   }
 

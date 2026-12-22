@@ -1295,15 +1295,34 @@ body {
 
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:end; padding:10px; margin-top:8px; background:#fff7ed; border:1px solid #fed7aa; border-radius:10px;">
               <div>
-                <label style="font-size:10.5px;font-weight:800;display:block;color:#9a3412;">Exact Total Seats (Custom)</label>
-                <input id="builderExactTotalSeats" type="number" min="1" max="1500" placeholder="e.g. 263" style="width:120px;height:34px;border:1px solid #fdba74;border-radius:6px;padding:0 8px;font-weight:700;">
+                <label style="font-size:10.5px;font-weight:800;display:block;color:#9a3412;">Exact Total Seats</label>
+                <input id="builderExactTotalSeats" type="number" min="1" max="1500" placeholder="e.g. 100" style="width:105px;height:34px;border:1px solid #fdba74;border-radius:6px;padding:0 8px;font-weight:700;">
+              </div>
+              <div>
+                <label style="font-size:10.5px;font-weight:700;display:block;color:#9a3412;">Left</label>
+                <input id="builderExactLeft" type="number" min="0" max="20" value="4" oninput="syncExactPerRowFromBlocks()" style="width:58px;height:34px;border:1px solid #fdba74;border-radius:6px;padding:0 8px;">
+              </div>
+              <div>
+                <label style="font-size:10.5px;font-weight:700;display:block;color:#9a3412;">Middle</label>
+                <input id="builderExactMid" type="number" min="0" max="30" value="8" oninput="syncExactPerRowFromBlocks()" style="width:62px;height:34px;border:1px solid #fdba74;border-radius:6px;padding:0 8px;">
+              </div>
+              <div>
+                <label style="font-size:10.5px;font-weight:700;display:block;color:#9a3412;">Right</label>
+                <input id="builderExactRight" type="number" min="0" max="20" value="4" oninput="syncExactPerRowFromBlocks()" style="width:58px;height:34px;border:1px solid #fdba74;border-radius:6px;padding:0 8px;">
               </div>
               <div>
                 <label style="font-size:10.5px;font-weight:700;display:block;color:#9a3412;">Seats / Row</label>
-                <input id="builderExactPerRow" type="number" min="4" max="40" value="16" style="width:80px;height:34px;border:1px solid #fdba74;border-radius:6px;padding:0 8px;">
+                <input id="builderExactPerRow" type="number" min="1" max="40" value="16" style="width:74px;height:34px;border:1px solid #fdba74;border-radius:6px;padding:0 8px;">
               </div>
               <button type="button" onclick="generateExactBuilderSeats()" class="btn-sm-primary" style="height:34px;background:#ea580c;">Generate Exact Seats</button>
-              <span style="font-size:11px;color:#9a3412;">Enter any exact seat count (e.g. 263) to auto-build rows without fixed +10 steps.</span>
+              <div>
+                <label style="font-size:10.5px;font-weight:700;display:block;color:#9a3412;">Seat Click Mode</label>
+                <select id="builderClickMode" style="height:34px;border:1px solid #fdba74;border-radius:6px;padding:0 8px;background:#fff;font-weight:600;">
+                  <option value="cycle">Cycle Status (Avail / Blocked / Off)</option>
+                  <option value="remove">Remove Seat &amp; Auto-Renumber</option>
+                </select>
+              </div>
+              <button type="button" onclick="renumberAllBuilderRows()" class="btn-sm-outline" style="height:34px;border-color:#fdba74;color:#9a3412;">Renumber 1..N</button>
             </div>
 
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:end; padding:10px; margin-top:8px; background:#faf6f2; border:1px solid var(--border); border-radius:10px;">
@@ -3329,15 +3348,77 @@ body {
       return label;
     }
 
+    function syncExactPerRowFromBlocks() {
+      const l = Math.max(0, Number(document.getElementById('builderExactLeft')?.value || 0));
+      const m = Math.max(0, Number(document.getElementById('builderExactMid')?.value || 0));
+      const r = Math.max(0, Number(document.getElementById('builderExactRight')?.value || 0));
+      const perEl = document.getElementById('builderExactPerRow');
+      if (perEl && (l + m + r) > 0) perEl.value = l + m + r;
+    }
+
+    function renumberBuilderRow(rowObj) {
+      if (!rowObj || !rowObj.blocks) return;
+      const rLbl = String(rowObj.row || 'A').trim().toUpperCase();
+      let n = 1;
+      ['left', 'middle', 'right'].forEach(blk => {
+        (rowObj.blocks[blk] || []).forEach(seat => {
+          seat.seatNumber = String(n);
+          seat.seatLabel = `${rLbl}${n}`;
+          n++;
+        });
+      });
+    }
+
+    function renumberAllBuilderRows() {
+      if (!activeBuilderScreen || !Array.isArray(activeBuilderScreen.layout?.rows)) return;
+      let total = 0;
+      activeBuilderScreen.layout.rows.forEach(r => {
+        renumberBuilderRow(r);
+        ['left', 'middle', 'right'].forEach(blk => {
+          total += (r.blocks?.[blk] || []).filter(s => String(s.status || '').toUpperCase() !== 'DISABLED').length;
+        });
+      });
+      activeBuilderScreen.totalCapacity = total;
+      renderSeatBuilderCanvas();
+    }
+
+    function adjustRowBlockSeats(rIdx, blk, delta) {
+      if (builderPreviewMode || !activeBuilderScreen) return;
+      const rowObj = activeBuilderScreen.layout.rows[rIdx];
+      if (!rowObj) return;
+      if (!rowObj.blocks) rowObj.blocks = { left: [], middle: [], right: [] };
+      if (!Array.isArray(rowObj.blocks[blk])) rowObj.blocks[blk] = [];
+      if (delta < 0) {
+        if (rowObj.blocks[blk].length === 0) return;
+        rowObj.blocks[blk].pop();
+      } else {
+        const cat = rowObj.category || 'Standard';
+        const price = Number(document.getElementById('price' + cat)?.value || 180);
+        rowObj.blocks[blk].push({
+          seatNumber: '0',
+          seatLabel: `${rowObj.row}0`,
+          category: cat,
+          price,
+          status: 'AVAILABLE'
+        });
+      }
+      renumberBuilderRow(rowObj);
+      renderSeatBuilderCanvas();
+    }
+
     function generateExactBuilderSeats() {
       if (!activeBuilderScreen) return;
       const total = Math.floor(Number(document.getElementById('builderExactTotalSeats')?.value || 0));
-      const perRow = Math.max(4, Math.min(40, Math.floor(Number(document.getElementById('builderExactPerRow')?.value || 16))));
+      const cfgL = Math.max(0, Math.floor(Number(document.getElementById('builderExactLeft')?.value || 0)));
+      const cfgM = Math.max(0, Math.floor(Number(document.getElementById('builderExactMid')?.value || 0)));
+      const cfgR = Math.max(0, Math.floor(Number(document.getElementById('builderExactRight')?.value || 0)));
+      const blockSum = cfgL + cfgM + cfgR;
+      const perRow = Math.max(1, Math.min(40, Math.floor(Number(document.getElementById('builderExactPerRow')?.value || blockSum || 16))));
       const errEl = document.getElementById('builderErrorBanner');
       if (errEl) errEl.style.display = 'none';
       if (!Number.isFinite(total) || total < 1 || total > 1500) {
         if (errEl) {
-          errEl.textContent = 'Please enter an exact seat count between 1 and 1500 (e.g. 263).';
+          errEl.textContent = 'Please enter an exact seat count between 1 and 1500 (e.g. 100).';
           errEl.style.display = 'block';
         }
         return;
@@ -3353,9 +3434,27 @@ body {
         const cat = r < 2 ? 'Recliner' : (r < Math.ceil(numRows * 0.6) ? 'Gold' : 'Silver');
         const price = Number(document.getElementById('price' + cat)?.value || (cat === 'Recliner' ? 450 : cat === 'Gold' ? 300 : 200));
 
-        const leftN = Math.floor(rowCount * 0.25);
-        const rightN = Math.floor(rowCount * 0.25);
-        const midN = rowCount - leftN - rightN;
+        let leftN = 0, midN = 0, rightN = 0;
+        if (rowCount === perRow && blockSum === perRow) {
+          leftN = cfgL;
+          midN = cfgM;
+          rightN = cfgR;
+        } else if (blockSum > 0 && rowCount <= cfgM) {
+          midN = rowCount;
+        } else if (blockSum > 0) {
+          leftN = Math.round(rowCount * (cfgL / blockSum));
+          rightN = Math.round(rowCount * (cfgR / blockSum));
+          midN = Math.max(0, rowCount - leftN - rightN);
+          while (leftN + midN + rightN > rowCount) {
+            if (leftN >= rightN && leftN > 0) leftN--;
+            else if (rightN > 0) rightN--;
+            else if (midN > 0) midN--;
+          }
+        } else {
+          leftN = Math.floor(rowCount * 0.25);
+          rightN = Math.floor(rowCount * 0.25);
+          midN = rowCount - leftN - rightN;
+        }
 
         let num = 1;
         const mk = (count) => {
@@ -3380,6 +3479,15 @@ body {
 
     function cycleSeatStatus(rIdx, blk, sIdx) {
       if (builderPreviewMode || !activeBuilderScreen) return;
+      const mode = document.getElementById('builderClickMode')?.value || 'cycle';
+      if (mode === 'remove') {
+        const rowObj = activeBuilderScreen.layout.rows[rIdx];
+        if (!rowObj || !rowObj.blocks || !Array.isArray(rowObj.blocks[blk])) return;
+        rowObj.blocks[blk].splice(sIdx, 1);
+        renumberBuilderRow(rowObj);
+        renderSeatBuilderCanvas();
+        return;
+      }
       const seat = activeBuilderScreen.layout.rows[rIdx].blocks[blk][sIdx];
       const order = ['AVAILABLE', 'BLOCKED', 'DISABLED'];
       seat.status = order[(order.indexOf(seat.status) + 1) % order.length];
@@ -3389,13 +3497,15 @@ body {
     function editOrRemoveSeat(e, rIdx, blk, sIdx) {
       e.preventDefault();
       if (builderPreviewMode || !activeBuilderScreen) return;
-      const seat = activeBuilderScreen.layout.rows[rIdx].blocks[blk][sIdx];
-      const val = prompt(`Edit seat number for ${seat.seatLabel} (or type DELETE to remove):`, seat.seatNumber);
+      const rowObj = activeBuilderScreen.layout.rows[rIdx];
+      const seat = rowObj.blocks[blk][sIdx];
+      const val = prompt(`Edit seat number for ${seat.seatLabel} (or type DELETE to remove & auto-renumber):`, seat.seatNumber);
       if (val === null) return;
       if (val.trim().toUpperCase() === 'DELETE') {
-        activeBuilderScreen.layout.rows[rIdx].blocks[blk].splice(sIdx, 1);
+        rowObj.blocks[blk].splice(sIdx, 1);
+        renumberBuilderRow(rowObj);
       } else if (val.trim()) {
-        const rLbl = activeBuilderScreen.layout.rows[rIdx].row;
+        const rLbl = rowObj.row;
         seat.seatNumber = val.trim().toUpperCase();
         seat.seatLabel = seat.seatNumber.startsWith(rLbl) ? seat.seatNumber : (rLbl + seat.seatNumber);
       }
@@ -3466,6 +3576,13 @@ body {
         return;
       }
       const catColor = { Recliner: '#fef3c7', Gold: '#ffedd5', Silver: '#f1f5f9', Premium: '#ede9fe', Standard: '#ffffff' };
+      const maxBlk = { left: 0, middle: 0, right: 0 };
+      allRows.forEach(r => {
+        ['left', 'middle', 'right'].forEach(b => {
+          maxBlk[b] = Math.max(maxBlk[b], (r.blocks?.[b] || []).length);
+        });
+      });
+      const blkWidth = (b) => maxBlk[b] > 0 ? (maxBlk[b] * 34 - 4) : 0;
       canvas.innerHTML = `
         <div style="display:flex;flex-direction:column;gap:8px;min-width:max-content;">
           ${rows.map((r) => {
@@ -3476,7 +3593,7 @@ body {
               <span style="width:64px;font-size:10px;font-weight:700;color:var(--ink-500);">${r.category}</span>
               <div style="display:flex;align-items:center;gap:${gap}px;">
                 ${['left', 'middle', 'right'].map(blk => `
-                  <div style="display:flex;align-items:center;gap:4px;">
+                  <div style="display:flex;align-items:center;justify-content:center;gap:4px;min-width:${blkWidth(blk)}px;">
                     ${(r.blocks[blk] || []).map((s, sIdx) => {
                       const bg = s.status === 'AVAILABLE' ? (catColor[s.category] || '#fff') : (s.status === 'BLOCKED' ? '#fee2e2' : '#e5e7eb');
                       const border = s.status === 'AVAILABLE' ? '#d6ccc2' : (s.status === 'BLOCKED' ? '#ef4444' : '#9ca3af');
@@ -3486,7 +3603,13 @@ body {
                 `).join('')}
               </div>
               ${builderPreviewMode ? '' : `
-                <div style="margin-left:auto;display:flex;gap:4px;">
+                <div style="margin-left:auto;display:flex;gap:4px;align-items:center;">
+                  <button type="button" onclick="adjustRowBlockSeats(${rIdx},'left',-1)" title="Remove 1 from Left" style="padding:2px 5px;font-size:10px;border:1px solid var(--border);border-radius:4px;background:#fff;">L-</button>
+                  <button type="button" onclick="adjustRowBlockSeats(${rIdx},'left',1)" title="Add 1 to Left" style="padding:2px 5px;font-size:10px;border:1px solid var(--border);border-radius:4px;background:#fff;">L+</button>
+                  <button type="button" onclick="adjustRowBlockSeats(${rIdx},'middle',-1)" title="Remove 1 from Middle" style="padding:2px 5px;font-size:10px;border:1px solid var(--border);border-radius:4px;background:#fff;">M-</button>
+                  <button type="button" onclick="adjustRowBlockSeats(${rIdx},'middle',1)" title="Add 1 to Middle" style="padding:2px 5px;font-size:10px;border:1px solid var(--border);border-radius:4px;background:#fff;">M+</button>
+                  <button type="button" onclick="adjustRowBlockSeats(${rIdx},'right',-1)" title="Remove 1 from Right" style="padding:2px 5px;font-size:10px;border:1px solid var(--border);border-radius:4px;background:#fff;">R-</button>
+                  <button type="button" onclick="adjustRowBlockSeats(${rIdx},'right',1)" title="Add 1 to Right" style="padding:2px 5px;font-size:10px;border:1px solid var(--border);border-radius:4px;background:#fff;">R+</button>
                   <button type="button" onclick="moveBuilderRow(${rIdx},-1)" style="padding:2px 6px;font-size:10px;border:1px solid var(--border);border-radius:4px;background:#fff;">↑</button>
                   <button type="button" onclick="moveBuilderRow(${rIdx},1)" style="padding:2px 6px;font-size:10px;border:1px solid var(--border);border-radius:4px;background:#fff;">↓</button>
                   <button type="button" onclick="removeBuilderRow(${rIdx})" style="padding:2px 6px;font-size:10px;border:1px solid #fecaca;color:#b91c1c;border-radius:4px;background:#fff;">✕</button>
@@ -3653,7 +3776,10 @@ body {
         const today = new Date().toLocaleDateString('sv-SE');
         const status = offer.paused || offer.status === 'Paused' ? 'Paused' : offer.status === 'Draft' ? 'Draft' :
           offer.endDate && offer.endDate < today ? 'Expired' : offer.startDate && offer.startDate > today ? 'Scheduled' : 'Active';
-        text.textContent = offer.name + ' · ' + offer.type + ' · ' + offer.value + ' · ' + status;
+        const branchNames = Array.isArray(offer.branchIds) && offer.branchIds.length > 0
+          ? offer.branchIds.map(bid => (window.portalContext?.branches || []).find(b => b.id === bid)?.name || bid).join(', ')
+          : 'All Branches';
+        text.textContent = `${offer.name} · ${offer.type} · ${offer.value} · ${branchNames} · ${status}`;
         const edit = document.createElement('button'); edit.type='button'; edit.textContent='Edit'; edit.onclick=()=>editPricingOffer(index);
         const pause = document.createElement('button'); pause.type='button'; pause.textContent=offer.paused?'Resume':'Pause';
         pause.textContent = offer.paused || offer.status === 'Paused' ? 'Resume' : 'Pause';
@@ -3663,6 +3789,7 @@ body {
     }
     const ppOfferFields = [
       ['name','Offer name','text'], ['description','Description','text'], ['code','Coupon code','text'],
+      ['branchIds','Branch Scope','branch'],
       ['type','Discount type','select'], ['status','Status','status'], ['value','Discount / price value','number'], ['priority','Priority','number'],
       ['startDate','Start date','date'], ['endDate','End date','date'], ['startTime','Start time','time'], ['endTime','End time','time'],
       ['weekdays','Weekdays 0–6, comma separated','text'], ['movieIds','Movie IDs, comma separated','text'],
@@ -3677,11 +3804,19 @@ body {
       const root = document.getElementById('ppOfferFields'); root.replaceChildren();
       for (const [key, label, type] of ppOfferFields) {
         const wrap = document.createElement('label'); wrap.textContent = label;
-        const field = document.createElement(type === 'select' || type === 'status' ? 'select' : 'input'); field.id = 'ppOffer_' + key;
+        const field = document.createElement(type === 'select' || type === 'status' || type === 'branch' ? 'select' : 'input'); field.id = 'ppOffer_' + key;
         if (type === 'select') for (const v of ['fixed_price','percent','fixed_amount','group_price','buy_x_get_y']) field.add(new Option(v,v));
         else if (type === 'status') { for (const v of ['Active','Draft','Paused']) field.add(new Option(v,v)); }
+        else if (type === 'branch') {
+          field.add(new Option('All Branches (Same in all branches)', 'ALL'));
+          for (const b of (window.portalContext?.branches || [])) field.add(new Option(b.name, b.id));
+        }
         else { field.type = type; if (type === 'number') { field.min='0'; field.step='any'; } }
-        field.value = Array.isArray(offer[key]) ? offer[key].join(',') : (offer[key] ?? (key === 'status' ? 'Active' : ''));
+        if (type === 'branch') {
+          field.value = (Array.isArray(offer.branchIds) && offer.branchIds.length > 0) ? offer.branchIds[0] : 'ALL';
+        } else {
+          field.value = Array.isArray(offer[key]) ? offer[key].join(',') : (offer[key] ?? (key === 'status' ? 'Active' : ''));
+        }
         wrap.append(field); root.append(wrap);
       }
       document.getElementById('ppOfferEditor').style.display = 'grid';
@@ -3690,7 +3825,9 @@ body {
       const offer = { ...ppOffers[ppEditingOffer], id: ppOffers[ppEditingOffer]?.id || 'offer_' + Date.now() };
       for (const [key, , type] of ppOfferFields) {
         const value = document.getElementById('ppOffer_' + key).value.trim();
-        if (['weekdays','movieIds','distributorIds','screenIds','categoryIds','showIds'].includes(key))
+        if (type === 'branch')
+          offer[key] = (!value || value === 'ALL') ? [] : [value];
+        else if (['weekdays','movieIds','distributorIds','screenIds','categoryIds','showIds'].includes(key))
           offer[key] = value.split(',').map(x=>x.trim()).filter(Boolean);
         else if (type === 'number') { if (value !== '') offer[key] = Number(value); else delete offer[key]; }
         else offer[key] = value;
@@ -3777,7 +3914,7 @@ body {
       const fBr = document.getElementById('mvFilterBranch');
       const mBr = document.getElementById('mvBranchSelect');
       if (fBr && branches.length) fBr.innerHTML = '<option value="ALL">All Branches</option>' + branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
-      if (mBr && branches.length) mBr.innerHTML = branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+      if (mBr) mBr.innerHTML = '<option value="ALL">All Branches (Same in all branches)</option>' + branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
       const mScr = document.getElementById('mvScreenSelect');
       if (mScr) {
         const scrs = _moviesErpData.screens || [];
@@ -4101,7 +4238,7 @@ body {
       document.getElementById('mvPosterUrl').value = existingMoviePosterRef ? '' : (m?.posterUrl || '');
       document.getElementById('mvBackdropUrl').value = existingMovieBackdropRef ? '' : (m?.backdropUrl || m?.bannerUrl || '');
       document.getElementById('mvSynopsis').value = m?.synopsis || '';
-      document.getElementById('mvBranchSelect').value = m?.branchId || '';
+      document.getElementById('mvBranchSelect').value = (m?.applyToAllBranches || !m?.branchId) ? 'ALL' : m.branchId;
       document.getElementById('mvScreenSelect').value = m?.screenId || '';
       document.getElementById('mvDistSelect').value = m?.distributorId || '';
       onMovieDistSelectChange();
@@ -4172,7 +4309,8 @@ body {
         distributorEmail: document.getElementById('mvDistEmail').value.trim(),
         distributorGstin: document.getElementById('mvDistGstin').value.trim(),
         distributorAddress: document.getElementById('mvDistAddress').value.trim(),
-        branchId: document.getElementById('mvBranchSelect').value || undefined,
+        branchId: document.getElementById('mvBranchSelect').value || 'ALL',
+        applyToAllBranches: (document.getElementById('mvBranchSelect').value || 'ALL') === 'ALL',
         screenId: document.getElementById('mvScreenSelect').value || undefined,
         format: document.getElementById('mvFormat').value,
         soundFormat: document.getElementById('mvSoundFormat').value,

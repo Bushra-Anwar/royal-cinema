@@ -25,7 +25,7 @@ function timeMinutes(time) {
 function eligible(offer, context, day, quantity) {
   if (!offer || offer.paused || offer.status === 'Paused' || offer.status === 'Draft' || offer.active === false) return false;
   if (offer.startDate && context.date < offer.startDate || offer.endDate && context.date > offer.endDate) return false;
-  if (!matches(offer.weekdays, day) || !matches(offer.movieIds, context.movieId) ||
+  if (!matches(offer.weekdays, day) || !matches(offer.branchIds, context.branchId) || !matches(offer.movieIds, context.movieId) ||
       !matches(offer.distributorIds, context.distributorId) || !matches(offer.screenIds, context.screenId) ||
       !matches(offer.categoryIds, context.categoryId) || !matches(offer.showIds, context.showId)) return false;
   if (quantity < Number(offer.minTickets || 1) || quantity > Number(offer.maxTickets || Infinity)) return false;

@@ -33,7 +33,7 @@ function normalizeSeats(bookingData) {
 function resolveShowKey(bookingData) {
   return String(
     bookingData.showId ||
-    `${bookingData.movieTitle || bookingData.movie || 'default'}::${bookingData.showtime || bookingData.showTime || 'default'}::${bookingData.screen || 'audi1'}`
+    `${bookingData.companyId || 'default'}::${bookingData.branchId || 'default'}::${bookingData.showDate || 'default'}::${bookingData.movieTitle || bookingData.movie || 'default'}::${bookingData.showtime || bookingData.showTime || 'default'}::${bookingData.screenId || bookingData.screen || 'audi1'}`
   ).trim().toLowerCase();
 }
 

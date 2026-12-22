@@ -367,7 +367,13 @@ async function saveMovie({ companyId, branchId, body = {}, actor }) {
     posterUrl,
     backdropUrl,
     bannerUrl: backdropUrl,
-    branchId: body.branchId || branchId || null,
+    branchId: (body.applyToAllBranches === true || body.branchId === 'ALL' || body.branchId === '')
+      ? null
+      : ((Array.isArray(body.branchIds) && body.branchIds[0]) || (body.branchId && body.branchId !== 'ALL' ? String(body.branchId).trim() : null) || branchId || null),
+    branchIds: (body.applyToAllBranches === true || body.branchId === 'ALL' || body.branchId === '')
+      ? []
+      : (Array.isArray(body.branchIds) ? body.branchIds.map(x => String(x || '').trim()).filter(x => x && x !== 'ALL') : []),
+    applyToAllBranches: body.applyToAllBranches === true || body.branchId === 'ALL' || body.branchId === '',
     screenId: body.screenId || null,
     distributorId,
     distributorName,
@@ -387,7 +393,7 @@ async function saveMovie({ companyId, branchId, body = {}, actor }) {
       archiveBranchId:erp[idx].payload.archiveBranchId, archiveReason:erp[idx].payload.archiveReason
     };
     erp[idx].payload = { ...erp[idx].payload, ...payload };
-    erp[idx].branchId = payload.branchId || erp[idx].branchId;
+    erp[idx].branchId = payload.branchId;
     erp[idx].updatedBy = actorName;
     erp[idx].updatedAt = new Date().toISOString();
     saved = erp[idx];
@@ -520,17 +526,24 @@ async function archiveDistributor({ companyId, distributorId, restore = false, a
   return { ok: true, distributor: { id: erp[idx].id, ...erp[idx].payload } };
 }
 
-function getPublicMovies({ companyId, branchId } = {}) {
+function getPublicMovies({ companyId, branchId, strictTenant = false } = {}) {
   const erp = getErpRecords();
   const distMap = new Map();
-  erp.filter(r => r && r.type === 'distributors' && (!companyId || !r.companyId || r.companyId === companyId))
+  erp.filter(r => r && r.type === 'distributors' && (!companyId || (strictTenant ? r.companyId === companyId : (!r.companyId || r.companyId === companyId))))
     .forEach(d => distMap.set(d.id, { id: d.id, ...d.payload }));
   const movies = erp
-    .filter(r => r && r.type === 'movies_catalog' && belongsToTenant(r, companyId, null))
+    .filter(r => r && r.type === 'movies_catalog' && (strictTenant && companyId ? r.companyId === companyId : belongsToTenant(r, companyId, null)))
     .filter(r => {
       const avail = String(r.payload?.availabilityStatus || r.payload?.status || 'NOW_PLAYING').toUpperCase();
       if (avail === 'ARCHIVED' || avail === 'NOT_AVAILABLE') return false;
-      if (branchId && r.branchId && r.branchId !== branchId) return false;
+      const bIds = Array.isArray(r.payload?.branchIds) ? r.payload.branchIds : [];
+      if (branchId) {
+        if (bIds.length > 0) {
+          if (!bIds.includes(branchId)) return false;
+        } else if (r.branchId && r.branchId !== branchId) {
+          return false;
+        }
+      }
       return true;
     })
     .map(r => {
@@ -540,6 +553,7 @@ function getPublicMovies({ companyId, branchId } = {}) {
         id: r.id,
         companyId: r.companyId,
         branchId: r.branchId || p.branchId || null,
+        branchIds: Array.isArray(p.branchIds) ? p.branchIds : [],
         screenId: p.screenId || null,
         title: p.title,
         synopsis: p.synopsis || '',
