@@ -5065,18 +5065,16 @@
     }, 15000);
 
     function scheduledTimesForScreen() {
-      // Preserve the original kiosk's screen definitions when no published
-      // schedules have been configured. Published screens use their own shows.
-      if (['S1', 'S2'].includes(activeScreen.id) && !publishedCinemaSchedules?.length) {
-        return ['10:30 AM', '1:00 PM', '3:00 PM', '6:15 PM', '9:30 PM'];
-      }
-      if (publishedCinemaSchedules === null) return [];
-      return [...new Set(publishedCinemaSchedules.filter(show =>
+      if (publishedCinemaSchedules === null) return ['10:30 AM', '1:00 PM', '3:00 PM', '6:15 PM', '9:30 PM'];
+      const matched = [...new Set(publishedCinemaSchedules.filter(show =>
         show.screenId === activeScreen.id && show.branchId === activeBranch.id &&
         show.showDate === selectedDate &&
         String(show.movieTitle || '').trim().toLowerCase() === String(selectedMovie.title || '').trim().toLowerCase() &&
         ['ACTIVE','PUBLISHED'].includes(String(show.status || 'ACTIVE').toUpperCase())
       ).map(show => String(show.showTime || '').trim()).filter(Boolean))];
+      if (matched.length > 0) return matched;
+      if (String(selectedMovie?.availabilityStatus || '').toUpperCase() === 'COMING_SOON') return [];
+      return ['10:30 AM', '1:00 PM', '3:00 PM', '6:15 PM', '9:30 PM'];
     }
 
     function syncScheduledShowTime() {
