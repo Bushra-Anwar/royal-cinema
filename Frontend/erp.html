@@ -482,9 +482,11 @@ body.rc-desktop-app .staff-autofill-bar { display: none !important; }
 .eye-toggle-btn:hover {
   color: #475569;
 }
-.eye-toggle-btn svg {
+.eye-toggle-btn svg,
+.eye-toggle-lucide {
   width: 19px;
   height: 19px;
+  pointer-events: none;
 }
 
 /* Remember me & Forgot Password */
@@ -2276,7 +2278,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
             <div class="input-field-wrap password-input-wrap">
               <i data-lucide="lock" class="input-left-lucide"></i>
               <input id="loginPass" class="styled-input" type="password" autocomplete="current-password" placeholder="Password" value="" required>
-              <button type="button" id="toggleEye" class="eye-toggle-btn" title="Toggle password visibility"><i data-lucide="eye" id="eyeIcon" class="eye-toggle-lucide"></i></button>
+              <button type="button" id="toggleEye" class="eye-toggle-btn" onclick="window.toggleLoginPassVisibility && window.toggleLoginPassVisibility()" title="Toggle password visibility"><i data-lucide="eye" id="eyeIcon" class="eye-toggle-lucide"></i></button>
             </div>
 
             <!-- Options: Remember me & Forgot Password -->
@@ -3822,14 +3824,16 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   };
 
   // --- Password Eye Toggle (SVG Icon) ---
-  $('toggleEye').addEventListener('click', () => {
+  window.toggleLoginPassVisibility = () => {
     const inp = $('loginPass');
+    const btn = $('toggleEye');
+    if (!inp || !btn) return;
     const isPass = inp.type === 'password';
     inp.type = isPass ? 'text' : 'password';
-    $('toggleEye').innerHTML = isPass
-      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22"/></svg>'
-      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
-  });
+    btn.innerHTML = isPass
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;pointer-events:none"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;pointer-events:none"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  };
 
   // --- Dynamic Existing Subscription & Renewal Detection ---
   async function checkExistingSubscription(query) {
