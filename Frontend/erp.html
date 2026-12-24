@@ -1074,7 +1074,7 @@ body.rc-desktop-app .staff-autofill-bar { display: none !important; }
 .modal-close-btn {
   width: 34px;
   height: 34px;
-  border-radius: 9px;
+  border-radius: 9999px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   display: inline-flex;
@@ -1084,6 +1084,12 @@ body.rc-desktop-app .staff-autofill-bar { display: none !important; }
   color: #64748b;
   transition: all .16s ease;
   flex-shrink: 0;
+  padding: 0;
+  line-height: 1;
+}
+.modal-close-btn svg,
+.modal-close-lucide {
+  pointer-events: none;
 }
 .modal-close-btn:hover {
   background: #f1f5f9;
@@ -5607,14 +5613,14 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 <!-- ====================================================== -->
 <!-- MULTI-BRANCH SELECTOR MODAL (SECTION 6 BLUEPRINT)      -->
 <!-- ====================================================== -->
-<div id="branchModal" class="modal-overlay hidden">
+<div id="branchModal" class="modal-overlay hidden" onclick="if(event.target===this)closeBranchModal()">
   <div class="modal-card" style="max-width:560px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <div>
         <h2><i data-lucide="building-2" class="tab-icon-lucide"></i> Select Cinema Branch to Launch</h2>
         <p class="modal-sub" style="margin-bottom:0">Per-Branch subscription model. Expired branches do not affect active branches.</p>
       </div>
-      <button onclick="closeBranchModal()" style="background:none;border:none;cursor:pointer;color:#64748b;display:inline-flex;align-items:center;" aria-label="Close"><i data-lucide="x" class="modal-close-lucide"></i></button>
+      <button type="button" onclick="closeBranchModal()" class="modal-close-btn" aria-label="Close"><i data-lucide="x" class="modal-close-lucide"></i></button>
     </div>
 
     <!-- Alert banner if Surat is selected or user encounters expired branch -->
@@ -5637,14 +5643,14 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 <!-- ====================================================== -->
 <!-- DESKTOP HELP & SUPPORT MODAL (SECTION 7 BLUEPRINT)     -->
 <!-- ====================================================== -->
-<div id="desktopSupportModal" class="modal-overlay hidden">
+<div id="desktopSupportModal" class="modal-overlay hidden" onclick="if(event.target===this)closeSupportModal()">
   <div class="modal-card" style="max-width:580px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <div>
         <h2><i data-lucide="headset" class="tab-icon-lucide"></i> Cinema Help &amp; Fast Support</h2>
         <p class="modal-sub" id="supportSlaBanner" style="margin-bottom:0">Critical SLA: 15 Mins • WhatsApp • Priority Phone Hotline</p>
       </div>
-      <button onclick="closeSupportModal()" class="modal-close-btn" aria-label="Close"><i data-lucide="x" class="modal-close-lucide"></i></button>
+      <button type="button" onclick="closeSupportModal()" class="modal-close-btn" aria-label="Close"><i data-lucide="x" class="modal-close-lucide"></i></button>
     </div>
 
     <!-- Mode Tabs: Raise Ticket, My Tickets, Request Call, Direct Channels -->
@@ -5793,14 +5799,14 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
 
 <!-- FORGOT PASSWORD MODAL (GMAIL OTP) -->
-<div id="forgotPassModal" class="modal-overlay hidden">
+<div id="forgotPassModal" class="modal-overlay hidden" onclick="if(event.target===this)closeForgotPassModal()">
   <div class="modal-card" style="max-width:440px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <div>
         <h2 style="font-size:18px;"><i data-lucide="key" class="tab-icon-lucide"></i> Reset Password via Gmail</h2>
         <p class="modal-sub" style="margin-bottom:0">Verify your registered Gmail with a 6-digit OTP</p>
       </div>
-      <button onclick="closeForgotPassModal()" style="background:none;border:none;cursor:pointer;color:#64748b;display:inline-flex;align-items:center;" aria-label="Close"><i data-lucide="x" class="modal-close-lucide"></i></button>
+      <button type="button" onclick="closeForgotPassModal()" class="modal-close-btn" aria-label="Close"><i data-lucide="x" class="modal-close-lucide"></i></button>
     </div>
     <div id="fpResultMsg" style="font-size:12.5px;font-weight:700;margin-top:8px;margin-bottom:8px;"></div>
     <form id="fpStep1" onsubmit="handleForgotPassSendOtp(event)" style="margin-top:10px;">
@@ -5862,14 +5868,14 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 </div>
 
 <!-- BOOK A DEMO MODAL -->
-<div id="demoModal" class="modal-overlay hidden">
+<div id="demoModal" class="modal-overlay hidden" onclick="if(event.target===this)closeDemoModal()">
   <div class="modal-card" style="max-width:480px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <div>
         <h2 style="font-size:18px;"><i data-lucide="clapperboard" class="tab-icon-lucide"></i> Schedule a Live Cinema Demo</h2>
         <p class="modal-sub" style="margin-bottom:0">See Box Office, Ticketing &amp; F&amp;B in action</p>
       </div>
-      <button onclick="closeDemoModal()" style="background:none;border:none;cursor:pointer;color:#64748b;display:inline-flex;align-items:center;" aria-label="Close"><i data-lucide="x" class="modal-close-lucide"></i></button>
+      <button type="button" onclick="closeDemoModal()" class="modal-close-btn" aria-label="Close"><i data-lucide="x" class="modal-close-lucide"></i></button>
     </div>
     <form onsubmit="handleDemoSubmit(event)" style="margin-top:14px;">
       <div class="field">
