@@ -2364,14 +2364,7 @@ async function authorizedDownloadRelease(version) {
   if (data && data.ok && data.downloadToken) {
     const dlUrl = data.downloadUrl || data.release?.downloadUrl || '';
     if (dlUrl) {
-      const a = document.createElement('a');
-      a.href = dlUrl;
-      a.download = data.fileName || data.release?.fileName || '';
-      a.target = '_blank';
-      a.rel = 'noopener';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      window.location.assign(dlUrl);
     } else {
       alert(`No download URL configured for ${data.version}. Please publish a release package first.`);
     }

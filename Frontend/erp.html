@@ -6168,14 +6168,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           const data = await res.json().catch(() => null);
           const dlUrl = data?.downloadUrl || data?.release?.downloadUrl || '';
           if (res.ok && data?.ok && dlUrl) {
-            const a = document.createElement('a');
-            a.href = dlUrl;
-            a.download = data.fileName || data.release?.fileName || '';
-            a.target = '_blank';
-            a.rel = 'noopener';
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
+            window.location.assign(dlUrl);
             if (typeof showToast === 'function') showToast(`Downloading ${data.version || 'latest'} Desktop App...`);
             return;
           }

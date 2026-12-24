@@ -1599,11 +1599,12 @@ async function handleApiRequestInner(req, res) {
       targetResource: rel.version,
       details: { sha256: rel.sha256 || null }
     });
+    const fallbackUrl = 'https://github.com/Bushra-Anwar/royal-cinema/releases/download/v0.3.1/Arteyssa-IT-Solutions-Desktop-v0.3.1.zip';
     sendJson(res, 200, {
       ok: true,
       version: rel.version,
       fileName: rel.fileName || `Arteyssa-IT-Solutions-Desktop-${rel.version}.zip`,
-      downloadUrl: rel.downloadUrl || '',
+      downloadUrl: rel.downloadUrl || fallbackUrl,
       expiresAt: new Date(exp * 1000).toISOString(),
       downloadToken: `${payloadB64}.${sig}`,
       release: rel

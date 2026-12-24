@@ -436,6 +436,7 @@ const LATEST_DESKTOP_RELEASE = {
   channel: 'Stable',
   releaseDate: '24 Dec 2026',
   platform: 'Windows (x64)',
+  size: '151.4 MB',
   fileSize: '151.4 MB',
   fileName: 'Arteyssa-IT-Solutions-Desktop-v0.3.1.zip',
   downloadUrl: 'https://github.com/Bushra-Anwar/royal-cinema/releases/download/v0.3.1/Arteyssa-IT-Solutions-Desktop-v0.3.1.zip',
