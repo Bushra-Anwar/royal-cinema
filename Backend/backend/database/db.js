@@ -440,7 +440,7 @@ const LATEST_DESKTOP_RELEASE = {
   fileSize: '151.0 MB',
   fileName: 'Arteyssa-IT-Solutions-Setup-0.3.1.exe',
   downloadUrl: 'https://github.com/Bushra-Anwar/royal-cinema/releases/download/v0.3.1/Arteyssa-IT-Solutions-Setup-0.3.1.exe',
-  sha256: 'f6c2af5ac2f7a7f37706df913d9cda8ff9c47c4e43fe4efa38ce2626b352e4ff',
+  sha256: '67bb368f8514297c5f9070f9cb98e45be86fa0d5bbbd4d64c40b033eb5c991e4',
   status: 'Active',
   minSupportedVersion: 'v0.2.0',
   mandatoryUpdate: false,

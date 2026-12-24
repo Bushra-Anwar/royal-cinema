@@ -3587,9 +3587,11 @@
 
     async function syncPublishedPublicMovies(branchIdArg, companyIdArg) {
       try {
+        const urlCompanyId = new URLSearchParams(window.location.search).get('companyId') || '';
+        const effectiveCompanyId = companyIdArg || urlCompanyId;
         const qs = new URLSearchParams();
         if (branchIdArg) qs.set('branchId', branchIdArg);
-        if (companyIdArg) qs.set('companyId', companyIdArg);
+        if (effectiveCompanyId) qs.set('companyId', effectiveCompanyId);
         const res = await fetch('/api/public/movies' + (qs.toString() ? '?' + qs.toString() : ''), { credentials: 'include', cache: 'no-store' });
         if (!res.ok) return;
         const data = await res.json().catch(() => null);

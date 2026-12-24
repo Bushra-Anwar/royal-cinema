@@ -4780,6 +4780,13 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       }
       let savedToken = '';
       try {
+        if (window.location.hash && window.location.hash.includes('desktop_token=')) {
+          const dt = decodeURIComponent(window.location.hash.split('desktop_token=')[1].split('&')[0] || '');
+          if (dt) {
+            localStorage.setItem('royal_erp_token', dt);
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        }
         savedToken = localStorage.getItem('royal_erp_token') || '';
       } catch (_) {}
       const hdrs = savedToken ? { 'Authorization': 'Bearer ' + savedToken } : {};
@@ -6238,6 +6245,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         if (isDesktop) {
           const pSec = document.getElementById('platformPortalsSection');
           if (pSec) { pSec.classList.add('hidden'); pSec.style.display = 'none'; }
+          const sb = document.getElementById('erpSidebar');
+          if (sb) sb.classList.add('collapsed');
+          document.body.classList.add('rc-sidebar-collapsed');
         }
         if (isDesktop && new URLSearchParams(window.location.search).get('desktop') === '1') {
           try { localStorage.setItem('royal_active_tab', 'booking'); } catch (_) {}
