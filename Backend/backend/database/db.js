@@ -454,35 +454,16 @@ const LATEST_DESKTOP_RELEASE = {
 
 function getReleases() {
   let list = readJson(getReleasesFile());
-  if (!Array.isArray(list) || !list.length) {
-    list = [
-      LATEST_DESKTOP_RELEASE,
-      {
-        version: 'v0.3.0',
-        channel: 'Legacy',
-        releaseDate: '15 Nov 2026',
-        platform: 'Windows (x64)',
-        fileSize: '142 MB',
-        fileName: 'Royal-Cinema-ERP-Setup-0.3.0.exe',
-        sha256: '9f8e7d6c5b4a392817263544fedcba0918273645e5d4c3b2a10987654321abcd',
-        status: 'Active',
-        minSupportedVersion: 'v0.2.0',
-        mandatoryUpdate: false,
-        releaseNotes: [
-          'High-throughput 80mm ESC/POS thermal receipt printing integration',
-          'Multi-branch independent subscription licensing & branch selector',
-          'Itemized 5% GST F&B concessions billing & automated KOT tokens',
-          'Distributor settlement ledger (50/50 net gross automated split)',
-          'High-resolution PNG admission ticket export'
-        ]
-      }
-    ];
-    writeJson(getReleasesFile(), list);
-  } else if (!list.some(r => r && r.version === LATEST_DESKTOP_RELEASE.version)) {
-    list = [LATEST_DESKTOP_RELEASE, ...list];
-    writeJson(getReleasesFile(), list);
+  const filtered = Array.isArray(list) ? list.filter(r => r && r.version !== 'v0.3.0') : [];
+  if (!filtered.length || !filtered.some(r => r.version === LATEST_DESKTOP_RELEASE.version)) {
+    const next = [LATEST_DESKTOP_RELEASE, ...filtered.filter(r => r.version !== LATEST_DESKTOP_RELEASE.version)];
+    writeJson(getReleasesFile(), next);
+    return next;
   }
-  return list;
+  if (filtered.length !== list.length) {
+    writeJson(getReleasesFile(), filtered);
+  }
+  return filtered;
 }
 
 function saveReleases(releases) {
