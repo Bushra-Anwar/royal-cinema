@@ -6154,10 +6154,20 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         deferredInstallPrompt = e;
       });
       window.installDesktopApp = async function () {
-        if (!isSaasOwnerUser(currentUser)) {
+        const r = String(currentUser?.role || '').trim().toUpperCase();
+        const isOwner = Boolean(
+          currentUser?.isSuperAdmin ||
+          r === 'SERVICE_PROVIDER' ||
+          r === 'SAAS_OWNER' ||
+          r === 'PROVIDER' ||
+          r === 'SUPERADMIN' ||
+          r === 'SUPER_ADMIN'
+        );
+        if (!isOwner) {
           if (typeof showToast === 'function') showToast('Desktop App management is restricted to the SaaS Owner.');
           return;
         }
+        const fallbackDl = 'https://github.com/Bushra-Anwar/royal-cinema/releases/download/v0.3.1/Arteyssa-IT-Solutions-Desktop-v0.3.1.zip';
         let savedToken = '';
         try { savedToken = localStorage.getItem('royal_erp_token') || ''; } catch (_) {}
         const headers = { 'Content-Type': 'application/json' };
@@ -6177,7 +6187,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
             return;
           }
         } catch (_) {}
-        window.location.href = '/super-admin-portal.html?view=releasesView';
+        if (typeof showToast === 'function') showToast('Downloading Arteyssa IT Solutions Desktop App v0.3.1...');
+        window.location.assign(fallbackDl);
       };
       const applyDesktopAppMode = () => {
         const isElectron = /Electron/i.test(navigator.userAgent || '') || Boolean(window.royalDesktop || window.royalAPI);
