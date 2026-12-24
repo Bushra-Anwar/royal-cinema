@@ -6145,11 +6145,33 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         e.preventDefault();
         deferredInstallPrompt = e;
       });
-      window.installDesktopApp = function () {
+      window.installDesktopApp = async function () {
         if (!isSaasOwnerUser(currentUser)) {
           if (typeof showToast === 'function') showToast('Desktop App management is restricted to the SaaS Owner.');
           return;
         }
+        try {
+          const res = await fetch('/api/saas/releases/download-token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({})
+          });
+          const data = await res.json().catch(() => null);
+          const dlUrl = data?.downloadUrl || data?.release?.downloadUrl || '';
+          if (res.ok && data?.ok && dlUrl) {
+            const a = document.createElement('a');
+            a.href = dlUrl;
+            a.download = data.fileName || data.release?.fileName || '';
+            a.target = '_blank';
+            a.rel = 'noopener';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            if (typeof showToast === 'function') showToast(`Downloading ${data.version || 'latest'} Desktop App...`);
+            return;
+          }
+        } catch (_) {}
         window.open('/super-admin-portal.html?view=releasesView', '_blank', 'noopener');
       };
       const applyDesktopAppMode = () => {

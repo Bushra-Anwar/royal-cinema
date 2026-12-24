@@ -431,17 +431,40 @@ function saveEBills(ebills) {
   return writeJson(getEBillsFile(), ebills);
 }
 
+const LATEST_DESKTOP_RELEASE = {
+  version: 'v0.3.1',
+  channel: 'Stable',
+  releaseDate: '24 Dec 2026',
+  platform: 'Windows (x64)',
+  fileSize: '151.4 MB',
+  fileName: 'Arteyssa-IT-Solutions-Desktop-v0.3.1.zip',
+  downloadUrl: 'https://github.com/Bushra-Anwar/royal-cinema/releases/download/v0.3.1/Arteyssa-IT-Solutions-Desktop-v0.3.1.zip',
+  sha256: '58edddd57c6b908d0e370c27f6021d82b38be1c6de5bf3e163c0ee4dc8fc210e',
+  status: 'Active',
+  minSupportedVersion: 'v0.2.0',
+  mandatoryUpdate: false,
+  releaseNotes: [
+    'Arteyssa IT Solutions desktop branding & terminal rules',
+    'Unified login (removed Ticket/Manager workspace toggle)',
+    'Forgot Password via 6-digit email OTP & Continue with Google',
+    'Dynamic subscribed company name display after login'
+  ]
+};
+
 function getReleases() {
   let list = readJson(getReleasesFile());
-  if (!list || !list.length) {
+  if (!Array.isArray(list) || !list.length) {
     list = [
+      LATEST_DESKTOP_RELEASE,
       {
         version: 'v0.3.0',
-        channel: 'Stable',
+        channel: 'Legacy',
         releaseDate: '15 Nov 2026',
+        platform: 'Windows (x64)',
         fileSize: '142 MB',
         fileName: 'Royal-Cinema-ERP-Setup-0.3.0.exe',
         sha256: '9f8e7d6c5b4a392817263544fedcba0918273645e5d4c3b2a10987654321abcd',
+        status: 'Active',
         minSupportedVersion: 'v0.2.0',
         mandatoryUpdate: false,
         releaseNotes: [
@@ -453,6 +476,9 @@ function getReleases() {
         ]
       }
     ];
+    writeJson(getReleasesFile(), list);
+  } else if (!list.some(r => r && r.version === LATEST_DESKTOP_RELEASE.version)) {
+    list = [LATEST_DESKTOP_RELEASE, ...list];
     writeJson(getReleasesFile(), list);
   }
   return list;

@@ -1602,6 +1602,8 @@ async function handleApiRequestInner(req, res) {
     sendJson(res, 200, {
       ok: true,
       version: rel.version,
+      fileName: rel.fileName || `Arteyssa-IT-Solutions-Desktop-${rel.version}.zip`,
+      downloadUrl: rel.downloadUrl || '',
       expiresAt: new Date(exp * 1000).toISOString(),
       downloadToken: `${payloadB64}.${sig}`,
       release: rel

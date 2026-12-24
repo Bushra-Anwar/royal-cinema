@@ -2362,7 +2362,19 @@ async function authorizedDownloadRelease(version) {
   });
   const data = await res.json();
   if (data && data.ok && data.downloadToken) {
-    alert(`Authorized Installer Token Generated (expires ${data.expiresAt}).\nVersion: ${data.version}`);
+    const dlUrl = data.downloadUrl || data.release?.downloadUrl || '';
+    if (dlUrl) {
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = data.fileName || data.release?.fileName || '';
+      a.target = '_blank';
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } else {
+      alert(`No download URL configured for ${data.version}. Please publish a release package first.`);
+    }
   } else {
     alert(data?.message || 'Download authorization failed.');
   }
