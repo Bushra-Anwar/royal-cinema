@@ -42,7 +42,7 @@
     }
   }
   </script>
-  <title>Royal Cinema — Movies, Shows & Tickets</title>
+  <title>Arteyssa IT Solutions — Movies, Shows & Tickets</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -2144,7 +2144,7 @@
         <div class="brand-group" onclick="showScreen('screen-movies')">
           <img src="/royal-cinema-logo.svg" alt="Royal Cinema" style="width:40px;height:40px;display:inline-block;vertical-align:middle;object-fit:contain;filter:drop-shadow(0 2px 5px rgba(217,119,6,0.4));">
           <div>
-            <div class="brand-title">Royal Cinema</div>
+            <div class="brand-title" id="kioskBrandTitle">Arteyssa IT Solutions</div>
             <small class="brand-sub" id="hdrBranchLabel">PALANPUR · SCREEN 1 (DOLBY ATMOS)</small>
           </div>
         </div>
@@ -2198,7 +2198,7 @@
       </div>
           <section class="royal-hero" aria-label="Featured movie">
             <div class="royal-hero-copy">
-              <div class="royal-eyebrow"><span></span> NOW PLAYING AT ROYAL CINEMA</div>
+              <div class="royal-eyebrow"><span></span> NOW PLAYING AT <span id="eyebrowBrandName">ARTEYSSA IT SOLUTIONS</span></div>
               <h1>Every story deserves<br><em>the big screen.</em></h1>
               <p>Feel every frame, every sound, every emotion. Your next cinema night starts here.</p>
               <div class="royal-hero-actions">
@@ -5470,6 +5470,26 @@
   </div>
 </div>
 
+<script>
+  (function syncKioskBrandName() {
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      let comp = qs.get('company') || qs.get('companyName') || '';
+      if (!comp && window.location.hash && window.location.hash.includes('cl-session=')) {
+        const raw = window.location.hash.split('cl-session=')[1].split('&')[0];
+        const parsed = JSON.parse(decodeURIComponent(raw));
+        comp = parsed.companyName || parsed.company || '';
+      }
+      comp = String(comp || '').trim();
+      if (!comp || /^royal cinema/i.test(comp)) comp = 'Arteyssa IT Solutions';
+      const titleEl = document.getElementById('kioskBrandTitle');
+      const eyeEl = document.getElementById('eyebrowBrandName');
+      if (titleEl) titleEl.textContent = comp;
+      if (eyeEl) eyeEl.textContent = comp.toUpperCase();
+      document.title = comp + ' — Movies, Shows & Tickets';
+    } catch (_) {}
+  })();
+</script>
 </body></html>`;
     }
 
@@ -6063,6 +6083,26 @@
       } catch (error) { kioskMessage(error.message || 'Could not update movie.'); }
     }
   </script>
+<script>
+  (function syncKioskBrandName() {
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      let comp = qs.get('company') || qs.get('companyName') || '';
+      if (!comp && window.location.hash && window.location.hash.includes('cl-session=')) {
+        const raw = window.location.hash.split('cl-session=')[1].split('&')[0];
+        const parsed = JSON.parse(decodeURIComponent(raw));
+        comp = parsed.companyName || parsed.company || '';
+      }
+      comp = String(comp || '').trim();
+      if (!comp || /^royal cinema/i.test(comp)) comp = 'Arteyssa IT Solutions';
+      const titleEl = document.getElementById('kioskBrandTitle');
+      const eyeEl = document.getElementById('eyebrowBrandName');
+      if (titleEl) titleEl.textContent = comp;
+      if (eyeEl) eyeEl.textContent = comp.toUpperCase();
+      document.title = comp + ' — Movies, Shows & Tickets';
+    } catch (_) {}
+  })();
+</script>
 </body>
 
 </html>

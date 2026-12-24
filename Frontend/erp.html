@@ -11,7 +11,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Royal Cinema ERP — Cloud Service & Multi-Station POS</title>
+<title>Arteyssa IT Solutions ERP — Cloud Service & Multi-Station POS</title>
 <style>
 :root {
   --primary-navy: #0e2942;
@@ -2123,7 +2123,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 <!-- ====================================================== -->
 <div id="welcomeSplash" class="hidden">
   <div class="splash-icon" id="splashIcon">👑</div>
-  <h1 class="splash-title" id="splashTitle">Welcome to Royal Cinema ERP</h1>
+  <h1 class="splash-title" id="splashTitle">Welcome to Arteyssa IT Solutions ERP</h1>
   <p class="splash-sub" id="splashSub">Initializing your cloud workstation and services...</p>
   <div class="splash-bar"><div class="splash-bar-fill"></div></div>
 </div>
@@ -2151,7 +2151,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 <div id="sessionBootLoader" style="position:fixed;inset:0;z-index:9999;background:#faf6f2;display:grid;place-items:center;">
   <div style="text-align:center;font-family:Inter,system-ui,sans-serif;">
     <div style="width:46px;height:46px;border-radius:14px;background:#ea580c;color:#fff;display:grid;place-items:center;margin:0 auto 12px;box-shadow:0 10px 24px rgba(234,88,12,0.28);"><i data-lucide="film" style="width:22px;height:22px;" aria-hidden="true"></i></div>
-    <div style="font-size:15px;font-weight:800;color:#181412;">Royal Cinema ERP</div>
+    <div style="font-size:15px;font-weight:800;color:#181412;">Arteyssa IT Solutions ERP</div>
     <div style="font-size:12.5px;color:#786f6a;margin-top:4px;">Restoring your secure session...</div>
   </div>
 </div>
@@ -2257,7 +2257,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         <!-- VIEW 1: SIGN IN VIEW -->
         <div id="loginFormContainer">
           <h2 class="form-welcome-title">Welcome Back!</h2>
-          <p class="form-welcome-sub">Sign in to access your Royal Cinema ERP account</p>
+          <p class="form-welcome-sub">Sign in to access your Arteyssa IT Solutions ERP account</p>
 
           <form id="loginForm" novalidate>
             <!-- Input 1: Email or Username -->
@@ -2426,7 +2426,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       <div class="sb-brand">
         <div class="sb-logo-badge"><i data-lucide="film" style="width:18px;height:18px;"></i></div>
         <div class="sb-hide">
-          <div class="sb-brand-title">ROYAL CINEMA</div>
+          <div class="sb-brand-title" id="sbBrandTitle">ARTEYSSA IT SOLUTIONS</div>
         </div>
       </div>
       <button type="button" id="sidebarCollapseBtn" class="sb-collapse-btn" onclick="toggleSidebarCollapse()" title="Collapse Sidebar">
@@ -2472,7 +2472,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
     <div class="sb-footer sb-hide">
       <div style="font-size:11px;color:var(--ink-500);">Cloud POS &amp; Multi-Station</div>
-      <div style="font-size:11.5px;font-weight:700;color:var(--ink-900);margin-top:2px;">Royal Cinema ERP v1.2</div>
+      <div style="font-size:11.5px;font-weight:700;color:var(--ink-900);margin-top:2px;">Arteyssa IT Solutions ERP v1.2</div>
       <a href="/legal-centre.html" target="_blank" style="display:inline-block;margin-top:4px;font-size:11px;color:var(--brand-orange);text-decoration:none;font-weight:600;">Legal &amp; Compliance Centre</a>
     </div>
   </aside>
@@ -4102,8 +4102,14 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
     const displayName = (currentUser.isSuperAdmin || currentUser.role === 'superadmin') ? 'Super Admin' : currentUser.name;
     $('headerUserName').textContent = displayName;
-    const displayComp = (currentUser.isSuperAdmin || currentUser.role === 'superadmin') ? 'Cloud HQ' : (currentUser.companyName || 'Palanpur');
+    const displayComp = (currentUser.isSuperAdmin || currentUser.role === 'superadmin') ? 'Cloud HQ' : (currentUser.companyName || 'Arteyssa IT Solutions');
     $('headerCompanyName').textContent = displayComp;
+    const sbBrandEl = document.getElementById('sbBrandTitle') || document.querySelector('.sb-brand-title');
+    if (sbBrandEl) {
+      const rUpper = String(currentUser.role || '').trim().toUpperCase();
+      const isOwner = rUpper === 'SERVICE_PROVIDER' || rUpper === 'SAAS_OWNER' || rUpper === 'PROVIDER';
+      sbBrandEl.textContent = (!isOwner && currentUser.companyName) ? String(currentUser.companyName).toUpperCase() : 'ARTEYSSA IT SOLUTIONS';
+    }
 
     const badge = $('headerRoleBadge');
     badge.className = 'role-badge ' + (currentUser.role || 'admin');
@@ -4717,7 +4723,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       screenCount = 4;
     }
 
-    const company = currentUser?.companyName || 'Royal Cinema';
+    const rUpper = String(currentUser?.role || '').trim().toUpperCase();
+    const isOwner = rUpper === 'SERVICE_PROVIDER' || rUpper === 'SAAS_OWNER' || rUpper === 'PROVIDER';
+    const company = isOwner ? 'Arteyssa IT Solutions' : (currentUser?.companyName || 'Arteyssa IT Solutions');
     const companyId = currentUser?.companyId || currentUser?.tenantId || '';
     const cleanPlan = currentSubscription?.planName || currentUser?.subscription?.planName || '4 Screen Multiplex Pro';
     const session = {
