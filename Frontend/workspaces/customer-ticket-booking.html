@@ -2198,7 +2198,7 @@
       </div>
           <section class="royal-hero" aria-label="Featured movie">
             <div class="royal-hero-copy">
-              <div class="royal-eyebrow"><span></span> NOW PLAYING AT <span id="eyebrowBrandName">ARTEYSSA IT SOLUTIONS</span></div>
+              <div class="royal-eyebrow"><span></span> NOW PLAYING AT <strong id="eyebrowBrandName" style="font-weight:inherit;">ARTEYSSA IT SOLUTIONS</strong></div>
               <h1>Every story deserves<br><em>the big screen.</em></h1>
               <p>Feel every frame, every sound, every emotion. Your next cinema night starts here.</p>
               <div class="royal-hero-actions">
@@ -5470,26 +5470,6 @@
   </div>
 </div>
 
-<script>
-  (function syncKioskBrandName() {
-    try {
-      const qs = new URLSearchParams(window.location.search);
-      let comp = qs.get('company') || qs.get('companyName') || '';
-      if (!comp && window.location.hash && window.location.hash.includes('cl-session=')) {
-        const raw = window.location.hash.split('cl-session=')[1].split('&')[0];
-        const parsed = JSON.parse(decodeURIComponent(raw));
-        comp = parsed.companyName || parsed.company || '';
-      }
-      comp = String(comp || '').trim();
-      if (!comp || /^royal cinema/i.test(comp)) comp = 'Arteyssa IT Solutions';
-      const titleEl = document.getElementById('kioskBrandTitle');
-      const eyeEl = document.getElementById('eyebrowBrandName');
-      if (titleEl) titleEl.textContent = comp;
-      if (eyeEl) eyeEl.textContent = comp.toUpperCase();
-      document.title = comp + ' — Movies, Shows & Tickets';
-    } catch (_) {}
-  })();
-</script>
 </body></html>`;
     }
 

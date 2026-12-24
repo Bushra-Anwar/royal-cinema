@@ -2362,12 +2362,8 @@ async function authorizedDownloadRelease(version) {
   });
   const data = await res.json();
   if (data && data.ok && data.downloadToken) {
-    const dlUrl = data.downloadUrl || data.release?.downloadUrl || '';
-    if (dlUrl) {
-      window.location.assign(dlUrl);
-    } else {
-      alert(`No download URL configured for ${data.version}. Please publish a release package first.`);
-    }
+    const dlUrl = `/api/saas/releases/download?token=${encodeURIComponent(data.downloadToken)}`;
+    window.location.assign(dlUrl);
   } else {
     alert(data?.message || 'Download authorization failed.');
   }

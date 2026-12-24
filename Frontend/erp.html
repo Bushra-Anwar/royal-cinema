@@ -4096,6 +4096,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   };
 
   function openAppShell() {
+    window.__rcCurrentUser = currentUser;
+    if (typeof showToast === 'function') window.showToast = showToast;
     const wasAlreadyOpen = !$('appShell').classList.contains('hidden');
     $('authView').classList.add('hidden');
     $('appShell').classList.remove('hidden');
@@ -6154,20 +6156,35 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         deferredInstallPrompt = e;
       });
       window.installDesktopApp = async function () {
-        const r = String(currentUser?.role || '').trim().toUpperCase();
+        const cu = window.__rcCurrentUser || null;
+        const r = String(cu?.role || '').trim().toUpperCase();
         const isOwner = Boolean(
-          currentUser?.isSuperAdmin ||
+          cu?.isSuperAdmin ||
           r === 'SERVICE_PROVIDER' ||
           r === 'SAAS_OWNER' ||
           r === 'PROVIDER' ||
           r === 'SUPERADMIN' ||
           r === 'SUPER_ADMIN'
         );
-        if (!isOwner) {
-          if (typeof showToast === 'function') showToast('Desktop App management is restricted to the SaaS Owner.');
+        const notify = (msg) => {
+          if (typeof window.showToast === 'function') window.showToast(msg);
+          else {
+            const t = document.getElementById('toastNotification');
+            if (t) { t.textContent = msg; t.style.display = 'flex'; setTimeout(() => { t.style.display = 'none'; }, 3500); }
+            else alert(msg);
+          }
+        };
+        if (cu && !isOwner) {
+          notify('Desktop App management is restricted to the SaaS Owner.');
           return;
         }
-        const fallbackDl = 'https://github.com/Bushra-Anwar/royal-cinema/releases/download/v0.3.1/Arteyssa-IT-Solutions-Desktop-v0.3.1.zip';
+        const btn = document.getElementById('btnInstallDesktopApp');
+        const labelSpan = btn ? btn.querySelector('span') : null;
+        const prevText = labelSpan ? labelSpan.textContent : 'Desktop App';
+        if (btn) btn.disabled = true;
+        if (labelSpan) labelSpan.textContent = 'Downloading...';
+
+        const fallbackDl = 'https://github.com/Bushra-Anwar/royal-cinema/releases/download/v0.3.1/Arteyssa-IT-Solutions-Setup-0.3.1.exe';
         let savedToken = '';
         try { savedToken = localStorage.getItem('royal_erp_token') || ''; } catch (_) {}
         const headers = { 'Content-Type': 'application/json' };
@@ -6180,15 +6197,25 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
             body: JSON.stringify({})
           });
           const data = await res.json().catch(() => null);
-          const dlUrl = data?.downloadUrl || data?.release?.downloadUrl || '';
-          if (res.ok && data?.ok && dlUrl) {
-            if (typeof showToast === 'function') showToast(`Downloading ${data.version || 'latest'} Desktop App...`);
-            window.location.assign(dlUrl);
-            return;
+          const dlUrl = (res.ok && data?.ok && data?.downloadToken)
+            ? `/api/saas/releases/download?token=${encodeURIComponent(data.downloadToken)}`
+            : (data?.downloadUrl || data?.release?.downloadUrl || fallbackDl);
+          if (!res.ok && res.status !== 401 && res.status !== 403) {
+            throw new Error(data?.message || data?.error || `Download authorization failed (${res.status})`);
           }
-        } catch (_) {}
-        if (typeof showToast === 'function') showToast('Downloading Arteyssa IT Solutions Desktop App v0.3.1...');
-        window.location.assign(fallbackDl);
+          if (!res.ok && !isOwner) {
+            throw new Error(data?.error || 'Please sign in as SaaS Owner to download the Desktop App.');
+          }
+          notify(`Downloading ${data?.fileName || 'Arteyssa-IT-Solutions-Setup-0.3.1.exe'}...`);
+          window.location.assign(dlUrl);
+        } catch (err) {
+          notify(err?.message || 'Unable to start Desktop App download. Please try again.');
+        } finally {
+          setTimeout(() => {
+            if (btn) btn.disabled = false;
+            if (labelSpan) labelSpan.textContent = prevText;
+          }, 1200);
+        }
       };
       const applyDesktopAppMode = () => {
         const isElectron = /Electron/i.test(navigator.userAgent || '') || Boolean(window.royalDesktop || window.royalAPI);

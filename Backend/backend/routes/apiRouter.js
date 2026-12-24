@@ -1,3 +1,5 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const url = require('node:url');
 const crypto = require('node:crypto');
 const authService = require('../services/authService');
@@ -77,6 +79,7 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/auth/forgot-password/reset' ||
     pathname === '/api/auth/logout' ||
     pathname === '/api/auth/session' ||
+    pathname === '/api/saas/releases/download' ||
     pathname.startsWith('/api/auth/oauth/') ||
     pathname === '/api/company/onboard' ||
     pathname === '/api/company/check-subscription' ||
@@ -1599,16 +1602,69 @@ async function handleApiRequestInner(req, res) {
       targetResource: rel.version,
       details: { sha256: rel.sha256 || null }
     });
-    const fallbackUrl = 'https://github.com/Bushra-Anwar/royal-cinema/releases/download/v0.3.1/Arteyssa-IT-Solutions-Desktop-v0.3.1.zip';
+    const fallbackUrl = 'https://github.com/Bushra-Anwar/royal-cinema/releases/download/v0.3.1/Arteyssa-IT-Solutions-Setup-0.3.1.exe';
     sendJson(res, 200, {
       ok: true,
       version: rel.version,
-      fileName: rel.fileName || `Arteyssa-IT-Solutions-Desktop-${rel.version}.zip`,
+      fileName: rel.fileName || `Arteyssa-IT-Solutions-Setup-${String(rel.version || '0.3.1').replace(/^v/, '')}.exe`,
       downloadUrl: rel.downloadUrl || fallbackUrl,
       expiresAt: new Date(exp * 1000).toISOString(),
       downloadToken: `${payloadB64}.${sig}`,
       release: rel
     });
+    return true;
+  }
+
+  if (pathname === '/api/saas/releases/download' && method === 'GET') {
+    const rawToken = String(parsedUrl.query?.token || '').trim();
+    const dotIdx = rawToken.indexOf('.');
+    if (!rawToken || dotIdx === -1) {
+      sendJson(res, 401, { ok: false, error: 'Invalid or missing download token.' });
+      return true;
+    }
+    const payloadB64 = rawToken.slice(0, dotIdx);
+    const sig = rawToken.slice(dotIdx + 1);
+    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+    const expectedSig = crypto.createHmac('sha256', secret).update('dl:' + payloadB64).digest('base64url');
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      sendJson(res, 401, { ok: false, error: 'Invalid download token signature.' });
+      return true;
+    }
+    let payload = null;
+    try { payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')); } catch {}
+    if (!payload || !payload.exp || Number(payload.exp) < Math.floor(Date.now() / 1000)) {
+      sendJson(res, 410, { ok: false, error: 'Download link has expired. Please request a new download.' });
+      return true;
+    }
+    const list = db.getReleases() || [];
+    const rel = list.find(r => String(r.version) === String(payload.version)) || list[0];
+    if (!rel || rel.status === 'Disabled') {
+      sendJson(res, 404, { ok: false, error: 'Release is unavailable.' });
+      return true;
+    }
+    const fileName = rel.fileName || `Arteyssa-IT-Solutions-Setup-${String(rel.version || '0.3.1').replace(/^v/, '')}.exe`;
+    const localCandidates = [
+      path.join(process.cwd(), fileName),
+      path.join(process.cwd(), 'legacy-desktop', fileName),
+      'C:\\Users\\boxoffice2\\.gemini\\antigravity\\brain\\e8088aaa-acd7-4e16-af62-dd361d877a49\\scratch\\exe_build\\' + fileName
+    ];
+    const localFile = localCandidates.find(p => { try { return fs.existsSync(p) && fs.statSync(p).isFile(); } catch { return false; } });
+    if (localFile && !process.env.VERCEL) {
+      const stat = fs.statSync(localFile);
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': stat.size,
+        'Content-Disposition': `attachment; filename="${fileName}"`,
+        'Cache-Control': 'no-store'
+      });
+      fs.createReadStream(localFile).pipe(res);
+      return true;
+    }
+    const targetUrl = rel.downloadUrl || 'https://github.com/Bushra-Anwar/royal-cinema/releases/download/v0.3.1/Arteyssa-IT-Solutions-Setup-0.3.1.exe';
+    res.writeHead(302, { Location: targetUrl, 'Cache-Control': 'no-store' });
+    res.end();
     return true;
   }
 
