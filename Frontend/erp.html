@@ -2480,7 +2480,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
     <div class="sb-footer sb-hide">
       <div style="font-size:11px;color:var(--ink-500);">Cloud POS &amp; Multi-Station</div>
-      <div style="font-size:11.5px;font-weight:700;color:var(--ink-900);margin-top:2px;">Arteyssa IT Solutions ERP v1.2</div>
+      <div id="erpFooterVersion" style="font-size:11.5px;font-weight:700;color:var(--ink-900);margin-top:2px;">Arteyssa IT Solutions ERP v0.3.2</div>
       <a href="/legal-centre.html" target="_blank" style="display:inline-block;margin-top:4px;font-size:11px;color:var(--brand-orange);text-decoration:none;font-weight:600;">Legal &amp; Compliance Centre</a>
     </div>
   </aside>
@@ -2769,7 +2769,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       <div style="background:#ffffff;border:1px solid #ede7e4;border-radius:16px;padding:20px;box-shadow:0 4px 18px rgba(24,20,18,0.04);">
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #f1ece8;">
           <div>
-            <span style="display:inline-block;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;margin-bottom:6px;">ROYAL CINEMA ERP v1.2</span>
+            <span id="erpAboutVersion" style="display:inline-block;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;margin-bottom:6px;">ARTEYSSA IT SOLUTIONS ERP v0.3.2</span>
             <h2 style="font-size:20px;font-weight:800;color:#181412;margin:0;">About Royal Cinema ERP</h2>
           </div>
           <a href="/legal-centre.html" target="_blank" style="min-height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;background:#faf6f2;color:#ea580c;border:1px solid #fed7aa;font-size:12.5px;font-weight:700;text-decoration:none;white-space:nowrap;">Legal &amp; Compliance</a>
@@ -4756,6 +4756,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       company: company
     });
     if (companyId) params.set('companyId', companyId);
+    if (document.body.classList.contains('rc-desktop-app')) params.set('desktop', '1');
     const prefix = ws.rootLevel ? '' : 'workspaces/';
     const frame = $('activeWorkspaceFrame');
     if (frame) {
@@ -4851,6 +4852,21 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     if ($('activeWorkspaceFrame')) {
       $('activeWorkspaceFrame').src = 'about:blank';
     }
+    try {
+      if (window.cinemaAuth && typeof window.cinemaAuth.logout === 'function') {
+        window.cinemaAuth.logout().catch(() => {});
+        return;
+      }
+      const isDesktopEmbed = window.parent && window.parent !== window && (
+        document.body.classList.contains('rc-desktop-app') ||
+        new URLSearchParams(window.location.search).get('desktop') === '1' ||
+        /Electron/i.test(navigator.userAgent || '')
+      );
+      if (isDesktopEmbed) {
+        window.parent.postMessage({ type: 'royal-cinema-logout' }, '*');
+        return;
+      }
+    } catch (_) {}
     $('appShell').classList.add('hidden');
     $('authView').classList.remove('hidden');
     $('tabModeLogin').click();
@@ -6245,10 +6261,23 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         if (isDesktop) {
           const pSec = document.getElementById('platformPortalsSection');
           if (pSec) { pSec.classList.add('hidden'); pSec.style.display = 'none'; }
-          const sb = document.getElementById('erpSidebar');
-          if (sb) sb.classList.add('collapsed');
-          document.body.classList.add('rc-sidebar-collapsed');
+          const aboutBtn = document.querySelector('#erpSidebar [data-tab="about"]');
+          if (aboutBtn) { aboutBtn.classList.add('hidden'); aboutBtn.style.setProperty('display', 'none', 'important'); }
         }
+        try {
+          fetch('/api/desktop/latest-version', { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+              const v = d && (d.version || d.release?.version);
+              if (!v) return;
+              const cleanV = String(v).replace(/^v/i, '');
+              const fv = document.getElementById('erpFooterVersion');
+              if (fv) fv.textContent = 'Arteyssa IT Solutions ERP v' + cleanV;
+              const av = document.getElementById('erpAboutVersion');
+              if (av) av.textContent = 'ARTEYSSA IT SOLUTIONS ERP v' + cleanV;
+            })
+            .catch(() => {});
+        } catch (_) {}
         if (isDesktop && new URLSearchParams(window.location.search).get('desktop') === '1') {
           try { localStorage.setItem('royal_active_tab', 'booking'); } catch (_) {}
         }

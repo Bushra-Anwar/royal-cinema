@@ -89,7 +89,6 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/demo-accounts' ||
     pathname === '/api/bookings/confirm' ||
     pathname === '/api/bookings/release' ||
-    pathname === '/api/food-orders' ||
     pathname === '/api/food-products/public' ||
     pathname === '/api/fnb/menu' ||
     pathname === '/api/public/cinema-screens' ||
@@ -604,8 +603,24 @@ async function handleApiRequestInner(req, res) {
     let allowedWorkspaces = roleRbacService.getAllowedWorkspacesForRole(liveRole);
     const canAccessPlatformPortals = liveRole === roleRbacService.ROLES.SERVICE_PROVIDER;
     const subSt = String(liveSubscription?.status || '').toLowerCase();
+    const liveValidTillMs = liveSubscription?.validTill ? Date.parse(liveSubscription.validTill) : NaN;
+    const isLiveExpired = Number.isFinite(liveValidTillMs) && Date.now() > liveValidTillMs + 86400000;
     const hasActiveSub = liveRole === roleRbacService.ROLES.SERVICE_PROVIDER ||
-      (Boolean(liveCompanyId) && !['expired', 'cancelled', 'suspended', 'payment failed', 'payment_failed', 'unsubscribed'].includes(subSt));
+      (Boolean(liveCompanyId) && !isLiveExpired && !['expired', 'cancelled', 'suspended', 'payment failed', 'payment_failed', 'unsubscribed'].includes(subSt));
+    if (parsedUrl.query.clientType === 'desktop') {
+      if (liveRole === roleRbacService.ROLES.SERVICE_PROVIDER || liveRole === 'SUPER_ADMIN') {
+        sendJson(res, 403, { ok: false, code: 'DESKTOP_CLIENT_ONLY', message: 'This desktop app is exclusively for subscribed cinema clients. Please use the SaaS Owner web portal.' });
+        return true;
+      }
+      if (liveRole === roleRbacService.ROLES.CUSTOMER || liveRole === roleRbacService.ROLES.BUSINESS_USER || !liveCompanyId) {
+        sendJson(res, 403, { ok: false, code: 'SUBSCRIPTION_REQUIRED', message: 'No active cinema subscription found for this account. Please purchase a subscription at https://royalcinema.in.' });
+        return true;
+      }
+      if (!hasActiveSub) {
+        sendJson(res, 403, { ok: false, code: 'SUBSCRIPTION_INACTIVE', message: 'Your cinema subscription has expired or is inactive. Please renew at https://royalcinema.in to restore desktop access.' });
+        return true;
+      }
+    }
     if (liveRole === roleRbacService.ROLES.MANAGER && !hasActiveSub) {
       allowedWorkspaces = [];
     }
@@ -702,11 +717,33 @@ async function handleApiRequestInner(req, res) {
 
   // 1. Unified Auth Login
   if (pathname === '/api/auth/login' && method === 'POST') {
-    const { identifier, password } = await readBody(req);
+    const { identifier, password, clientType } = await readBody(req);
     const result = await authService.authenticateUser(identifier, password);
     if (!result.ok) {
-      sendJson(res, 200, result);
+      const code = (clientType === 'desktop' && result.noSubscription) ? 403 : 200;
+      sendJson(res, code, result.noSubscription ? { ...result, code: 'SUBSCRIPTION_INACTIVE' } : result);
       return true;
+    }
+
+    if (clientType === 'desktop') {
+      const rRole = roleRbacService.normalizeRole(result.user?.role || result.role);
+      const rCmpId = result.user?.companyId || null;
+      const rSub = result.user?.subscription || null;
+      const rSubSt = String(rSub?.status || '').toLowerCase();
+      const rValidTillMs = rSub?.validTill ? Date.parse(rSub.validTill) : NaN;
+      const rExpired = Number.isFinite(rValidTillMs) && Date.now() > rValidTillMs + 86400000;
+      if (rRole === roleRbacService.ROLES.SERVICE_PROVIDER || rRole === 'SUPER_ADMIN') {
+        sendJson(res, 403, { ok: false, code: 'DESKTOP_CLIENT_ONLY', message: 'This desktop app is exclusively for subscribed cinema clients. Please use the SaaS Owner web portal.' });
+        return true;
+      }
+      if (rRole === roleRbacService.ROLES.CUSTOMER || rRole === roleRbacService.ROLES.BUSINESS_USER || result.requiresSubscription || !rCmpId) {
+        sendJson(res, 403, { ok: false, code: 'SUBSCRIPTION_REQUIRED', message: 'No active cinema subscription found for this account. Please purchase a subscription at https://royalcinema.in.' });
+        return true;
+      }
+      if (rExpired || ['expired', 'cancelled', 'suspended', 'payment failed', 'payment_failed', 'unsubscribed'].includes(rSubSt)) {
+        sendJson(res, 403, { ok: false, code: 'SUBSCRIPTION_INACTIVE', message: 'Your cinema subscription has expired or is inactive. Please renew at https://royalcinema.in to restore desktop access.' });
+        return true;
+      }
     }
 
     const { token } = tokenService.signSessionToken({
@@ -997,7 +1034,7 @@ async function handleApiRequestInner(req, res) {
           return (uid && bUid === uid) || (uemail && bEmail === uemail) || (uphone.length >= 10 && bPhone === uphone);
         });
       } else if (role !== roleRbacService.ROLES.SERVICE_PROVIDER && authSession.companyId) {
-        bookings = bookings.filter(b => !b.companyId || b.companyId === authSession.companyId);
+        bookings = bookings.filter(b => b.companyId === authSession.companyId);
       }
     }
     sendJson(res, 200, { ok: true, success: true, bookings });
@@ -1522,7 +1559,7 @@ async function handleApiRequestInner(req, res) {
       sendJson(res, 404, { ok: false, error: 'E-Bill not found.' });
       return true;
     }
-    if (req.authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER && target.companyId && target.companyId !== req.authSession.companyId) {
+    if (req.authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER && target.companyId !== req.authSession.companyId) {
       sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant E-Bill modification denied.' });
       return true;
     }
@@ -2175,7 +2212,7 @@ async function handleApiRequestInner(req, res) {
     const isProvider = roleRbacService.normalizeRole(authSession?.role) === roleRbacService.ROLES.SERVICE_PROVIDER;
     let logs = supportRbacService.getAuditLogs() || [];
     if (!isProvider && authSession?.companyId) {
-      logs = logs.filter(l => !l.details?.companyId || l.details.companyId === authSession.companyId);
+      logs = logs.filter(l => l.details?.companyId === authSession.companyId);
     }
     sendJson(res, 200, { ok: true, logs });
     return true;

@@ -114,7 +114,13 @@ async function authenticateUser(identifier, password) {
     if (matchUser || matchEmail || matchCompanyName) {
       matchedAccountFound = true;
       if (cmp.status && cmp.status !== 'active') {
-        return { ok: false, message: 'This cinema client account is currently suspended. Please renew subscription.' };
+        return { ok: false, noSubscription: true, message: 'This cinema client account is currently suspended. Please renew subscription at https://royalcinema.in.' };
+      }
+      const cmpSubSt = String(cmp.subscription?.status || 'Active').toLowerCase();
+      const cmpValidTillMs = cmp.subscription?.validTill ? Date.parse(cmp.subscription.validTill) : NaN;
+      const isCmpExpired = Number.isFinite(cmpValidTillMs) && Date.now() > cmpValidTillMs + 86400000;
+      if (['expired', 'cancelled', 'suspended', 'payment failed', 'payment_failed', 'unsubscribed'].includes(cmpSubSt) || isCmpExpired) {
+        return { ok: false, noSubscription: true, message: `Cinema subscription is ${isCmpExpired ? 'Expired' : cmp.subscription?.status}. Please renew at https://royalcinema.in.` };
       }
       const valid = await verifyPassword(pass, cmp.adminSalt, cmp.adminHash);
       if (valid) {
@@ -184,8 +190,10 @@ async function authenticateUser(identifier, password) {
             return { ok: false, noSubscription: true, message: 'Cinema subscription is inactive or suspended. Please renew to restore ERP access.' };
           }
           const subStatus = String(cmp.subscription?.status || 'Active').toLowerCase();
-          if (['expired', 'cancelled', 'suspended', 'payment failed', 'payment_failed'].includes(subStatus)) {
-            return { ok: false, noSubscription: true, message: `Cinema subscription is ${cmp.subscription?.status}. Please renew on the SaaS website.` };
+          const validTillMs = cmp.subscription?.validTill ? Date.parse(cmp.subscription.validTill) : NaN;
+          const isExpired = Number.isFinite(validTillMs) && Date.now() > validTillMs + 86400000;
+          if (['expired', 'cancelled', 'suspended', 'payment failed', 'payment_failed', 'unsubscribed'].includes(subStatus) || isExpired) {
+            return { ok: false, noSubscription: true, message: `Cinema subscription is ${isExpired ? 'Expired' : cmp.subscription?.status}. Please renew on the SaaS website.` };
           }
         }
 

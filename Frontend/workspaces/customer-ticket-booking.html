@@ -2142,7 +2142,7 @@
       <!-- Header (100% Full Width Edge-to-Edge) -->
       <header class="app-header">
         <div class="brand-group" onclick="showScreen('screen-movies')">
-          <img src="/royal-cinema-logo.svg" alt="Royal Cinema" style="width:40px;height:40px;display:inline-block;vertical-align:middle;object-fit:contain;filter:drop-shadow(0 2px 5px rgba(217,119,6,0.4));">
+          <img src="/royal-cinema-logo.svg" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='../royal-cinema-logo.svg';}" alt="Royal Cinema" style="width:40px;height:40px;display:inline-block;vertical-align:middle;object-fit:contain;filter:drop-shadow(0 2px 5px rgba(217,119,6,0.4));">
           <div>
             <div class="brand-title" id="kioskBrandTitle">Arteyssa IT Solutions</div>
             <small class="brand-sub" id="hdrBranchLabel">PALANPUR · SCREEN 1 (DOLBY ATMOS)</small>
@@ -6082,6 +6082,17 @@
       if (titleEl) titleEl.textContent = comp;
       if (eyeEl) eyeEl.textContent = comp.toUpperCase();
       document.title = comp + ' — Movies, Shows & Tickets';
+    } catch (_) {}
+    try {
+      const isDesktopKiosk =
+        new URLSearchParams(window.location.search).get('desktop') === '1' ||
+        /Electron/i.test(navigator.userAgent || '') ||
+        Boolean(window.parent && window.parent !== window && window.parent.document && window.parent.document.body && window.parent.document.body.classList.contains('rc-desktop-app'));
+      if (isDesktopKiosk) {
+        document.body.classList.add('rc-desktop-kiosk');
+        const profBtn = document.getElementById('customerProfileButton');
+        if (profBtn) profBtn.style.setProperty('display', 'none', 'important');
+      }
     } catch (_) {}
   })();
 </script>

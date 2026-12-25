@@ -1224,10 +1224,11 @@ async function handleRazorpayWebhook({ rawBody, signature, payload }) {
 }
 
 function getKdsOrders({ companyId, branchId, includeDelivered = false }) {
+  if (!companyId) return [];
   const orders = db.getFoodOrders().filter(o => o.paymentStatus === 'PAID' || (o.source === 'SEAT_DELIVERY' && o.paymentStatus === 'PENDING_COLLECTION'));
   return orders
     .filter(o => {
-      if (companyId && o.companyId && o.companyId !== companyId) return false;
+      if (o.companyId !== companyId) return false;
       if (branchId && o.branchId && o.branchId !== branchId) return false;
       if (!includeDelivered && (o.kdsStatus === 'DELIVERED' || o.kdsStatus === 'CANCELLED')) return false;
       return true;
@@ -1248,7 +1249,7 @@ async function updateKdsStatus({ orderId, nextStatus, companyId, branchId, actor
   if (order.paymentStatus !== 'PAID' && !isPayOnSeat) {
     return { ok: false, statusCode: 403, error: 'Unpaid orders cannot enter kitchen preparation.' };
   }
-  if (companyId && order.companyId && order.companyId !== companyId) {
+  if (companyId && order.companyId !== companyId) {
     return { ok: false, statusCode: 403, error: 'Cross-tenant KDS update denied.' };
   }
   if (branchId && order.branchId && order.branchId !== branchId) {
@@ -1309,7 +1310,7 @@ async function verifyPickupCode({ orderId, code, companyId, branchId, actor }) {
   if (idx === -1) return { ok: false, statusCode: 404, error: 'Order not found.' };
 
   const order = orders[idx];
-  if (companyId && order.companyId && order.companyId !== companyId) {
+  if (companyId && order.companyId !== companyId) {
     return { ok: false, statusCode: 403, error: 'Cross-tenant pickup verification denied.' };
   }
   if (branchId && order.branchId && order.branchId !== branchId) {
