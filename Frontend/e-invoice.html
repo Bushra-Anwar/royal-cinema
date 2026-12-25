@@ -13,6 +13,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
   <script src="/assets/js/upi-qr-helper.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="/report-footer.js"></script>
   <style>
     :root {
       --brand-orange: #EA580C;
@@ -581,7 +582,7 @@
       renderInvoice(verifiedReceipt);
     }
 
-    function downloadThermalPdf() {
+    async function downloadThermalPdf() {
       const o = verifiedReceipt;
       if (!o) return;
       if (!window.jspdf || !window.jspdf.jsPDF) {
@@ -650,9 +651,15 @@
       doc.setFont('courier', 'normal');
       doc.setFontSize(7.5);
       doc.text('Thank You for Visiting City Lite Cinema!', 113, y, { align: 'center' });
+      if (window.ArteyssaReportFooter) {
+        await window.ArteyssaReportFooter.stampJsPdf(doc, { attributionOnly: true, marginX: 10 });
+      }
       doc.save(`${String(o.id || 'invoice').replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`);
     }
 
+    window.addEventListener('DOMContentLoaded', () => {
+      window.ArteyssaReportFooter?.ensurePrintFooter(document, { attributionOnly: true, compact: true, printOnly: true });
+    });
     async function initInvoiceVerification() {
       refreshIcons();
       const params = new URLSearchParams(window.location.search);

@@ -210,6 +210,7 @@ body {
 </style>
   <script src="lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="/report-footer.js"></script>
   <style>
     .lucide { stroke-width: 1.85px; display: inline-block; vertical-align: middle; }
     .nav-icon { width: 18px; height: 18px; margin-right: 8px; stroke: currentColor; }
@@ -2958,10 +2959,11 @@ body {
       if (activeViewEBillId !== id || !document.getElementById('modalEBillView').classList.contains('active')) {
         viewEBill(id);
       }
+      window.ArteyssaReportFooter?.ensurePrintFooter(document, { attributionOnly: true, printOnly: true });
       setTimeout(() => window.print(), 180);
     }
 
-    function downloadEBillPdf(id) {
+    async function downloadEBillPdf(id) {
       const b = globalEBills.find(x => x.id === id);
       if (!b) return;
       if (!window.jspdf || !window.jspdf.jsPDF) {
@@ -3032,6 +3034,9 @@ body {
       if (b.notes) {
         y += 30;
         doc.text(`Notes: ${b.notes}`, 45, y);
+      }
+      if (window.ArteyssaReportFooter) {
+        await window.ArteyssaReportFooter.stampJsPdf(doc, { attributionOnly: true, marginX: 45 });
       }
       doc.save(`${b.billNumber}.pdf`);
     }
