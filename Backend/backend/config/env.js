@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 // Root directory is resources/app
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
@@ -42,6 +43,14 @@ function loadEnv() {
 }
 
 const ENV = loadEnv();
+const IS_PROD_RUNTIME = String(process.env.NODE_ENV || '').toLowerCase() === 'production' || Boolean(process.env.VERCEL);
+const RESOLVED_APP_SECRET = String(process.env.APP_SECRET_KEY || ENV.APP_SECRET_KEY || '').trim() || (IS_PROD_RUNTIME ? '' : crypto.randomBytes(32).toString('hex'));
+const RESOLVED_SA_PASS = String(process.env.SUPER_ADMIN_PASSWORD || ENV.SUPER_ADMIN_PASSWORD || '').trim();
+const RESOLVED_ADMIN_PASS = String(process.env.ADMIN_PASSWORD || ENV.ADMIN_PASSWORD || '').trim();
+
+if (IS_PROD_RUNTIME && (!RESOLVED_APP_SECRET || RESOLVED_APP_SECRET.length < 16 || !RESOLVED_SA_PASS)) {
+  throw new Error('[Security Guard] Missing required production authentication secrets (APP_SECRET_KEY, SUPER_ADMIN_PASSWORD). Refusing to start.');
+}
 
 module.exports = {
   PORT: process.env.PORT || ENV.PORT || 3000,
@@ -50,13 +59,13 @@ module.exports = {
   FRONTEND_URL: process.env.FRONTEND_URL || ENV.FRONTEND_URL || 'https://royalcinema.in',
   API_BASE_URL: process.env.API_BASE_URL || ENV.API_BASE_URL || 'https://api.royalcinema.in',
   CORS_ORIGIN: process.env.CORS_ORIGIN || ENV.CORS_ORIGIN || 'https://royalcinema.in',
-  SUPER_ADMIN_USERNAME: ENV.SUPER_ADMIN_USERNAME || 'superadmin',
-  SUPER_ADMIN_EMAIL: (ENV.SUPER_ADMIN_EMAIL || 'superadmin@royalcinema.in').toLowerCase(),
-  SUPER_ADMIN_PASSWORD: ENV.SUPER_ADMIN_PASSWORD || 'Royal@Super2026',
-  ADMIN_USERNAME: ENV.ADMIN_USERNAME || 'admin',
-  ADMIN_EMAIL: (ENV.ADMIN_EMAIL || 'admin@royalcinema.in').toLowerCase(),
-  ADMIN_PASSWORD: ENV.ADMIN_PASSWORD || 'Admin@12345',
-  APP_SECRET_KEY: process.env.APP_SECRET_KEY || ENV.APP_SECRET_KEY || 'royal-cinema-secret-key-2026',
+  SUPER_ADMIN_USERNAME: String(process.env.SUPER_ADMIN_USERNAME || ENV.SUPER_ADMIN_USERNAME || '').trim(),
+  SUPER_ADMIN_EMAIL: String(process.env.SUPER_ADMIN_EMAIL || ENV.SUPER_ADMIN_EMAIL || '').trim().toLowerCase(),
+  SUPER_ADMIN_PASSWORD: RESOLVED_SA_PASS,
+  ADMIN_USERNAME: String(process.env.ADMIN_USERNAME || ENV.ADMIN_USERNAME || '').trim(),
+  ADMIN_EMAIL: String(process.env.ADMIN_EMAIL || ENV.ADMIN_EMAIL || '').trim().toLowerCase(),
+  ADMIN_PASSWORD: RESOLVED_ADMIN_PASS,
+  APP_SECRET_KEY: RESOLVED_APP_SECRET,
   APP_BASE_URL: process.env.APP_BASE_URL || ENV.APP_BASE_URL || 'http://localhost:3000',
   RC_DISABLE_DEMO_SEED: String(process.env.RC_DISABLE_DEMO_SEED || ENV.RC_DISABLE_DEMO_SEED || '').toLowerCase() === 'true',
   MONGODB_URI: process.env.MONGODB_URI || ENV.MONGODB_URI || '',

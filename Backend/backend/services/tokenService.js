@@ -15,7 +15,9 @@ function base64UrlDecode(str) {
 }
 
 function getSigningSecret() {
-  return process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+  const s = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
+  if (!s) throw new Error('[Security Guard] JWT/APP signing secret is not configured.');
+  return s;
 }
 
 function signSessionToken(payload, ttlSeconds = 86400) {

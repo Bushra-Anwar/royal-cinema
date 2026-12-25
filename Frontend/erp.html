@@ -2407,11 +2407,6 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           </button>
         </div>
 
-        <!-- Staff Access Autofill Pills (SaaS Owner only) -->
-        <div class="staff-autofill-bar">
-          <span class="staff-autofill-title">STAFF AUTOFILL:</span>
-          <button type="button" class="staff-autofill-pill" onclick="quickFillRole('superadmin', 'Royal@Super2026', 'SaaS Owner')">SaaS Owner</button>
-        </div>
       </div>
     </section>
   </section>
@@ -5343,21 +5338,11 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     }, duration);
   };
 
-  // --- Left Hero Feature Cards Handler ---
-  window.handleFeatureCardClick = function(type) {
-    if (type === 'booking') {
-      quickFillRole('ticketstaff', 'User@12345', 'Box Office Ticketing');
-      showToast('Box Office Ticketing selected. Click Sign In to launch.');
-    } else if (type === 'pos') {
-      quickFillRole('ticketstaff', 'User@12345', 'Counter POS');
-      showToast('🎫 Counter POS role selected. Click Sign In to launch POS counter.');
-    } else if (type === 'food') {
-      quickFillRole('foodstaff', 'User@12345', 'Food Staff');
-      showToast('Food & Beverage Concession role selected. Click Sign In.');
-    } else if (type === 'admin') {
-      quickFillRole('admin@royalcinema.in', 'Admin@12345', 'Cinema Manager');
-      showToast('Super Admin & Analytics role selected. Click Sign In.');
-    }
+  // --- Left Hero Feature Cards Handler (No Hardcoded Credentials) ---
+  window.handleFeatureCardClick = function() {
+    const userInp = $('loginUser');
+    if (userInp) userInp.focus();
+    if (typeof showToast === 'function') showToast('Sign in with your authorized cinema account.');
   };
 
   // --- Forgot Password Modal Functions (Gmail OTP Reset) ---

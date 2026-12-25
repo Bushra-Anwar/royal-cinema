@@ -2,6 +2,78 @@ const fs = require('node:fs');
 const path = require('node:path');
 const url = require('node:url');
 const crypto = require('node:crypto');
+const mongoStore = require('../database/mongoStore');
+const { getDataDir } = require('../config/paths');
+
+const LOGIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 8;
+const loginAttemptsMap = new Map();
+
+function getLoginRateKey(req, identifier) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+  const id = String(identifier || '').trim().toLowerCase().slice(0, 80);
+  return `${ip}|${id}`;
+}
+
+function readRateLimitStore() {
+  if (mongoStore && mongoStore.isMongoActive()) {
+    try {
+      const f = path.join(getDataDir(), 'login_rate_limits.json');
+      const arr = db.readJson(f);
+      if (Array.isArray(arr)) return arr;
+    } catch {}
+  }
+  return null;
+}
+
+async function writeRateLimitStore(arr) {
+  if (mongoStore && mongoStore.isMongoActive()) {
+    try {
+      const f = path.join(getDataDir(), 'login_rate_limits.json');
+      await db.writeJsonAsync(f, arr.slice(0, 500));
+    } catch {}
+  }
+}
+
+function checkLoginRateLimit(key) {
+  const now = Date.now();
+  const persisted = readRateLimitStore();
+  const rec = persisted ? persisted.find(r => r && r.key === key) : loginAttemptsMap.get(key);
+  if (!rec || now - rec.firstAttemptAt > LOGIN_RATE_LIMIT_WINDOW_MS) {
+    return { blocked: false, remaining: LOGIN_RATE_LIMIT_MAX_ATTEMPTS };
+  }
+  if (rec.count >= LOGIN_RATE_LIMIT_MAX_ATTEMPTS) {
+    const retryAfterSec = Math.max(1, Math.ceil((LOGIN_RATE_LIMIT_WINDOW_MS - (now - rec.firstAttemptAt)) / 1000));
+    return { blocked: true, retryAfterSec };
+  }
+  return { blocked: false, remaining: LOGIN_RATE_LIMIT_MAX_ATTEMPTS - rec.count };
+}
+
+async function recordFailedLoginAttempt(key) {
+  const now = Date.now();
+  const persisted = readRateLimitStore();
+  if (persisted) {
+    const active = persisted.filter(r => r && now - r.firstAttemptAt <= LOGIN_RATE_LIMIT_WINDOW_MS);
+    const existing = active.find(r => r.key === key);
+    if (existing) existing.count += 1;
+    else active.unshift({ key, count: 1, firstAttemptAt: now });
+    await writeRateLimitStore(active);
+  }
+  const rec = loginAttemptsMap.get(key);
+  if (!rec || now - rec.firstAttemptAt > LOGIN_RATE_LIMIT_WINDOW_MS) {
+    loginAttemptsMap.set(key, { count: 1, firstAttemptAt: now });
+  } else {
+    rec.count += 1;
+  }
+}
+
+async function clearLoginRateLimit(key) {
+  loginAttemptsMap.delete(key);
+  const persisted = readRateLimitStore();
+  if (persisted) {
+    await writeRateLimitStore(persisted.filter(r => r && r.key !== key));
+  }
+}
 const authService = require('../services/authService');
 const companyService = require('../services/companyService');
 const subscriptionService = require('../services/subscriptionService');
@@ -86,7 +158,6 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/company/renew-direct' ||
     pathname.startsWith('/api/sales/') ||
     pathname.startsWith('/api/checkout/') ||
-    pathname === '/api/demo-accounts' ||
     pathname === '/api/bookings/confirm' ||
     pathname === '/api/bookings/release' ||
     pathname === '/api/food-orders' ||
@@ -700,14 +771,27 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
-  // 1. Unified Auth Login
+  // 1. Unified Auth Login (Rate-Limited, HTTP 401 on Invalid Credentials)
   if (pathname === '/api/auth/login' && method === 'POST') {
     const { identifier, password } = await readBody(req);
-    const result = await authService.authenticateUser(identifier, password);
-    if (!result.ok) {
-      sendJson(res, 200, result);
+    const rateKey = getLoginRateKey(req, identifier);
+    const rate = checkLoginRateLimit(rateKey);
+    if (rate.blocked) {
+      res.writeHead(429, {
+        'Content-Type': 'application/json',
+        'Retry-After': String(rate.retryAfterSec)
+      });
+      res.end(JSON.stringify({ ok: false, code: 'RATE_LIMITED', message: `Too many failed login attempts. Try again in ${rate.retryAfterSec} seconds.` }));
       return true;
     }
+    const result = await authService.authenticateUser(identifier, password);
+    if (!result.ok) {
+      await recordFailedLoginAttempt(rateKey);
+      const status = result.noSubscription ? 403 : 401;
+      sendJson(res, status, result);
+      return true;
+    }
+    await clearLoginRateLimit(rateKey);
 
     const { token } = tokenService.signSessionToken({
       userId: result.user?.id || result.user?.username,
@@ -1145,10 +1229,9 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
-  // 13. Demo Accounts
+  // 13. Demo Accounts (Credential exposure disabled)
   if (pathname === '/api/demo-accounts' && method === 'GET') {
-    const accounts = authService.getDemoAccounts();
-    sendJson(res, 200, accounts);
+    sendJson(res, 403, { ok: false, error: 'Demo credential endpoint is disabled.' });
     return true;
   }
 
@@ -1593,7 +1676,7 @@ async function handleApiRequestInner(req, res) {
       return true;
     }
     const exp = Math.floor(Date.now() / 1000) + 300; // 5-min short-lived signed token
-    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
     const payloadB64 = Buffer.from(JSON.stringify({ version: rel.version, actor: req.authSession.email, exp })).toString('base64url');
     const sig = crypto.createHmac('sha256', secret).update('dl:' + payloadB64).digest('base64url');
     supportRbacService.recordAuditLog({
@@ -1624,7 +1707,7 @@ async function handleApiRequestInner(req, res) {
     }
     const payloadB64 = rawToken.slice(0, dotIdx);
     const sig = rawToken.slice(dotIdx + 1);
-    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
     const expectedSig = crypto.createHmac('sha256', secret).update('dl:' + payloadB64).digest('base64url');
     const sigBuf = Buffer.from(sig);
     const expBuf = Buffer.from(expectedSig);
@@ -1853,7 +1936,7 @@ async function handleApiRequestInner(req, res) {
     const amount = priceMap[planName][billingCycle];
     const orderId = 'chk_ord_' + crypto.randomBytes(6).toString('hex');
     const exp = Math.floor(Date.now() / 1000) + 1800;
-    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
     const payloadB64 = Buffer.from(JSON.stringify({ orderId, planName, billingCycle, amount, exp })).toString('base64url');
     const sig = crypto.createHmac('sha256', secret).update('chk:' + payloadB64).digest('base64url');
     sendJson(res, 200, {
@@ -1900,7 +1983,7 @@ async function handleApiRequestInner(req, res) {
       const parts = body.checkoutOrderToken.split('.');
       if (parts.length === 2) {
         const [pB64, sig] = parts;
-        const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+        const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
         const expectedSig = crypto.createHmac('sha256', secret).update('chk:' + pB64).digest('base64url');
         const a = Buffer.from(sig, 'utf8');
         const b = Buffer.from(expectedSig, 'utf8');
