@@ -224,22 +224,28 @@ try {
   if ($DryRun) {
     Write-Host "[DRY-RUN] Mocked Atlas snapshot created and verified automatically (status: completed)." -ForegroundColor Yellow
   } else {
+    $createdSnapId = $null
     if (Confirm-Action "Create a new on-demand Atlas snapshot on '$clusterName' now?" $true) {
-      & atlas backups snapshots create $clusterName --desc "pre-cutover-$commit"
+      $createOut = (& atlas backups snapshots create $clusterName --desc "pre-cutover-$commit" --output json | Out-String)
       if ($LASTEXITCODE -ne 0) { Fail-Stop "Failed to trigger Atlas snapshot (verify cluster tier supports cloud backups)." }
+      try { $createdSnapId = ($createOut | ConvertFrom-Json).id } catch {}
     }
     $snapCompleted = $false
     for ($poll = 1; $poll -le 20; $poll++) {
       $snapJson = (& atlas backups snapshots list $clusterName --output json | Out-String)
       if ($LASTEXITCODE -ne 0) { Fail-Stop "Failed to query Atlas snapshots." }
       $snapObj = $snapJson | ConvertFrom-Json
-      $latestSnap = if ($snapObj.results -and $snapObj.results.Count -gt 0) { $snapObj.results[0] } else { $null }
-      if ($latestSnap -and $latestSnap.status -eq 'completed') {
-        Write-Host "  [OK] Verified completed Atlas snapshot ID: $($latestSnap.id) ($($latestSnap.createdAt))" -ForegroundColor Green
+      $targetSnap = if ($createdSnapId -and $snapObj.results) {
+        $snapObj.results | Where-Object { $_.id -eq $createdSnapId } | Select-Object -First 1
+      } elseif ($snapObj.results -and $snapObj.results.Count -gt 0) {
+        $snapObj.results[0]
+      } else { $null }
+      if ($targetSnap -and $targetSnap.status -eq 'completed') {
+        Write-Host "  [OK] Verified completed Atlas snapshot ID: $($targetSnap.id) ($($targetSnap.createdAt))" -ForegroundColor Green
         $snapCompleted = $true
         break
       }
-      $st = if ($latestSnap) { $latestSnap.status } else { 'none' }
+      $st = if ($targetSnap) { $targetSnap.status } else { 'pending' }
       Write-Host "  Waiting for Atlas snapshot completion (attempt $poll/20, status=$st)..." -ForegroundColor Gray
       Start-Sleep -Seconds 15
     }
@@ -324,8 +330,7 @@ try {
         Write-Host "  [KEEP] Preserving existing $($pair.Name) in Vercel Production." -ForegroundColor Yellow
         continue
       }
-      if ($exists) { & vercel env rm $pair.Name production --yes | Out-Null }
-      Invoke-PipeToCommand 'vercel' @('env', 'add', $pair.Name, 'production') $pair.Value | Out-Null
+      Invoke-PipeToCommand 'vercel' @('env', 'add', $pair.Name, 'production', '--force') $pair.Value | Out-Null
       Write-Host "  [SET] $($pair.Name) configured in Vercel Production." -ForegroundColor Green
     }
 
@@ -358,10 +363,11 @@ try {
       $p1 = $null; $p2 = $null
       Clear-Bstr $pw1Ptr; Clear-Bstr $pw2Ptr; $pw1Ptr = [IntPtr]::Zero; $pw2Ptr = [IntPtr]::Zero
       $parsed = $hashJson | ConvertFrom-Json
-      if ($hashExists) { & vercel env rm SUPER_ADMIN_PASSWORD_HASH production --yes | Out-Null }
-      if ($saltExists) { & vercel env rm SUPER_ADMIN_PASSWORD_SALT production --yes | Out-Null }
-      Invoke-PipeToCommand 'vercel' @('env', 'add', 'SUPER_ADMIN_PASSWORD_HASH', 'production') $parsed.hash | Out-Null
-      Invoke-PipeToCommand 'vercel' @('env', 'add', 'SUPER_ADMIN_PASSWORD_SALT', 'production') $parsed.salt | Out-Null
+      if (-not $parsed -or $parsed.hash.Length -ne 128 -or $parsed.salt.Length -ne 32) {
+        Fail-Stop "Generated owner hash/salt failed format validation; existing Vercel secrets left untouched."
+      }
+      Invoke-PipeToCommand 'vercel' @('env', 'add', 'SUPER_ADMIN_PASSWORD_HASH', 'production', '--force') $parsed.hash | Out-Null
+      Invoke-PipeToCommand 'vercel' @('env', 'add', 'SUPER_ADMIN_PASSWORD_SALT', 'production', '--force') $parsed.salt | Out-Null
       $parsed = $null
       Write-Host "  [SET] SUPER_ADMIN_PASSWORD_HASH & SUPER_ADMIN_PASSWORD_SALT configured as a pair." -ForegroundColor Green
     }
