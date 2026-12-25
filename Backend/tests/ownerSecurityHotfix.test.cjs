@@ -977,7 +977,7 @@ test('Admin/Owner recovery without registered email: Company Admin, Manager, Cas
 test('Account-specific rotation script ignores generic usernames/@royalcinema.in and enforces allowlist', async () => {
   const { auditCompromisedAccounts, applyApprovedRotation } = require('../scripts/rotateExposedStaffPasswords.cjs');
   const strongCred = await passwordService.hashPassword('UniqueClientStrong!987');
-  const exposedCred = await passwordService.hashPassword('Manager@12345');
+  const exposedCred = await passwordService.hashPassword('SyntheticExposed!2026');
 
   const users = [
     // Generic username + @royalcinema.in email BUT strong unique password -> MUST NOT be matched
@@ -992,7 +992,7 @@ test('Account-specific rotation script ignores generic usernames/@royalcinema.in
     { id: 'cmp-legit-royal', adminUsername: 'manager', adminEmail: 'cine@royalcinema.in', adminSalt: strongCred.salt, adminHash: strongCred.hash }
   ];
 
-  const findings = await auditCompromisedAccounts({ users, companies, saasStaff: [] });
+  const findings = await auditCompromisedAccounts({ users, companies, saasStaff: [], exposedCandidates: ['SyntheticExposed!2026'] });
   assert.equal(findings.length, 2);
   assert.deepEqual(findings.map((f) => f.accountId).sort(), ['usr-demo-food', 'usr-exposed-1']);
 

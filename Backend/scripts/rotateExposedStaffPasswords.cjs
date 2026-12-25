@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 /**
  * Safe, allowlist-gated MongoDB password rotation script for accounts verified
- * to still use previously exposed credentials or exact known seeded IDs.
+ * against operator-supplied exposed candidate passwords (in memory only) or
+ * exact known seeded account IDs.
  *
  * Usage:
+ *   # Strictly read-only audit (checks KNOWN_SEEDED_ACCOUNT_IDS + optional hidden-input candidates):
+ *   node Backend/scripts/rotateExposedStaffPasswords.cjs --prompt-candidates
  *   node Backend/scripts/rotateExposedStaffPasswords.cjs
- *     -> Strictly read-only audit; outputs reviewable list (accountId, role, companyId, reason).
  *
- *   node Backend/scripts/rotateExposedStaffPasswords.cjs --apply --allowlist=id1,id2
- *     -> Rotates ONLY the explicitly approved account IDs in the allowlist.
- *
- *   node Backend/scripts/rotateExposedStaffPasswords.cjs --apply --allowlist-file=approved_ids.txt
- *     -> Rotates ONLY the explicitly approved account IDs listed (one per line or comma-separated).
+ *   # Allowlist-gated rotation (writes ONLY to explicitly approved account IDs):
+ *   node Backend/scripts/rotateExposedStaffPasswords.cjs --apply --allowlist=id1,id2 --prompt-candidates
  *
  * Security rules:
+ * - ZERO plaintext passwords embedded in source code or Git.
  * - NEVER matches generic usernames (e.g. "admin", "manager", "cashier") or blanket domain suffixes.
  * - NEVER prints, logs, or commits plaintext passwords, salts, or hashes.
  * - Uses Backend/backend/services/passwordService.js (crypto.scrypt + 16-byte random salt).
@@ -21,18 +21,9 @@
 
 const fs = require('node:fs');
 const crypto = require('node:crypto');
+const readline = require('node:readline');
 const mongoClient = require('../backend/database/mongoClient');
 const { hashPassword, verifyPassword } = require('../backend/services/passwordService');
-
-const KNOWN_EXPOSED_PASSWORDS = [
-  'Provider@12345',
-  'Manager@12345',
-  'Customer@12345',
-  'Royal@Super2026',
-  'Admin@12345',
-  'Food@12345',
-  'Ticket@12345'
-];
 
 const KNOWN_SEEDED_ACCOUNT_IDS = new Set([
   'cmp-royal-demo',
@@ -42,19 +33,56 @@ const KNOWN_SEEDED_ACCOUNT_IDS = new Set([
   'usr-demo-customer'
 ]);
 
-async function checkExposedCredential(doc, saltField, hashField) {
+function readHiddenLine(promptText) {
+  return new Promise((resolve) => {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+    rl.stdoutMuted = true;
+    rl._writeToOutput = function _writeToOutput(str) {
+      if (!rl.stdoutMuted) process.stdout.write(str);
+    };
+    process.stdout.write(promptText);
+    rl.question('', (ans) => {
+      rl.close();
+      process.stdout.write('\n');
+      resolve(String(ans || ''));
+    });
+  });
+}
+
+async function loadOperatorCandidates(argv = process.argv) {
+  const candidates = [];
+  if (process.env.RC_EXPOSED_CANDIDATES) {
+    for (const part of String(process.env.RC_EXPOSED_CANDIDATES).split(/[\r\n,]+/)) {
+      const clean = part.trim();
+      if (clean) candidates.push(clean);
+    }
+    delete process.env.RC_EXPOSED_CANDIDATES;
+  }
+  if (argv.includes('--prompt-candidates')) {
+    console.log('[RotateStaff] Enter previously exposed candidate passwords one per line (hidden input). Submit an empty line to finish:');
+    while (true) {
+      const val = (await readHiddenLine('  candidate> ')).trim();
+      if (!val) break;
+      candidates.push(val);
+    }
+  }
+  return candidates;
+}
+
+async function checkExposedCredential(doc, saltField, hashField, exposedCandidates = []) {
+  if (!Array.isArray(exposedCandidates) || exposedCandidates.length === 0) return false;
   const salt = String(doc?.[saltField] || '').trim();
   const hash = String(doc?.[hashField] || '').trim();
   if (!salt || !hash) return false;
-  for (const candidate of KNOWN_EXPOSED_PASSWORDS) {
-    if (await verifyPassword(candidate, salt, hash)) {
+  for (const candidate of exposedCandidates) {
+    if (candidate && await verifyPassword(candidate, salt, hash)) {
       return true;
     }
   }
   return false;
 }
 
-async function classifyAccount(doc, collectionType) {
+async function classifyAccount(doc, collectionType, exposedCandidates = []) {
   if (!doc || typeof doc !== 'object') return null;
   const accountId = String(doc.id || doc._id || '').trim();
   if (!accountId) return null;
@@ -63,7 +91,7 @@ async function classifyAccount(doc, collectionType) {
   const saltField = isCompany ? 'adminSalt' : 'salt';
   const hashField = isCompany ? 'adminHash' : 'hash';
 
-  const matchedExposedPw = await checkExposedCredential(doc, saltField, hashField);
+  const matchedExposedPw = await checkExposedCredential(doc, saltField, hashField, exposedCandidates);
   const matchedSeedId = KNOWN_SEEDED_ACCOUNT_IDS.has(accountId);
 
   if (!matchedExposedPw && !matchedSeedId) {
@@ -112,18 +140,18 @@ function generateStrongSecretPassword() {
   return crypto.randomBytes(24).toString('base64url');
 }
 
-async function auditCompromisedAccounts({ users = [], companies = [], saasStaff = [] }) {
+async function auditCompromisedAccounts({ users = [], companies = [], saasStaff = [], exposedCandidates = [] }) {
   const findings = [];
   for (const u of users) {
-    const item = await classifyAccount(u, 'staff');
+    const item = await classifyAccount(u, 'staff', exposedCandidates);
     if (item) findings.push(item);
   }
   for (const c of companies) {
-    const item = await classifyAccount(c, 'company_admin');
+    const item = await classifyAccount(c, 'company_admin', exposedCandidates);
     if (item) findings.push(item);
   }
   for (const s of saasStaff) {
-    const item = await classifyAccount(s, 'saas_staff');
+    const item = await classifyAccount(s, 'saas_staff', exposedCandidates);
     if (item) findings.push(item);
   }
   return findings;
@@ -219,6 +247,7 @@ async function main() {
     process.exit(1);
   }
 
+  const exposedCandidates = await loadOperatorCandidates(process.argv);
   const db = await mongoClient.getDatabase();
   const [users, companies, saasStaff] = await Promise.all([
     db.collection('users').find({}).toArray(),
@@ -226,7 +255,9 @@ async function main() {
     db.collection('saas_staff').find({}).toArray()
   ]);
 
-  const findings = await auditCompromisedAccounts({ users, companies, saasStaff });
+  const findings = await auditCompromisedAccounts({ users, companies, saasStaff, exposedCandidates });
+  exposedCandidates.fill('');
+
   const byRole = {};
   let withoutEmail = 0;
   for (const f of findings) {
@@ -264,7 +295,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  KNOWN_EXPOSED_PASSWORDS,
   KNOWN_SEEDED_ACCOUNT_IDS,
   parseAllowlistArgs,
   auditCompromisedAccounts,
