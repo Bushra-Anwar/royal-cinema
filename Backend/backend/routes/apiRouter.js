@@ -357,7 +357,6 @@ async function handleApiRequestInner(req, res) {
       pathname === '/api/saas/device-requests/process' ||
       pathname === '/api/saas/releases' ||
       pathname === '/api/saas/releases/toggle' ||
-      pathname === '/api/saas/releases/download-token' ||
       pathname === '/api/client/releases' ||
       pathname === '/api/saas-staff/list' ||
       pathname === '/api/saas/clients/features' ||
@@ -2047,9 +2046,23 @@ async function handleApiRequestInner(req, res) {
   }
 
   if (pathname === '/api/saas/releases/download-token' && method === 'POST') {
-    if (req.authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
-      sendJson(res, 403, { ok: false, error: 'Forbidden: SaaS Owner privileges required.' });
+    const actorRole = roleRbacService.normalizeRole(req.authSession?.role);
+    const isOwner = actorRole === roleRbacService.ROLES.SERVICE_PROVIDER;
+    const isCompanyAdmin = actorRole === roleRbacService.ROLES.MANAGER && Boolean(req.authSession?.companyId);
+    if (!isOwner && !isCompanyAdmin) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Authorized Company Admin or SaaS Owner privileges required.' });
       return true;
+    }
+    if (!isOwner) {
+      const cmp = (db.getCompanies() || []).find(c => String(c.id) === String(req.authSession.companyId));
+      const cmpSt = String(cmp?.status || 'active').toLowerCase();
+      const subSt = String(cmp?.subscription?.status || '').toLowerCase();
+      const validMs = cmp?.subscription?.validTill ? Date.parse(String(cmp.subscription.validTill)) : NaN;
+      const isExpired = Number.isFinite(validMs) && Date.now() > validMs + 86400000;
+      if (!cmp || cmpSt !== 'active' || isExpired || subSt !== 'active') {
+        sendJson(res, 403, { ok: false, code: 'SUBSCRIPTION_INACTIVE', error: 'Forbidden: An active cinema subscription is required to download the desktop installer.' });
+        return true;
+      }
     }
     const body = await readBody(req);
     const list = db.getReleases() || [];
@@ -2114,6 +2127,7 @@ async function handleApiRequestInner(req, res) {
     const localCandidates = [
       path.join(process.cwd(), fileName),
       path.join(process.cwd(), 'legacy-desktop', fileName),
+      path.join(process.cwd(), 'legacy-desktop', 'electron-app', 'dist-installer', fileName),
       'C:\\Users\\boxoffice2\\.gemini\\antigravity\\brain\\e8088aaa-acd7-4e16-af62-dd361d877a49\\scratch\\exe_build\\' + fileName
     ];
     const localFile = localCandidates.find(p => { try { return fs.existsSync(p) && fs.statSync(p).isFile(); } catch { return false; } });

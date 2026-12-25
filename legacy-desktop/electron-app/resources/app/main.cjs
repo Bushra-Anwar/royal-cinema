@@ -10,6 +10,19 @@ try { ({ autoUpdater } = require('electron-updater')); } catch {}
 const PRIMARY_API = String(process.env.ROYAL_API_URL || 'https://royalcinema.in').replace(/\/+$/, '');
 const LOCAL_DEV_API = 'http://127.0.0.1:3000';
 
+function writeStartupLog(event, detail = '') {
+  try {
+    const dir = app.getPath('userData');
+    fs.mkdirSync(dir, { recursive: true });
+    const line = `${new Date().toISOString()} [${event}] ${detail ? String(detail) : ''}\n`;
+    fs.appendFileSync(path.join(dir, 'startup.log'), line);
+  } catch {}
+}
+
+process.on('uncaughtException', (err) => {
+  writeStartupLog('uncaughtException', err?.stack || err?.message || String(err));
+});
+
 let mainWindow = null;
 let updaterService = null;
 
@@ -46,6 +59,7 @@ function registerUpdaterIpc() {
     userDataDir: app.getPath('userData'),
     currentVersion: appPkg.version || '0.3.2',
     onStatus: (nextStatus) => {
+      writeStartupLog('updater-status', `${nextStatus?.state || 'unknown'} channel=${nextStatus?.channel || 'stable'}`);
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('updater:status', nextStatus);
       }
@@ -368,22 +382,31 @@ function createWindow() {
     }
   });
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  writeStartupLog('window-created', 'index.html');
 }
 
+writeStartupLog('app-boot', `version=${app.getVersion()}`);
+
 app.whenReady().then(() => {
+  writeStartupLog('app-ready');
   nativeTheme.themeSource = 'system';
   registerUpdaterIpc();
   createWindow();
-  if (updaterService) updaterService.start();
+  if (updaterService) {
+    updaterService.start();
+    writeStartupLog('updater-started', `channel=${updaterService.getChannel()}`);
+  }
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
 
 app.on('before-quit', () => {
+  writeStartupLog('before-quit');
   if (updaterService) updaterService.stop();
 });
 
 app.on('window-all-closed', () => {
+  writeStartupLog('window-all-closed');
   if (process.platform !== 'darwin') app.quit();
 });
