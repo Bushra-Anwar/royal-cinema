@@ -6499,6 +6499,26 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           if (btn) btn.disabled = true;
           if (statusEl) statusEl.textContent = 'Checking official release server...';
           try {
+            if (window.cinemaUpdater && typeof window.cinemaUpdater.checkForUpdates === 'function') {
+              const res = await window.cinemaUpdater.checkForUpdates();
+              const st = res?.status || (await window.cinemaUpdater.getStatus?.()) || {};
+              if (statusEl) {
+                if (st.state === 'ready_to_install') {
+                  statusEl.textContent = `Update v${st.downloadedVersion || ''} downloaded and ready to install.`;
+                } else if (st.state === 'downloaded_deferred') {
+                  statusEl.textContent = `Update v${st.downloadedVersion || ''} downloaded (waiting for active booking/shift to finish).`;
+                } else if (st.state === 'downloading') {
+                  statusEl.textContent = `Downloading update v${st.availableVersion || ''} (${st.progressPercent || 0}%)...`;
+                } else if (st.state === 'up_to_date') {
+                  statusEl.textContent = `You are up to date (v${st.currentVersion || '0.3.2'} · ${st.channel || 'stable'} channel).`;
+                } else if (st.error) {
+                  statusEl.textContent = st.error;
+                } else {
+                  statusEl.textContent = `Checked (${st.channel || 'stable'} channel).`;
+                }
+              }
+              return;
+            }
             const res = await fetch('/api/desktop/latest-version', { credentials: 'include', cache: 'no-store' });
             const data = await res.json().catch(() => ({}));
             const latest = String(data?.version || data?.release?.version || '0.3.2').replace(/^v/i, '');

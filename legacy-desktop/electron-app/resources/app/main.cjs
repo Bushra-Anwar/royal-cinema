@@ -1,12 +1,82 @@
-const { app, BrowserWindow, ipcMain, nativeTheme, session } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, session } = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { createUpdaterService } = require('./updaterService.cjs');
+
+let autoUpdater = null;
+try { ({ autoUpdater } = require('electron-updater')); } catch {}
 
 const PRIMARY_API = String(process.env.ROYAL_API_URL || 'https://royalcinema.in').replace(/\/+$/, '');
 const LOCAL_DEV_API = 'http://127.0.0.1:3000';
 
 let mainWindow = null;
+let updaterService = null;
+
+async function inspectRendererBusyState() {
+  if (!mainWindow || mainWindow.isDestroyed()) return { busy: false, reasons: [] };
+  try {
+    const res = await mainWindow.webContents.executeJavaScript(`(() => {
+      try {
+        const reasons = [];
+        if (window.__rcActiveBooking || window.__rcActivePayment || window.__rcActiveFoodOrder) {
+          reasons.push('active_transaction');
+        }
+        if (window.__rcOpenShiftId || localStorage.getItem('rc_open_shift_id')) {
+          reasons.push('open_shift');
+        }
+        const activeModal = document.querySelector('#bookingModal.active, #paymentModal.active, #seatModal.active, .checkout-modal.active');
+        if (activeModal) reasons.push('active_checkout_modal');
+        return { busy: reasons.length > 0, reasons };
+      } catch {
+        return { busy: false, reasons: [] };
+      }
+    })()`, true);
+    return res && typeof res === 'object' ? res : { busy: false, reasons: [] };
+  } catch {
+    return { busy: false, reasons: [] };
+  }
+}
+
+function registerUpdaterIpc() {
+  if (updaterService) return;
+  const appPkg = require('./package.json');
+  updaterService = createUpdaterService({
+    autoUpdater,
+    userDataDir: app.getPath('userData'),
+    currentVersion: appPkg.version || '0.3.2',
+    onStatus: (nextStatus) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('updater:status', nextStatus);
+      }
+    },
+    checkExternalBusy: inspectRendererBusyState,
+    onPromptInstall: async (info) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return false;
+      const versionLabel = info?.version ? `v${info.version}` : 'a new version';
+      const { response } = await dialog.showMessageBox(mainWindow, {
+        type: 'info',
+        buttons: ['Restart & Update', 'Later'],
+        defaultId: 0,
+        cancelId: 1,
+        title: 'Update Ready — Arteyssa IT Solutions ERP',
+        message: `Arteyssa IT Solutions ERP ${versionLabel} has finished downloading.`,
+        detail: 'Your local settings and session will be preserved. Restart now to apply the update?'
+      });
+      return response === 0;
+    }
+  });
+
+  ipcMain.handle('updater:check', () => updaterService.checkForUpdates('manual'));
+  ipcMain.handle('updater:install', () => updaterService.installDownloadedUpdate());
+  ipcMain.handle('updater:status', () => updaterService.getStatus());
+  ipcMain.handle('updater:getChannel', () => updaterService.getChannel());
+  ipcMain.handle('updater:setChannel', (_e, ch) => updaterService.setChannel(ch));
+  ipcMain.handle('updater:setBusyState', (_e, payload) =>
+    updaterService.setBusyState(payload?.reason, Boolean(payload?.active))
+  );
+  ipcMain.handle('updater:rollbackInfo', () => updaterService.getRollbackInfo());
+}
 
 const authFile = () => path.join(app.getPath('userData'), 'admin-auth.json');
 const readCachedUsers = () => {
@@ -302,10 +372,16 @@ function createWindow() {
 
 app.whenReady().then(() => {
   nativeTheme.themeSource = 'system';
+  registerUpdaterIpc();
   createWindow();
+  if (updaterService) updaterService.start();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on('before-quit', () => {
+  if (updaterService) updaterService.stop();
 });
 
 app.on('window-all-closed', () => {
