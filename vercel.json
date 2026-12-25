@@ -154,6 +154,10 @@
       "destination": "/Frontend/workspaces/customer-ticket-booking"
     },
     {
+      "source": "/desktop-download",
+      "destination": "/Frontend/desktop-download"
+    },
+    {
       "source": "/shows",
       "destination": "/Frontend/workspaces/customer-ticket-booking"
     },

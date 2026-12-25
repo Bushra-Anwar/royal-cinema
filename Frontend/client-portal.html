@@ -638,9 +638,21 @@ body {
       </div>
 
       <div class="header-right">
-        <a href="saas-website.html" class="btn-sm-secondary" target="_blank"><i data-lucide="globe" class="btn-icon"></i> SaaS Website</a>
+        <button type="button" id="cpBackToErpBtn" onclick="backToErpWorkspace()" class="btn-sm-secondary" style="display:inline-flex;align-items:center;gap:6px;font-weight:700;"><i data-lucide="arrow-left" class="btn-icon"></i> Back to ERP</button>
+        <a href="/booking" class="btn-sm-secondary" target="_blank"><i data-lucide="globe" class="btn-icon"></i> Public Website</a>
         <button onclick="openAddBranchModal()" class="btn-sm-primary">+ Add New Branch</button>
       </div>
+      <script>
+        function backToErpWorkspace() {
+          try {
+            if (document.referrer && /\/erp(\.html)?(\?|$)/i.test(document.referrer) && window.history.length > 1) {
+              window.history.back();
+              return;
+            }
+          } catch (_) {}
+          window.location.href = '/erp.html';
+        }
+      </script>
     </header>
 
     <div class="view-viewport">

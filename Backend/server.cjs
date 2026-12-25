@@ -54,6 +54,10 @@ const server = http.createServer(async (req, res) => {
   ) {
     safePath = '/index.html';
   } else if (
+    normalizedLower === '/desktop-download' || normalizedLower === 'desktop-download'
+  ) {
+    safePath = '/desktop-download.html';
+  } else if (
     normalizedLower === '/booking' || normalizedLower === '/movies' || normalizedLower === '/shows'
   ) {
     safePath = '/workspaces/customer-ticket-booking.html';

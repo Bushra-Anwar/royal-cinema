@@ -743,8 +743,19 @@
       border-radius: 14px;
       overflow: hidden;
       cursor: pointer;
-      transition: transform 0.2s, border-color 0.2s;
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
       position: relative;
+      will-change: transform, box-shadow;
+      backface-visibility: hidden;
+    }
+
+    .movie-card::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -8px;
+      height: 8px;
     }
 
     .movie-card:hover {
@@ -5238,6 +5249,8 @@
       if (featuredTitle) featuredTitle.textContent = featured ? featured.title.toUpperCase() : 'NO MOVIES SCHEDULED';
       if (featuredRating) featuredRating.textContent = featured ? (featured.rating || '—') : '—';
       if (!list.length) {
+        if (container.dataset.renderSig === '__EMPTY__') return;
+        container.dataset.renderSig = '__EMPTY__';
         container.innerHTML = `
           <div style="grid-column:1/-1;padding:36px 20px;border-radius:16px;border:1.5px dashed #cbd5e1;background:#f8fafc;text-align:center;">
             <div style="font-size:16px;font-weight:800;color:#0f172a;margin-bottom:6px;">No Movies Published for This Cinema Branch</div>
@@ -5247,6 +5260,9 @@
         `;
         return;
       }
+      const renderSig = list.map(m => `${m.id}|${m.title}|${m.lang}|${m.genre}|${m.duration}|${m.rating}|${m.availabilityStatus}|${getMoviePosterCss(m)}`).join(';;');
+      if (container.dataset.renderSig === renderSig) return;
+      container.dataset.renderSig = renderSig;
       container.innerHTML = list.map(m => `
     <article class="movie-card" onclick="selectMovieForDetail('${m.id}')">
       <div class="movie-poster-box" style="background-image:${getMoviePosterCss(m)}">
