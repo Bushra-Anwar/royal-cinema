@@ -724,7 +724,7 @@ async function handleApiRequestInner(req, res) {
     }
     const result = await authService.authenticateUser(identifier, password);
     if (!result.ok) {
-      const status = result.noSubscription ? 403 : 401;
+      const status = (result.noSubscription || result.forcePasswordReset) ? 403 : 401;
       sendJson(res, status, result);
       return true;
     }

@@ -124,6 +124,13 @@ async function authenticateUser(identifier, password) {
       }
       const valid = await verifyPassword(pass, cmp.adminSalt, cmp.adminHash);
       if (valid) {
+        if (cmp.forcePasswordReset) {
+          return {
+            ok: false,
+            forcePasswordReset: true,
+            message: 'Password reset required before login. Please use Forgot Password to set a new password.'
+          };
+        }
         return {
           ok: true,
           role: ROLES.MANAGER,
@@ -160,6 +167,13 @@ async function authenticateUser(identifier, password) {
       }
       const valid = await verifyPassword(pass, usr.salt, usr.hash);
       if (valid) {
+        if (usr.forcePasswordReset) {
+          return {
+            ok: false,
+            forcePasswordReset: true,
+            message: 'Password reset required before login. Please use Forgot Password to set a new password.'
+          };
+        }
         const rawRole = String(usr.role || '').toUpperCase();
         if (rawRole === 'BUSINESS_USER' || (!usr.companyId && usr.station === 'saas_website')) {
           return {

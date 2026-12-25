@@ -436,3 +436,173 @@ test('Secret isolation & rotation invalidates old JWTs, cookies, owner sessions,
     Object.assign(db, origDb);
   }
 });
+
+test('forcePasswordReset enforcement & OTP recovery for company admin, manager, cashier, and food staff', async () => {
+  const emailService = require('../backend/services/emailService');
+  const origSendOtpEmail = emailService.sendOtpEmail;
+  const capturedOtps = new Map();
+  emailService.sendOtpEmail = async ({ to, email, otp }) => {
+    capturedOtps.set(String(to || email).toLowerCase(), otp);
+    return { ok: true };
+  };
+
+  const memCols = new Map();
+  const origMongo = {
+    isMongoActive: mongoStore.isMongoActive,
+    getCollection: mongoStore.getCollection,
+    saveCollection: mongoStore.saveCollection,
+    saveCollectionAsync: mongoStore.saveCollectionAsync
+  };
+  mongoStore.isMongoActive = () => true;
+  mongoStore.getCollection = (fp) => memCols.get(fp) ?? null;
+  mongoStore.saveCollection = (fp, data) => { memCols.set(fp, data); return true; };
+  mongoStore.saveCollectionAsync = async (fp, data) => { memCols.set(fp, data); return true; };
+  const origDb = { ensureReady: db.ensureReady, initStorage: db.initStorage };
+  db.ensureReady = async () => true;
+  db.initStorage = async () => true;
+
+  try {
+    ({ handleApiRequest } = require('../backend/routes/apiRouter'));
+    const rotatedCred = await passwordService.hashPassword('RotatedSecret!2026');
+    const legitCred = await passwordService.hashPassword('LegitClient!2026');
+
+    db.saveCompanies([
+      {
+        id: 'cmp-rec-1',
+        name: 'Rotated Cinema',
+        status: 'active',
+        adminUsername: 'rec_admin',
+        adminEmail: 'admin.rec@sectest.local',
+        adminSalt: rotatedCred.salt,
+        adminHash: rotatedCred.hash,
+        forcePasswordReset: true,
+        subscription: { status: 'Active', planName: 'Pro', validTill: '2029-12-31' },
+        branches: [{ id: 'br-rec-1', name: 'Main', status: 'active' }]
+      },
+      {
+        id: 'cmp-legit-1',
+        name: 'Legit Cinema',
+        status: 'active',
+        adminUsername: 'legit_admin',
+        adminEmail: 'legit@sectest.local',
+        adminSalt: legitCred.salt,
+        adminHash: legitCred.hash,
+        subscription: { status: 'Active', planName: 'Pro', validTill: '2029-12-31' },
+        branches: [{ id: 'br-legit-1', name: 'Main', status: 'active' }]
+      }
+    ]);
+
+    db.saveUsers([
+      {
+        id: 'usr-rec-mgr',
+        name: 'Rec Manager',
+        username: 'rec_mgr',
+        email: 'mgr.rec@sectest.local',
+        role: 'MANAGER',
+        station: 'manager',
+        companyId: 'cmp-rec-1',
+        branchId: 'br-rec-1',
+        status: 'active',
+        salt: rotatedCred.salt,
+        hash: rotatedCred.hash,
+        forcePasswordReset: true
+      },
+      {
+        id: 'usr-rec-cashier',
+        name: 'Rec Cashier',
+        username: 'rec_cashier',
+        email: 'cashier.rec@sectest.local',
+        role: 'CASHIER',
+        station: 'ticket',
+        companyId: 'cmp-rec-1',
+        branchId: 'br-rec-1',
+        status: 'active',
+        salt: rotatedCred.salt,
+        hash: rotatedCred.hash,
+        forcePasswordReset: true
+      },
+      {
+        id: 'usr-rec-food',
+        name: 'Rec Food',
+        username: 'rec_food',
+        email: 'food.rec@sectest.local',
+        role: 'FOOD_PROVIDER',
+        station: 'food',
+        companyId: 'cmp-rec-1',
+        branchId: 'br-rec-1',
+        status: 'active',
+        salt: rotatedCred.salt,
+        hash: rotatedCred.hash,
+        forcePasswordReset: true
+      }
+    ]);
+
+    const testIp = '10.0.0.77';
+    const accounts = [
+      { id: 'admin.rec@sectest.local', newPw: 'NewAdminPass!2026' },
+      { id: 'mgr.rec@sectest.local', newPw: 'NewMgrPass!2026' },
+      { id: 'cashier.rec@sectest.local', newPw: 'NewCashierPass!2026' },
+      { id: 'food.rec@sectest.local', newPw: 'NewFoodPass!2026' }
+    ];
+
+    // 1. Legitimate non-rotated client account is NOT locked out
+    const legitLogin = await makeReqRes('POST', '/api/auth/login', {
+      ip: testIp,
+      body: { identifier: 'legit@sectest.local', password: 'LegitClient!2026' }
+    });
+    assert.equal(legitLogin.statusCode, 200);
+
+    for (let idx = 0; idx < accounts.length; idx++) {
+      const acc = accounts[idx];
+      const accIp = `10.0.1.${10 + idx}`;
+      await mongoStore.clearLoginRateLimit(`${accIp}|${acc.id}`);
+      // 2. Old compromised password fails (401)
+      const oldRes = await makeReqRes('POST', '/api/auth/login', {
+        ip: accIp,
+        body: { identifier: acc.id, password: 'Manager@12345' }
+      });
+      assert.equal(oldRes.statusCode, 401);
+
+      // 3. Even with the rotated secret, forcePasswordReset blocks login (403) until user resets via OTP
+      const forcedRes = await makeReqRes('POST', '/api/auth/login', {
+        ip: accIp,
+        body: { identifier: acc.id, password: 'RotatedSecret!2026' }
+      });
+      assert.equal(forcedRes.statusCode, 403);
+      assert.equal(forcedRes.json.forcePasswordReset, true);
+
+      // 4. Send OTP & reset password
+      const sendRes = await makeReqRes('POST', '/api/auth/forgot-password/send', {
+        ip: accIp,
+        body: { email: acc.id }
+      });
+      assert.equal(sendRes.statusCode, 200);
+      const otp = capturedOtps.get(acc.id);
+      assert.ok(otp && otp.length === 6);
+
+      const resetRes = await makeReqRes('POST', '/api/auth/forgot-password/reset', {
+        ip: accIp,
+        body: { email: acc.id, otp, newPassword: acc.newPw }
+      });
+      assert.equal(resetRes.statusCode, 200);
+
+      // 5. Old password still fails (401), new password succeeds (200) and forcePasswordReset is cleared
+      const postOld = await makeReqRes('POST', '/api/auth/login', {
+        ip: accIp,
+        body: { identifier: acc.id, password: 'RotatedSecret!2026' }
+      });
+      assert.equal(postOld.statusCode, 401);
+
+      const postNew = await makeReqRes('POST', '/api/auth/login', {
+        ip: accIp,
+        body: { identifier: acc.id, password: acc.newPw }
+      });
+      assert.equal(postNew.statusCode, 200);
+      assert.equal(postNew.json.ok, true);
+    }
+  } finally {
+    emailService.sendOtpEmail = origSendOtpEmail;
+    Object.assign(mongoStore, origMongo);
+    Object.assign(db, origDb);
+  }
+});
