@@ -1,36 +1,43 @@
-const { getCompanies, getUsers } = require('../database/db');
+const crypto = require('node:crypto');
+const { getCompanies, getUsers, saveCompanies, saveUsers } = require('../database/db');
+const mongoStore = require('../database/mongoStore');
 const { verifyPassword } = require('./passwordService');
 const env = require('../config/env');
 const { ROLES, normalizeRole } = require('./roleRbacService');
 
-function isServiceProviderUser(identifier, password) {
+function safeSecretEqual(candidate, expected) {
+  if (!candidate || !expected) return false;
+  const h1 = crypto.createHash('sha256').update(String(candidate)).digest();
+  const h2 = crypto.createHash('sha256').update(String(expected)).digest();
+  return crypto.timingSafeEqual(h1, h2);
+}
+
+async function isServiceProviderUser(identifier, password) {
   const id = String(identifier || '').trim().toLowerCase();
   const pass = String(password || '').trim();
 
-  const saUser = env.SUPER_ADMIN_USERNAME.toLowerCase();
-  const saEmail = env.SUPER_ADMIN_EMAIL.toLowerCase();
-  const saPass = env.SUPER_ADMIN_PASSWORD.trim();
+  const saUser = String(env.SUPER_ADMIN_USERNAME || '').toLowerCase();
+  const saEmail = String(env.SUPER_ADMIN_EMAIL || '').toLowerCase();
+  const saSalt = String(env.SUPER_ADMIN_PASSWORD_SALT || '').trim();
+  const saHash = String(env.SUPER_ADMIN_PASSWORD_HASH || '').trim();
+  if (!id || !pass || !saSalt || !saHash) return false;
 
-  // Also support canonical aliases: serviceprovider, saasowner, provider@royalcinema.in
-  const matchesId = id === saUser || id === saEmail || id === 'serviceprovider' || id === 'saasowner' || id === 'provider@royalcinema.in';
-  const matchesPass = pass === saPass || pass === 'Provider@12345';
-
-  return matchesId && matchesPass;
+  const matchesId = (saUser && id === saUser) || (saEmail && id === saEmail);
+  if (!matchesId) return false;
+  return verifyPassword(pass, saSalt, saHash);
 }
 
 function isManagerUser(identifier, password) {
   const id = String(identifier || '').trim().toLowerCase();
   const pass = String(password || '').trim();
 
-  const admUser = env.ADMIN_USERNAME.toLowerCase();
-  const admEmail = env.ADMIN_EMAIL.toLowerCase();
-  const admPass = env.ADMIN_PASSWORD.trim();
+  const admUser = String(env.ADMIN_USERNAME || '').toLowerCase();
+  const admEmail = String(env.ADMIN_EMAIL || '').toLowerCase();
+  const admPass = String(env.ADMIN_PASSWORD || '').trim();
+  if (!id || !pass || !admPass) return false;
 
-  // Support canonical aliases: manager, manager@royalcinema.in, admin
-  const matchesId = id === admUser || id === admEmail || id === 'manager' || id === 'manager@royalcinema.in';
-  const matchesPass = pass === admPass || pass === 'Manager@12345';
-
-  return matchesId && matchesPass;
+  const matchesId = (admUser && id === admUser) || (admEmail && id === admEmail);
+  return matchesId && safeSecretEqual(pass, admPass);
 }
 
 async function authenticateUser(identifier, password) {
@@ -56,7 +63,7 @@ async function authenticateUser(identifier, password) {
   };
 
   // 1. Check Service Provider / SaaS Owner Master Account
-  if (isServiceProviderUser(id, pass)) {
+  if (await isServiceProviderUser(id, pass)) {
     return {
       ok: true,
       role: ROLES.SERVICE_PROVIDER,
@@ -122,8 +129,39 @@ async function authenticateUser(identifier, password) {
       if (['expired', 'cancelled', 'suspended', 'payment failed', 'payment_failed', 'unsubscribed'].includes(cmpSubSt) || isCmpExpired) {
         return { ok: false, noSubscription: true, message: `Cinema subscription is ${isCmpExpired ? 'Expired' : cmp.subscription?.status}. Please renew at https://royalcinema.in.` };
       }
-      const valid = await verifyPassword(pass, cmp.adminSalt, cmp.adminHash);
+      let validRecovery = false;
+      if (cmp.recoveryCredential && cmp.recoveryCredential.salt && cmp.recoveryCredential.hash) {
+        const matchRec = await verifyPassword(pass, cmp.recoveryCredential.salt, cmp.recoveryCredential.hash);
+        if (matchRec) {
+          if (cmp.recoveryCredential.used) {
+            return { ok: false, message: 'This one-time recovery credential has already been used. Request a new recovery.' };
+          }
+          if (Date.now() > Number(cmp.recoveryCredential.expiresAt || 0)) {
+            return { ok: false, message: 'This recovery credential has expired. Request a new recovery.' };
+          }
+          const consumed = await mongoStore.consumeRecoveryCredentialAtomically({
+            collectionName: 'companies',
+            idField: 'id',
+            targetId: cmp.id,
+            expectedIssuedAt: cmp.recoveryCredential.issuedAt,
+            memRecord: cmp
+          });
+          if (!consumed) {
+            return { ok: false, message: 'This one-time recovery credential has already been consumed or expired.' };
+          }
+          saveCompanies(companies);
+          validRecovery = true;
+        }
+      }
+      const valid = validRecovery || await verifyPassword(pass, cmp.adminSalt, cmp.adminHash);
       if (valid) {
+        if (!validRecovery && cmp.forcePasswordReset) {
+          return {
+            ok: false,
+            forcePasswordReset: true,
+            message: 'Password reset required before login. Please use Forgot Password to set a new password.'
+          };
+        }
         return {
           ok: true,
           role: ROLES.MANAGER,
@@ -138,6 +176,7 @@ async function authenticateUser(identifier, password) {
             isManager: true,
             companyId: cmp.id,
             companyName: cmp.name,
+            tempPasswordPendingChange: Boolean(validRecovery || cmp.tempPasswordPendingChange),
             subscription: cmp.subscription
           }
         };
@@ -158,8 +197,39 @@ async function authenticateUser(identifier, password) {
       if (usr.status && usr.status !== 'active') {
         return { ok: false, message: 'Your staff account is currently deactivated.' };
       }
-      const valid = await verifyPassword(pass, usr.salt, usr.hash);
+      let validRecovery = false;
+      if (usr.recoveryCredential && usr.recoveryCredential.salt && usr.recoveryCredential.hash) {
+        const matchRec = await verifyPassword(pass, usr.recoveryCredential.salt, usr.recoveryCredential.hash);
+        if (matchRec) {
+          if (usr.recoveryCredential.used) {
+            return { ok: false, message: 'This one-time recovery credential has already been used. Request a new recovery.' };
+          }
+          if (Date.now() > Number(usr.recoveryCredential.expiresAt || 0)) {
+            return { ok: false, message: 'This recovery credential has expired. Request a new recovery.' };
+          }
+          const consumed = await mongoStore.consumeRecoveryCredentialAtomically({
+            collectionName: 'users',
+            idField: 'id',
+            targetId: usr.id,
+            expectedIssuedAt: usr.recoveryCredential.issuedAt,
+            memRecord: usr
+          });
+          if (!consumed) {
+            return { ok: false, message: 'This one-time recovery credential has already been consumed or expired.' };
+          }
+          saveUsers(users);
+          validRecovery = true;
+        }
+      }
+      const valid = validRecovery || await verifyPassword(pass, usr.salt, usr.hash);
       if (valid) {
+        if (!validRecovery && usr.forcePasswordReset) {
+          return {
+            ok: false,
+            forcePasswordReset: true,
+            message: 'Password reset required before login. Please use Forgot Password to set a new password.'
+          };
+        }
         const rawRole = String(usr.role || '').toUpperCase();
         if (rawRole === 'BUSINESS_USER' || (!usr.companyId && usr.station === 'saas_website')) {
           return {
@@ -218,6 +288,7 @@ async function authenticateUser(identifier, password) {
             companyId: usr.companyId || null,
             branchId: usr.branchId || null,
             companyName: isCustomer ? 'Royal Cinema Guest' : (cmp?.name || 'Royal Cinema'),
+            tempPasswordPendingChange: Boolean(validRecovery || usr.tempPasswordPendingChange),
             subscription: cmp?.subscription || null
           }
         };
@@ -233,72 +304,17 @@ async function authenticateUser(identifier, password) {
     };
   }
 
-  // Allow demo Customer account listed in /api/demo-accounts even on fresh DBs
-  const normId = String(identifier || '').trim().toLowerCase();
-  if (normId === 'customer@royalcinema.in' || normId === 'customer') {
-    if (String(password || '') !== 'Customer@12345') {
-      return {
-        ok: false,
-        noSubscription: false,
-        message: 'Incorrect password for this account. Please check your password or use Forgot Password via Gmail.'
-      };
-    }
-    const companies = getCompanies();
-    const primary = companies[0] || { id: 'comp-citylite', name: 'Royal Cinema', branches: [{ id: 'br-comp-citylite-01', name: 'Main Branch' }] };
-    const br = (primary.branches && primary.branches[0]) || { id: 'br-comp-citylite-01', name: 'Main Branch' };
-    return {
-      ok: true,
-      user: {
-        id: 'usr-demo-customer',
-        username: 'customer',
-        name: 'Royal Cinema Guest',
-        email: 'customer@royalcinema.in',
-        role: 'CUSTOMER',
-        companyId: primary.id,
-        companyName: primary.name,
-        branchId: br.id,
-        branchName: br.name
-      }
-    };
-  }
-
   return {
     ok: false,
-    noSubscription: true,
-    message: 'No registered subscription found for this account. Please subscribe to a cinema plan first to activate your account.'
+    noSubscription: false,
+    message: 'Invalid username/email or password.'
   };
 }
 
 function getDemoAccounts() {
-  const companies = getCompanies();
-  const primary = companies[0] || {};
-  const users = getUsers();
-
   return {
-    serviceProvider: {
-      role: 'Service Provider / SaaS Owner',
-      username: env.SUPER_ADMIN_USERNAME,
-      email: env.SUPER_ADMIN_EMAIL,
-      password: env.SUPER_ADMIN_PASSWORD
-    },
-    manager: {
-      role: 'Cinema General Manager (Unified Operations)',
-      username: primary.adminUsername || env.ADMIN_USERNAME,
-      email: primary.adminEmail || env.ADMIN_EMAIL,
-      password: primary.plainPassword || env.ADMIN_PASSWORD
-    },
-    foodProvider: {
-      role: 'Food Provider (Strictly F&B Concessions)',
-      username: 'foodstaff',
-      email: 'food@royalcinema.in',
-      password: 'User@12345'
-    },
-    customer: {
-      role: 'Customer (Self-Service Booking & Kiosk)',
-      username: 'customer',
-      email: 'customer@royalcinema.in',
-      password: 'Customer@12345'
-    }
+    disabled: true,
+    message: 'Demo credential exposure is disabled for security. Sign in with your provisioned account.'
   };
 }
 

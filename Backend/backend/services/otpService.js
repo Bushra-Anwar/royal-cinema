@@ -457,6 +457,7 @@ async function resetPasswordWithOtp({ email, identifier, otp, newPassword }) {
       u.salt = salt;
       u.hash = hash;
       delete u.plainPassword;
+      u.forcePasswordReset = false;
       u.passwordUpdatedAt = new Date().toISOString();
       usersChanged = true;
       updated = true;
@@ -471,6 +472,7 @@ async function resetPasswordWithOtp({ email, identifier, otp, newPassword }) {
       c.adminSalt = salt;
       c.adminHash = hash;
       delete c.plainPassword;
+      c.forcePasswordReset = false;
       c.passwordUpdatedAt = new Date().toISOString();
       cmpChanged = true;
       updated = true;

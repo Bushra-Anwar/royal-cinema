@@ -11,7 +11,13 @@ const PICKUP_LOCK_MS = 5 * 60 * 1000;
 const GST_RATE = 0.05;
 
 function getSecret() {
-  return process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+  const s = String(process.env.QR_PICKUP_SECRET || env.QR_PICKUP_SECRET || '').trim();
+  if (!s) throw new Error('[Security Guard] QR_PICKUP_SECRET is not configured.');
+  const appSecret = String(process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || '').trim();
+  if (appSecret && s === appSecret) {
+    throw new Error('[Security Guard] QR_PICKUP_SECRET must be distinct from APP_SECRET_KEY.');
+  }
+  return s;
 }
 
 function getRazorpayConfig() {

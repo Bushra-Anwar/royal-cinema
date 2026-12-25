@@ -11,9 +11,8 @@ function isServiceProviderUser(identifier, password) {
   const saEmail = env.SUPER_ADMIN_EMAIL.toLowerCase();
   const saPass = env.SUPER_ADMIN_PASSWORD.trim();
 
-  // Also support canonical aliases: serviceprovider, saasowner, provider@royalcinema.in
-  const matchesId = id === saUser || id === saEmail || id === 'serviceprovider' || id === 'saasowner' || id === 'provider@royalcinema.in';
-  const matchesPass = pass === saPass || pass === 'Provider@12345';
+  const matchesId = (saUser && id === saUser) || (saEmail && id === saEmail);
+  const matchesPass = Boolean(saPass && pass === saPass);
 
   return matchesId && matchesPass;
 }
@@ -26,9 +25,8 @@ function isManagerUser(identifier, password) {
   const admEmail = env.ADMIN_EMAIL.toLowerCase();
   const admPass = env.ADMIN_PASSWORD.trim();
 
-  // Support canonical aliases: manager, manager@royalcinema.in, admin
-  const matchesId = id === admUser || id === admEmail || id === 'manager' || id === 'manager@royalcinema.in';
-  const matchesPass = pass === admPass || pass === 'Manager@12345';
+  const matchesId = (admUser && id === admUser) || (admEmail && id === admEmail);
+  const matchesPass = Boolean(admPass && pass === admPass);
 
   return matchesId && matchesPass;
 }
@@ -202,13 +200,13 @@ function getDemoAccounts() {
       role: 'Food Provider (Strictly F&B Concessions)',
       username: 'foodstaff',
       email: 'food@royalcinema.in',
-      password: 'User@12345'
+      password: '[REDACTED]'
     },
     customer: {
       role: 'Customer (Self-Service Booking & Kiosk)',
       username: 'customer',
       email: 'customer@royalcinema.in',
-      password: 'Customer@12345'
+      password: '[REDACTED]'
     }
   };
 }

@@ -172,11 +172,21 @@ test('Desktop client-only access & strict Tenant A vs Tenant B isolation', async
   ]);
   // Audit logs will be populated via Tenant A and Tenant B API actions
 
+  const envCfg = require('../backend/config/env');
+  const origSaEmail = envCfg.SUPER_ADMIN_EMAIL;
+  const origSaHash = envCfg.SUPER_ADMIN_PASSWORD_HASH;
+  const origSaSalt = envCfg.SUPER_ADMIN_PASSWORD_SALT;
+
   try {
     // 1. Desktop client-only login checks
-    const envCfg = require('../backend/config/env');
+    const testSaPass = 'TestSuperDesk!2026';
+    const testSaCred = await passwordService.hashPassword(testSaPass);
+    envCfg.SUPER_ADMIN_EMAIL = 'superadmin-desk@sectest.local';
+    envCfg.SUPER_ADMIN_PASSWORD_HASH = testSaCred.hash;
+    envCfg.SUPER_ADMIN_PASSWORD_SALT = testSaCred.salt;
+
     const saasDesk = await makeReqRes('POST', '/api/auth/login', {
-      body: { identifier: envCfg.SUPER_ADMIN_EMAIL || 'superadmin@royalcinema.in', password: envCfg.SUPER_ADMIN_PASSWORD || 'TestSuper@2026', clientType: 'desktop' }
+      body: { identifier: envCfg.SUPER_ADMIN_EMAIL, password: testSaPass, clientType: 'desktop' }
     });
     assert.equal(saasDesk.statusCode, 403, `Expected 403, got ${saasDesk.statusCode}: ${saasDesk.raw}`);
     assert.equal(saasDesk.json.code, 'DESKTOP_CLIENT_ONLY');
@@ -388,7 +398,52 @@ test('Desktop client-only access & strict Tenant A vs Tenant B isolation', async
       body: { branchId: 'br-a2', cinemaName: 'Hijack' }
     });
     assert.equal(crossBranchSet.statusCode, 403);
+
+    // 13. Branch-switch cross-tenant isolation (passing Tenant B's branchId/companyId as Tenant A)
+    assert.equal((await makeReqRes('GET', '/api/public/movies?companyId=cmp-tenant-b&branchId=br-b1', {
+      headers: { authorization: `Bearer ${tokenA}` }
+    })).statusCode, 403);
+    assert.equal((await makeReqRes('GET', '/api/public/cinema-screens?companyId=cmp-tenant-b&branchId=br-b1', {
+      headers: { authorization: `Bearer ${tokenA}` }
+    })).statusCode, 403);
+    const bkCrossBranch = await makeReqRes('GET', '/api/bookings?branchId=br-b1', {
+      headers: { authorization: `Bearer ${tokenA}` }
+    });
+    assert.equal(bkCrossBranch.statusCode, 200);
+    assert.ok(!bkCrossBranch.json.bookings.some(b => b.companyId === 'cmp-tenant-b'));
+    const foCrossBranch = await makeReqRes('GET', '/api/food-orders?branchId=br-b1', {
+      headers: { authorization: `Bearer ${tokenA}` }
+    });
+    assert.equal(foCrossBranch.statusCode, 200);
+    assert.ok(!foCrossBranch.json.orders.some(o => o.companyId === 'cmp-tenant-b'));
+    const dcrCrossBranch = await makeReqRes('GET', '/api/reports/distributor-collection?branchId=br-b1', {
+      headers: { authorization: `Bearer ${tokenA}` }
+    });
+    assert.equal(dcrCrossBranch.statusCode, 200);
+    assert.equal(dcrCrossBranch.json.summary?.totalBookings || 0, 0);
+
+    // 14. /api/health & /api/health/storage must NOT expose internal DB/memory details to anon or non-owner clients
+    const anonStorage = await makeReqRes('GET', '/api/health/storage');
+    assert.equal(anonStorage.statusCode, 200);
+    assert.equal(anonStorage.json.databaseName, undefined);
+    assert.equal(anonStorage.json.storageMode, undefined);
+    assert.equal(anonStorage.json.cachedCollections, undefined);
+
+    const clientStorage = await makeReqRes('GET', '/api/health/storage', {
+      headers: { authorization: `Bearer ${tokenA}` }
+    });
+    assert.equal(clientStorage.statusCode, 200);
+    assert.equal(clientStorage.json.databaseName, undefined);
+    assert.equal(clientStorage.json.storageMode, undefined);
+
+    const anonHealth = await makeReqRes('GET', '/api/health');
+    assert.equal(anonHealth.statusCode, 200);
+    assert.equal(anonHealth.json.uptimeSec, undefined);
+    assert.equal(anonHealth.json.memoryMb, undefined);
   } finally {
+    envCfg.SUPER_ADMIN_EMAIL = origSaEmail;
+    envCfg.SUPER_ADMIN_PASSWORD_HASH = origSaHash;
+    envCfg.SUPER_ADMIN_PASSWORD_SALT = origSaSalt;
     Object.assign(mongoStore, origMongo);
     Object.assign(db, origDb);
   }

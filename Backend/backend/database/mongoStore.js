@@ -118,6 +118,7 @@ async function ensureCollectionsAndIndexes(db) {
   indexJobs.push(() => db.collection('cancellation_requests').createIndex({ cancellationStatus: 1, createdAt: -1 }));
   indexJobs.push(() => db.collection('saas_staff').createIndex({ email: 1 }, { sparse: true }));
   indexJobs.push(() => db.collection('qr_seats').createIndex({ token: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('login_rate_limits').createIndex({ expiresAtDate: 1 }, { expireAfterSeconds: 0 }));
   indexJobs.push(() => db.collection('bookings').createIndex({ companyId: 1, createdAt: -1 }));
   indexJobs.push(() => db.collection('bookings').createIndex({ customerId: 1, createdAt: -1 }));
   indexJobs.push(() => db.collection('bookings').createIndex({ customerEmail: 1, createdAt: -1 }));
@@ -319,6 +320,104 @@ function getStoreMeta() {
   };
 }
 
+const memRateLimits = new Map();
+
+async function consumeLoginRateLimitSlot(key, windowMs, maxAttempts) {
+  const now = Date.now();
+  if (isMongoActive() && mongoClient.getMongoUri()) {
+    try {
+      const db = await mongoClient.getDatabase();
+      const col = db.collection('login_rate_limits');
+      await col.updateOne(
+        { _id: key, expiresAt: { $lte: now } },
+        { $set: { count: 0, firstAttemptAt: now, expiresAt: now + windowMs, expiresAtDate: new Date(now + windowMs) } }
+      );
+      const res = await col.findOneAndUpdate(
+        { _id: key },
+        {
+          $inc: { count: 1 },
+          $setOnInsert: { firstAttemptAt: now, expiresAt: now + windowMs, expiresAtDate: new Date(now + windowMs) }
+        },
+        { upsert: true, returnDocument: 'after' }
+      );
+      const doc = res?.value || res;
+      const count = Number(doc?.count || 1);
+      const expiresAt = Number(doc?.expiresAt || (now + windowMs));
+      if (count > maxAttempts) {
+        return { blocked: true, count, retryAfterSec: Math.max(1, Math.ceil((expiresAt - now) / 1000)) };
+      }
+      return { blocked: false, count, remaining: Math.max(0, maxAttempts - count) };
+    } catch {}
+  }
+  const cur = memRateLimits.get(key);
+  if (!cur || now >= cur.expiresAt) {
+    memRateLimits.set(key, { count: 1, firstAttemptAt: now, expiresAt: now + windowMs });
+    return { blocked: false, count: 1, remaining: Math.max(0, maxAttempts - 1) };
+  }
+  cur.count += 1;
+  if (cur.count > maxAttempts) {
+    return { blocked: true, count: cur.count, retryAfterSec: Math.max(1, Math.ceil((cur.expiresAt - now) / 1000)) };
+  }
+  return { blocked: false, count: cur.count, remaining: Math.max(0, maxAttempts - cur.count) };
+}
+
+async function clearLoginRateLimit(key) {
+  memRateLimits.delete(key);
+  if (isMongoActive() && mongoClient.getMongoUri()) {
+    try {
+      const db = await mongoClient.getDatabase();
+      await db.collection('login_rate_limits').deleteOne({ _id: key });
+    } catch {}
+  }
+}
+
+async function consumeRecoveryCredentialAtomically({ collectionName, idField, targetId, expectedIssuedAt, memRecord }) {
+  const now = Date.now();
+  const usedAt = new Date(now).toISOString();
+  // Synchronous atomic check-and-set on in-memory record BEFORE any await
+  if (memRecord) {
+    if (!memRecord.recoveryCredential) return false;
+    if (memRecord.recoveryCredential.used) return false;
+    if (now > Number(memRecord.recoveryCredential.expiresAt || 0)) return false;
+    if (expectedIssuedAt && memRecord.recoveryCredential.issuedAt !== expectedIssuedAt) return false;
+    memRecord.recoveryCredential.used = true;
+    memRecord.recoveryCredential.usedAt = usedAt;
+    memRecord.tempPasswordPendingChange = true;
+  }
+  if (isMongoActive() && mongoClient.getMongoUri()) {
+    try {
+      const db = await mongoClient.getDatabase();
+      const existsInDb = await db.collection(collectionName).findOne({ [idField]: targetId }, { projection: { _id: 1 } });
+      if (existsInDb) {
+        const filter = {
+          [idField]: targetId,
+          'recoveryCredential.used': false,
+          'recoveryCredential.expiresAt': { $gt: now }
+        };
+        if (expectedIssuedAt) {
+          filter['recoveryCredential.issuedAt'] = expectedIssuedAt;
+        }
+        const res = await db.collection(collectionName).findOneAndUpdate(
+          filter,
+          {
+            $set: {
+              'recoveryCredential.used': true,
+              'recoveryCredential.usedAt': usedAt,
+              tempPasswordPendingChange: true
+            }
+          },
+          { returnDocument: 'after' }
+        );
+        const doc = res?.value !== undefined ? res.value : res;
+        return Boolean(doc);
+      }
+    } catch {
+      return false;
+    }
+  }
+  return Boolean(memRecord);
+}
+
 module.exports = {
   ARRAY_COLLECTIONS,
   OBJECT_COLLECTION,
@@ -331,5 +430,8 @@ module.exports = {
   insertBooking,
   updateBooking,
   flushPendingWrites,
-  getStoreMeta
+  getStoreMeta,
+  consumeLoginRateLimitSlot,
+  clearLoginRateLimit,
+  consumeRecoveryCredentialAtomically
 };

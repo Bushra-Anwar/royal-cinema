@@ -2,6 +2,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const url = require('node:url');
 const crypto = require('node:crypto');
+const mongoStore = require('../database/mongoStore');
+const { getDataDir } = require('../config/paths');
+
+const LOGIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 8;
+function getLoginRateKey(req, identifier) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+  const id = String(identifier || '').trim().toLowerCase().slice(0, 80);
+  return `${ip}|${id}`;
+}
 const authService = require('../services/authService');
 const companyService = require('../services/companyService');
 const subscriptionService = require('../services/subscriptionService');
@@ -50,6 +60,9 @@ function resolveAuthenticatedSession(req) {
       role: roleRbacService.normalizeRole(jwtClaims.role),
       companyId: jwtClaims.companyId || null,
       branchId: jwtClaims.branchId || null,
+      tempPasswordPendingChange: Boolean(jwtClaims.tempPasswordPendingChange),
+      iat: jwtClaims.iat || null,
+      iatMs: jwtClaims.iatMs || null,
       user: jwtClaims
     };
   }
@@ -86,7 +99,6 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/company/renew-direct' ||
     pathname.startsWith('/api/sales/') ||
     pathname.startsWith('/api/checkout/') ||
-    pathname === '/api/demo-accounts' ||
     pathname === '/api/bookings/confirm' ||
     pathname === '/api/bookings/release' ||
     pathname === '/api/food-products/public' ||
@@ -282,6 +294,45 @@ async function handleApiRequestInner(req, res) {
     if (!authSession) {
       sendJson(res, 401, { ok: false, error: 'Unauthorized: Valid authentication token required.' });
       return true;
+    }
+
+    // Immediate session invalidation & mandatory password-change enforcement
+    const authUsers = db.getUsers() || [];
+    const authCompanies = db.getCompanies() || [];
+    const sessId = String(authSession.userId || authSession.id || '');
+    const sessUser = String(authSession.username || '').toLowerCase();
+    const sessEmail = String(authSession.email || '').toLowerCase();
+    const matchedUsr = authUsers.find((u) =>
+      (sessId && String(u.id || '') === sessId) ||
+      (sessUser && String(u.username || '').toLowerCase() === sessUser) ||
+      (sessEmail && String(u.email || '').toLowerCase() === sessEmail)
+    );
+    const matchedCmp = !matchedUsr ? authCompanies.find((c) =>
+      (authSession.companyId && String(c.id || '') === String(authSession.companyId)) &&
+      ((sessUser && String(c.adminUsername || '').toLowerCase() === sessUser) ||
+       (sessEmail && String(c.adminEmail || '').toLowerCase() === sessEmail))
+    ) : null;
+    const authRecord = matchedUsr || matchedCmp;
+    const tokenIssuedMs = Number(authSession.iatMs || (Number(authSession.iat || 0) * 1000));
+    if (authRecord?.passwordInvalidatedBeforeMs && tokenIssuedMs < Number(authRecord.passwordInvalidatedBeforeMs)) {
+      sendJson(res, 401, { ok: false, code: 'SESSION_INVALIDATED', error: 'Session invalidated due to password reset or recovery. Please sign in again.' });
+      return true;
+    }
+    const pendingPwChange = Boolean(authSession.tempPasswordPendingChange || authRecord?.tempPasswordPendingChange);
+    if (pendingPwChange) {
+      const allowedPending =
+        pathname === '/api/auth/change-password' ||
+        pathname === '/api/auth/logout' ||
+        pathname === '/api/auth/session';
+      if (!allowedPending) {
+        sendJson(res, 403, {
+          ok: false,
+          code: 'PASSWORD_CHANGE_REQUIRED',
+          tempPasswordPendingChange: true,
+          error: 'Password change required before accessing ERP APIs.'
+        });
+        return true;
+      }
     }
 
     const role = authSession.role;
@@ -586,7 +637,8 @@ async function handleApiRequestInner(req, res) {
           email: dbUser.email,
           role: liveRole,
           companyId: liveCompanyId,
-          branchId: liveBranchId
+          branchId: liveBranchId,
+          tempPasswordPendingChange: Boolean(session.tempPasswordPendingChange || dbUser.tempPasswordPendingChange)
         };
       }
       if (liveCompanyId && db.getCompanies) {
@@ -595,8 +647,14 @@ async function handleApiRequestInner(req, res) {
           liveSubscription = cmp.subscription || null;
           liveUserObj.companyName = cmp.name;
           liveUserObj.subscription = liveSubscription;
+          if (!dbUser && cmp.tempPasswordPendingChange) {
+            liveUserObj.tempPasswordPendingChange = true;
+          }
         }
       }
+    }
+    if (session.tempPasswordPendingChange) {
+      liveUserObj.tempPasswordPendingChange = true;
     }
 
     const permissions = roleRbacService.getPermissionsForRole(liveRole);
@@ -701,6 +759,11 @@ async function handleApiRequestInner(req, res) {
 
   // 0. Health / Readiness Endpoint (No credentials exposed)
   if (pathname === '/api/health' && method === 'GET') {
+    const isOwner = authSession?.role === roleRbacService.ROLES.SERVICE_PROVIDER;
+    if (!isOwner) {
+      sendJson(res, 200, { ok: true, status: 'healthy', timestamp: new Date().toISOString() });
+      return true;
+    }
     const mem = process.memoryUsage();
     sendJson(res, 200, {
       ok: true,
@@ -715,15 +778,28 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
-  // 1. Unified Auth Login
+  // 1. Unified Auth Login (Atomic Rate-Limited, HTTP 401 on Invalid Credentials)
   if (pathname === '/api/auth/login' && method === 'POST') {
     const { identifier, password, clientType } = await readBody(req);
-    const result = await authService.authenticateUser(identifier, password);
-    if (!result.ok) {
-      const code = (clientType === 'desktop' && result.noSubscription) ? 403 : 200;
-      sendJson(res, code, result.noSubscription ? { ...result, code: 'SUBSCRIPTION_INACTIVE' } : result);
+    const rateKey = getLoginRateKey(req, identifier);
+    const rate = await mongoStore.consumeLoginRateLimitSlot(rateKey, LOGIN_RATE_LIMIT_WINDOW_MS, LOGIN_RATE_LIMIT_MAX_ATTEMPTS);
+    if (rate.blocked) {
+      res.writeHead(429, {
+        'Content-Type': 'application/json',
+        'Retry-After': String(rate.retryAfterSec)
+      });
+      res.end(JSON.stringify({ ok: false, code: 'RATE_LIMITED', message: `Too many failed login attempts. Try again in ${rate.retryAfterSec} seconds.` }));
       return true;
     }
+    const result = await authService.authenticateUser(identifier, password);
+    if (!result.ok) {
+      const status = (clientType === 'desktop' && result.noSubscription)
+        ? 403
+        : ((result.noSubscription || result.forcePasswordReset) ? 403 : 401);
+      sendJson(res, status, result.noSubscription ? { ...result, code: 'SUBSCRIPTION_INACTIVE' } : result);
+      return true;
+    }
+    await mongoStore.clearLoginRateLimit(rateKey);
 
     if (clientType === 'desktop') {
       const rRole = roleRbacService.normalizeRole(result.user?.role || result.role);
@@ -754,7 +830,8 @@ async function handleApiRequestInner(req, res) {
       name: result.user?.name,
       role: result.user?.role || result.role,
       companyId: result.user?.companyId || null,
-      branchId: result.user?.branchId || null
+      branchId: result.user?.branchId || null,
+      tempPasswordPendingChange: Boolean(result.user?.tempPasswordPendingChange)
     });
 
     const isHttps = req.headers['x-forwarded-proto'] === 'https' || (req.headers.host && !req.headers.host.startsWith('localhost') && !req.headers.host.startsWith('127.0.0.1'));
@@ -841,7 +918,301 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
-  // 2. Onboard Company & Admin
+  // 1g. Administrative Staff / Company Admin Recovery (For Accounts Without Registered Email or Locked-Out Managers)
+  if (pathname === '/api/admin/accounts/recover-password' && method === 'POST') {
+    const actorSession = req.authSession;
+    if (!actorSession) {
+      sendJson(res, 401, { ok: false, error: 'Unauthorized: Valid authentication token required.' });
+      return true;
+    }
+    const actorRole = String(actorSession.role || '').toUpperCase();
+    const isOwner = actorRole === roleRbacService.ROLES.SERVICE_PROVIDER;
+    const isCompanyAdminOrManager = actorRole === roleRbacService.ROLES.MANAGER || actorRole === 'ADMIN';
+    if (!isOwner && !isCompanyAdminOrManager) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Only SaaS Owner or authorized Company Admin/Manager can recover accounts.' });
+      return true;
+    }
+
+    const body = await readBody(req);
+    const targetId = String(body.targetId || body.userId || '').trim();
+    const targetIdentifier = String(body.identifier || body.username || body.email || '').trim().toLowerCase();
+    const targetCompanyId = String(body.companyId || '').trim();
+    const requestedTemp = body.temporaryPassword ? String(body.temporaryPassword) : '';
+    if (requestedTemp && requestedTemp.length < 8) {
+      sendJson(res, 400, { ok: false, error: 'Temporary password must be at least 8 characters.' });
+      return true;
+    }
+    if (!targetId && !targetIdentifier && !targetCompanyId) {
+      sendJson(res, 400, { ok: false, error: 'Provide targetId, identifier/username/email, or companyId.' });
+      return true;
+    }
+    const saEmail = String(env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+    const saUser = String(env.SUPER_ADMIN_USERNAME || '').trim().toLowerCase();
+    if (!isOwner && targetIdentifier && ((saEmail && targetIdentifier === saEmail) || (saUser && targetIdentifier === saUser))) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cannot recover a higher-privileged account.' });
+      return true;
+    }
+
+    const tempPassword = requestedTemp || crypto.randomBytes(12).toString('base64url');
+    const { salt, hash } = await passwordService.hashPassword(tempPassword);
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresAtMs = nowMs + 20 * 60 * 1000; // 20-minute single-use recovery credential
+    const expiresAtIso = new Date(expiresAtMs).toISOString();
+
+    const users = db.getUsers() || [];
+    const companies = db.getCompanies() || [];
+
+    // First look up staff in users collection
+    const staffMatch = users.find((u) => {
+      if (targetId && String(u.id || '') === targetId) return true;
+      if (targetIdentifier && (String(u.username || '').toLowerCase() === targetIdentifier || String(u.email || '').toLowerCase() === targetIdentifier)) return true;
+      return false;
+    });
+
+    if (staffMatch) {
+      if (!isOwner && (!actorSession.companyId || staffMatch.companyId !== actorSession.companyId)) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cannot recover staff outside your authorized company.' });
+        return true;
+      }
+      const targetRoleUpper = String(staffMatch.role || '').toUpperCase();
+      if (!isOwner && (targetRoleUpper === roleRbacService.ROLES.SERVICE_PROVIDER || targetRoleUpper === 'SAAS_OWNER' || targetRoleUpper === 'SUPER_ADMIN')) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cannot recover a higher-privileged account.' });
+        return true;
+      }
+      staffMatch.recoveryCredential = {
+        salt,
+        hash,
+        expiresAt: expiresAtMs,
+        used: false,
+        issuedAt: nowIso,
+        issuedBy: actorSession.email || actorSession.username || actorRole
+      };
+      staffMatch.salt = '';
+      staffMatch.hash = '';
+      delete staffMatch.plainPassword;
+      staffMatch.forcePasswordReset = false;
+      staffMatch.tempPasswordPendingChange = true;
+      staffMatch.passwordInvalidatedBeforeMs = nowMs;
+      db.saveUsers(users);
+      if (db.flushWrites) await db.flushWrites();
+
+      supportRbacService.recordAuditLog({
+        actorName: actorSession.email || actorSession.username || actorRole,
+        action: 'ADMIN_ACCOUNT_PASSWORD_RECOVERY',
+        targetResource: `${staffMatch.role || 'STAFF'}:${staffMatch.username || staffMatch.id}`,
+        details: {
+          targetType: 'staff',
+          targetId: staffMatch.id,
+          companyId: staffMatch.companyId || null,
+          actorRole,
+          expiresAt: expiresAtIso,
+          hasRegisteredEmail: Boolean(staffMatch.email && String(staffMatch.email).includes('@'))
+        }
+      });
+
+      sendJson(res, 200, {
+        ok: true,
+        deliveryMethod: 'DIRECT_ADMIN_HANDOFF',
+        targetType: 'staff',
+        targetId: staffMatch.id,
+        username: staffMatch.username || null,
+        role: staffMatch.role || null,
+        companyId: staffMatch.companyId || null,
+        temporaryCredential: tempPassword,
+        expiresAt: expiresAtIso,
+        expiresInMinutes: 20,
+        tempPasswordPendingChange: true,
+        message: 'One-time 20-minute recovery credential issued. Communicate securely to the employee; password change is mandatory on sign-in.'
+      });
+      return true;
+    }
+
+    // Otherwise check Company Admin in companies collection (SaaS Owner only)
+    const cmpMatch = companies.find((c) => {
+      if (targetCompanyId && String(c.id || '') === targetCompanyId) return true;
+      if (targetId && String(c.id || '') === targetId) return true;
+      if (targetIdentifier && (String(c.adminUsername || '').toLowerCase() === targetIdentifier || String(c.adminEmail || '').toLowerCase() === targetIdentifier)) return true;
+      return false;
+    });
+
+    if (cmpMatch) {
+      if (!isOwner) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Only SaaS Owner can recover a Company Admin account.' });
+        return true;
+      }
+      cmpMatch.recoveryCredential = {
+        salt,
+        hash,
+        expiresAt: expiresAtMs,
+        used: false,
+        issuedAt: nowIso,
+        issuedBy: actorSession.email || actorSession.username || actorRole
+      };
+      cmpMatch.adminSalt = '';
+      cmpMatch.adminHash = '';
+      delete cmpMatch.plainPassword;
+      cmpMatch.forcePasswordReset = false;
+      cmpMatch.tempPasswordPendingChange = true;
+      cmpMatch.passwordInvalidatedBeforeMs = nowMs;
+      db.saveCompanies(companies);
+      if (db.flushWrites) await db.flushWrites();
+
+      supportRbacService.recordAuditLog({
+        actorName: actorSession.email || actorSession.username || actorRole,
+        action: 'ADMIN_ACCOUNT_PASSWORD_RECOVERY',
+        targetResource: `COMPANY_ADMIN:${cmpMatch.adminUsername || cmpMatch.id}`,
+        details: {
+          targetType: 'company_admin',
+          targetId: cmpMatch.id,
+          companyId: cmpMatch.id,
+          actorRole,
+          expiresAt: expiresAtIso,
+          hasRegisteredEmail: Boolean(cmpMatch.adminEmail && String(cmpMatch.adminEmail).includes('@'))
+        }
+      });
+
+      sendJson(res, 200, {
+        ok: true,
+        deliveryMethod: 'DIRECT_ADMIN_HANDOFF',
+        targetType: 'company_admin',
+        targetId: cmpMatch.id,
+        username: cmpMatch.adminUsername || null,
+        role: 'MANAGER',
+        companyId: cmpMatch.id,
+        temporaryCredential: tempPassword,
+        expiresAt: expiresAtIso,
+        expiresInMinutes: 20,
+        tempPasswordPendingChange: true,
+        message: 'One-time 20-minute recovery credential issued for Company Admin. Password change is mandatory on sign-in.'
+      });
+      return true;
+    }
+
+    sendJson(res, 404, { ok: false, error: 'Target account not found.' });
+    return true;
+  }
+
+  // 1h. Authenticated Self-Service Password Change (Works Without Email After Temporary Credential Login)
+  if (pathname === '/api/auth/change-password' && method === 'POST') {
+    const actorSession = req.authSession;
+    if (!actorSession) {
+      sendJson(res, 401, { ok: false, error: 'Unauthorized: Valid authentication token required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const currentPassword = String(body.currentPassword || '');
+    const newPassword = String(body.newPassword || '');
+    if (!currentPassword || newPassword.length < 8) {
+      sendJson(res, 400, { ok: false, error: 'Provide currentPassword and a newPassword of at least 8 characters.' });
+      return true;
+    }
+
+    const users = db.getUsers() || [];
+    const companies = db.getCompanies() || [];
+    const sessionEmail = String(actorSession.email || '').toLowerCase();
+    const sessionUser = String(actorSession.username || '').toLowerCase();
+    const sessionId = String(actorSession.userId || actorSession.id || '');
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+
+    const usr = users.find((u) =>
+      (sessionId && String(u.id || '') === sessionId) ||
+      (sessionUser && String(u.username || '').toLowerCase() === sessionUser) ||
+      (sessionEmail && String(u.email || '').toLowerCase() === sessionEmail)
+    );
+    if (usr) {
+      const okNormal = await passwordService.verifyPassword(currentPassword, usr.salt, usr.hash);
+      const okRecovery = !okNormal && usr.tempPasswordPendingChange && usr.recoveryCredential &&
+        nowMs <= Number(usr.recoveryCredential.expiresAt || 0) &&
+        await passwordService.verifyPassword(currentPassword, usr.recoveryCredential.salt, usr.recoveryCredential.hash);
+      if (!okNormal && !okRecovery) {
+        sendJson(res, 401, { ok: false, error: 'Current password is incorrect or expired.' });
+        return true;
+      }
+      const { salt, hash } = await passwordService.hashPassword(newPassword);
+      usr.salt = salt;
+      usr.hash = hash;
+      delete usr.plainPassword;
+      delete usr.recoveryCredential;
+      usr.forcePasswordReset = false;
+      usr.tempPasswordPendingChange = false;
+      usr.passwordUpdatedAt = nowIso;
+      usr.passwordInvalidatedBeforeMs = nowMs;
+      db.saveUsers(users);
+      if (db.flushWrites) await db.flushWrites();
+
+      supportRbacService.recordAuditLog({
+        actorName: actorSession.email || actorSession.username || 'User',
+        action: 'ACCOUNT_PASSWORD_CHANGED',
+        targetResource: `${usr.role || 'STAFF'}:${usr.username || usr.id}`,
+        details: { userId: usr.id, companyId: usr.companyId || null }
+      });
+      const { token: freshToken } = tokenService.signSessionToken({
+        userId: actorSession.userId,
+        username: actorSession.username,
+        email: actorSession.email,
+        phone: actorSession.phone || null,
+        name: actorSession.name,
+        role: actorSession.role,
+        companyId: actorSession.companyId || null,
+        branchId: actorSession.branchId || null,
+        tempPasswordPendingChange: false
+      });
+      sendJson(res, 200, { ok: true, token: freshToken, tempPasswordPendingChange: false, message: 'Password updated successfully.' });
+      return true;
+    }
+
+    const cmp = companies.find((c) =>
+      (actorSession.companyId && String(c.id || '') === String(actorSession.companyId)) &&
+      ((sessionUser && String(c.adminUsername || '').toLowerCase() === sessionUser) ||
+       (sessionEmail && String(c.adminEmail || '').toLowerCase() === sessionEmail))
+    );
+    if (cmp) {
+      const okNormal = await passwordService.verifyPassword(currentPassword, cmp.adminSalt, cmp.adminHash);
+      const okRecovery = !okNormal && cmp.tempPasswordPendingChange && cmp.recoveryCredential &&
+        nowMs <= Number(cmp.recoveryCredential.expiresAt || 0) &&
+        await passwordService.verifyPassword(currentPassword, cmp.recoveryCredential.salt, cmp.recoveryCredential.hash);
+      if (!okNormal && !okRecovery) {
+        sendJson(res, 401, { ok: false, error: 'Current password is incorrect or expired.' });
+        return true;
+      }
+      const { salt, hash } = await passwordService.hashPassword(newPassword);
+      cmp.adminSalt = salt;
+      cmp.adminHash = hash;
+      delete cmp.plainPassword;
+      delete cmp.recoveryCredential;
+      cmp.forcePasswordReset = false;
+      cmp.tempPasswordPendingChange = false;
+      cmp.passwordUpdatedAt = nowIso;
+      cmp.passwordInvalidatedBeforeMs = nowMs;
+      db.saveCompanies(companies);
+      if (db.flushWrites) await db.flushWrites();
+
+      supportRbacService.recordAuditLog({
+        actorName: actorSession.email || actorSession.username || 'Company Admin',
+        action: 'ACCOUNT_PASSWORD_CHANGED',
+        targetResource: `COMPANY_ADMIN:${cmp.adminUsername || cmp.id}`,
+        details: { companyId: cmp.id }
+      });
+      const { token: freshToken } = tokenService.signSessionToken({
+        userId: actorSession.userId,
+        username: actorSession.username,
+        email: actorSession.email,
+        phone: actorSession.phone || null,
+        name: actorSession.name,
+        role: actorSession.role,
+        companyId: actorSession.companyId || null,
+        branchId: actorSession.branchId || null,
+        tempPasswordPendingChange: false
+      });
+      sendJson(res, 200, { ok: true, token: freshToken, tempPasswordPendingChange: false, message: 'Password updated successfully.' });
+      return true;
+    }
+
+    sendJson(res, 404, { ok: false, error: 'Authenticated account record not found.' });
+    return true;
+  }
   if (pathname === '/api/company/onboard' && method === 'POST') {
     const body = await readBody(req);
     const result = await companyService.onboardCompany(body);
@@ -1182,10 +1553,9 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
-  // 13. Demo Accounts
+  // 13. Demo Accounts (Credential exposure disabled)
   if (pathname === '/api/demo-accounts' && method === 'GET') {
-    const accounts = authService.getDemoAccounts();
-    sendJson(res, 200, accounts);
+    sendJson(res, 403, { ok: false, error: 'Demo credential endpoint is disabled.' });
     return true;
   }
 
@@ -1689,7 +2059,7 @@ async function handleApiRequestInner(req, res) {
       return true;
     }
     const exp = Math.floor(Date.now() / 1000) + 300; // 5-min short-lived signed token
-    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
     const payloadB64 = Buffer.from(JSON.stringify({ version: rel.version, actor: req.authSession.email, exp })).toString('base64url');
     const sig = crypto.createHmac('sha256', secret).update('dl:' + payloadB64).digest('base64url');
     supportRbacService.recordAuditLog({
@@ -1720,7 +2090,7 @@ async function handleApiRequestInner(req, res) {
     }
     const payloadB64 = rawToken.slice(0, dotIdx);
     const sig = rawToken.slice(dotIdx + 1);
-    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
     const expectedSig = crypto.createHmac('sha256', secret).update('dl:' + payloadB64).digest('base64url');
     const sigBuf = Buffer.from(sig);
     const expBuf = Buffer.from(expectedSig);
@@ -1949,7 +2319,7 @@ async function handleApiRequestInner(req, res) {
     const amount = priceMap[planName][billingCycle];
     const orderId = 'chk_ord_' + crypto.randomBytes(6).toString('hex');
     const exp = Math.floor(Date.now() / 1000) + 1800;
-    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
     const payloadB64 = Buffer.from(JSON.stringify({ orderId, planName, billingCycle, amount, exp })).toString('base64url');
     const sig = crypto.createHmac('sha256', secret).update('chk:' + payloadB64).digest('base64url');
     sendJson(res, 200, {
@@ -1996,7 +2366,7 @@ async function handleApiRequestInner(req, res) {
       const parts = body.checkoutOrderToken.split('.');
       if (parts.length === 2) {
         const [pB64, sig] = parts;
-        const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+        const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
         const expectedSig = crypto.createHmac('sha256', secret).update('chk:' + pB64).digest('base64url');
         const a = Buffer.from(sig, 'utf8');
         const b = Buffer.from(expectedSig, 'utf8');
@@ -4524,8 +4894,18 @@ async function handleApiRequestInner(req, res) {
     const mongoStore = require('../database/mongoStore');
     const baseStatus = mongoClient.getStorageStatus();
     const connTest = baseStatus.mongoConfigured
-      ? await mongoClient.testMongoConnection().catch(e => ({ ok: false, error: e.message }))
+      ? await mongoClient.testMongoConnection().catch(() => ({ ok: false }))
       : { ok: false, configured: false };
+    const isOwner = authSession?.role === roleRbacService.ROLES.SERVICE_PROVIDER;
+    if (!isOwner) {
+      sendJson(res, 200, {
+        ok: Boolean(connTest.ok),
+        synced: Boolean(connTest.ok),
+        status: connTest.ok ? 'synced' : 'degraded',
+        timestamp: new Date().toISOString()
+      });
+      return true;
+    }
     const meta = mongoStore.getStoreMeta();
     sendJson(res, 200, {
       ok: Boolean(connTest.ok),

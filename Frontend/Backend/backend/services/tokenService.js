@@ -15,7 +15,7 @@ function base64UrlDecode(str) {
 }
 
 function getSigningSecret() {
-  return process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+  return process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
 }
 
 function signSessionToken(payload, ttlSeconds = 86400) {

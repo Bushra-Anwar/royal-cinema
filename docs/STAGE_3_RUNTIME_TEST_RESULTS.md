@@ -41,8 +41,8 @@ An independent empirical test suite was executed against the staged environment 
 | 13 | Prototypes | Subscription Plans (`subscription-plans.html`) | HTTP 200, full payload | HTTP 200 (24,757 bytes) | **PASS** |
 | 14 | Prototypes | Subscription Checkout (`checkout.html`) | HTTP 200, full payload | HTTP 200 (22,925 bytes) | **PASS** |
 | 15 | Authentication | Retrieve demo accounts via `getDemoAccounts()` | Returns structured accounts | `{ superAdmin, admin, ticketStaff, foodStaff }` | **PASS** |
-| 16 | Authentication | Authenticate SuperAdmin (`Royal@Super2026`) | `ok: true`, role: `superadmin` | `ok: true`, role: `superadmin` | **PASS** |
-| 17 | Authentication | Authenticate Primary Admin (`Admin@12345`) | `ok: true`, role: `admin` | `ok: true`, role: `admin` | **PASS** |
+| 16 | Authentication | Authenticate SuperAdmin (`<SUPER_ADMIN_PASSWORD>`) | `ok: true`, role: `superadmin` | `ok: true`, role: `superadmin` | **PASS** |
+| 17 | Authentication | Authenticate Primary Admin (`<ADMIN_PASSWORD>`) | `ok: true`, role: `admin` | `ok: true`, role: `admin` | **PASS** |
 | 18 | Authentication | Reject invalid credentials | `ok: false` | `ok: false`, access denied | **PASS** |
 | 19 | Offline Engine | Device 1 acquires offline seat lease `[A1, A2]` | `ok: true`, allocated: `['A1', 'A2']` | Allocated `['A1', 'A2']`, lease 2h | **PASS** |
 | 20 | Offline Engine | Device 2 attempts conflicting lease on `[A2, A3]` | `ok: false`, conflict detected on `A2` | Conflict detected on `A2` (409 logic) | **PASS** |
