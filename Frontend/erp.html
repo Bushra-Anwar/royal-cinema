@@ -2768,16 +2768,64 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     <div id="erpAboutView" class="dash-content hidden" style="max-width:960px;width:100%;margin:0 auto;">
       <div style="background:#ffffff;border:1px solid #ede7e4;border-radius:16px;padding:20px;box-shadow:0 4px 18px rgba(24,20,18,0.04);">
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #f1ece8;">
-          <div>
-            <span id="erpAboutVersion" style="display:inline-block;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;margin-bottom:6px;">ARTEYSSA IT SOLUTIONS ERP v0.3.2</span>
-            <h2 style="font-size:20px;font-weight:800;color:#181412;margin:0;">About Royal Cinema ERP</h2>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <img src="/royal-cinema-logo.svg" alt="Arteyssa IT Solutions ERP" style="width:42px;height:42px;object-fit:contain;border-radius:10px;">
+            <div>
+              <span id="erpAboutVersion" style="display:inline-block;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;margin-bottom:4px;">ARTEYSSA IT SOLUTIONS ERP v0.3.2</span>
+              <h2 style="font-size:20px;font-weight:800;color:#181412;margin:0;">About Arteyssa IT Solutions ERP</h2>
+            </div>
           </div>
-          <a href="/legal-centre.html" target="_blank" style="min-height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;background:#faf6f2;color:#ea580c;border:1px solid #fed7aa;font-size:12.5px;font-weight:700;text-decoration:none;white-space:nowrap;">Legal &amp; Compliance</a>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btnCheckUpdatesAbout" onclick="checkDesktopUpdatesInAbout()" style="min-height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;background:#ea580c;color:#fff;border:0;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;">Check for Updates</button>
+            <a href="/legal-centre.html" target="_blank" style="min-height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;background:#faf6f2;color:#ea580c;border:1px solid #fed7aa;font-size:12.5px;font-weight:700;text-decoration:none;white-space:nowrap;">Legal &amp; Compliance</a>
+          </div>
         </div>
 
         <p style="font-size:13.5px;line-height:1.65;color:#475569;margin:0 0 16px;">
-          <strong>Royal Cinema ERP</strong> is a unified cloud &amp; desktop cinema operations platform built for multiplexes and single-screen theatres. All ticketing, concessions, seat QR orders, and GST e-bills sync in real time with MongoDB Atlas.
+          <strong>Arteyssa IT Solutions ERP</strong> is a unified cloud &amp; desktop cinema operations platform built for multiplexes and single-screen theatres. All ticketing, concessions, seat QR orders, and GST e-bills sync securely with your cinema tenant.
         </p>
+
+        <div id="aboutClientLicenseGrid" class="erp-settings-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px;">
+          <div style="padding:12px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Registered Cinema</div>
+            <div id="aboutCompanyName" style="font-size:13px;font-weight:800;color:#181412;margin-top:3px;">—</div>
+          </div>
+          <div style="padding:12px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Current Branch</div>
+            <div id="aboutBranchName" style="font-size:13px;font-weight:800;color:#181412;margin-top:3px;">—</div>
+          </div>
+          <div style="padding:12px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Subscription Plan</div>
+            <div id="aboutPlanName" style="font-size:13px;font-weight:800;color:#181412;margin-top:3px;">—</div>
+          </div>
+          <div style="padding:12px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Subscription Status</div>
+            <div id="aboutSubStatus" style="font-size:13px;font-weight:800;color:#047857;margin-top:3px;">—</div>
+          </div>
+          <div style="padding:12px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Start / Paid Date</div>
+            <div id="aboutSubStart" style="font-size:13px;font-weight:800;color:#181412;margin-top:3px;">—</div>
+          </div>
+          <div style="padding:12px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Expiry / Valid Till</div>
+            <div id="aboutSubExpiry" style="font-size:13px;font-weight:800;color:#181412;margin-top:3px;">—</div>
+          </div>
+        </div>
+
+        <div id="aboutUpdateStatusBox" style="padding:12px 14px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12.5px;color:#334155;margin-bottom:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+          <span><strong>Application &amp; Update Status:</strong> <span id="aboutUpdateStatusText">Running Arteyssa IT Solutions ERP v0.3.2</span></span>
+          <span style="font-size:12px;color:#64748b;">License: Authorized Client Workstation</span>
+        </div>
+
+        <div style="padding:12px 14px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#475569;">
+          <div>
+            <strong>Website:</strong> <a href="https://royalcinema.in" target="_blank" style="color:#ea580c;text-decoration:none;font-weight:700;">royalcinema.in</a> &nbsp;|&nbsp;
+            <strong>Support:</strong> <button type="button" onclick="openSupportModal()" style="background:none;border:0;padding:0;color:#ea580c;font-weight:700;cursor:pointer;font-size:12px;">Contact Support</button> &nbsp;|&nbsp;
+            <a href="/legal-centre.html#terms" target="_blank" style="color:#ea580c;text-decoration:none;font-weight:600;">Terms &amp; Conditions</a> &nbsp;|&nbsp;
+            <a href="/legal-centre.html#privacy" target="_blank" style="color:#ea580c;text-decoration:none;font-weight:600;">Privacy Policy</a>
+          </div>
+          <div>&copy; 2026 Arteyssa IT Solutions. All rights reserved.</div>
+        </div>
 
         <div class="erp-settings-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
           <div style="padding:14px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
@@ -4683,6 +4731,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       if (typeof loadErpSettings === 'function') loadErpSettings();
     } else if (tabKey === 'about') {
       if ($('erpAboutView')) $('erpAboutView').classList.remove('hidden');
+      if (typeof window.refreshClientAboutView === 'function') window.refreshClientAboutView();
     } else if (WORKSPACES[tabKey]) {
       $('workspaceFrameContainer').classList.remove('hidden');
       loadWorkspaceIframe(tabKey);
@@ -6266,9 +6315,51 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         if (isDesktop) {
           const pSec = document.getElementById('platformPortalsSection');
           if (pSec) { pSec.classList.add('hidden'); pSec.style.display = 'none'; }
-          const aboutBtn = document.querySelector('#erpSidebar [data-tab="about"]');
-          if (aboutBtn) { aboutBtn.classList.add('hidden'); aboutBtn.style.setProperty('display', 'none', 'important'); }
         }
+        window.refreshClientAboutView = async function() {
+          try {
+            const cEl = document.getElementById('aboutCompanyName');
+            const bEl = document.getElementById('aboutBranchName');
+            const pEl = document.getElementById('aboutPlanName');
+            const sEl = document.getElementById('aboutSubStatus');
+            const stEl = document.getElementById('aboutSubStart');
+            const exEl = document.getElementById('aboutSubExpiry');
+            const hdrComp = document.getElementById('headerCompanyName')?.textContent?.trim();
+            if (cEl && hdrComp) cEl.textContent = hdrComp;
+            if (bEl) bEl.textContent = document.getElementById('currentBranchDisplay')?.textContent?.trim() || 'Main Branch';
+            const res = await fetch('/api/auth/session?clientType=desktop', { credentials: 'include', cache: 'no-store' }).catch(() => null);
+            if (res && res.ok) {
+              const d = await res.json().catch(() => ({}));
+              const sub = d?.subscription || d?.user?.subscription || {};
+              if (cEl) cEl.textContent = d?.user?.companyName || hdrComp || 'Authorized Cinema';
+              if (pEl) pEl.textContent = sub.planName || 'Active Cinema Plan';
+              if (sEl) sEl.textContent = sub.status || 'Active';
+              if (stEl) stEl.textContent = sub.paidDate || sub.startDate || 'Active';
+              if (exEl) exEl.textContent = sub.validTill || sub.nextDueDate || 'Active';
+            }
+          } catch (_) {}
+        };
+        window.checkDesktopUpdatesInAbout = async function() {
+          const statusEl = document.getElementById('aboutUpdateStatusText');
+          const btn = document.getElementById('btnCheckUpdatesAbout');
+          if (btn) btn.disabled = true;
+          if (statusEl) statusEl.textContent = 'Checking official release server...';
+          try {
+            const res = await fetch('/api/desktop/latest-version', { credentials: 'include', cache: 'no-store' });
+            const data = await res.json().catch(() => ({}));
+            const latest = String(data?.version || data?.release?.version || '0.3.2').replace(/^v/i, '');
+            const current = '0.3.2';
+            if (statusEl) {
+              statusEl.textContent = latest === current
+                ? `You are up to date (v${current}).`
+                : `Update available: v${latest} (current: v${current}).`;
+            }
+          } catch (_) {
+            if (statusEl) statusEl.textContent = 'Unable to reach release server. Check your internet connection.';
+          } finally {
+            if (btn) btn.disabled = false;
+          }
+        };
         try {
           fetch('/api/desktop/latest-version', { cache: 'no-store' })
             .then((r) => (r.ok ? r.json() : null))
