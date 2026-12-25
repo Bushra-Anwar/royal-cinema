@@ -896,6 +896,12 @@ async function handleApiRequestInner(req, res) {
       sendJson(res, 400, { ok: false, error: 'Provide targetId, identifier/username/email, or companyId.' });
       return true;
     }
+    const saEmail = String(env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+    const saUser = String(env.SUPER_ADMIN_USERNAME || '').trim().toLowerCase();
+    if (!isOwner && targetIdentifier && ((saEmail && targetIdentifier === saEmail) || (saUser && targetIdentifier === saUser))) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cannot recover a higher-privileged account.' });
+      return true;
+    }
 
     const tempPassword = requestedTemp || crypto.randomBytes(12).toString('base64url');
     const { salt, hash } = await passwordService.hashPassword(tempPassword);

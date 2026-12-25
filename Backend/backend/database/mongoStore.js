@@ -371,6 +371,53 @@ async function clearLoginRateLimit(key) {
   }
 }
 
+async function consumeRecoveryCredentialAtomically({ collectionName, idField, targetId, expectedIssuedAt, memRecord }) {
+  const now = Date.now();
+  const usedAt = new Date(now).toISOString();
+  // Synchronous atomic check-and-set on in-memory record BEFORE any await
+  if (memRecord) {
+    if (!memRecord.recoveryCredential) return false;
+    if (memRecord.recoveryCredential.used) return false;
+    if (now > Number(memRecord.recoveryCredential.expiresAt || 0)) return false;
+    if (expectedIssuedAt && memRecord.recoveryCredential.issuedAt !== expectedIssuedAt) return false;
+    memRecord.recoveryCredential.used = true;
+    memRecord.recoveryCredential.usedAt = usedAt;
+    memRecord.tempPasswordPendingChange = true;
+  }
+  if (isMongoActive() && mongoClient.getMongoUri()) {
+    try {
+      const db = await mongoClient.getDatabase();
+      const existsInDb = await db.collection(collectionName).findOne({ [idField]: targetId }, { projection: { _id: 1 } });
+      if (existsInDb) {
+        const filter = {
+          [idField]: targetId,
+          'recoveryCredential.used': false,
+          'recoveryCredential.expiresAt': { $gt: now }
+        };
+        if (expectedIssuedAt) {
+          filter['recoveryCredential.issuedAt'] = expectedIssuedAt;
+        }
+        const res = await db.collection(collectionName).findOneAndUpdate(
+          filter,
+          {
+            $set: {
+              'recoveryCredential.used': true,
+              'recoveryCredential.usedAt': usedAt,
+              tempPasswordPendingChange: true
+            }
+          },
+          { returnDocument: 'after' }
+        );
+        const doc = res?.value !== undefined ? res.value : res;
+        return Boolean(doc);
+      }
+    } catch {
+      return false;
+    }
+  }
+  return Boolean(memRecord);
+}
+
 module.exports = {
   ARRAY_COLLECTIONS,
   OBJECT_COLLECTION,
@@ -385,5 +432,6 @@ module.exports = {
   flushPendingWrites,
   getStoreMeta,
   consumeLoginRateLimitSlot,
-  clearLoginRateLimit
+  clearLoginRateLimit,
+  consumeRecoveryCredentialAtomically
 };

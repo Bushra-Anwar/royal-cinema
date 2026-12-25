@@ -1,159 +1,272 @@
 #!/usr/bin/env node
 /**
- * Dry-run by default MongoDB password rotation script for accounts affected by
- * previously exposed seeded/default credentials.
+ * Safe, allowlist-gated MongoDB password rotation script for accounts verified
+ * to still use previously exposed credentials or exact known seeded IDs.
  *
  * Usage:
- *   node Backend/scripts/rotateExposedStaffPasswords.cjs           # Dry-run (no DB writes)
- *   node Backend/scripts/rotateExposedStaffPasswords.cjs --apply   # Apply scrypt password rotation + session invalidation
+ *   node Backend/scripts/rotateExposedStaffPasswords.cjs
+ *     -> Strictly read-only audit; outputs reviewable list (accountId, role, companyId, reason).
+ *
+ *   node Backend/scripts/rotateExposedStaffPasswords.cjs --apply --allowlist=id1,id2
+ *     -> Rotates ONLY the explicitly approved account IDs in the allowlist.
+ *
+ *   node Backend/scripts/rotateExposedStaffPasswords.cjs --apply --allowlist-file=approved_ids.txt
+ *     -> Rotates ONLY the explicitly approved account IDs listed (one per line or comma-separated).
  *
  * Security rules:
- * - Never prints, logs, or stores plaintext passwords.
+ * - NEVER matches generic usernames (e.g. "admin", "manager", "cashier") or blanket domain suffixes.
+ * - NEVER prints, logs, or commits plaintext passwords, salts, or hashes.
  * - Uses Backend/backend/services/passwordService.js (crypto.scrypt + 16-byte random salt).
- * - Must be paired with APP_SECRET_KEY rotation to invalidate all active JWTs/cookies.
  */
 
+const fs = require('node:fs');
 const crypto = require('node:crypto');
 const mongoClient = require('../backend/database/mongoClient');
-const { hashPassword } = require('../backend/services/passwordService');
+const { hashPassword, verifyPassword } = require('../backend/services/passwordService');
 
-const EXPOSED_USERNAMES = new Set([
-  'admin',
-  'manager',
-  'ticketstaff',
-  'foodstaff',
-  'cashier',
-  'food',
-  'superadmin',
-  'serviceprovider',
-  'provider'
+const KNOWN_EXPOSED_PASSWORDS = [
+  'Provider@12345',
+  'Manager@12345',
+  'Customer@12345',
+  'Royal@Super2026',
+  'Admin@12345',
+  'Food@12345',
+  'Ticket@12345'
+];
+
+const KNOWN_SEEDED_ACCOUNT_IDS = new Set([
+  'cmp-royal-demo',
+  'usr-demo-manager',
+  'usr-demo-ticket',
+  'usr-demo-food',
+  'usr-demo-customer'
 ]);
 
-const EXPOSED_EMAILS = new Set([
-  'admin@royalcinema.in',
-  'superadmin@royalcinema.in',
-  'manager@royalcinema.in',
-  'ticket@royalcinema.in',
-  'food@royalcinema.in',
-  'ticketstaff@royalcinema.in',
-  'foodstaff@royalcinema.in'
-]);
-
-function isExposedAccount(doc) {
-  if (!doc || typeof doc !== 'object') return false;
-  const username = String(doc.username || doc.adminUsername || '').trim().toLowerCase();
-  const email = String(doc.email || doc.adminEmail || '').trim().toLowerCase();
-  if (EXPOSED_USERNAMES.has(username) || EXPOSED_EMAILS.has(email)) return true;
-  if (email.endsWith('@royalcinema.in')) return true;
+async function checkExposedCredential(doc, saltField, hashField) {
+  const salt = String(doc?.[saltField] || '').trim();
+  const hash = String(doc?.[hashField] || '').trim();
+  if (!salt || !hash) return false;
+  for (const candidate of KNOWN_EXPOSED_PASSWORDS) {
+    if (await verifyPassword(candidate, salt, hash)) {
+      return true;
+    }
+  }
   return false;
 }
 
+async function classifyAccount(doc, collectionType) {
+  if (!doc || typeof doc !== 'object') return null;
+  const accountId = String(doc.id || doc._id || '').trim();
+  if (!accountId) return null;
+
+  const isCompany = collectionType === 'company_admin';
+  const saltField = isCompany ? 'adminSalt' : 'salt';
+  const hashField = isCompany ? 'adminHash' : 'hash';
+
+  const matchedExposedPw = await checkExposedCredential(doc, saltField, hashField);
+  const matchedSeedId = KNOWN_SEEDED_ACCOUNT_IDS.has(accountId);
+
+  if (!matchedExposedPw && !matchedSeedId) {
+    return null;
+  }
+
+  const reasons = [];
+  if (matchedExposedPw) reasons.push('EXPOSED_CREDENTIAL_MATCH');
+  if (matchedSeedId) reasons.push('KNOWN_SEEDED_ACCOUNT_ID');
+
+  const email = String(isCompany ? (doc.adminEmail || '') : (doc.email || '')).trim();
+  return {
+    accountId,
+    collectionType,
+    role: isCompany ? 'COMPANY_ADMIN' : String(doc.role || 'STAFF').toUpperCase(),
+    companyId: isCompany ? accountId : (doc.companyId || null),
+    hasRegisteredEmail: Boolean(email && email.includes('@')),
+    reason: reasons.join('+')
+  };
+}
+
+function parseAllowlistArgs(argv = process.argv) {
+  const ids = new Set();
+  for (const arg of argv) {
+    if (arg.startsWith('--allowlist=')) {
+      const raw = arg.slice('--allowlist='.length);
+      for (const part of raw.split(',')) {
+        const clean = part.trim();
+        if (clean) ids.add(clean);
+      }
+    } else if (arg.startsWith('--allowlist-file=')) {
+      const filePath = arg.slice('--allowlist-file='.length).trim();
+      if (filePath && fs.existsSync(filePath)) {
+        const content = fs.readFileSync(filePath, 'utf8');
+        for (const part of content.split(/[\r\n,]+/)) {
+          const clean = part.trim();
+          if (clean && !clean.startsWith('#')) ids.add(clean);
+        }
+      }
+    }
+  }
+  return ids;
+}
+
 function generateStrongSecretPassword() {
-  // 24 random bytes -> 32-char URL-safe string; never logged or returned.
   return crypto.randomBytes(24).toString('base64url');
+}
+
+async function auditCompromisedAccounts({ users = [], companies = [], saasStaff = [] }) {
+  const findings = [];
+  for (const u of users) {
+    const item = await classifyAccount(u, 'staff');
+    if (item) findings.push(item);
+  }
+  for (const c of companies) {
+    const item = await classifyAccount(c, 'company_admin');
+    if (item) findings.push(item);
+  }
+  for (const s of saasStaff) {
+    const item = await classifyAccount(s, 'saas_staff');
+    if (item) findings.push(item);
+  }
+  return findings;
+}
+
+async function applyApprovedRotation({ db, findings, allowlistIds }) {
+  if (!allowlistIds || allowlistIds.size === 0) {
+    throw new Error('Refusing rotation: explicit non-empty allowlist of approved account IDs is required.');
+  }
+
+  const approved = findings.filter((f) => allowlistIds.has(f.accountId));
+  const rejected = findings.filter((f) => !allowlistIds.has(f.accountId));
+
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const usersCol = db.collection('users');
+  const companiesCol = db.collection('companies');
+  const saasStaffCol = db.collection('saas_staff');
+  const sessionsCol = db.collection('sessions');
+
+  let rotatedCount = 0;
+  const rotatedIds = [];
+
+  for (const item of approved) {
+    const { salt, hash } = await hashPassword(generateStrongSecretPassword());
+    if (item.collectionType === 'company_admin') {
+      await companiesCol.updateOne(
+        { $or: [{ id: item.accountId }, { _id: item.accountId }] },
+        {
+          $set: {
+            adminSalt: salt,
+            adminHash: hash,
+            passwordRotatedAt: nowIso,
+            passwordInvalidatedBeforeMs: nowMs,
+            forcePasswordReset: true
+          },
+          $unset: { plainPassword: '' }
+        }
+      );
+    } else if (item.collectionType === 'saas_staff') {
+      await saasStaffCol.updateOne(
+        { $or: [{ id: item.accountId }, { _id: item.accountId }] },
+        {
+          $set: {
+            salt,
+            hash,
+            passwordRotatedAt: nowIso,
+            passwordInvalidatedBeforeMs: nowMs,
+            forcePasswordReset: true
+          },
+          $unset: { plainPassword: '' }
+        }
+      );
+    } else {
+      await usersCol.updateOne(
+        { $or: [{ id: item.accountId }, { _id: item.accountId }] },
+        {
+          $set: {
+            salt,
+            hash,
+            passwordRotatedAt: nowIso,
+            passwordInvalidatedBeforeMs: nowMs,
+            forcePasswordReset: true
+          },
+          $unset: { plainPassword: '' }
+        }
+      );
+    }
+    rotatedCount += 1;
+    rotatedIds.push(item.accountId);
+  }
+
+  let deletedSessions = 0;
+  if (rotatedIds.length > 0) {
+    const sessRes = await sessionsCol.deleteMany({ userId: { $in: rotatedIds } });
+    deletedSessions = Number(sessRes?.deletedCount || 0);
+  }
+
+  return { rotatedCount, skippedUnapproved: rejected.length, deletedSessions, rotatedIds };
 }
 
 async function main() {
   const apply = process.argv.includes('--apply');
+  const allowlistIds = parseAllowlistArgs(process.argv);
+
+  if (apply && allowlistIds.size === 0) {
+    console.error('[RotateStaff] Refusing --apply without explicit --allowlist=<id1,id2> or --allowlist-file=<path>.');
+    process.exit(1);
+  }
+
   if (!mongoClient.getMongoUri()) {
     console.error('[RotateStaff] MONGODB_URI is not configured.');
     process.exit(1);
   }
 
   const db = await mongoClient.getDatabase();
-  const nowIso = new Date().toISOString();
+  const [users, companies, saasStaff] = await Promise.all([
+    db.collection('users').find({}).toArray(),
+    db.collection('companies').find({}).toArray(),
+    db.collection('saas_staff').find({}).toArray()
+  ]);
 
-  const usersCol = db.collection('users');
-  const companiesCol = db.collection('companies');
-  const saasStaffCol = db.collection('saas_staff');
-  const sessionsCol = db.collection('sessions');
-
-  const allUsers = await usersCol.find({}).toArray();
-  const targetUsers = allUsers.filter(isExposedAccount);
-
-  const allCompanies = await companiesCol.find({}).toArray();
-  const targetCompanies = allCompanies.filter(isExposedAccount);
-
-  const allSaasStaff = await saasStaffCol.find({}).toArray();
-  const targetSaasStaff = allSaasStaff.filter(isExposedAccount);
-
-  console.log(`[RotateStaff] Mode: ${apply ? 'APPLY (LIVE WRITE)' : 'DRY-RUN (READ-ONLY)'}`);
-  console.log(`[RotateStaff] Matched users: ${targetUsers.length}`);
-  console.log(`[RotateStaff] Matched company admins: ${targetCompanies.length}`);
-  console.log(`[RotateStaff] Matched saas_staff: ${targetSaasStaff.length}`);
-
-  for (const u of targetUsers) {
-    console.log(`  - user id=${u.id || u._id} username=${u.username || '-'} email=${u.email || '-'} role=${u.role || '-'}`);
+  const findings = await auditCompromisedAccounts({ users, companies, saasStaff });
+  const byRole = {};
+  let withoutEmail = 0;
+  for (const f of findings) {
+    byRole[f.role] = (byRole[f.role] || 0) + 1;
+    if (!f.hasRegisteredEmail) withoutEmail += 1;
   }
-  for (const c of targetCompanies) {
-    console.log(`  - company id=${c.id || c._id} adminUsername=${c.adminUsername || '-'} adminEmail=${c.adminEmail || '-'}`);
-  }
-  for (const s of targetSaasStaff) {
-    console.log(`  - saas_staff id=${s.id || s._id} username=${s.username || '-'} email=${s.email || '-'}`);
+
+  console.log(`[RotateStaff] Mode: ${apply ? 'APPLY (ALLOWLIST-GATED WRITE)' : 'READ-ONLY AUDIT (ZERO WRITES)'}`);
+  console.log(`[RotateStaff] Scanned: users=${users.length}, companies=${companies.length}, saas_staff=${saasStaff.length}`);
+  console.log(`[RotateStaff] Matched compromised/seeded accounts: ${findings.length}`);
+  console.log(`[RotateStaff] Counts by role: ${JSON.stringify(byRole)}`);
+  console.log(`[RotateStaff] Accounts without registered email (requiring admin recovery): ${withoutEmail}`);
+  for (const f of findings) {
+    console.log(`  - accountId=${f.accountId} role=${f.role} companyId=${f.companyId || '-'} hasEmail=${f.hasRegisteredEmail} reason=${f.reason}`);
   }
 
   if (!apply) {
-    console.log('[RotateStaff] Dry-run complete. Re-run with --apply only after explicit production approval.');
+    console.log('[RotateStaff] Read-only audit complete. Zero writes performed.');
     await mongoClient.closeMongoClient();
     return;
   }
 
-  let rotatedUsers = 0;
-  const affectedUserIds = [];
-  const affectedEmails = [];
-
-  for (const u of targetUsers) {
-    const { salt, hash } = await hashPassword(generateStrongSecretPassword());
-    await usersCol.updateOne(
-      { _id: u._id },
-      { $set: { salt, hash, passwordRotatedAt: nowIso, forcePasswordReset: true } }
-    );
-    rotatedUsers += 1;
-    if (u.id) affectedUserIds.push(u.id);
-    if (u.email) affectedEmails.push(String(u.email).toLowerCase());
-  }
-
-  let rotatedCompanies = 0;
-  for (const c of targetCompanies) {
-    const { salt, hash } = await hashPassword(generateStrongSecretPassword());
-    await companiesCol.updateOne(
-      { _id: c._id },
-      { $set: { adminSalt: salt, adminHash: hash, passwordRotatedAt: nowIso, forcePasswordReset: true } }
-    );
-    rotatedCompanies += 1;
-    if (c.adminEmail) affectedEmails.push(String(c.adminEmail).toLowerCase());
-  }
-
-  let rotatedSaasStaff = 0;
-  for (const s of targetSaasStaff) {
-    const { salt, hash } = await hashPassword(generateStrongSecretPassword());
-    await saasStaffCol.updateOne(
-      { _id: s._id },
-      { $set: { salt, hash, passwordRotatedAt: nowIso, forcePasswordReset: true } }
-    );
-    rotatedSaasStaff += 1;
-    if (s.id) affectedUserIds.push(s.id);
-    if (s.email) affectedEmails.push(String(s.email).toLowerCase());
-  }
-
-  let deletedSessions = 0;
-  if (affectedUserIds.length || affectedEmails.length) {
-    const sessionRes = await sessionsCol.deleteMany({
-      $or: [
-        ...(affectedUserIds.length ? [{ userId: { $in: affectedUserIds } }] : []),
-        ...(affectedEmails.length ? [{ email: { $in: affectedEmails } }] : [])
-      ]
-    });
-    deletedSessions = Number(sessionRes?.deletedCount || 0);
-  }
-
-  console.log(`[RotateStaff] Applied rotation: users=${rotatedUsers}, companies=${rotatedCompanies}, saas_staff=${rotatedSaasStaff}, invalidatedSessions=${deletedSessions}`);
-  console.log('[RotateStaff] Plaintext passwords were NOT logged. Rotate APP_SECRET_KEY in Vercel to invalidate all active JWTs/cookies.');
+  const result = await applyApprovedRotation({ db, findings, allowlistIds });
+  console.log(`[RotateStaff] Applied rotation: rotated=${result.rotatedCount}, skippedUnapproved=${result.skippedUnapproved}, invalidatedSessions=${result.deletedSessions}`);
+  console.log('[RotateStaff] Plaintext passwords were NOT logged. Rotate APP_SECRET_KEY in Vercel to invalidate all JWTs/cookies.');
   await mongoClient.closeMongoClient();
 }
 
-main().catch(async (err) => {
-  console.error('[RotateStaff] Error:', err?.message || err);
-  try { await mongoClient.closeMongoClient(); } catch {}
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch(async (err) => {
+    console.error('[RotateStaff] Error:', err?.message || err);
+    try { await mongoClient.closeMongoClient(); } catch {}
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  KNOWN_EXPOSED_PASSWORDS,
+  KNOWN_SEEDED_ACCOUNT_IDS,
+  parseAllowlistArgs,
+  auditCompromisedAccounts,
+  applyApprovedRotation
+};

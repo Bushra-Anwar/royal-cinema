@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const { getCompanies, getUsers, saveCompanies, saveUsers } = require('../database/db');
+const mongoStore = require('../database/mongoStore');
 const { verifyPassword } = require('./passwordService');
 const env = require('../config/env');
 const { ROLES, normalizeRole } = require('./roleRbacService');
@@ -132,9 +133,16 @@ async function authenticateUser(identifier, password) {
           if (Date.now() > Number(cmp.recoveryCredential.expiresAt || 0)) {
             return { ok: false, message: 'This recovery credential has expired. Request a new recovery.' };
           }
-          cmp.recoveryCredential.used = true;
-          cmp.recoveryCredential.usedAt = new Date().toISOString();
-          cmp.tempPasswordPendingChange = true;
+          const consumed = await mongoStore.consumeRecoveryCredentialAtomically({
+            collectionName: 'companies',
+            idField: 'id',
+            targetId: cmp.id,
+            expectedIssuedAt: cmp.recoveryCredential.issuedAt,
+            memRecord: cmp
+          });
+          if (!consumed) {
+            return { ok: false, message: 'This one-time recovery credential has already been consumed or expired.' };
+          }
           saveCompanies(companies);
           validRecovery = true;
         }
@@ -193,9 +201,16 @@ async function authenticateUser(identifier, password) {
           if (Date.now() > Number(usr.recoveryCredential.expiresAt || 0)) {
             return { ok: false, message: 'This recovery credential has expired. Request a new recovery.' };
           }
-          usr.recoveryCredential.used = true;
-          usr.recoveryCredential.usedAt = new Date().toISOString();
-          usr.tempPasswordPendingChange = true;
+          const consumed = await mongoStore.consumeRecoveryCredentialAtomically({
+            collectionName: 'users',
+            idField: 'id',
+            targetId: usr.id,
+            expectedIssuedAt: usr.recoveryCredential.issuedAt,
+            memRecord: usr
+          });
+          if (!consumed) {
+            return { ok: false, message: 'This one-time recovery credential has already been consumed or expired.' };
+          }
           saveUsers(users);
           validRecovery = true;
         }

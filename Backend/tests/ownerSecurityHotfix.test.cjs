@@ -924,10 +924,44 @@ test('Admin/Owner recovery without registered email: Company Admin, Manager, Cas
     });
     assert.equal(expiredLogin.statusCode, 401);
 
+    // 5c. Concurrent single-use recovery consumption (2 simultaneous logins -> exactly 1 x 200, 1 x 401)
+    const recConc = await makeReqRes('POST', '/api/admin/accounts/recover-password', {
+      ip: ipOwner,
+      headers: { authorization: `Bearer ${ownerTok}` },
+      body: { identifier: 'cashier_a_noemail' }
+    });
+    assert.equal(recConc.statusCode, 200);
+    const ipConc = '10.0.3.60';
+    await mongoStore.clearLoginRateLimit(`${ipConc}|cashier_a_noemail`);
+    const [c1, c2] = await Promise.all([
+      makeReqRes('POST', '/api/auth/login', {
+        ip: ipConc,
+        body: { identifier: 'cashier_a_noemail', password: recConc.json.temporaryCredential }
+      }),
+      makeReqRes('POST', '/api/auth/login', {
+        ip: ipConc,
+        body: { identifier: 'cashier_a_noemail', password: recConc.json.temporaryCredential }
+      })
+    ]);
+    const concCodes = [c1.statusCode, c2.statusCode].sort();
+    assert.deepEqual(concCodes, [200, 401], `Expected exactly one 200 and one 401 on concurrent recovery login, got ${JSON.stringify(concCodes)}`);
+
+    // 5d. Manager cannot recover own Company Admin or higher-privileged accounts (403)
+    assert.equal((await makeReqRes('POST', '/api/admin/accounts/recover-password', {
+      ip: ipMgr,
+      headers: { authorization: `Bearer ${mgrATok}` },
+      body: { identifier: 'cmp_a_admin' }
+    })).statusCode, 403);
+    assert.equal((await makeReqRes('POST', '/api/admin/accounts/recover-password', {
+      ip: ipMgr,
+      headers: { authorization: `Bearer ${mgrATok}` },
+      body: { identifier: envCfg.SUPER_ADMIN_EMAIL }
+    })).statusCode, 403);
+
     // 6. Verify audit log recorded recoveries and never logged passwords/hashes
     const logs = supportRbacService.getAuditLogs ? supportRbacService.getAuditLogs() : [];
     const recLogs = logs.filter((l) => l.action === 'ADMIN_ACCOUNT_PASSWORD_RECOVERY');
-    assert.ok(recLogs.length >= 5 && logs.length >= initialAuditCount + 5);
+    assert.ok(recLogs.length >= 6 && logs.length >= initialAuditCount + 6);
     const serialized = JSON.stringify(logs);
     assert.equal(serialized.includes(recCmpA.json.temporaryCredential), false);
     assert.equal(serialized.includes('FinalCmpA!2026'), false);
@@ -938,4 +972,46 @@ test('Admin/Owner recovery without registered email: Company Admin, Manager, Cas
     Object.assign(mongoStore, origMongo);
     Object.assign(db, origDb);
   }
+});
+
+test('Account-specific rotation script ignores generic usernames/@royalcinema.in and enforces allowlist', async () => {
+  const { auditCompromisedAccounts, applyApprovedRotation } = require('../scripts/rotateExposedStaffPasswords.cjs');
+  const strongCred = await passwordService.hashPassword('UniqueClientStrong!987');
+  const exposedCred = await passwordService.hashPassword('Manager@12345');
+
+  const users = [
+    // Generic username + @royalcinema.in email BUT strong unique password -> MUST NOT be matched
+    { id: 'usr-legit-generic', username: 'admin', email: 'owner@royalcinema.in', role: 'MANAGER', companyId: 'cmp-legit', salt: strongCred.salt, hash: strongCred.hash },
+    { id: 'usr-legit-cashier', username: 'cashier', email: 'desk@royalcinema.in', role: 'CASHIER', companyId: 'cmp-legit', salt: strongCred.salt, hash: strongCred.hash },
+    // Exact exposed credential match -> MUST be matched
+    { id: 'usr-exposed-1', username: 'custom_user', email: '', role: 'CASHIER', companyId: 'cmp-a', salt: exposedCred.salt, hash: exposedCred.hash },
+    // Known seeded ID -> MUST be matched
+    { id: 'usr-demo-food', username: 'demo_food', email: '', role: 'FOOD_PROVIDER', companyId: 'cmp-demo', salt: strongCred.salt, hash: strongCred.hash }
+  ];
+  const companies = [
+    { id: 'cmp-legit-royal', adminUsername: 'manager', adminEmail: 'cine@royalcinema.in', adminSalt: strongCred.salt, adminHash: strongCred.hash }
+  ];
+
+  const findings = await auditCompromisedAccounts({ users, companies, saasStaff: [] });
+  assert.equal(findings.length, 2);
+  assert.deepEqual(findings.map((f) => f.accountId).sort(), ['usr-demo-food', 'usr-exposed-1']);
+
+  // Empty allowlist must throw
+  await assert.rejects(() => applyApprovedRotation({ db: { collection: () => ({}) }, findings, allowlistIds: new Set() }), /allowlist/i);
+
+  // Only allowlisted ID is updated
+  const updatedIds = [];
+  const fakeDb = {
+    collection: (name) => ({
+      updateOne: async (filter) => {
+        if (name === 'users') updatedIds.push(filter.$or[0].id);
+        return { modifiedCount: 1 };
+      },
+      deleteMany: async () => ({ deletedCount: 0 })
+    })
+  };
+  const res = await applyApprovedRotation({ db: fakeDb, findings, allowlistIds: new Set(['usr-exposed-1']) });
+  assert.equal(res.rotatedCount, 1);
+  assert.equal(res.skippedUnapproved, 1);
+  assert.deepEqual(updatedIds, ['usr-exposed-1']);
 });

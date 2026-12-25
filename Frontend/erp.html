@@ -4043,6 +4043,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         }));
       } catch (err) {}
 
+      if (res.user?.tempPasswordPendingChange) {
+        await promptMandatoryPasswordChange(password);
+      }
+
       // Trigger Welcome Animation before opening workspace
       showWelcomeSplash(currentUser, () => {
         openAppShell();
@@ -4055,6 +4059,68 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       btn.textContent = origText;
     }
   });
+
+  function promptMandatoryPasswordChange(initialCurrentPassword) {
+    return new Promise((resolve, reject) => {
+      const existing = document.getElementById('mandatoryPwChangeModal');
+      if (existing) existing.remove();
+      const modal = document.createElement('div');
+      modal.id = 'mandatoryPwChangeModal';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,0.72);display:grid;place-items:center;padding:16px;';
+      modal.innerHTML = `
+        <div style="background:#fff;border-radius:16px;max-width:420px;width:100%;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,0.28);font-family:Inter,system-ui,sans-serif;">
+          <h3 style="margin:0 0 6px;font-size:18px;font-weight:800;color:#0f172a;">Set Permanent Password</h3>
+          <p style="margin:0 0 14px;font-size:13px;color:#475569;">You signed in with a one-time recovery credential. Please set a new password (min 8 characters) to continue.</p>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <input id="mpcCurrPw" type="password" placeholder="Temporary / current password" style="padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:13.5px;">
+            <input id="mpcNewPw" type="password" placeholder="New password (min 8 chars)" style="padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:13.5px;">
+            <input id="mpcConfirmPw" type="password" placeholder="Confirm new password" style="padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:13.5px;">
+            <div id="mpcErr" style="color:#dc2626;font-size:12.5px;min-height:18px;"></div>
+            <button id="mpcSubmitBtn" type="button" style="padding:11px 16px;border-radius:10px;border:0;background:#ea580c;color:#fff;font-weight:700;font-size:14px;cursor:pointer;">Update Password &amp; Continue</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      const currEl = modal.querySelector('#mpcCurrPw');
+      if (initialCurrentPassword) currEl.value = initialCurrentPassword;
+      const errEl = modal.querySelector('#mpcErr');
+      const submitBtn = modal.querySelector('#mpcSubmitBtn');
+      submitBtn.addEventListener('click', async () => {
+        const cur = currEl.value;
+        const np = modal.querySelector('#mpcNewPw').value;
+        const cp = modal.querySelector('#mpcConfirmPw').value;
+        if (!cur || np.length < 8) { errEl.textContent = 'New password must be at least 8 characters.'; return; }
+        if (np !== cp) { errEl.textContent = 'Passwords do not match.'; return; }
+        submitBtn.disabled = true;
+        errEl.textContent = '';
+        try {
+          const tok = localStorage.getItem('royal_erp_token') || '';
+          const r = await fetch('/api/auth/change-password', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) },
+            body: JSON.stringify({ currentPassword: cur, newPassword: np })
+          });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok || !data.ok) {
+            errEl.textContent = data.error || data.message || 'Could not update password.';
+            submitBtn.disabled = false;
+            return;
+          }
+          if (data.token) localStorage.setItem('royal_erp_token', data.token);
+          if (currentUser) {
+            currentUser.tempPasswordPendingChange = false;
+            localStorage.setItem('royal_current_user', JSON.stringify(currentUser));
+          }
+          modal.remove();
+          resolve(true);
+        } catch (e) {
+          errEl.textContent = 'Network error: ' + (e?.message || e);
+          submitBtn.disabled = false;
+        }
+      });
+    });
+  }
 
   // --- Welcome Animation ---
   function showWelcomeSplash(user, callback) {
