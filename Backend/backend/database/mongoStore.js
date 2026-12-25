@@ -319,6 +319,57 @@ function getStoreMeta() {
   };
 }
 
+const memRateLimits = new Map();
+
+async function consumeLoginRateLimitSlot(key, windowMs, maxAttempts) {
+  const now = Date.now();
+  if (isMongoActive() && mongoClient.getMongoUri()) {
+    try {
+      const db = await mongoClient.getDatabase();
+      const col = db.collection('login_rate_limits');
+      await col.updateOne(
+        { _id: key, expiresAt: { $lte: now } },
+        { $set: { count: 0, firstAttemptAt: now, expiresAt: now + windowMs } }
+      );
+      const res = await col.findOneAndUpdate(
+        { _id: key },
+        {
+          $inc: { count: 1 },
+          $setOnInsert: { firstAttemptAt: now, expiresAt: now + windowMs }
+        },
+        { upsert: true, returnDocument: 'after' }
+      );
+      const doc = res?.value || res;
+      const count = Number(doc?.count || 1);
+      const expiresAt = Number(doc?.expiresAt || (now + windowMs));
+      if (count > maxAttempts) {
+        return { blocked: true, count, retryAfterSec: Math.max(1, Math.ceil((expiresAt - now) / 1000)) };
+      }
+      return { blocked: false, count, remaining: Math.max(0, maxAttempts - count) };
+    } catch {}
+  }
+  const cur = memRateLimits.get(key);
+  if (!cur || now >= cur.expiresAt) {
+    memRateLimits.set(key, { count: 1, firstAttemptAt: now, expiresAt: now + windowMs });
+    return { blocked: false, count: 1, remaining: Math.max(0, maxAttempts - 1) };
+  }
+  cur.count += 1;
+  if (cur.count > maxAttempts) {
+    return { blocked: true, count: cur.count, retryAfterSec: Math.max(1, Math.ceil((cur.expiresAt - now) / 1000)) };
+  }
+  return { blocked: false, count: cur.count, remaining: Math.max(0, maxAttempts - cur.count) };
+}
+
+async function clearLoginRateLimit(key) {
+  memRateLimits.delete(key);
+  if (isMongoActive() && mongoClient.getMongoUri()) {
+    try {
+      const db = await mongoClient.getDatabase();
+      await db.collection('login_rate_limits').deleteOne({ _id: key });
+    } catch {}
+  }
+}
+
 module.exports = {
   ARRAY_COLLECTIONS,
   OBJECT_COLLECTION,
@@ -331,5 +382,7 @@ module.exports = {
   insertBooking,
   updateBooking,
   flushPendingWrites,
-  getStoreMeta
+  getStoreMeta,
+  consumeLoginRateLimitSlot,
+  clearLoginRateLimit
 };

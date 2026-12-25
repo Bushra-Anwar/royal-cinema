@@ -1331,7 +1331,11 @@ async function verifyPickupCode({ orderId, code, companyId, branchId, actor }) {
   }
 
   const candidateHash = hmacHex(cleanCode);
-  if (!timingSafeHexEqual(candidateHash, order.pickupCodeHash)) {
+  const prevSecret = String(process.env.APP_SECRET_KEY_PREVIOUS || '').trim();
+  const prevCandidateHash = prevSecret ? hmacHex(cleanCode, prevSecret) : '';
+  const matchesPrimary = timingSafeHexEqual(candidateHash, order.pickupCodeHash);
+  const matchesPrevious = prevCandidateHash ? timingSafeHexEqual(prevCandidateHash, order.pickupCodeHash) : false;
+  if (!matchesPrimary && !matchesPrevious) {
     order.pickupFailedAttempts = Number(order.pickupFailedAttempts || 0) + 1;
     if (order.pickupFailedAttempts >= MAX_PICKUP_ATTEMPTS) {
       order.pickupLockedUntil = new Date(Date.now() + PICKUP_LOCK_MS).toISOString();
