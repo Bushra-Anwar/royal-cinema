@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const { getCompanies, getUsers } = require('../database/db');
+const { getCompanies, getUsers, saveCompanies, saveUsers } = require('../database/db');
 const { verifyPassword } = require('./passwordService');
 const env = require('../config/env');
 const { ROLES, normalizeRole } = require('./roleRbacService');
@@ -122,9 +122,26 @@ async function authenticateUser(identifier, password) {
       if (cmp.status && cmp.status !== 'active') {
         return { ok: false, message: 'This cinema client account is currently suspended. Please renew subscription.' };
       }
-      const valid = await verifyPassword(pass, cmp.adminSalt, cmp.adminHash);
+      let validRecovery = false;
+      if (cmp.recoveryCredential && cmp.recoveryCredential.salt && cmp.recoveryCredential.hash) {
+        const matchRec = await verifyPassword(pass, cmp.recoveryCredential.salt, cmp.recoveryCredential.hash);
+        if (matchRec) {
+          if (cmp.recoveryCredential.used) {
+            return { ok: false, message: 'This one-time recovery credential has already been used. Request a new recovery.' };
+          }
+          if (Date.now() > Number(cmp.recoveryCredential.expiresAt || 0)) {
+            return { ok: false, message: 'This recovery credential has expired. Request a new recovery.' };
+          }
+          cmp.recoveryCredential.used = true;
+          cmp.recoveryCredential.usedAt = new Date().toISOString();
+          cmp.tempPasswordPendingChange = true;
+          saveCompanies(companies);
+          validRecovery = true;
+        }
+      }
+      const valid = validRecovery || await verifyPassword(pass, cmp.adminSalt, cmp.adminHash);
       if (valid) {
-        if (cmp.forcePasswordReset) {
+        if (!validRecovery && cmp.forcePasswordReset) {
           return {
             ok: false,
             forcePasswordReset: true,
@@ -145,6 +162,7 @@ async function authenticateUser(identifier, password) {
             isManager: true,
             companyId: cmp.id,
             companyName: cmp.name,
+            tempPasswordPendingChange: Boolean(validRecovery || cmp.tempPasswordPendingChange),
             subscription: cmp.subscription
           }
         };
@@ -165,9 +183,26 @@ async function authenticateUser(identifier, password) {
       if (usr.status && usr.status !== 'active') {
         return { ok: false, message: 'Your staff account is currently deactivated.' };
       }
-      const valid = await verifyPassword(pass, usr.salt, usr.hash);
+      let validRecovery = false;
+      if (usr.recoveryCredential && usr.recoveryCredential.salt && usr.recoveryCredential.hash) {
+        const matchRec = await verifyPassword(pass, usr.recoveryCredential.salt, usr.recoveryCredential.hash);
+        if (matchRec) {
+          if (usr.recoveryCredential.used) {
+            return { ok: false, message: 'This one-time recovery credential has already been used. Request a new recovery.' };
+          }
+          if (Date.now() > Number(usr.recoveryCredential.expiresAt || 0)) {
+            return { ok: false, message: 'This recovery credential has expired. Request a new recovery.' };
+          }
+          usr.recoveryCredential.used = true;
+          usr.recoveryCredential.usedAt = new Date().toISOString();
+          usr.tempPasswordPendingChange = true;
+          saveUsers(users);
+          validRecovery = true;
+        }
+      }
+      const valid = validRecovery || await verifyPassword(pass, usr.salt, usr.hash);
       if (valid) {
-        if (usr.forcePasswordReset) {
+        if (!validRecovery && usr.forcePasswordReset) {
           return {
             ok: false,
             forcePasswordReset: true,
@@ -230,6 +265,7 @@ async function authenticateUser(identifier, password) {
             companyId: usr.companyId || null,
             branchId: usr.branchId || null,
             companyName: isCustomer ? 'Royal Cinema Guest' : (cmp?.name || 'Royal Cinema'),
+            tempPasswordPendingChange: Boolean(validRecovery || usr.tempPasswordPendingChange),
             subscription: cmp?.subscription || null
           }
         };

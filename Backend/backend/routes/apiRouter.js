@@ -60,6 +60,9 @@ function resolveAuthenticatedSession(req) {
       role: roleRbacService.normalizeRole(jwtClaims.role),
       companyId: jwtClaims.companyId || null,
       branchId: jwtClaims.branchId || null,
+      tempPasswordPendingChange: Boolean(jwtClaims.tempPasswordPendingChange),
+      iat: jwtClaims.iat || null,
+      iatMs: jwtClaims.iatMs || null,
       user: jwtClaims
     };
   }
@@ -292,6 +295,45 @@ async function handleApiRequestInner(req, res) {
     if (!authSession) {
       sendJson(res, 401, { ok: false, error: 'Unauthorized: Valid authentication token required.' });
       return true;
+    }
+
+    // Immediate session invalidation & mandatory password-change enforcement
+    const authUsers = db.getUsers() || [];
+    const authCompanies = db.getCompanies() || [];
+    const sessId = String(authSession.userId || authSession.id || '');
+    const sessUser = String(authSession.username || '').toLowerCase();
+    const sessEmail = String(authSession.email || '').toLowerCase();
+    const matchedUsr = authUsers.find((u) =>
+      (sessId && String(u.id || '') === sessId) ||
+      (sessUser && String(u.username || '').toLowerCase() === sessUser) ||
+      (sessEmail && String(u.email || '').toLowerCase() === sessEmail)
+    );
+    const matchedCmp = !matchedUsr ? authCompanies.find((c) =>
+      (authSession.companyId && String(c.id || '') === String(authSession.companyId)) &&
+      ((sessUser && String(c.adminUsername || '').toLowerCase() === sessUser) ||
+       (sessEmail && String(c.adminEmail || '').toLowerCase() === sessEmail))
+    ) : null;
+    const authRecord = matchedUsr || matchedCmp;
+    const tokenIssuedMs = Number(authSession.iatMs || (Number(authSession.iat || 0) * 1000));
+    if (authRecord?.passwordInvalidatedBeforeMs && tokenIssuedMs < Number(authRecord.passwordInvalidatedBeforeMs)) {
+      sendJson(res, 401, { ok: false, code: 'SESSION_INVALIDATED', error: 'Session invalidated due to password reset or recovery. Please sign in again.' });
+      return true;
+    }
+    const pendingPwChange = Boolean(authSession.tempPasswordPendingChange || authRecord?.tempPasswordPendingChange);
+    if (pendingPwChange) {
+      const allowedPending =
+        pathname === '/api/auth/change-password' ||
+        pathname === '/api/auth/logout' ||
+        pathname === '/api/auth/session';
+      if (!allowedPending) {
+        sendJson(res, 403, {
+          ok: false,
+          code: 'PASSWORD_CHANGE_REQUIRED',
+          tempPasswordPendingChange: true,
+          error: 'Password change required before accessing ERP APIs.'
+        });
+        return true;
+      }
     }
 
     const role = authSession.role;
@@ -738,7 +780,8 @@ async function handleApiRequestInner(req, res) {
       name: result.user?.name,
       role: result.user?.role || result.role,
       companyId: result.user?.companyId || null,
-      branchId: result.user?.branchId || null
+      branchId: result.user?.branchId || null,
+      tempPasswordPendingChange: Boolean(result.user?.tempPasswordPendingChange)
     });
 
     const isHttps = req.headers['x-forwarded-proto'] === 'https' || (req.headers.host && !req.headers.host.startsWith('localhost') && !req.headers.host.startsWith('127.0.0.1'));
@@ -856,7 +899,10 @@ async function handleApiRequestInner(req, res) {
 
     const tempPassword = requestedTemp || crypto.randomBytes(12).toString('base64url');
     const { salt, hash } = await passwordService.hashPassword(tempPassword);
-    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresAtMs = nowMs + 20 * 60 * 1000; // 20-minute single-use recovery credential
+    const expiresAtIso = new Date(expiresAtMs).toISOString();
 
     const users = db.getUsers() || [];
     const companies = db.getCompanies() || [];
@@ -873,12 +919,25 @@ async function handleApiRequestInner(req, res) {
         sendJson(res, 403, { ok: false, error: 'Forbidden: Cannot recover staff outside your authorized company.' });
         return true;
       }
-      staffMatch.salt = salt;
-      staffMatch.hash = hash;
+      const targetRoleUpper = String(staffMatch.role || '').toUpperCase();
+      if (!isOwner && (targetRoleUpper === roleRbacService.ROLES.SERVICE_PROVIDER || targetRoleUpper === 'SAAS_OWNER' || targetRoleUpper === 'SUPER_ADMIN')) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cannot recover a higher-privileged account.' });
+        return true;
+      }
+      staffMatch.recoveryCredential = {
+        salt,
+        hash,
+        expiresAt: expiresAtMs,
+        used: false,
+        issuedAt: nowIso,
+        issuedBy: actorSession.email || actorSession.username || actorRole
+      };
+      staffMatch.salt = '';
+      staffMatch.hash = '';
       delete staffMatch.plainPassword;
       staffMatch.forcePasswordReset = false;
       staffMatch.tempPasswordPendingChange = true;
-      staffMatch.passwordUpdatedAt = nowIso;
+      staffMatch.passwordInvalidatedBeforeMs = nowMs;
       db.saveUsers(users);
       if (db.flushWrites) await db.flushWrites();
 
@@ -891,25 +950,29 @@ async function handleApiRequestInner(req, res) {
           targetId: staffMatch.id,
           companyId: staffMatch.companyId || null,
           actorRole,
+          expiresAt: expiresAtIso,
           hasRegisteredEmail: Boolean(staffMatch.email && String(staffMatch.email).includes('@'))
         }
       });
 
       sendJson(res, 200, {
         ok: true,
+        deliveryMethod: 'DIRECT_ADMIN_HANDOFF',
         targetType: 'staff',
         targetId: staffMatch.id,
         username: staffMatch.username || null,
         role: staffMatch.role || null,
         companyId: staffMatch.companyId || null,
-        temporaryPassword: tempPassword,
+        temporaryCredential: tempPassword,
+        expiresAt: expiresAtIso,
+        expiresInMinutes: 20,
         tempPasswordPendingChange: true,
-        message: 'Temporary password issued. Staff member should change password after signing in.'
+        message: 'One-time 20-minute recovery credential issued. Communicate securely to the employee; password change is mandatory on sign-in.'
       });
       return true;
     }
 
-    // Otherwise check Company Admin in companies collection (SaaS Owner or own company admin)
+    // Otherwise check Company Admin in companies collection (SaaS Owner only)
     const cmpMatch = companies.find((c) => {
       if (targetCompanyId && String(c.id || '') === targetCompanyId) return true;
       if (targetId && String(c.id || '') === targetId) return true;
@@ -922,12 +985,20 @@ async function handleApiRequestInner(req, res) {
         sendJson(res, 403, { ok: false, error: 'Forbidden: Only SaaS Owner can recover a Company Admin account.' });
         return true;
       }
-      cmpMatch.adminSalt = salt;
-      cmpMatch.adminHash = hash;
+      cmpMatch.recoveryCredential = {
+        salt,
+        hash,
+        expiresAt: expiresAtMs,
+        used: false,
+        issuedAt: nowIso,
+        issuedBy: actorSession.email || actorSession.username || actorRole
+      };
+      cmpMatch.adminSalt = '';
+      cmpMatch.adminHash = '';
       delete cmpMatch.plainPassword;
       cmpMatch.forcePasswordReset = false;
       cmpMatch.tempPasswordPendingChange = true;
-      cmpMatch.passwordUpdatedAt = nowIso;
+      cmpMatch.passwordInvalidatedBeforeMs = nowMs;
       db.saveCompanies(companies);
       if (db.flushWrites) await db.flushWrites();
 
@@ -940,20 +1011,24 @@ async function handleApiRequestInner(req, res) {
           targetId: cmpMatch.id,
           companyId: cmpMatch.id,
           actorRole,
+          expiresAt: expiresAtIso,
           hasRegisteredEmail: Boolean(cmpMatch.adminEmail && String(cmpMatch.adminEmail).includes('@'))
         }
       });
 
       sendJson(res, 200, {
         ok: true,
+        deliveryMethod: 'DIRECT_ADMIN_HANDOFF',
         targetType: 'company_admin',
         targetId: cmpMatch.id,
         username: cmpMatch.adminUsername || null,
         role: 'MANAGER',
         companyId: cmpMatch.id,
-        temporaryPassword: tempPassword,
+        temporaryCredential: tempPassword,
+        expiresAt: expiresAtIso,
+        expiresInMinutes: 20,
         tempPasswordPendingChange: true,
-        message: 'Temporary password issued for Company Admin.'
+        message: 'One-time 20-minute recovery credential issued for Company Admin. Password change is mandatory on sign-in.'
       });
       return true;
     }
@@ -962,7 +1037,7 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
-  // 1h. Authenticated Self-Service Password Change (Works Without Email After Temporary Password Login)
+  // 1h. Authenticated Self-Service Password Change (Works Without Email After Temporary Credential Login)
   if (pathname === '/api/auth/change-password' && method === 'POST') {
     const actorSession = req.authSession;
     if (!actorSession) {
@@ -982,7 +1057,8 @@ async function handleApiRequestInner(req, res) {
     const sessionEmail = String(actorSession.email || '').toLowerCase();
     const sessionUser = String(actorSession.username || '').toLowerCase();
     const sessionId = String(actorSession.userId || actorSession.id || '');
-    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
 
     const usr = users.find((u) =>
       (sessionId && String(u.id || '') === sessionId) ||
@@ -990,18 +1066,23 @@ async function handleApiRequestInner(req, res) {
       (sessionEmail && String(u.email || '').toLowerCase() === sessionEmail)
     );
     if (usr) {
-      const okCurr = await passwordService.verifyPassword(currentPassword, usr.salt, usr.hash);
-      if (!okCurr) {
-        sendJson(res, 401, { ok: false, error: 'Current password is incorrect.' });
+      const okNormal = await passwordService.verifyPassword(currentPassword, usr.salt, usr.hash);
+      const okRecovery = !okNormal && usr.tempPasswordPendingChange && usr.recoveryCredential &&
+        nowMs <= Number(usr.recoveryCredential.expiresAt || 0) &&
+        await passwordService.verifyPassword(currentPassword, usr.recoveryCredential.salt, usr.recoveryCredential.hash);
+      if (!okNormal && !okRecovery) {
+        sendJson(res, 401, { ok: false, error: 'Current password is incorrect or expired.' });
         return true;
       }
       const { salt, hash } = await passwordService.hashPassword(newPassword);
       usr.salt = salt;
       usr.hash = hash;
       delete usr.plainPassword;
+      delete usr.recoveryCredential;
       usr.forcePasswordReset = false;
       usr.tempPasswordPendingChange = false;
       usr.passwordUpdatedAt = nowIso;
+      usr.passwordInvalidatedBeforeMs = nowMs;
       db.saveUsers(users);
       if (db.flushWrites) await db.flushWrites();
 
@@ -1011,7 +1092,18 @@ async function handleApiRequestInner(req, res) {
         targetResource: `${usr.role || 'STAFF'}:${usr.username || usr.id}`,
         details: { userId: usr.id, companyId: usr.companyId || null }
       });
-      sendJson(res, 200, { ok: true, message: 'Password updated successfully.' });
+      const { token: freshToken } = tokenService.signSessionToken({
+        userId: actorSession.userId,
+        username: actorSession.username,
+        email: actorSession.email,
+        phone: actorSession.phone || null,
+        name: actorSession.name,
+        role: actorSession.role,
+        companyId: actorSession.companyId || null,
+        branchId: actorSession.branchId || null,
+        tempPasswordPendingChange: false
+      });
+      sendJson(res, 200, { ok: true, token: freshToken, tempPasswordPendingChange: false, message: 'Password updated successfully.' });
       return true;
     }
 
@@ -1021,18 +1113,23 @@ async function handleApiRequestInner(req, res) {
        (sessionEmail && String(c.adminEmail || '').toLowerCase() === sessionEmail))
     );
     if (cmp) {
-      const okCurr = await passwordService.verifyPassword(currentPassword, cmp.adminSalt, cmp.adminHash);
-      if (!okCurr) {
-        sendJson(res, 401, { ok: false, error: 'Current password is incorrect.' });
+      const okNormal = await passwordService.verifyPassword(currentPassword, cmp.adminSalt, cmp.adminHash);
+      const okRecovery = !okNormal && cmp.tempPasswordPendingChange && cmp.recoveryCredential &&
+        nowMs <= Number(cmp.recoveryCredential.expiresAt || 0) &&
+        await passwordService.verifyPassword(currentPassword, cmp.recoveryCredential.salt, cmp.recoveryCredential.hash);
+      if (!okNormal && !okRecovery) {
+        sendJson(res, 401, { ok: false, error: 'Current password is incorrect or expired.' });
         return true;
       }
       const { salt, hash } = await passwordService.hashPassword(newPassword);
       cmp.adminSalt = salt;
       cmp.adminHash = hash;
       delete cmp.plainPassword;
+      delete cmp.recoveryCredential;
       cmp.forcePasswordReset = false;
       cmp.tempPasswordPendingChange = false;
       cmp.passwordUpdatedAt = nowIso;
+      cmp.passwordInvalidatedBeforeMs = nowMs;
       db.saveCompanies(companies);
       if (db.flushWrites) await db.flushWrites();
 
@@ -1042,7 +1139,18 @@ async function handleApiRequestInner(req, res) {
         targetResource: `COMPANY_ADMIN:${cmp.adminUsername || cmp.id}`,
         details: { companyId: cmp.id }
       });
-      sendJson(res, 200, { ok: true, message: 'Password updated successfully.' });
+      const { token: freshToken } = tokenService.signSessionToken({
+        userId: actorSession.userId,
+        username: actorSession.username,
+        email: actorSession.email,
+        phone: actorSession.phone || null,
+        name: actorSession.name,
+        role: actorSession.role,
+        companyId: actorSession.companyId || null,
+        branchId: actorSession.branchId || null,
+        tempPasswordPendingChange: false
+      });
+      sendJson(res, 200, { ok: true, token: freshToken, tempPasswordPendingChange: false, message: 'Password updated successfully.' });
       return true;
     }
 

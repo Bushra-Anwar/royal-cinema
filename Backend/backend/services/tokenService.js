@@ -21,7 +21,8 @@ function getSigningSecret() {
 }
 
 function signSessionToken(payload, ttlSeconds = 86400) {
-  const now = Math.floor(Date.now() / 1000);
+  const nowMs = Date.now();
+  const now = Math.floor(nowMs / 1000);
   const claims = {
     sub: payload.userId || payload.username || payload.email || 'user',
     userId: payload.userId || null,
@@ -32,7 +33,9 @@ function signSessionToken(payload, ttlSeconds = 86400) {
     role: payload.role,
     companyId: payload.companyId || null,
     branchId: payload.branchId || null,
+    tempPasswordPendingChange: Boolean(payload.tempPasswordPendingChange),
     iat: now,
+    iatMs: nowMs,
     exp: now + ttlSeconds
   };
   const headerB64 = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));

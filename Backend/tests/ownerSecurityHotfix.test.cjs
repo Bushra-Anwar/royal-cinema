@@ -783,7 +783,9 @@ test('Admin/Owner recovery without registered email: Company Admin, Manager, Cas
       body: { companyId: 'cmp-noemail-a' }
     });
     assert.equal(recCmpA.statusCode, 200);
-    assert.ok(recCmpA.json.temporaryPassword && recCmpA.json.temporaryPassword.length >= 12);
+    assert.equal(recCmpA.json.deliveryMethod, 'DIRECT_ADMIN_HANDOFF');
+    assert.equal(recCmpA.json.expiresInMinutes, 20);
+    assert.ok(recCmpA.json.temporaryCredential && recCmpA.json.temporaryCredential.length >= 12);
     assert.equal(recCmpA.json.adminHash, undefined);
     assert.equal(recCmpA.json.adminSalt, undefined);
 
@@ -809,12 +811,12 @@ test('Admin/Owner recovery without registered email: Company Admin, Manager, Cas
     });
     assert.equal(recFoodA.statusCode, 200);
 
-    // 5. Verify old passwords fail, temporary passwords succeed, and change-password works without email
+    // 5. Verify old passwords fail, temporary credentials are single-use & block ERP APIs until changed
     const targets = [
-      { id: 'cmp_a_admin', temp: recCmpA.json.temporaryPassword, finalPw: 'FinalCmpA!2026' },
-      { id: 'mgr_a_locked', temp: recLockedMgr.json.temporaryPassword, finalPw: 'FinalMgrA!2026' },
-      { id: 'cashier_a_noemail', temp: recCashierA.json.temporaryPassword, finalPw: 'FinalCashierA!2026' },
-      { id: 'food_a_noemail', temp: recFoodA.json.temporaryPassword, finalPw: 'FinalFoodA!2026' }
+      { id: 'cmp_a_admin', temp: recCmpA.json.temporaryCredential, finalPw: 'FinalCmpA!2026' },
+      { id: 'mgr_a_locked', temp: recLockedMgr.json.temporaryCredential, finalPw: 'FinalMgrA!2026' },
+      { id: 'cashier_a_noemail', temp: recCashierA.json.temporaryCredential, finalPw: 'FinalCashierA!2026' },
+      { id: 'food_a_noemail', temp: recFoodA.json.temporaryCredential, finalPw: 'FinalFoodA!2026' }
     ];
 
     for (let i = 0; i < targets.length; i++) {
@@ -832,6 +834,28 @@ test('Admin/Owner recovery without registered email: Company Admin, Manager, Cas
         body: { identifier: t.id, password: t.temp }
       });
       assert.equal(tempLogin.statusCode, 200);
+      assert.equal(tempLogin.json.user.tempPasswordPendingChange, true);
+
+      // Single-use: second login with same temporary credential must fail (401)
+      const reuseLogin = await makeReqRes('POST', '/api/auth/login', {
+        ip: tIp,
+        body: { identifier: t.id, password: t.temp }
+      });
+      assert.equal(reuseLogin.statusCode, 401);
+
+      // Blocked ERP API access before password change (403 PASSWORD_CHANGE_REQUIRED)
+      const blockedErp = await makeReqRes('GET', '/api/company/settings', {
+        ip: tIp,
+        headers: { authorization: `Bearer ${tempLogin.json.token}` }
+      });
+      assert.equal(blockedErp.statusCode, 403);
+      assert.equal(blockedErp.json.code, 'PASSWORD_CHANGE_REQUIRED');
+
+      // Auth session check is allowed (200)
+      assert.equal((await makeReqRes('GET', '/api/auth/session', {
+        ip: tIp,
+        headers: { authorization: `Bearer ${tempLogin.json.token}` }
+      })).statusCode, 200);
 
       // Cashier/Food Staff cannot recover other accounts (403)
       if (t.id.startsWith('cashier') || t.id.startsWith('food')) {
@@ -848,20 +872,64 @@ test('Admin/Owner recovery without registered email: Company Admin, Manager, Cas
         body: { currentPassword: t.temp, newPassword: t.finalPw }
       });
       assert.equal(chRes.statusCode, 200);
+      assert.ok(chRes.json.token);
+
+      // Fresh token after password change accesses ERP APIs normally (not 403 PASSWORD_CHANGE_REQUIRED)
+      const unblockedErp = await makeReqRes('GET', '/api/company/settings', {
+        ip: tIp,
+        headers: { authorization: `Bearer ${chRes.json.token}` }
+      });
+      assert.notEqual(unblockedErp.statusCode, 403);
 
       const finalLogin = await makeReqRes('POST', '/api/auth/login', {
         ip: tIp,
         body: { identifier: t.id, password: t.finalPw }
       });
       assert.equal(finalLogin.statusCode, 200);
+      assert.equal(finalLogin.json.user.tempPasswordPendingChange, false);
     }
 
-    // 6. Verify audit log recorded all 4 recoveries and never logged passwords/hashes
+    // 5b. Existing session invalidation & expired recovery credential rejection
+    const ipCashB = '10.0.3.50';
+    await mongoStore.clearLoginRateLimit(`${ipCashB}|cashier_b_noemail`);
+    const cashBLogin = await makeReqRes('POST', '/api/auth/login', {
+      ip: ipCashB,
+      body: { identifier: 'cashier_b_noemail', password: 'OldExposed!2026' }
+    });
+    assert.equal(cashBLogin.statusCode, 200);
+    const preRecoveryTok = cashBLogin.json.token;
+
+    // Owner issues recovery for cashier_b_noemail -> preRecoveryTok must be immediately invalidated (401)
+    const recCashB = await makeReqRes('POST', '/api/admin/accounts/recover-password', {
+      ip: ipOwner,
+      headers: { authorization: `Bearer ${ownerTok}` },
+      body: { identifier: 'cashier_b_noemail' }
+    });
+    assert.equal(recCashB.statusCode, 200);
+    const postRecSession = await makeReqRes('GET', '/api/company/settings', {
+      ip: ipCashB,
+      headers: { authorization: `Bearer ${preRecoveryTok}` }
+    });
+    assert.equal(postRecSession.statusCode, 401);
+    assert.equal(postRecSession.json.code, 'SESSION_INVALIDATED');
+
+    // Simulate 20-minute expiry -> expired credential must be rejected (401)
+    const usersNow = db.getUsers();
+    const cashBRec = usersNow.find((u) => u.username === 'cashier_b_noemail');
+    cashBRec.recoveryCredential.expiresAt = Date.now() - 1000;
+    db.saveUsers(usersNow);
+    const expiredLogin = await makeReqRes('POST', '/api/auth/login', {
+      ip: ipCashB,
+      body: { identifier: 'cashier_b_noemail', password: recCashB.json.temporaryCredential }
+    });
+    assert.equal(expiredLogin.statusCode, 401);
+
+    // 6. Verify audit log recorded recoveries and never logged passwords/hashes
     const logs = supportRbacService.getAuditLogs ? supportRbacService.getAuditLogs() : [];
     const recLogs = logs.filter((l) => l.action === 'ADMIN_ACCOUNT_PASSWORD_RECOVERY');
-    assert.ok(recLogs.length >= 4 && logs.length >= initialAuditCount + 4);
+    assert.ok(recLogs.length >= 5 && logs.length >= initialAuditCount + 5);
     const serialized = JSON.stringify(logs);
-    assert.equal(serialized.includes(recCmpA.json.temporaryPassword), false);
+    assert.equal(serialized.includes(recCmpA.json.temporaryCredential), false);
     assert.equal(serialized.includes('FinalCmpA!2026'), false);
   } finally {
     envCfg.SUPER_ADMIN_EMAIL = origSaEmail;
