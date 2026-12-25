@@ -1378,6 +1378,65 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  // 22A-1. Cloud-Synced Client ERP Settings (Tenant & Branch Isolated, MongoDB-backed)
+  if (pathname === '/api/client/erp-settings' && (method === 'GET' || method === 'POST')) {
+    const body = method === 'POST' ? await readBody(req) : {};
+    const reqCid = method === 'POST' ? body.companyId : parsedUrl.query.companyId;
+    if (req.authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER && reqCid && String(reqCid).trim() !== String(req.authSession.companyId || '').trim()) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant settings access denied.' });
+      return true;
+    }
+    const companyId = resolveTenantCompanyId(req.authSession, reqCid);
+    if (!companyId) {
+      sendJson(res, 403, { ok: false, error: 'Tenant companyId is required.' });
+      return true;
+    }
+    const reqBid = method === 'POST' ? body.branchId : parsedUrl.query.branchId;
+    if (req.authSession.branchId && reqBid && String(reqBid).trim() !== String(req.authSession.branchId).trim()) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-branch settings access denied.' });
+      return true;
+    }
+    const branchId = String(req.authSession.branchId || reqBid || 'DEFAULT').trim();
+    const { getDataDir } = require('../config/paths');
+    const settingsFile = require('node:path').join(getDataDir(), 'client_erp_settings.json');
+    const allSettings = Array.isArray(db.readJson(settingsFile)) ? db.readJson(settingsFile) : [];
+
+    if (method === 'GET') {
+      const match =
+        allSettings.find(s => s && s.companyId === companyId && s.branchId === branchId) ||
+        allSettings.find(s => s && s.companyId === companyId && s.branchId === 'DEFAULT') ||
+        null;
+      sendJson(res, 200, { ok: true, companyId, branchId, settings: match ? match.settings : null });
+      return true;
+    }
+
+    const cleanCurrency = ['INR', 'USD'].includes(String(body.currency || '').toUpperCase())
+      ? String(body.currency).toUpperCase()
+      : 'INR';
+    const cleanGst = ['inclusive', 'exclusive'].includes(String(body.gstMode || '').toLowerCase())
+      ? String(body.gstMode).toLowerCase()
+      : 'inclusive';
+    const nextSettings = {
+      cinemaName: String(body.cinemaName || '').trim().slice(0, 100) || 'Royal Cinema',
+      branchName: String(body.branchName || '').trim().slice(0, 100) || 'Ahmedabad',
+      currency: cleanCurrency,
+      gstMode: cleanGst,
+      orderAlerts: body.orderAlerts !== false
+    };
+    const now = new Date().toISOString();
+    const filtered = allSettings.filter(s => !(s && s.companyId === companyId && s.branchId === branchId));
+    filtered.unshift({
+      companyId,
+      branchId,
+      settings: nextSettings,
+      updatedAt: now,
+      updatedBy: req.authSession?.email || req.authSession?.name || 'Manager'
+    });
+    await db.writeJsonAsync(settingsFile, filtered);
+    sendJson(res, 200, { ok: true, companyId, branchId, settings: nextSettings, updatedAt: now });
+    return true;
+  }
+
   // 22A-2. Client Subscription Cancellation & Auto-Renewal Controls (Tenant-Isolated)
   if (pathname === '/api/client/subscription/cancel-request' && method === 'POST') {
     const body = await readBody(req);

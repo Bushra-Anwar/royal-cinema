@@ -4741,35 +4741,77 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     }
   }
 
-  function loadErpSettings() {
+  async function loadErpSettings() {
     try {
-      const saved = JSON.parse(localStorage.getItem('rc_erp_settings') || '{}');
-      if ($('erpSetCinemaName')) $('erpSetCinemaName').value = saved.cinemaName || currentUser?.companyName || 'Royal Cinema';
-      if ($('erpSetBranchName')) $('erpSetBranchName').value = saved.branchName || ($('currentBranchDisplay')?.textContent || 'Ahmedabad');
-      if ($('erpSetCurrency')) $('erpSetCurrency').value = saved.currency || 'INR';
-      if ($('erpSetGstMode')) $('erpSetGstMode').value = saved.gstMode || 'inclusive';
-      if ($('erpSetThermalPrint')) $('erpSetThermalPrint').checked = saved.thermalPrint !== false;
-      if ($('erpSetOrderAlerts')) $('erpSetOrderAlerts').checked = saved.orderAlerts !== false;
+      const legacy = JSON.parse(localStorage.getItem('rc_erp_settings') || '{}');
+      const wsPrefs = JSON.parse(localStorage.getItem('rc_erp_workstation_prefs') || '{}');
+      let cloud = null;
+      try {
+        const res = await fetch('/api/client/erp-settings', { credentials: 'include', cache: 'no-store' });
+        if (res.ok) {
+          const d = await res.json().catch(() => ({}));
+          cloud = d?.settings || null;
+        }
+      } catch (_) {}
+      if (!cloud && (legacy.cinemaName || legacy.currency || legacy.gstMode)) {
+        cloud = {
+          cinemaName: legacy.cinemaName || currentUser?.companyName || 'Royal Cinema',
+          branchName: legacy.branchName || ($('currentBranchDisplay')?.textContent || 'Ahmedabad'),
+          currency: legacy.currency || 'INR',
+          gstMode: legacy.gstMode || 'inclusive',
+          orderAlerts: legacy.orderAlerts !== false
+        };
+        fetch('/api/client/erp-settings', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(cloud)
+        }).catch(() => {});
+      }
+      const eff = cloud || legacy || {};
+      if ($('erpSetCinemaName')) $('erpSetCinemaName').value = eff.cinemaName || currentUser?.companyName || 'Royal Cinema';
+      if ($('erpSetBranchName')) $('erpSetBranchName').value = eff.branchName || ($('currentBranchDisplay')?.textContent || 'Ahmedabad');
+      if ($('erpSetCurrency')) $('erpSetCurrency').value = eff.currency || 'INR';
+      if ($('erpSetGstMode')) $('erpSetGstMode').value = eff.gstMode || 'inclusive';
+      if ($('erpSetOrderAlerts')) $('erpSetOrderAlerts').checked = eff.orderAlerts !== false;
+      const thermalVal = wsPrefs.thermalPrint !== undefined ? wsPrefs.thermalPrint : (legacy.thermalPrint !== false);
+      if ($('erpSetThermalPrint')) $('erpSetThermalPrint').checked = Boolean(thermalVal);
     } catch (_) {}
   }
 
-  window.saveErpSettings = function() {
-    const payload = {
+  window.saveErpSettings = async function() {
+    const cloudPayload = {
       cinemaName: $('erpSetCinemaName')?.value?.trim() || 'Royal Cinema',
       branchName: $('erpSetBranchName')?.value?.trim() || 'Ahmedabad',
       currency: $('erpSetCurrency')?.value || 'INR',
       gstMode: $('erpSetGstMode')?.value || 'inclusive',
-      thermalPrint: Boolean($('erpSetThermalPrint')?.checked),
       orderAlerts: Boolean($('erpSetOrderAlerts')?.checked)
     };
-    try { localStorage.setItem('rc_erp_settings', JSON.stringify(payload)); } catch (_) {}
-    if ($('currentBranchDisplay')) $('currentBranchDisplay').textContent = payload.branchName;
+    const wsPayload = {
+      thermalPrint: Boolean($('erpSetThermalPrint')?.checked)
+    };
+    try {
+      localStorage.setItem('rc_erp_workstation_prefs', JSON.stringify(wsPayload));
+      localStorage.setItem('rc_erp_settings', JSON.stringify({ ...cloudPayload, ...wsPayload }));
+    } catch (_) {}
+    let cloudSaved = false;
+    try {
+      const res = await fetch('/api/client/erp-settings', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cloudPayload)
+      });
+      cloudSaved = res.ok;
+    } catch (_) {}
+    if ($('currentBranchDisplay')) $('currentBranchDisplay').textContent = cloudPayload.branchName;
     const badge = $('erpSettingsSavedBadge');
     if (badge) {
+      badge.textContent = cloudSaved ? 'Cloud Synced ✓' : 'Saved Locally ✓';
       badge.classList.remove('hidden');
       setTimeout(() => badge.classList.add('hidden'), 2500);
     }
-    if (typeof showToast === 'function') showToast('Workspace settings saved.');
+    if (typeof showToast === 'function') showToast(cloudSaved ? 'Settings synced to cloud.' : 'Settings saved locally.');
   };
 
   function loadWorkspaceIframe(wsKey) {

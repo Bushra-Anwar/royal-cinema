@@ -357,6 +357,37 @@ test('Desktop client-only access & strict Tenant A vs Tenant B isolation', async
     });
     assert.equal(gExpRes.statusCode, 403);
     assert.equal(gExpRes.json.code, 'SUBSCRIPTION_INACTIVE');
+
+    // 12. Cloud-based ERP Settings isolation (Tenant A vs Tenant B + branch isolation)
+    const saveSetA = await makeReqRes('POST', '/api/client/erp-settings', {
+      headers: { authorization: `Bearer ${tokenA}` },
+      body: { cinemaName: 'Tenant A Cloud Cinema', branchName: 'Ahmedabad', currency: 'USD', gstMode: 'exclusive', orderAlerts: false }
+    });
+    assert.equal(saveSetA.statusCode, 200);
+    assert.equal(saveSetA.json.settings.cinemaName, 'Tenant A Cloud Cinema');
+
+    const getSetA = await makeReqRes('GET', '/api/client/erp-settings', {
+      headers: { authorization: `Bearer ${tokenA}` }
+    });
+    assert.equal(getSetA.statusCode, 200);
+    assert.equal(getSetA.json.settings.cinemaName, 'Tenant A Cloud Cinema');
+
+    const getSetB = await makeReqRes('GET', '/api/client/erp-settings', {
+      headers: { authorization: `Bearer ${tokenB}` }
+    });
+    assert.equal(getSetB.statusCode, 200);
+    assert.equal(getSetB.json.settings, null);
+
+    const crossSetB = await makeReqRes('GET', '/api/client/erp-settings?companyId=cmp-tenant-a', {
+      headers: { authorization: `Bearer ${tokenB}` }
+    });
+    assert.equal(crossSetB.statusCode, 403);
+
+    const crossBranchSet = await makeReqRes('POST', '/api/client/erp-settings', {
+      headers: { authorization: `Bearer ${tokenCashierA1}` },
+      body: { branchId: 'br-a2', cinemaName: 'Hijack' }
+    });
+    assert.equal(crossBranchSet.statusCode, 403);
   } finally {
     Object.assign(mongoStore, origMongo);
     Object.assign(db, origDb);
