@@ -12,25 +12,59 @@
     {
       "source": "/api/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "no-store, private" }
+        {
+          "key": "Cache-Control",
+          "value": "no-store, private"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/workspaces/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/(erp|login|signin|portal|client-portal|admin|super-admin|super-admin-portal|checkout|booking|dcr-report|e-invoice)(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
       ]
     },
     {
       "source": "/assets/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=3600, must-revalidate" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, must-revalidate"
+        }
       ]
     },
     {
       "source": "/(.*\\.html)",
       "headers": [
-        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
       ]
     },
     {
       "source": "/(erp|login|signin|portal|client-portal|admin|super-admin|booking|movies|shows|food-menu|menu|counter|food|legal|legal-centre|checkout|saas|saas-website|website|subscription-plans)?",
       "headers": [
-        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
       ]
     }
   ],
@@ -94,6 +128,10 @@
     {
       "source": "/royal-cinema-logo.svg",
       "destination": "/Frontend/royal-cinema-logo.svg"
+    },
+    {
+      "source": "/arteyssa-(symbol\\.png|logo-mark\\.png|logo-full\\.png|logo\\.svg|app\\.ico)",
+      "destination": "/Frontend/arteyssa-$1"
     },
     {
       "source": "/food-menu-qr.(png|svg)",

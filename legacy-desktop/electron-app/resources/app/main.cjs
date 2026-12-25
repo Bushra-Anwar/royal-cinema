@@ -215,6 +215,7 @@ ipcMain.handle('auth:googleLogin', async () => {
       parent: mainWindow || undefined,
       modal: Boolean(mainWindow),
       title: 'Sign in with Google — Arteyssa IT Solutions',
+      icon: path.join(__dirname, 'arteyssa-app.ico'),
       autoHideMenuBar: true,
       webPreferences: {
         contextIsolation: true,
@@ -287,6 +288,7 @@ function createWindow() {
     minWidth: 980,
     minHeight: 680,
     title: 'Arteyssa IT Solutions',
+    icon: path.join(__dirname, 'arteyssa-app.ico'),
     backgroundColor: '#09070c',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

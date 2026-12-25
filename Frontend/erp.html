@@ -177,10 +177,10 @@ body.rc-desktop-app .staff-autofill-bar { display: none !important; }
   color: #ffffff;
 }
 .brand-title-cinema {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: var(--accent-gold, #f59e0b);
 }
 
 /* Headline & Subtitle */
@@ -2158,8 +2158,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
 <div id="sessionBootLoader" style="position:fixed;inset:0;z-index:9999;background:#faf6f2;display:grid;place-items:center;">
   <div style="text-align:center;font-family:Inter,system-ui,sans-serif;">
-    <div style="width:46px;height:46px;border-radius:14px;background:#ea580c;color:#fff;display:grid;place-items:center;margin:0 auto 12px;box-shadow:0 10px 24px rgba(234,88,12,0.28);"><i data-lucide="film" style="width:22px;height:22px;" aria-hidden="true"></i></div>
-    <div style="font-size:15px;font-weight:800;color:#181412;">Arteyssa IT Solutions ERP</div>
+    <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:52px;height:52px;object-fit:contain;margin:0 auto 12px;display:block;">
+    <div style="font-size:15px;font-weight:800;color:#181412;">Arteyssa <span style="color:#ea580c;">IT Solutions</span> ERP</div>
     <div style="font-size:12.5px;color:#786f6a;margin-top:4px;">Restoring your secure session...</div>
   </div>
 </div>
@@ -2173,28 +2173,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       <div class="cinema-content-top">
         <!-- Top Left Brand Logo (Crown + 5-hole Reel) -->
         <div class="brand-header-row">
-          <svg class="brand-logo-icon" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#fbbf24"/>
-                <stop offset="100%" stop-color="#d97706"/>
-              </linearGradient>
-            </defs>
-            <!-- Crown -->
-            <path d="M16 23L22 14L32 20L42 14L48 23L45 27H19L16 23Z" fill="url(#goldGrad)" stroke="#b45309" stroke-width="1.2"/>
-            <circle cx="22" cy="13" r="2.2" fill="#fef08a"/>
-            <circle cx="32" cy="18" r="2.5" fill="#fef08a"/>
-            <circle cx="42" cy="13" r="2.2" fill="#fef08a"/>
-            <!-- 5-Hole Film Reel -->
-            <circle cx="32" cy="41" r="19" fill="url(#goldGrad)" stroke="#b45309" stroke-width="1.5"/>
-            <circle cx="32" cy="41" r="6" fill="#0a121e" stroke="url(#goldGrad)" stroke-width="1.5"/>
-            <!-- 5 Spool Holes -->
-            <circle cx="32" cy="29" r="3.2" fill="#0a121e"/>
-            <circle cx="42" cy="36" r="3.2" fill="#0a121e"/>
-            <circle cx="38" cy="48" r="3.2" fill="#0a121e"/>
-            <circle cx="26" cy="48" r="3.2" fill="#0a121e"/>
-            <circle cx="22" cy="36" r="3.2" fill="#0a121e"/>
-          </svg>
+          <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" class="brand-logo-icon" style="object-fit:contain;background:rgba(255,255,255,0.95);border-radius:12px;padding:4px;box-shadow:0 4px 14px rgba(0,0,0,0.25);">
           <div class="brand-title-wrap">
             <span class="brand-title-royal">ARTEYSSA</span>
             <span class="brand-title-cinema">IT SOLUTIONS</span>
@@ -2767,10 +2746,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       <div style="background:#ffffff;border:1px solid #ede7e4;border-radius:16px;padding:20px;box-shadow:0 4px 18px rgba(24,20,18,0.04);">
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #f1ece8;">
           <div style="display:flex;align-items:center;gap:12px;">
-            <img src="/royal-cinema-logo.svg" alt="Arteyssa IT Solutions ERP" style="width:42px;height:42px;object-fit:contain;border-radius:10px;">
+            <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:46px;height:46px;object-fit:contain;flex-shrink:0;">
             <div>
               <span id="erpAboutVersion" style="display:inline-block;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;margin-bottom:4px;">ARTEYSSA IT SOLUTIONS ERP v0.3.2</span>
-              <h2 style="font-size:20px;font-weight:800;color:#181412;margin:0;">About Arteyssa IT Solutions ERP</h2>
+              <h2 style="font-size:20px;font-weight:800;color:#181412;margin:0;">About Arteyssa <span style="color:#ea580c;">IT Solutions</span> ERP</h2>
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -4290,6 +4269,18 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       const rUpper = String(currentUser.role || '').trim().toUpperCase();
       const isOwner = rUpper === 'SERVICE_PROVIDER' || rUpper === 'SAAS_OWNER' || rUpper === 'PROVIDER';
       sbBrandEl.textContent = (!isOwner && currentUser.companyName) ? String(currentUser.companyName).toUpperCase() : 'ARTEYSSA IT SOLUTIONS';
+      const sbBadgeEl = document.querySelector('.sb-logo-badge');
+      if (sbBadgeEl) {
+        if (isOwner) {
+          sbBadgeEl.style.background = '#ffffff';
+          sbBadgeEl.style.border = '1px solid #e2e8f0';
+          sbBadgeEl.innerHTML = '<img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:24px;height:24px;object-fit:contain;display:block;">';
+        } else {
+          sbBadgeEl.style.background = '';
+          sbBadgeEl.style.border = '';
+          sbBadgeEl.innerHTML = '<i data-lucide="film" style="width:18px;height:18px;"></i>';
+        }
+      }
     }
     if (typeof syncHeaderBranchesFromBackend === 'function') {
       syncHeaderBranchesFromBackend();
