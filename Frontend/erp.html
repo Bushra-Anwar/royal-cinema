@@ -4779,23 +4779,28 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         $('authView')?.classList.remove('hidden');
         return;
       }
+      const isDesktopSess =
+        new URLSearchParams(window.location.search).get('desktop') === '1' ||
+        /Electron/i.test(navigator.userAgent || '');
       let savedToken = '';
       try {
-        if (window.location.hash && window.location.hash.includes('desktop_token=')) {
-          const dt = decodeURIComponent(window.location.hash.split('desktop_token=')[1].split('&')[0] || '');
-          if (dt) {
-            localStorage.setItem('royal_erp_token', dt);
+        if (isDesktopSess) {
+          localStorage.removeItem('royal_erp_token');
+          sessionStorage.removeItem('royal_erp_token');
+          if (window.location.hash && window.location.hash.includes('desktop_token=')) {
             history.replaceState(null, '', window.location.pathname + window.location.search);
           }
+        } else {
+          savedToken = localStorage.getItem('royal_erp_token') || '';
         }
-        savedToken = localStorage.getItem('royal_erp_token') || '';
       } catch (_) {}
       const hdrs = savedToken ? { 'Authorization': 'Bearer ' + savedToken } : {};
+      const sessionUrl = isDesktopSess ? '/api/auth/session?clientType=desktop' : '/api/auth/session';
 
-      let sRes = await fetch('/api/auth/session', { credentials: 'include', headers: hdrs, cache: 'no-store' }).catch(() => null);
-      if ((!sRes || sRes.status >= 500) && savedToken) {
+      let sRes = await fetch(sessionUrl, { credentials: 'include', headers: hdrs, cache: 'no-store' }).catch(() => null);
+      if ((!sRes || sRes.status >= 500) && (savedToken || isDesktopSess)) {
         await new Promise(r => setTimeout(r, 500));
-        sRes = await fetch('/api/auth/session', { credentials: 'include', headers: hdrs, cache: 'no-store' }).catch(() => null);
+        sRes = await fetch(sessionUrl, { credentials: 'include', headers: hdrs, cache: 'no-store' }).catch(() => null);
       }
 
       if (!sRes || !sRes.ok) {
