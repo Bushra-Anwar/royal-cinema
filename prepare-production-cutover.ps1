@@ -97,9 +97,10 @@ function Invoke-PipeToCommand([string]$Exe, [string[]]$CmdArgs, [string]$SecretI
   }
 }
 
-# Keep track of any temporary env var to clear in finally
+# Keep track of any temporary env var / unmanaged BSTR pointers to clear in finally
 $tempUriPtr = [IntPtr]::Zero
-$ownerPwPtr = [IntPtr]::Zero
+$pw1Ptr = [IntPtr]::Zero
+$pw2Ptr = [IntPtr]::Zero
 
 try {
   if ($DryRun) {
@@ -202,6 +203,12 @@ try {
     if (-not (Confirm-Action "Confirm this is the intended Royal Cinema ERP PRODUCTION Vercel project?" $false)) {
       Fail-Stop "Operator aborted: Vercel project not confirmed."
     }
+    Write-Host "`nActive Atlas CLI context:" -ForegroundColor Gray
+    & atlas config describe
+    if ($LASTEXITCODE -ne 0) { Fail-Stop "Failed to read Atlas CLI context (org/project)." }
+    if (-not (Confirm-Action "Confirm the Atlas Organization and Project above are the PRODUCTION Royal Cinema account?" $false)) {
+      Fail-Stop "Operator aborted: Atlas Organization/Project not confirmed."
+    }
     Write-Host "`nAvailable Atlas clusters:" -ForegroundColor Gray
     & atlas clusters list
     if ($LASTEXITCODE -ne 0) { Fail-Stop "Failed to list MongoDB Atlas clusters." }
@@ -209,22 +216,35 @@ try {
     if ([string]::IsNullOrWhiteSpace($clusterName)) { Fail-Stop "Cluster name is required." }
   } else {
     $clusterName = 'royalcinema-prod-mock'
-    Write-Host "[DRY-RUN] Confirmed mocked Vercel project & Atlas cluster '$clusterName'." -ForegroundColor Yellow
+    Write-Host "[DRY-RUN] Confirmed mocked Vercel project, Atlas org/project, and cluster '$clusterName'." -ForegroundColor Yellow
   }
 
   # 6. Create and verify Atlas production snapshot
   Write-Step "6/13 Creating & verifying MongoDB Atlas production snapshot"
   if ($DryRun) {
-    Write-Host "[DRY-RUN] Mocked Atlas snapshot created and verified (status: completed)." -ForegroundColor Yellow
+    Write-Host "[DRY-RUN] Mocked Atlas snapshot created and verified automatically (status: completed)." -ForegroundColor Yellow
   } else {
     if (Confirm-Action "Create a new on-demand Atlas snapshot on '$clusterName' now?" $true) {
       & atlas backups snapshots create $clusterName --desc "pre-cutover-$commit"
-      if ($LASTEXITCODE -ne 0) { Fail-Stop "Failed to trigger Atlas snapshot." }
+      if ($LASTEXITCODE -ne 0) { Fail-Stop "Failed to trigger Atlas snapshot (verify cluster tier supports cloud backups)." }
     }
-    & atlas backups snapshots list $clusterName
-    if ($LASTEXITCODE -ne 0) { Fail-Stop "Failed to list Atlas snapshots." }
-    if (-not (Confirm-Action "Confirm latest Atlas snapshot status is 'completed'?" $false)) {
-      Fail-Stop "Verified completed Atlas snapshot is required before proceeding."
+    $snapCompleted = $false
+    for ($poll = 1; $poll -le 20; $poll++) {
+      $snapJson = (& atlas backups snapshots list $clusterName --output json | Out-String)
+      if ($LASTEXITCODE -ne 0) { Fail-Stop "Failed to query Atlas snapshots." }
+      $snapObj = $snapJson | ConvertFrom-Json
+      $latestSnap = if ($snapObj.results -and $snapObj.results.Count -gt 0) { $snapObj.results[0] } else { $null }
+      if ($latestSnap -and $latestSnap.status -eq 'completed') {
+        Write-Host "  [OK] Verified completed Atlas snapshot ID: $($latestSnap.id) ($($latestSnap.createdAt))" -ForegroundColor Green
+        $snapCompleted = $true
+        break
+      }
+      $st = if ($latestSnap) { $latestSnap.status } else { 'none' }
+      Write-Host "  Waiting for Atlas snapshot completion (attempt $poll/20, status=$st)..." -ForegroundColor Gray
+      Start-Sleep -Seconds 15
+    }
+    if (-not $snapCompleted) {
+      Fail-Stop "No completed Atlas snapshot found for '$clusterName'."
     }
   }
 
@@ -311,27 +331,39 @@ try {
 
     $hashExists = $existingVarsRaw -match "(?m)^\s*SUPER_ADMIN_PASSWORD_HASH\b"
     $saltExists = $existingVarsRaw -match "(?m)^\s*SUPER_ADMIN_PASSWORD_SALT\b"
-    if (($hashExists -or $saltExists) -and -not (Confirm-Action "SUPER_ADMIN_PASSWORD_HASH/SALT already exist in Vercel Production. Replace them?" $false)) {
-      Write-Host "  [KEEP] Preserving existing SUPER_ADMIN_PASSWORD_HASH/SALT." -ForegroundColor Yellow
+    if ($hashExists -xor $saltExists) {
+      if (-not (Confirm-Action "Incomplete owner credential pair detected (only one of HASH/SALT exists). Replace BOTH together?" $false)) {
+        Fail-Stop "Aborted: SUPER_ADMIN_PASSWORD_HASH and SUPER_ADMIN_PASSWORD_SALT must be configured as an inseparable pair."
+      }
+    } elseif ($hashExists -and $saltExists -and -not (Confirm-Action "SUPER_ADMIN_PASSWORD_HASH and SUPER_ADMIN_PASSWORD_SALT both exist in Vercel Production. Replace BOTH?" $false)) {
+      Write-Host "  [KEEP] Preserving existing SUPER_ADMIN_PASSWORD_HASH & SUPER_ADMIN_PASSWORD_SALT pair." -ForegroundColor Yellow
+      $skipOwnerPair = $true
     } else {
+      $skipOwnerPair = $false
+    }
+    if (-not $skipOwnerPair) {
       $secPw1 = Read-Host "Enter new SaaS Owner password (hidden, min 12 chars)" -AsSecureString
       $secPw2 = Read-Host "Confirm new SaaS Owner password (hidden)" -AsSecureString
-      $p1 = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto((ConvertFrom-SecureStringToPtr $secPw1))
-      $p2 = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto((ConvertFrom-SecureStringToPtr $secPw2))
+      $pw1Ptr = ConvertFrom-SecureStringToPtr $secPw1
+      $pw2Ptr = ConvertFrom-SecureStringToPtr $secPw2
+      $p1 = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($pw1Ptr)
+      $p2 = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($pw2Ptr)
       if ($p1 -ne $p2 -or $p1.Length -lt 12) {
         $p1 = $null; $p2 = $null
+        Clear-Bstr $pw1Ptr; Clear-Bstr $pw2Ptr; $pw1Ptr = [IntPtr]::Zero; $pw2Ptr = [IntPtr]::Zero
         Fail-Stop "Passwords did not match or were shorter than 12 characters."
       }
       # Hash via passwordService reading password over stdin (never argv)
       $hashJson = Invoke-PipeToCommand 'node' @('-e', '"let s=\"\";process.stdin.on(\"data\",d=>s+=d);process.stdin.on(\"end\",async()=>{const {hashPassword}=require(\"./Backend/backend/services/passwordService\");const r=await hashPassword(s.trim());console.log(JSON.stringify(r));});"') $p1
       $p1 = $null; $p2 = $null
+      Clear-Bstr $pw1Ptr; Clear-Bstr $pw2Ptr; $pw1Ptr = [IntPtr]::Zero; $pw2Ptr = [IntPtr]::Zero
       $parsed = $hashJson | ConvertFrom-Json
       if ($hashExists) { & vercel env rm SUPER_ADMIN_PASSWORD_HASH production --yes | Out-Null }
       if ($saltExists) { & vercel env rm SUPER_ADMIN_PASSWORD_SALT production --yes | Out-Null }
       Invoke-PipeToCommand 'vercel' @('env', 'add', 'SUPER_ADMIN_PASSWORD_HASH', 'production') $parsed.hash | Out-Null
       Invoke-PipeToCommand 'vercel' @('env', 'add', 'SUPER_ADMIN_PASSWORD_SALT', 'production') $parsed.salt | Out-Null
       $parsed = $null
-      Write-Host "  [SET] SUPER_ADMIN_PASSWORD_HASH & SUPER_ADMIN_PASSWORD_SALT configured." -ForegroundColor Green
+      Write-Host "  [SET] SUPER_ADMIN_PASSWORD_HASH & SUPER_ADMIN_PASSWORD_SALT configured as a pair." -ForegroundColor Green
     }
   }
   $appSecret = $null; $qrSecret = $null
@@ -361,6 +393,7 @@ try {
 } finally {
   $env:MONGODB_URI = $null
   Clear-Bstr $tempUriPtr
-  Clear-Bstr $ownerPwPtr
+  Clear-Bstr $pw1Ptr
+  Clear-Bstr $pw2Ptr
   [GC]::Collect()
 }
