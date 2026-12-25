@@ -11,6 +11,9 @@ const FRONTEND_DIR = fs.existsSync(path.resolve(ROOT_DIR, '..', 'Frontend'))
     : ROOT_DIR);
 
 function loadEnv() {
+  if (String(process.env.RC_IGNORE_DOTENV || '').trim() === '1') {
+    return {};
+  }
   const candidates = [
     path.join(ROOT_DIR, '..', '.env'),
     path.join(ROOT_DIR, '..', '.env.local'),
@@ -45,7 +48,7 @@ function loadEnv() {
 const ENV = loadEnv();
 const IS_PROD_RUNTIME = String(process.env.NODE_ENV || '').toLowerCase() === 'production' || Boolean(process.env.VERCEL);
 const RESOLVED_APP_SECRET = String(process.env.APP_SECRET_KEY || ENV.APP_SECRET_KEY || '').trim() || (IS_PROD_RUNTIME ? '' : crypto.randomBytes(32).toString('hex'));
-const RESOLVED_QR_SECRET = String(process.env.QR_PICKUP_SECRET || ENV.QR_PICKUP_SECRET || '').trim();
+const RESOLVED_QR_SECRET = String(process.env.QR_PICKUP_SECRET || ENV.QR_PICKUP_SECRET || '').trim() || (IS_PROD_RUNTIME ? '' : crypto.randomBytes(32).toString('hex'));
 const RESOLVED_SA_HASH = String(process.env.SUPER_ADMIN_PASSWORD_HASH || ENV.SUPER_ADMIN_PASSWORD_HASH || '').trim();
 const RESOLVED_SA_SALT = String(process.env.SUPER_ADMIN_PASSWORD_SALT || ENV.SUPER_ADMIN_PASSWORD_SALT || '').trim();
 const RAW_SA_PASS = String(process.env.SUPER_ADMIN_PASSWORD || ENV.SUPER_ADMIN_PASSWORD || '').trim();
@@ -58,8 +61,8 @@ if ((!SA_HASH || !SA_SALT) && RAW_SA_PASS) {
   SA_HASH = crypto.scryptSync(RAW_SA_PASS, SA_SALT, 64).toString('hex');
 }
 
-if (IS_PROD_RUNTIME && (!RESOLVED_APP_SECRET || RESOLVED_APP_SECRET.length < 16 || !SA_HASH || !SA_SALT)) {
-  throw new Error('[Security Guard] Missing required production authentication secrets (APP_SECRET_KEY, SUPER_ADMIN_PASSWORD_HASH/SALT). Refusing to start.');
+if (IS_PROD_RUNTIME && (!RESOLVED_APP_SECRET || RESOLVED_APP_SECRET.length < 16 || !RESOLVED_QR_SECRET || RESOLVED_QR_SECRET.length < 16 || RESOLVED_QR_SECRET === RESOLVED_APP_SECRET || !SA_HASH || !SA_SALT)) {
+  throw new Error('[Security Guard] Missing or invalid required production authentication secrets (APP_SECRET_KEY, independent QR_PICKUP_SECRET, SUPER_ADMIN_PASSWORD_HASH/SALT). Refusing to start.');
 }
 
 module.exports = {

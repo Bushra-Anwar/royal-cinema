@@ -118,6 +118,7 @@ async function ensureCollectionsAndIndexes(db) {
   indexJobs.push(() => db.collection('cancellation_requests').createIndex({ cancellationStatus: 1, createdAt: -1 }));
   indexJobs.push(() => db.collection('saas_staff').createIndex({ email: 1 }, { sparse: true }));
   indexJobs.push(() => db.collection('qr_seats').createIndex({ token: 1 }, { sparse: true }));
+  indexJobs.push(() => db.collection('login_rate_limits').createIndex({ expiresAtDate: 1 }, { expireAfterSeconds: 0 }));
   indexJobs.push(() => db.collection('bookings').createIndex({ companyId: 1, createdAt: -1 }));
   indexJobs.push(() => db.collection('bookings').createIndex({ customerId: 1, createdAt: -1 }));
   indexJobs.push(() => db.collection('bookings').createIndex({ customerEmail: 1, createdAt: -1 }));
@@ -329,13 +330,13 @@ async function consumeLoginRateLimitSlot(key, windowMs, maxAttempts) {
       const col = db.collection('login_rate_limits');
       await col.updateOne(
         { _id: key, expiresAt: { $lte: now } },
-        { $set: { count: 0, firstAttemptAt: now, expiresAt: now + windowMs } }
+        { $set: { count: 0, firstAttemptAt: now, expiresAt: now + windowMs, expiresAtDate: new Date(now + windowMs) } }
       );
       const res = await col.findOneAndUpdate(
         { _id: key },
         {
           $inc: { count: 1 },
-          $setOnInsert: { firstAttemptAt: now, expiresAt: now + windowMs }
+          $setOnInsert: { firstAttemptAt: now, expiresAt: now + windowMs, expiresAtDate: new Date(now + windowMs) }
         },
         { upsert: true, returnDocument: 'after' }
       );

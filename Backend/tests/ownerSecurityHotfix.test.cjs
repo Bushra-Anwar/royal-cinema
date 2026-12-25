@@ -10,14 +10,14 @@ const passwordService = require('../backend/services/passwordService');
 
 let handleApiRequest;
 
-function makeReqRes(method, urlPath, { body = null, headers = {} } = {}) {
+function makeReqRes(method, urlPath, { body = null, headers = {}, ip = '127.0.0.1' } = {}) {
   return new Promise((resolve) => {
     const payload = body ? JSON.stringify(body) : null;
     const req = Readable.from(payload ? [Buffer.from(payload)] : []);
     req.method = method;
     req.url = urlPath;
     req.headers = { host: '127.0.0.1:3000', ...headers };
-    req.socket = { remoteAddress: '127.0.0.1' };
+    req.socket = { remoteAddress: ip };
 
     const chunks = [];
     let statusCode = 200;
@@ -60,6 +60,9 @@ test('P0 security hotfix: 401 on bad password, atomic 429 rate limit, owner RBAC
 
   ({ handleApiRequest } = require('../backend/routes/apiRouter'));
   const envCfg = require('../backend/config/env');
+  const origSaEmail = envCfg.SUPER_ADMIN_EMAIL;
+  const origSaHash = envCfg.SUPER_ADMIN_PASSWORD_HASH;
+  const origSaSalt = envCfg.SUPER_ADMIN_PASSWORD_SALT;
 
   try {
     const passMgr = await passwordService.hashPassword('MgrPass!2026');
@@ -136,8 +139,15 @@ test('P0 security hotfix: 401 on bad password, atomic 429 rate limit, owner RBAC
     });
     assert.equal(okFood.statusCode, 200);
 
+    const testOwnerPass = 'TestOwnerPass!2026';
+    const testOwnerCred = await passwordService.hashPassword(testOwnerPass);
+    envCfg.SUPER_ADMIN_EMAIL = 'owner@sectest.local';
+    envCfg.SUPER_ADMIN_PASSWORD_HASH = testOwnerCred.hash;
+    envCfg.SUPER_ADMIN_PASSWORD_SALT = testOwnerCred.salt;
+
+    await mongoStore.clearLoginRateLimit('127.0.0.1|owner@sectest.local');
     const okOwner = await makeReqRes('POST', '/api/auth/login', {
-      body: { identifier: envCfg.SUPER_ADMIN_EMAIL, password: process.env.SUPER_ADMIN_PASSWORD }
+      body: { identifier: envCfg.SUPER_ADMIN_EMAIL, password: testOwnerPass }
     });
     assert.equal(okOwner.statusCode, 200);
     assert.equal(okOwner.json.isServiceProvider, true);
@@ -175,6 +185,9 @@ test('P0 security hotfix: 401 on bad password, atomic 429 rate limit, owner RBAC
     assert.equal(count401, 8, `Expected exactly 8 x 401 before lockout, got ${JSON.stringify(codes)}`);
     assert.equal(count429, 4, `Expected exactly 4 x 429 rate-limited, got ${JSON.stringify(codes)}`);
   } finally {
+    envCfg.SUPER_ADMIN_EMAIL = origSaEmail;
+    envCfg.SUPER_ADMIN_PASSWORD_HASH = origSaHash;
+    envCfg.SUPER_ADMIN_PASSWORD_SALT = origSaSalt;
     Object.assign(mongoStore, origMongo);
     Object.assign(db, origDb);
   }
@@ -202,7 +215,224 @@ test('Shared MongoDB rate limiting across separate backend instances', async () 
     const r10 = await storeB.consumeLoginRateLimitSlot(key, 60000, 8);
     assert.equal(r9.blocked, true);
     assert.equal(r10.blocked, true);
+
+    // Verify TTL index exists on login_rate_limits
+    const mongoClient = require('../backend/database/mongoClient');
+    const database = await mongoClient.getDatabase();
+    const indexes = await database.collection('login_rate_limits').indexes();
+    const ttlIdx = indexes.find((ix) => ix.key && ix.key.expiresAtDate === 1 && ix.expireAfterSeconds === 0);
+    assert.ok(ttlIdx, 'Expected login_rate_limits to have TTL index on expiresAtDate with expireAfterSeconds=0');
   } finally {
     await mongoStore.clearLoginRateLimit(key);
+  }
+});
+
+test('Production startup guard enforces independent APP_SECRET_KEY, QR_PICKUP_SECRET, and SUPER_ADMIN hash', () => {
+  const { spawnSync } = require('node:child_process');
+  const path = require('node:path');
+  const envPath = path.resolve(__dirname, '../backend/config/env.js');
+
+  const runGuard = (extraEnv) => spawnSync(
+    process.execPath,
+    ['-e', `require(${JSON.stringify(envPath)})`],
+    {
+      env: {
+        PATH: process.env.PATH,
+        NODE_ENV: 'production',
+        RC_IGNORE_DOTENV: '1',
+        ...extraEnv
+      },
+      encoding: 'utf8'
+    }
+  );
+
+  // Missing APP_SECRET_KEY
+  const r1 = runGuard({
+    QR_PICKUP_SECRET: 'qr-secret-independent-32-chars-minimum',
+    SUPER_ADMIN_PASSWORD_HASH: 'a'.repeat(128),
+    SUPER_ADMIN_PASSWORD_SALT: 'b'.repeat(32)
+  });
+  assert.notEqual(r1.status, 0);
+
+  // Missing QR_PICKUP_SECRET
+  const r2 = runGuard({
+    APP_SECRET_KEY: 'app-secret-independent-32-chars-minimum',
+    SUPER_ADMIN_PASSWORD_HASH: 'a'.repeat(128),
+    SUPER_ADMIN_PASSWORD_SALT: 'b'.repeat(32)
+  });
+  assert.notEqual(r2.status, 0);
+
+  // Identical APP_SECRET_KEY and QR_PICKUP_SECRET
+  const r3 = runGuard({
+    APP_SECRET_KEY: 'same-secret-value-must-be-rejected-1234',
+    QR_PICKUP_SECRET: 'same-secret-value-must-be-rejected-1234',
+    SUPER_ADMIN_PASSWORD_HASH: 'a'.repeat(128),
+    SUPER_ADMIN_PASSWORD_SALT: 'b'.repeat(32)
+  });
+  assert.notEqual(r3.status, 0);
+
+  // Missing SUPER_ADMIN_PASSWORD_HASH
+  const r4 = runGuard({
+    APP_SECRET_KEY: 'app-secret-independent-32-chars-minimum',
+    QR_PICKUP_SECRET: 'qr-secret-independent-32-chars-minimum'
+  });
+  assert.notEqual(r4.status, 0);
+
+  // All valid & independent
+  const r5 = runGuard({
+    APP_SECRET_KEY: 'app-secret-independent-32-chars-minimum',
+    QR_PICKUP_SECRET: 'qr-secret-independent-32-chars-minimum',
+    SUPER_ADMIN_PASSWORD_HASH: 'a'.repeat(128),
+    SUPER_ADMIN_PASSWORD_SALT: 'b'.repeat(32)
+  });
+  assert.equal(r5.status, 0, `Expected valid prod env to start cleanly, stderr: ${r5.stderr}`);
+});
+
+test('Secret isolation & rotation invalidates old JWTs, cookies, owner sessions, and download tokens', async () => {
+  const crypto = require('node:crypto');
+  const envCfg = require('../backend/config/env');
+  const tokenService = require('../backend/services/tokenService');
+  const qrFoodOrderService = require('../backend/services/qrFoodOrderService');
+
+  const origAppSecret = envCfg.APP_SECRET_KEY;
+  const origEnvAppSecret = process.env.APP_SECRET_KEY;
+  const origQrSecret = envCfg.QR_PICKUP_SECRET;
+  const origEnvQrSecret = process.env.QR_PICKUP_SECRET;
+  const origSaEmail = envCfg.SUPER_ADMIN_EMAIL;
+  const origSaHash = envCfg.SUPER_ADMIN_PASSWORD_HASH;
+  const origSaSalt = envCfg.SUPER_ADMIN_PASSWORD_SALT;
+
+  const oldAppSecret = crypto.randomBytes(32).toString('hex');
+  const newAppSecret = crypto.randomBytes(32).toString('hex');
+  const qrSecret = crypto.randomBytes(32).toString('hex');
+
+  const memCols = new Map();
+  const origMongo = {
+    isMongoActive: mongoStore.isMongoActive,
+    getCollection: mongoStore.getCollection,
+    saveCollection: mongoStore.saveCollection,
+    saveCollectionAsync: mongoStore.saveCollectionAsync
+  };
+  mongoStore.isMongoActive = () => true;
+  mongoStore.getCollection = (fp) => memCols.get(fp) ?? null;
+  mongoStore.saveCollection = (fp, data) => { memCols.set(fp, data); return true; };
+  mongoStore.saveCollectionAsync = async (fp, data) => { memCols.set(fp, data); return true; };
+  const origDb = { ensureReady: db.ensureReady, initStorage: db.initStorage };
+  db.ensureReady = async () => true;
+  db.initStorage = async () => true;
+
+  try {
+    envCfg.APP_SECRET_KEY = oldAppSecret;
+    process.env.APP_SECRET_KEY = oldAppSecret;
+    envCfg.QR_PICKUP_SECRET = qrSecret;
+    process.env.QR_PICKUP_SECRET = qrSecret;
+    ({ handleApiRequest } = require('../backend/routes/apiRouter'));
+
+    const passMgr = await passwordService.hashPassword('MgrRotate!2026');
+    db.saveCompanies([{
+      id: 'cmp-rot',
+      name: 'Rotate Cinema',
+      status: 'active',
+      adminUsername: 'rot_mgr',
+      adminEmail: 'rot@sectest.local',
+      adminSalt: passMgr.salt,
+      adminHash: passMgr.hash,
+      subscription: { status: 'Active', planName: 'Pro', validTill: '2029-12-31' },
+      branches: [{ id: 'br-rot-1', name: 'Main', status: 'active' }]
+    }]);
+
+    const testIp = '10.0.0.99';
+    await mongoStore.clearLoginRateLimit(`${testIp}|rot@sectest.local`);
+    await mongoStore.clearLoginRateLimit(`${testIp}|owner-rot@sectest.local`);
+
+    // Authenticate under OLD APP_SECRET_KEY (Manager + Owner)
+    const mgrLogin = await makeReqRes('POST', '/api/auth/login', {
+      ip: testIp,
+      body: { identifier: 'rot@sectest.local', password: 'MgrRotate!2026' }
+    });
+    assert.equal(mgrLogin.statusCode, 200);
+    const oldMgrToken = mgrLogin.json.token;
+
+    const testOwnerPass = 'OwnerRotatePass!2026';
+    const testOwnerCred = await passwordService.hashPassword(testOwnerPass);
+    envCfg.SUPER_ADMIN_EMAIL = 'owner-rot@sectest.local';
+    envCfg.SUPER_ADMIN_PASSWORD_HASH = testOwnerCred.hash;
+    envCfg.SUPER_ADMIN_PASSWORD_SALT = testOwnerCred.salt;
+
+    const ownerLogin = await makeReqRes('POST', '/api/auth/login', {
+      ip: testIp,
+      body: { identifier: envCfg.SUPER_ADMIN_EMAIL, password: testOwnerPass }
+    });
+    assert.equal(ownerLogin.statusCode, 200);
+    const oldOwnerToken = ownerLogin.json.token;
+
+    // Issue desktop download token under OLD APP_SECRET_KEY (requires SERVICE_PROVIDER + active release)
+    db.saveReleases([{ id: 'rel-rot-1', version: 'v0.3.2', status: 'Active' }]);
+    const dlTokRes = await makeReqRes('POST', '/api/saas/releases/download-token', {
+      ip: testIp,
+      headers: { authorization: `Bearer ${oldOwnerToken}` },
+      body: { version: 'v0.3.2' }
+    });
+    assert.equal(dlTokRes.statusCode, 200);
+    const oldDownloadToken = dlTokRes.json.downloadToken;
+    assert.ok(oldDownloadToken);
+
+    // QR_PICKUP_SECRET must NOT validate auth JWTs
+    const fakeHeader = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+    const fakeBody = Buffer.from(JSON.stringify({ username: 'rot_mgr', role: 'ADMIN', exp: Date.now() + 60000 })).toString('base64url');
+    const qrSignedSig = crypto.createHmac('sha256', qrSecret).update(`${fakeHeader}.${fakeBody}`).digest('base64url');
+    assert.equal(tokenService.verifySessionToken(`${fakeHeader}.${fakeBody}.${qrSignedSig}`), null);
+
+    // Rotate APP_SECRET_KEY (without touching QR_PICKUP_SECRET)
+    envCfg.APP_SECRET_KEY = newAppSecret;
+    process.env.APP_SECRET_KEY = newAppSecret;
+
+    // All old JWTs, cookies, owner sessions, and download tokens must be rejected
+    assert.equal(tokenService.verifySessionToken(oldMgrToken), null);
+    assert.equal(tokenService.verifySessionToken(oldOwnerToken), null);
+    assert.equal((await makeReqRes('GET', '/api/auth/session', {
+      ip: testIp,
+      headers: { authorization: `Bearer ${oldMgrToken}` }
+    })).statusCode, 401);
+    assert.equal((await makeReqRes('GET', '/api/auth/session', {
+      ip: testIp,
+      headers: { cookie: `rc_session=${oldMgrToken}` }
+    })).statusCode, 401);
+    assert.equal((await makeReqRes('GET', '/api/saas/clients', {
+      ip: testIp,
+      headers: { authorization: `Bearer ${oldOwnerToken}` }
+    })).statusCode, 401);
+    assert.equal((await makeReqRes('GET', `/api/saas/releases/download?token=${encodeURIComponent(oldDownloadToken)}`, { ip: testIp })).statusCode, 401);
+
+    // QR pickup/order access uses ONLY QR_PICKUP_SECRET and remains unaffected by APP_SECRET_KEY rotation
+    const qrOrderTok = 'qr-access-rot-1';
+    const qrOrderHash = crypto.createHmac('sha256', qrSecret).update(qrOrderTok).digest('hex');
+    db.saveFoodOrders([{ id: 'ORD-ROT-1', companyId: 'cmp-rot', status: 'Pending', customerAccessTokenHash: qrOrderHash, items: [] }]);
+    const qrStatusRes = qrFoodOrderService.getCustomerOrderStatus({ orderId: 'ORD-ROT-1', accessToken: qrOrderTok });
+    assert.equal(qrStatusRes.ok, true);
+    assert.equal(qrStatusRes.order.id, 'ORD-ROT-1');
+
+    // Newly authenticated session under NEW APP_SECRET_KEY works
+    const newMgrLogin = await makeReqRes('POST', '/api/auth/login', {
+      ip: testIp,
+      body: { identifier: 'rot@sectest.local', password: 'MgrRotate!2026' }
+    });
+    assert.equal(newMgrLogin.statusCode, 200);
+    assert.equal((await makeReqRes('GET', '/api/auth/session', {
+      ip: testIp,
+      headers: { authorization: `Bearer ${newMgrLogin.json.token}` }
+    })).statusCode, 200);
+  } finally {
+    envCfg.APP_SECRET_KEY = origAppSecret;
+    if (origEnvAppSecret === undefined) delete process.env.APP_SECRET_KEY;
+    else process.env.APP_SECRET_KEY = origEnvAppSecret;
+    envCfg.QR_PICKUP_SECRET = origQrSecret;
+    if (origEnvQrSecret === undefined) delete process.env.QR_PICKUP_SECRET;
+    else process.env.QR_PICKUP_SECRET = origEnvQrSecret;
+    envCfg.SUPER_ADMIN_EMAIL = origSaEmail;
+    envCfg.SUPER_ADMIN_PASSWORD_HASH = origSaHash;
+    envCfg.SUPER_ADMIN_PASSWORD_SALT = origSaSalt;
+    Object.assign(mongoStore, origMongo);
+    Object.assign(db, origDb);
   }
 });
