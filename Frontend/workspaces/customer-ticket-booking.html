@@ -6110,14 +6110,17 @@
       document.title = comp + ' — Movies, Shows & Tickets';
     } catch (_) {}
     try {
-      const isDesktopKiosk =
-        new URLSearchParams(window.location.search).get('desktop') === '1' ||
+      const sp = new URLSearchParams(window.location.search);
+      const isEmbeddedErp =
+        sp.get('embed') === '1' ||
+        sp.get('desktop') === '1' ||
         /Electron/i.test(navigator.userAgent || '') ||
-        Boolean(window.parent && window.parent !== window && window.parent.document && window.parent.document.body && window.parent.document.body.classList.contains('rc-desktop-app'));
-      if (isDesktopKiosk) {
+        (window.self !== window.top) ||
+        (window.location.hash && window.location.hash.includes('cl-session='));
+      if (isEmbeddedErp) {
         document.body.classList.add('rc-desktop-kiosk');
         const profBtn = document.getElementById('customerProfileButton');
-        if (profBtn) profBtn.style.setProperty('display', 'none', 'important');
+        if (profBtn) profBtn.remove();
       }
     } catch (_) {}
   })();
