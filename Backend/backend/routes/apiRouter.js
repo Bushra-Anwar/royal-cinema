@@ -825,7 +825,230 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
-  // 2. Onboard Company & Admin
+  // 1g. Administrative Staff / Company Admin Recovery (For Accounts Without Registered Email or Locked-Out Managers)
+  if (pathname === '/api/admin/accounts/recover-password' && method === 'POST') {
+    const actorSession = req.authSession;
+    if (!actorSession) {
+      sendJson(res, 401, { ok: false, error: 'Unauthorized: Valid authentication token required.' });
+      return true;
+    }
+    const actorRole = String(actorSession.role || '').toUpperCase();
+    const isOwner = actorRole === roleRbacService.ROLES.SERVICE_PROVIDER;
+    const isCompanyAdminOrManager = actorRole === roleRbacService.ROLES.MANAGER || actorRole === 'ADMIN';
+    if (!isOwner && !isCompanyAdminOrManager) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Only SaaS Owner or authorized Company Admin/Manager can recover accounts.' });
+      return true;
+    }
+
+    const body = await readBody(req);
+    const targetId = String(body.targetId || body.userId || '').trim();
+    const targetIdentifier = String(body.identifier || body.username || body.email || '').trim().toLowerCase();
+    const targetCompanyId = String(body.companyId || '').trim();
+    const requestedTemp = body.temporaryPassword ? String(body.temporaryPassword) : '';
+    if (requestedTemp && requestedTemp.length < 8) {
+      sendJson(res, 400, { ok: false, error: 'Temporary password must be at least 8 characters.' });
+      return true;
+    }
+    if (!targetId && !targetIdentifier && !targetCompanyId) {
+      sendJson(res, 400, { ok: false, error: 'Provide targetId, identifier/username/email, or companyId.' });
+      return true;
+    }
+
+    const tempPassword = requestedTemp || crypto.randomBytes(12).toString('base64url');
+    const { salt, hash } = await passwordService.hashPassword(tempPassword);
+    const nowIso = new Date().toISOString();
+
+    const users = db.getUsers() || [];
+    const companies = db.getCompanies() || [];
+
+    // First look up staff in users collection
+    const staffMatch = users.find((u) => {
+      if (targetId && String(u.id || '') === targetId) return true;
+      if (targetIdentifier && (String(u.username || '').toLowerCase() === targetIdentifier || String(u.email || '').toLowerCase() === targetIdentifier)) return true;
+      return false;
+    });
+
+    if (staffMatch) {
+      if (!isOwner && (!actorSession.companyId || staffMatch.companyId !== actorSession.companyId)) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cannot recover staff outside your authorized company.' });
+        return true;
+      }
+      staffMatch.salt = salt;
+      staffMatch.hash = hash;
+      delete staffMatch.plainPassword;
+      staffMatch.forcePasswordReset = false;
+      staffMatch.tempPasswordPendingChange = true;
+      staffMatch.passwordUpdatedAt = nowIso;
+      db.saveUsers(users);
+      if (db.flushWrites) await db.flushWrites();
+
+      supportRbacService.recordAuditLog({
+        actorName: actorSession.email || actorSession.username || actorRole,
+        action: 'ADMIN_ACCOUNT_PASSWORD_RECOVERY',
+        targetResource: `${staffMatch.role || 'STAFF'}:${staffMatch.username || staffMatch.id}`,
+        details: {
+          targetType: 'staff',
+          targetId: staffMatch.id,
+          companyId: staffMatch.companyId || null,
+          actorRole,
+          hasRegisteredEmail: Boolean(staffMatch.email && String(staffMatch.email).includes('@'))
+        }
+      });
+
+      sendJson(res, 200, {
+        ok: true,
+        targetType: 'staff',
+        targetId: staffMatch.id,
+        username: staffMatch.username || null,
+        role: staffMatch.role || null,
+        companyId: staffMatch.companyId || null,
+        temporaryPassword: tempPassword,
+        tempPasswordPendingChange: true,
+        message: 'Temporary password issued. Staff member should change password after signing in.'
+      });
+      return true;
+    }
+
+    // Otherwise check Company Admin in companies collection (SaaS Owner or own company admin)
+    const cmpMatch = companies.find((c) => {
+      if (targetCompanyId && String(c.id || '') === targetCompanyId) return true;
+      if (targetId && String(c.id || '') === targetId) return true;
+      if (targetIdentifier && (String(c.adminUsername || '').toLowerCase() === targetIdentifier || String(c.adminEmail || '').toLowerCase() === targetIdentifier)) return true;
+      return false;
+    });
+
+    if (cmpMatch) {
+      if (!isOwner) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Only SaaS Owner can recover a Company Admin account.' });
+        return true;
+      }
+      cmpMatch.adminSalt = salt;
+      cmpMatch.adminHash = hash;
+      delete cmpMatch.plainPassword;
+      cmpMatch.forcePasswordReset = false;
+      cmpMatch.tempPasswordPendingChange = true;
+      cmpMatch.passwordUpdatedAt = nowIso;
+      db.saveCompanies(companies);
+      if (db.flushWrites) await db.flushWrites();
+
+      supportRbacService.recordAuditLog({
+        actorName: actorSession.email || actorSession.username || actorRole,
+        action: 'ADMIN_ACCOUNT_PASSWORD_RECOVERY',
+        targetResource: `COMPANY_ADMIN:${cmpMatch.adminUsername || cmpMatch.id}`,
+        details: {
+          targetType: 'company_admin',
+          targetId: cmpMatch.id,
+          companyId: cmpMatch.id,
+          actorRole,
+          hasRegisteredEmail: Boolean(cmpMatch.adminEmail && String(cmpMatch.adminEmail).includes('@'))
+        }
+      });
+
+      sendJson(res, 200, {
+        ok: true,
+        targetType: 'company_admin',
+        targetId: cmpMatch.id,
+        username: cmpMatch.adminUsername || null,
+        role: 'MANAGER',
+        companyId: cmpMatch.id,
+        temporaryPassword: tempPassword,
+        tempPasswordPendingChange: true,
+        message: 'Temporary password issued for Company Admin.'
+      });
+      return true;
+    }
+
+    sendJson(res, 404, { ok: false, error: 'Target account not found.' });
+    return true;
+  }
+
+  // 1h. Authenticated Self-Service Password Change (Works Without Email After Temporary Password Login)
+  if (pathname === '/api/auth/change-password' && method === 'POST') {
+    const actorSession = req.authSession;
+    if (!actorSession) {
+      sendJson(res, 401, { ok: false, error: 'Unauthorized: Valid authentication token required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const currentPassword = String(body.currentPassword || '');
+    const newPassword = String(body.newPassword || '');
+    if (!currentPassword || newPassword.length < 8) {
+      sendJson(res, 400, { ok: false, error: 'Provide currentPassword and a newPassword of at least 8 characters.' });
+      return true;
+    }
+
+    const users = db.getUsers() || [];
+    const companies = db.getCompanies() || [];
+    const sessionEmail = String(actorSession.email || '').toLowerCase();
+    const sessionUser = String(actorSession.username || '').toLowerCase();
+    const sessionId = String(actorSession.userId || actorSession.id || '');
+    const nowIso = new Date().toISOString();
+
+    const usr = users.find((u) =>
+      (sessionId && String(u.id || '') === sessionId) ||
+      (sessionUser && String(u.username || '').toLowerCase() === sessionUser) ||
+      (sessionEmail && String(u.email || '').toLowerCase() === sessionEmail)
+    );
+    if (usr) {
+      const okCurr = await passwordService.verifyPassword(currentPassword, usr.salt, usr.hash);
+      if (!okCurr) {
+        sendJson(res, 401, { ok: false, error: 'Current password is incorrect.' });
+        return true;
+      }
+      const { salt, hash } = await passwordService.hashPassword(newPassword);
+      usr.salt = salt;
+      usr.hash = hash;
+      delete usr.plainPassword;
+      usr.forcePasswordReset = false;
+      usr.tempPasswordPendingChange = false;
+      usr.passwordUpdatedAt = nowIso;
+      db.saveUsers(users);
+      if (db.flushWrites) await db.flushWrites();
+
+      supportRbacService.recordAuditLog({
+        actorName: actorSession.email || actorSession.username || 'User',
+        action: 'ACCOUNT_PASSWORD_CHANGED',
+        targetResource: `${usr.role || 'STAFF'}:${usr.username || usr.id}`,
+        details: { userId: usr.id, companyId: usr.companyId || null }
+      });
+      sendJson(res, 200, { ok: true, message: 'Password updated successfully.' });
+      return true;
+    }
+
+    const cmp = companies.find((c) =>
+      (actorSession.companyId && String(c.id || '') === String(actorSession.companyId)) &&
+      ((sessionUser && String(c.adminUsername || '').toLowerCase() === sessionUser) ||
+       (sessionEmail && String(c.adminEmail || '').toLowerCase() === sessionEmail))
+    );
+    if (cmp) {
+      const okCurr = await passwordService.verifyPassword(currentPassword, cmp.adminSalt, cmp.adminHash);
+      if (!okCurr) {
+        sendJson(res, 401, { ok: false, error: 'Current password is incorrect.' });
+        return true;
+      }
+      const { salt, hash } = await passwordService.hashPassword(newPassword);
+      cmp.adminSalt = salt;
+      cmp.adminHash = hash;
+      delete cmp.plainPassword;
+      cmp.forcePasswordReset = false;
+      cmp.tempPasswordPendingChange = false;
+      cmp.passwordUpdatedAt = nowIso;
+      db.saveCompanies(companies);
+      if (db.flushWrites) await db.flushWrites();
+
+      supportRbacService.recordAuditLog({
+        actorName: actorSession.email || actorSession.username || 'Company Admin',
+        action: 'ACCOUNT_PASSWORD_CHANGED',
+        targetResource: `COMPANY_ADMIN:${cmp.adminUsername || cmp.id}`,
+        details: { companyId: cmp.id }
+      });
+      sendJson(res, 200, { ok: true, message: 'Password updated successfully.' });
+      return true;
+    }
+
+    sendJson(res, 404, { ok: false, error: 'Authenticated account record not found.' });
+    return true;
+  }
   if (pathname === '/api/company/onboard' && method === 'POST') {
     const body = await readBody(req);
     const result = await companyService.onboardCompany(body);

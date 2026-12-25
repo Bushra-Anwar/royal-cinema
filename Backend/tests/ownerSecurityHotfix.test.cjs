@@ -606,3 +606,268 @@ test('forcePasswordReset enforcement & OTP recovery for company admin, manager, 
     Object.assign(db, origDb);
   }
 });
+
+test('Admin/Owner recovery without registered email: Company Admin, Manager, Cashier, Food Staff, RBAC & audit log', async () => {
+  const memCols = new Map();
+  const origMongo = {
+    isMongoActive: mongoStore.isMongoActive,
+    getCollection: mongoStore.getCollection,
+    saveCollection: mongoStore.saveCollection,
+    saveCollectionAsync: mongoStore.saveCollectionAsync
+  };
+  mongoStore.isMongoActive = () => true;
+  mongoStore.getCollection = (fp) => memCols.get(fp) ?? null;
+  mongoStore.saveCollection = (fp, data) => { memCols.set(fp, data); return true; };
+  mongoStore.saveCollectionAsync = async (fp, data) => { memCols.set(fp, data); return true; };
+  const origDb = { ensureReady: db.ensureReady, initStorage: db.initStorage };
+  db.ensureReady = async () => true;
+  db.initStorage = async () => true;
+
+  ({ handleApiRequest } = require('../backend/routes/apiRouter'));
+  const envCfg = require('../backend/config/env');
+  const origSaEmail = envCfg.SUPER_ADMIN_EMAIL;
+  const origSaHash = envCfg.SUPER_ADMIN_PASSWORD_HASH;
+  const origSaSalt = envCfg.SUPER_ADMIN_PASSWORD_SALT;
+
+  try {
+    const ownerPass = 'OwnerRecover!2026';
+    const ownerCred = await passwordService.hashPassword(ownerPass);
+    envCfg.SUPER_ADMIN_EMAIL = 'owner-noemail@sectest.local';
+    envCfg.SUPER_ADMIN_PASSWORD_HASH = ownerCred.hash;
+    envCfg.SUPER_ADMIN_PASSWORD_SALT = ownerCred.salt;
+
+    const oldCred = await passwordService.hashPassword('OldExposed!2026');
+    const mgrACred = await passwordService.hashPassword('MgrAPass!2026');
+
+    db.saveCompanies([
+      {
+        id: 'cmp-noemail-a',
+        name: 'Cinema A',
+        status: 'active',
+        adminUsername: 'cmp_a_admin',
+        adminEmail: '',
+        adminSalt: oldCred.salt,
+        adminHash: oldCred.hash,
+        forcePasswordReset: true,
+        subscription: { status: 'Active', planName: 'Pro', validTill: '2029-12-31' },
+        branches: [{ id: 'br-a-1', name: 'Main', status: 'active' }]
+      },
+      {
+        id: 'cmp-noemail-b',
+        name: 'Cinema B',
+        status: 'active',
+        adminUsername: 'cmp_b_admin',
+        adminEmail: '',
+        adminSalt: oldCred.salt,
+        adminHash: oldCred.hash,
+        subscription: { status: 'Active', planName: 'Pro', validTill: '2029-12-31' },
+        branches: [{ id: 'br-b-1', name: 'Main', status: 'active' }]
+      }
+    ]);
+
+    db.saveUsers([
+      {
+        id: 'usr-a-mgr-active',
+        name: 'Active Manager A',
+        username: 'mgr_a_active',
+        email: '',
+        role: 'MANAGER',
+        station: 'manager',
+        companyId: 'cmp-noemail-a',
+        branchId: 'br-a-1',
+        status: 'active',
+        salt: mgrACred.salt,
+        hash: mgrACred.hash
+      },
+      {
+        id: 'usr-a-mgr-locked',
+        name: 'Locked Manager A',
+        username: 'mgr_a_locked',
+        email: '',
+        role: 'MANAGER',
+        station: 'manager',
+        companyId: 'cmp-noemail-a',
+        branchId: 'br-a-1',
+        status: 'active',
+        salt: oldCred.salt,
+        hash: oldCred.hash,
+        forcePasswordReset: true
+      },
+      {
+        id: 'usr-a-cashier',
+        name: 'Cashier A',
+        username: 'cashier_a_noemail',
+        email: '',
+        role: 'CASHIER',
+        station: 'ticket',
+        companyId: 'cmp-noemail-a',
+        branchId: 'br-a-1',
+        status: 'active',
+        salt: oldCred.salt,
+        hash: oldCred.hash,
+        forcePasswordReset: true
+      },
+      {
+        id: 'usr-a-food',
+        name: 'Food A',
+        username: 'food_a_noemail',
+        email: '',
+        role: 'FOOD_PROVIDER',
+        station: 'food',
+        companyId: 'cmp-noemail-a',
+        branchId: 'br-a-1',
+        status: 'active',
+        salt: oldCred.salt,
+        hash: oldCred.hash,
+        forcePasswordReset: true
+      },
+      {
+        id: 'usr-b-cashier',
+        name: 'Cashier B',
+        username: 'cashier_b_noemail',
+        email: '',
+        role: 'CASHIER',
+        station: 'ticket',
+        companyId: 'cmp-noemail-b',
+        branchId: 'br-b-1',
+        status: 'active',
+        salt: oldCred.salt,
+        hash: oldCred.hash
+      }
+    ]);
+    const supportRbacService = require('../backend/services/supportRbacService');
+    const initialAuditCount = (supportRbacService.getAuditLogs ? supportRbacService.getAuditLogs().length : 0);
+
+    const ipOwner = '10.0.2.10';
+    const ipMgr = '10.0.2.11';
+    const ipStaff = '10.0.2.12';
+    await mongoStore.clearLoginRateLimit(`${ipOwner}|owner-noemail@sectest.local`);
+    await mongoStore.clearLoginRateLimit(`${ipMgr}|mgr_a_active`);
+
+    const ownerLogin = await makeReqRes('POST', '/api/auth/login', {
+      ip: ipOwner,
+      body: { identifier: envCfg.SUPER_ADMIN_EMAIL, password: ownerPass }
+    });
+    assert.equal(ownerLogin.statusCode, 200);
+    const ownerTok = ownerLogin.json.token;
+
+    const mgrLogin = await makeReqRes('POST', '/api/auth/login', {
+      ip: ipMgr,
+      body: { identifier: 'mgr_a_active', password: 'MgrAPass!2026' }
+    });
+    assert.equal(mgrLogin.statusCode, 200);
+    const mgrATok = mgrLogin.json.token;
+
+    // 1. Anonymous blocked (401)
+    assert.equal((await makeReqRes('POST', '/api/admin/accounts/recover-password', {
+      ip: ipOwner,
+      body: { identifier: 'cashier_a_noemail' }
+    })).statusCode, 401);
+
+    // 2. Cross-tenant & privilege escalation blocked (403)
+    assert.equal((await makeReqRes('POST', '/api/admin/accounts/recover-password', {
+      ip: ipMgr,
+      headers: { authorization: `Bearer ${mgrATok}` },
+      body: { identifier: 'cashier_b_noemail' }
+    })).statusCode, 403);
+    assert.equal((await makeReqRes('POST', '/api/admin/accounts/recover-password', {
+      ip: ipMgr,
+      headers: { authorization: `Bearer ${mgrATok}` },
+      body: { companyId: 'cmp-noemail-b' }
+    })).statusCode, 403);
+
+    // 3. SaaS Owner recovers Company Admin (no email) + locked-out Manager (no email)
+    const recCmpA = await makeReqRes('POST', '/api/admin/accounts/recover-password', {
+      ip: ipOwner,
+      headers: { authorization: `Bearer ${ownerTok}` },
+      body: { companyId: 'cmp-noemail-a' }
+    });
+    assert.equal(recCmpA.statusCode, 200);
+    assert.ok(recCmpA.json.temporaryPassword && recCmpA.json.temporaryPassword.length >= 12);
+    assert.equal(recCmpA.json.adminHash, undefined);
+    assert.equal(recCmpA.json.adminSalt, undefined);
+
+    const recLockedMgr = await makeReqRes('POST', '/api/admin/accounts/recover-password', {
+      ip: ipOwner,
+      headers: { authorization: `Bearer ${ownerTok}` },
+      body: { identifier: 'mgr_a_locked' }
+    });
+    assert.equal(recLockedMgr.statusCode, 200);
+
+    // 4. Company A Manager recovers Cashier A and Food A (no email)
+    const recCashierA = await makeReqRes('POST', '/api/admin/accounts/recover-password', {
+      ip: ipMgr,
+      headers: { authorization: `Bearer ${mgrATok}` },
+      body: { identifier: 'cashier_a_noemail' }
+    });
+    assert.equal(recCashierA.statusCode, 200);
+
+    const recFoodA = await makeReqRes('POST', '/api/admin/accounts/recover-password', {
+      ip: ipMgr,
+      headers: { authorization: `Bearer ${mgrATok}` },
+      body: { identifier: 'food_a_noemail' }
+    });
+    assert.equal(recFoodA.statusCode, 200);
+
+    // 5. Verify old passwords fail, temporary passwords succeed, and change-password works without email
+    const targets = [
+      { id: 'cmp_a_admin', temp: recCmpA.json.temporaryPassword, finalPw: 'FinalCmpA!2026' },
+      { id: 'mgr_a_locked', temp: recLockedMgr.json.temporaryPassword, finalPw: 'FinalMgrA!2026' },
+      { id: 'cashier_a_noemail', temp: recCashierA.json.temporaryPassword, finalPw: 'FinalCashierA!2026' },
+      { id: 'food_a_noemail', temp: recFoodA.json.temporaryPassword, finalPw: 'FinalFoodA!2026' }
+    ];
+
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      const tIp = `10.0.3.${10 + i}`;
+      await mongoStore.clearLoginRateLimit(`${tIp}|${t.id}`);
+
+      assert.equal((await makeReqRes('POST', '/api/auth/login', {
+        ip: tIp,
+        body: { identifier: t.id, password: 'OldExposed!2026' }
+      })).statusCode, 401);
+
+      const tempLogin = await makeReqRes('POST', '/api/auth/login', {
+        ip: tIp,
+        body: { identifier: t.id, password: t.temp }
+      });
+      assert.equal(tempLogin.statusCode, 200);
+
+      // Cashier/Food Staff cannot recover other accounts (403)
+      if (t.id.startsWith('cashier') || t.id.startsWith('food')) {
+        assert.equal((await makeReqRes('POST', '/api/admin/accounts/recover-password', {
+          ip: tIp,
+          headers: { authorization: `Bearer ${tempLogin.json.token}` },
+          body: { identifier: 'mgr_a_locked' }
+        })).statusCode, 403);
+      }
+
+      const chRes = await makeReqRes('POST', '/api/auth/change-password', {
+        ip: tIp,
+        headers: { authorization: `Bearer ${tempLogin.json.token}` },
+        body: { currentPassword: t.temp, newPassword: t.finalPw }
+      });
+      assert.equal(chRes.statusCode, 200);
+
+      const finalLogin = await makeReqRes('POST', '/api/auth/login', {
+        ip: tIp,
+        body: { identifier: t.id, password: t.finalPw }
+      });
+      assert.equal(finalLogin.statusCode, 200);
+    }
+
+    // 6. Verify audit log recorded all 4 recoveries and never logged passwords/hashes
+    const logs = supportRbacService.getAuditLogs ? supportRbacService.getAuditLogs() : [];
+    const recLogs = logs.filter((l) => l.action === 'ADMIN_ACCOUNT_PASSWORD_RECOVERY');
+    assert.ok(recLogs.length >= 4 && logs.length >= initialAuditCount + 4);
+    const serialized = JSON.stringify(logs);
+    assert.equal(serialized.includes(recCmpA.json.temporaryPassword), false);
+    assert.equal(serialized.includes('FinalCmpA!2026'), false);
+  } finally {
+    envCfg.SUPER_ADMIN_EMAIL = origSaEmail;
+    envCfg.SUPER_ADMIN_PASSWORD_HASH = origSaHash;
+    envCfg.SUPER_ADMIN_PASSWORD_SALT = origSaSalt;
+    Object.assign(mongoStore, origMongo);
+    Object.assign(db, origDb);
+  }
+});
