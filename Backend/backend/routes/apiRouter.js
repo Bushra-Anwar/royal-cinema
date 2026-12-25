@@ -2883,7 +2883,15 @@ async function handleApiRequestInner(req, res) {
   }
 
   if (pathname === '/api/public/movies' && method === 'GET') {
-    const companyId = parsedUrl.query.companyId || authSession?.companyId || null;
+    if (authSession && authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      if (parsedUrl.query.companyId && authSession.companyId && parsedUrl.query.companyId !== authSession.companyId) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant cinema access denied.' });
+        return true;
+      }
+    }
+    const companyId = (authSession && authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER)
+      ? (authSession.companyId || parsedUrl.query.companyId || null)
+      : (parsedUrl.query.companyId || authSession?.companyId || null);
     const branchId = parsedUrl.query.branchId || null;
     const strictTenant = Boolean(companyId && (!authSession || authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER));
     const out = moviesScheduleService.getPublicMovies({ companyId, branchId, strictTenant });
@@ -2892,7 +2900,15 @@ async function handleApiRequestInner(req, res) {
   }
 
   if (pathname === '/api/public/cinema-screens' && method === 'GET') {
-    const companyId = parsedUrl.query.companyId || authSession?.companyId || null;
+    if (authSession && authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      if (parsedUrl.query.companyId && authSession.companyId && parsedUrl.query.companyId !== authSession.companyId) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant cinema access denied.' });
+        return true;
+      }
+    }
+    const companyId = (authSession && authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER)
+      ? (authSession.companyId || parsedUrl.query.companyId || null)
+      : (parsedUrl.query.companyId || authSession?.companyId || null);
     const branchId = parsedUrl.query.branchId || null;
     const publishedOnly = parsedUrl.query.publishedOnly === 'true' || !authSession?.companyId;
     const screens = cinemaScreenService.listScreens({
@@ -2926,7 +2942,20 @@ async function handleApiRequestInner(req, res) {
         });
       });
     });
-    sendJson(res, 200, { ok: true, branches, screens, schedules: publicSchedules });
+    const primaryCompany = targetCompanies.length === 1 ? targetCompanies[0] : null;
+    sendJson(res, 200, {
+      ok: true,
+      company: primaryCompany ? {
+        id: primaryCompany.id,
+        name: primaryCompany.name,
+        logoUrl: primaryCompany.logoUrl || primaryCompany.brandLogo || '',
+        city: primaryCompany.city || '',
+        gstin: primaryCompany.gstin || ''
+      } : null,
+      branches,
+      screens,
+      schedules: publicSchedules
+    });
     return true;
   }
 

@@ -584,7 +584,12 @@ function getPublicMovies({ companyId, branchId, strictTenant = false } = {}) {
     .map(r => String(r.payload?.title || '').trim().toLowerCase()));
   const schedules = (db.getMovieSchedules ? db.getMovieSchedules() : []) || [];
   for (const show of schedules) {
-    if (!belongsToTenant(show, companyId, branchId)) continue;
+    if (strictTenant && companyId) {
+      if (show.companyId !== companyId) continue;
+      if (branchId && show.branchId && show.branchId !== branchId) continue;
+    } else if (!belongsToTenant(show, companyId, branchId)) {
+      continue;
+    }
     if (['CANCELLED', 'CANCELED', 'INACTIVE', 'ARCHIVED'].includes(String(show.status || '').toUpperCase())) continue;
     const title = String(show.movieTitle || show.movie || '').trim();
     const key = title.toLowerCase();
