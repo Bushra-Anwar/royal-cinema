@@ -638,7 +638,8 @@ async function handleApiRequestInner(req, res) {
           email: dbUser.email,
           role: liveRole,
           companyId: liveCompanyId,
-          branchId: liveBranchId
+          branchId: liveBranchId,
+          tempPasswordPendingChange: Boolean(session.tempPasswordPendingChange || dbUser.tempPasswordPendingChange)
         };
       }
       if (liveCompanyId && db.getCompanies) {
@@ -647,8 +648,14 @@ async function handleApiRequestInner(req, res) {
           liveSubscription = cmp.subscription || null;
           liveUserObj.companyName = cmp.name;
           liveUserObj.subscription = liveSubscription;
+          if (!dbUser && cmp.tempPasswordPendingChange) {
+            liveUserObj.tempPasswordPendingChange = true;
+          }
         }
       }
+    }
+    if (session.tempPasswordPendingChange) {
+      liveUserObj.tempPasswordPendingChange = true;
     }
 
     const permissions = roleRbacService.getPermissionsForRole(liveRole);

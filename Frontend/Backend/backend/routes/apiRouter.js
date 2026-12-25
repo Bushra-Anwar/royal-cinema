@@ -1263,7 +1263,7 @@ async function handleApiRequestInner(req, res) {
     const amount = priceMap[planName][billingCycle];
     const orderId = 'chk_ord_' + crypto.randomBytes(6).toString('hex');
     const exp = Math.floor(Date.now() / 1000) + 1800;
-    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
     const payloadB64 = Buffer.from(JSON.stringify({ orderId, planName, billingCycle, amount, exp })).toString('base64url');
     const sig = crypto.createHmac('sha256', secret).update('chk:' + payloadB64).digest('base64url');
     sendJson(res, 200, {
@@ -1309,7 +1309,7 @@ async function handleApiRequestInner(req, res) {
       const parts = body.checkoutOrderToken.split('.');
       if (parts.length === 2) {
         const [pB64, sig] = parts;
-        const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+        const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
         const expectedSig = crypto.createHmac('sha256', secret).update('chk:' + pB64).digest('base64url');
         const a = Buffer.from(sig, 'utf8');
         const b = Buffer.from(expectedSig, 'utf8');

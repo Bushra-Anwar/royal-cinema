@@ -1015,3 +1015,138 @@ test('Account-specific rotation script ignores generic usernames/@royalcinema.in
   assert.equal(res.skippedUnapproved, 1);
   assert.deepEqual(updatedIds, ['usr-exposed-1']);
 });
+
+test('Desktop session-restore returns tempPasswordPendingChange and blocks workspace until password change', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const erpHtml = fs.readFileSync(path.resolve(__dirname, '../../Frontend/erp.html'), 'utf8');
+  assert.match(erpHtml, /function openAppShell\(\)\s*\{\s*if \(currentUser\?\.tempPasswordPendingChange\)/);
+  assert.match(erpHtml, /if \(currentUser\.tempPasswordPendingChange\)\s*\{\s*hideSessionBootLoader\(\);\s*await promptMandatoryPasswordChange\(''\);/);
+
+  const memCols = new Map();
+  const origMongo = {
+    isMongoActive: mongoStore.isMongoActive,
+    getCollection: mongoStore.getCollection,
+    saveCollection: mongoStore.saveCollection,
+    saveCollectionAsync: mongoStore.saveCollectionAsync
+  };
+  mongoStore.isMongoActive = () => true;
+  mongoStore.getCollection = (fp) => memCols.get(fp) ?? null;
+  mongoStore.saveCollection = (fp, data) => { memCols.set(fp, data); return true; };
+  mongoStore.saveCollectionAsync = async (fp, data) => { memCols.set(fp, data); return true; };
+  const origDb = { ensureReady: db.ensureReady, initStorage: db.initStorage };
+  db.ensureReady = async () => true;
+  db.initStorage = async () => true;
+
+  try {
+    ({ handleApiRequest } = require('../backend/routes/apiRouter'));
+    const envCfg = require('../backend/config/env');
+    const origSaEmail = envCfg.SUPER_ADMIN_EMAIL;
+    const origSaHash = envCfg.SUPER_ADMIN_PASSWORD_HASH;
+    const origSaSalt = envCfg.SUPER_ADMIN_PASSWORD_SALT;
+
+    const ownerPass = 'DesktopRecOwner!2026';
+    const ownerCred = await passwordService.hashPassword(ownerPass);
+    envCfg.SUPER_ADMIN_EMAIL = 'owner-deskrec@sectest.local';
+    envCfg.SUPER_ADMIN_PASSWORD_HASH = ownerCred.hash;
+    envCfg.SUPER_ADMIN_PASSWORD_SALT = ownerCred.salt;
+
+    const oldCred = await passwordService.hashPassword('OldDesk!2026');
+    db.saveCompanies([{
+      id: 'cmp-desk-rec',
+      name: 'Desktop Rec Cinema',
+      status: 'active',
+      adminUsername: 'desk_rec_admin',
+      adminEmail: '',
+      adminSalt: oldCred.salt,
+      adminHash: oldCred.hash,
+      subscription: { status: 'Active', planName: 'Pro', validTill: '2029-12-31' },
+      branches: [{ id: 'br-desk-1', name: 'Main', status: 'active' }]
+    }]);
+    db.saveUsers([{
+      id: 'usr-desk-cashier',
+      name: 'Desk Cashier',
+      username: 'desk_cashier',
+      email: '',
+      role: 'CASHIER',
+      station: 'ticket',
+      companyId: 'cmp-desk-rec',
+      branchId: 'br-desk-1',
+      status: 'active',
+      salt: oldCred.salt,
+      hash: oldCred.hash
+    }]);
+
+    try {
+      const ipDesk = '10.0.4.10';
+      await mongoStore.clearLoginRateLimit(`${ipDesk}|owner-deskrec@sectest.local`);
+      await mongoStore.clearLoginRateLimit(`${ipDesk}|desk_cashier`);
+
+      const ownerLogin = await makeReqRes('POST', '/api/auth/login', {
+        ip: ipDesk,
+        body: { identifier: envCfg.SUPER_ADMIN_EMAIL, password: ownerPass }
+      });
+      assert.equal(ownerLogin.statusCode, 200);
+
+      const recRes = await makeReqRes('POST', '/api/admin/accounts/recover-password', {
+        ip: ipDesk,
+        headers: { authorization: `Bearer ${ownerLogin.json.token}` },
+        body: { identifier: 'desk_cashier' }
+      });
+      assert.equal(recRes.statusCode, 200);
+
+      // Electron logs in with one-time credential -> sets rc_session cookie
+      const tempLogin = await makeReqRes('POST', '/api/auth/login', {
+        ip: ipDesk,
+        body: { identifier: 'desk_cashier', password: recRes.json.temporaryCredential }
+      });
+      assert.equal(tempLogin.statusCode, 200);
+
+      // Electron /erp?desktop=1 calls GET /api/auth/session with cookie -> MUST report tempPasswordPendingChange: true
+      const sesRes = await makeReqRes('GET', '/api/auth/session', {
+        ip: ipDesk,
+        headers: { cookie: `rc_session=${encodeURIComponent(tempLogin.json.token)}` }
+      });
+      assert.equal(sesRes.statusCode, 200);
+      assert.equal(sesRes.json.user.tempPasswordPendingChange, true);
+
+      // ERP API blocked until change-password completes
+      assert.equal((await makeReqRes('GET', '/api/company/settings', {
+        ip: ipDesk,
+        headers: { cookie: `rc_session=${encodeURIComponent(tempLogin.json.token)}` }
+      })).statusCode, 403);
+
+      // Permanent password change succeeds and clears tempPasswordPendingChange on /api/auth/session
+      const chRes = await makeReqRes('POST', '/api/auth/change-password', {
+        ip: ipDesk,
+        headers: { cookie: `rc_session=${encodeURIComponent(tempLogin.json.token)}` },
+        body: { currentPassword: recRes.json.temporaryCredential, newPassword: 'NewDeskFinal!2026' }
+      });
+      assert.equal(chRes.statusCode, 200);
+
+      const postSes = await makeReqRes('GET', '/api/auth/session', {
+        ip: ipDesk,
+        headers: { authorization: `Bearer ${chRes.json.token}` }
+      });
+      assert.equal(postSes.statusCode, 200);
+      assert.equal(postSes.json.user.tempPasswordPendingChange, false);
+
+      // Logout + subsequent login with permanent password succeeds
+      assert.equal((await makeReqRes('POST', '/api/auth/logout', {
+        ip: ipDesk,
+        headers: { authorization: `Bearer ${chRes.json.token}` }
+      })).statusCode, 200);
+      assert.equal((await makeReqRes('POST', '/api/auth/login', {
+        ip: ipDesk,
+        body: { identifier: 'desk_cashier', password: 'NewDeskFinal!2026' }
+      })).statusCode, 200);
+    } finally {
+      envCfg.SUPER_ADMIN_EMAIL = origSaEmail;
+      envCfg.SUPER_ADMIN_PASSWORD_HASH = origSaHash;
+      envCfg.SUPER_ADMIN_PASSWORD_SALT = origSaSalt;
+    }
+  } finally {
+    Object.assign(mongoStore, origMongo);
+    Object.assign(db, origDb);
+  }
+});

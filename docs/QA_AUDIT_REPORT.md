@@ -55,7 +55,7 @@ A rigorous, full-stack, role-by-role quality assurance audit was performed acros
 
 ### D. Super Admin Role (Platform Control Center)
 * **Target Workspace:** `legacy-desktop/electron-app/resources/app/super-admin-portal.html` & `index.html` Console
-* **Test Scope:** Super Admin authentication (`Royal@Super2026`), global tenant directory, client onboarding, 1-click subscription renewals, public demo request management, platform audit logs, and notification routing preferences.
+* **Test Scope:** Super Admin authentication (`<SUPER_ADMIN_PASSWORD>`), global tenant directory, client onboarding, 1-click subscription renewals, public demo request management, platform audit logs, and notification routing preferences.
 * **Findings:**
   * **Pass:** Super Admin portal authenticates and renders global platform KPI counters.
   * **Pass:** Onboarding workflow (`/api/company/onboard`) provisions multi-screen cinema organizations with admin credentials and pre-configured branches.

@@ -43,7 +43,7 @@ async function seedDefaultDataIfEmpty() {
     status: 'active'
   };
 
-  const staffPass = 'User@12345';
+  const staffPass = process.env.SEED_STAFF_PASSWORD || require('node:crypto').randomBytes(16).toString('hex');
   const { salt: u1Salt, hash: u1Hash } = await hashPassword(staffPass);
   const { salt: u2Salt, hash: u2Hash } = await hashPassword(staffPass);
 

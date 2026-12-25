@@ -4167,6 +4167,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   };
 
   function openAppShell() {
+    if (currentUser?.tempPasswordPendingChange) {
+      promptMandatoryPasswordChange('').then(() => openAppShell());
+      return;
+    }
     window.__rcCurrentUser = currentUser;
     if (typeof showToast === 'function') window.showToast = showToast;
     const wasAlreadyOpen = !$('appShell').classList.contains('hidden');
@@ -4878,9 +4882,14 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           companyId: sData.companyId !== undefined ? sData.companyId : sData.user.companyId,
           branchId: sData.branchId !== undefined ? sData.branchId : sData.user.branchId,
           subscription: sData.subscription || sData.user.subscription,
-          accountCategory: sData.accountCategory || sData.user.accountCategory
+          accountCategory: sData.accountCategory || sData.user.accountCategory,
+          tempPasswordPendingChange: Boolean(sData.user.tempPasswordPendingChange || sData.tempPasswordPendingChange)
         };
         try { localStorage.setItem('royal_current_user', JSON.stringify(currentUser)); } catch (_) {}
+        if (currentUser.tempPasswordPendingChange) {
+          hideSessionBootLoader();
+          await promptMandatoryPasswordChange('');
+        }
         openAppShell();
         hideSessionBootLoader();
       } else {
@@ -5159,11 +5168,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           <td>${stationBadge}</td>
           <td style="font-family:monospace;color:#ea580c;font-weight:700">${esc(u.username)}</td>
           <td>${esc(u.email)}</td>
-          <td><span class="cred-tag" style="display:inline-flex;align-items:center;gap:4px;"><i data-lucide="key" style="width:12px;height:12px;color:#d97706;"></i> ${esc(u.plainPassword || 'User@12345')}</span></td>
+          <td><span class="cred-tag" style="display:inline-flex;align-items:center;gap:4px;"><i data-lucide="key" style="width:12px;height:12px;color:#d97706;"></i> Protected (Hashed)</span></td>
           <td style="font-size:11px;color:#64748b">${formatDate(u.createdAt)}</td>
           <td><span class="status ${u.status}">${u.status}</span></td>
           <td>
-            <button class="action-btn quick-login" onclick="loginAsStaff('${esc(u.username)}', '${esc(u.plainPassword || 'User@12345')}')" title="Test login as this staff" style="display:inline-flex;align-items:center;gap:3px;"><i data-lucide="log-in" style="width:12px;height:12px;"></i> Switch Login</button>
             <button class="action-btn" onclick="toggleStaff('${u.id}')">${u.status === 'active' ? 'Deactivate' : 'Activate'}</button>
             <button class="action-btn danger" onclick="deleteStaff('${u.id}', '${esc(u.name)}')">Delete</button>
           </td>
