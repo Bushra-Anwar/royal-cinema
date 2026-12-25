@@ -11,8 +11,8 @@ const PICKUP_LOCK_MS = 5 * 60 * 1000;
 const GST_RATE = 0.05;
 
 function getSecret() {
-  const s = process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
-  if (!s) throw new Error('[Security Guard] APP_SECRET_KEY is not configured.');
+  const s = process.env.QR_PICKUP_SECRET || env.QR_PICKUP_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
+  if (!s) throw new Error('[Security Guard] QR_PICKUP_SECRET / APP_SECRET_KEY is not configured.');
   return s;
 }
 
@@ -1331,11 +1331,7 @@ async function verifyPickupCode({ orderId, code, companyId, branchId, actor }) {
   }
 
   const candidateHash = hmacHex(cleanCode);
-  const prevSecret = String(process.env.APP_SECRET_KEY_PREVIOUS || '').trim();
-  const prevCandidateHash = prevSecret ? hmacHex(cleanCode, prevSecret) : '';
-  const matchesPrimary = timingSafeHexEqual(candidateHash, order.pickupCodeHash);
-  const matchesPrevious = prevCandidateHash ? timingSafeHexEqual(prevCandidateHash, order.pickupCodeHash) : false;
-  if (!matchesPrimary && !matchesPrevious) {
+  if (!timingSafeHexEqual(candidateHash, order.pickupCodeHash)) {
     order.pickupFailedAttempts = Number(order.pickupFailedAttempts || 0) + 1;
     if (order.pickupFailedAttempts >= MAX_PICKUP_ATTEMPTS) {
       order.pickupLockedUntil = new Date(Date.now() + PICKUP_LOCK_MS).toISOString();

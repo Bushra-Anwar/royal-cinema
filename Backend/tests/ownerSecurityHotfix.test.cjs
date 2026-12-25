@@ -137,10 +137,18 @@ test('P0 security hotfix: 401 on bad password, atomic 429 rate limit, owner RBAC
     assert.equal(okFood.statusCode, 200);
 
     const okOwner = await makeReqRes('POST', '/api/auth/login', {
-      body: { identifier: envCfg.SUPER_ADMIN_EMAIL, password: envCfg.SUPER_ADMIN_PASSWORD }
+      body: { identifier: envCfg.SUPER_ADMIN_EMAIL, password: process.env.SUPER_ADMIN_PASSWORD }
     });
     assert.equal(okOwner.statusCode, 200);
     assert.equal(okOwner.json.isServiceProvider, true);
+
+    // 3b. Previously exposed hardcoded passwords must be rejected (401)
+    assert.equal((await makeReqRes('POST', '/api/auth/login', {
+      body: { identifier: envCfg.SUPER_ADMIN_EMAIL, password: 'Royal@Super2026' }
+    })).statusCode, 401);
+    assert.equal((await makeReqRes('POST', '/api/auth/login', {
+      body: { identifier: 'mgr@sectest.local', password: 'Manager@12345' }
+    })).statusCode, 401);
 
     // 4. Non-owner Manager blocked from SaaS Owner API (403)
     const nonOwnerRes = await makeReqRes('GET', '/api/saas/clients', {
@@ -154,6 +162,7 @@ test('P0 security hotfix: 401 on bad password, atomic 429 rate limit, owner RBAC
     assert.equal(ownerSaasRes.statusCode, 200);
 
     // 5. Parallel brute-force attack (12 concurrent wrong-password attempts on valid account)
+    await mongoStore.clearLoginRateLimit('127.0.0.1|mgr@sectest.local');
     const parallelAttempts = Array.from({ length: 12 }, () =>
       makeReqRes('POST', '/api/auth/login', {
         body: { identifier: 'mgr@sectest.local', password: 'BruteForceAttempt!' }
@@ -168,5 +177,32 @@ test('P0 security hotfix: 401 on bad password, atomic 429 rate limit, owner RBAC
   } finally {
     Object.assign(mongoStore, origMongo);
     Object.assign(db, origDb);
+  }
+});
+
+test('Shared MongoDB rate limiting across separate backend instances', async () => {
+  await mongoStore.initMongoStore();
+  const key = `127.0.0.1|cross_inst_${Date.now()}`;
+  try {
+    // Simulate 5 failed attempts on Instance A
+    for (let i = 0; i < 5; i++) {
+      const r = await mongoStore.consumeLoginRateLimitSlot(key, 60000, 8);
+      assert.equal(r.blocked, false);
+    }
+    // Simulate fresh Instance B (re-require mongoStore cleanly, zero shared memory)
+    delete require.cache[require.resolve('../backend/database/mongoStore')];
+    const storeB = require('../backend/database/mongoStore');
+    await storeB.initMongoStore();
+    for (let i = 0; i < 3; i++) {
+      const r = await storeB.consumeLoginRateLimitSlot(key, 60000, 8);
+      assert.equal(r.blocked, false);
+    }
+    // 9th & 10th attempts on Instance B must be blocked by shared MongoDB counter
+    const r9 = await storeB.consumeLoginRateLimitSlot(key, 60000, 8);
+    const r10 = await storeB.consumeLoginRateLimitSlot(key, 60000, 8);
+    assert.equal(r9.blocked, true);
+    assert.equal(r10.blocked, true);
+  } finally {
+    await mongoStore.clearLoginRateLimit(key);
   }
 });

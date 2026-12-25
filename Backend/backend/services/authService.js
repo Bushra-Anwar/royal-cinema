@@ -11,17 +11,19 @@ function safeSecretEqual(candidate, expected) {
   return crypto.timingSafeEqual(h1, h2);
 }
 
-function isServiceProviderUser(identifier, password) {
+async function isServiceProviderUser(identifier, password) {
   const id = String(identifier || '').trim().toLowerCase();
   const pass = String(password || '').trim();
 
   const saUser = String(env.SUPER_ADMIN_USERNAME || '').toLowerCase();
   const saEmail = String(env.SUPER_ADMIN_EMAIL || '').toLowerCase();
-  const saPass = String(env.SUPER_ADMIN_PASSWORD || '').trim();
-  if (!id || !pass || !saPass) return false;
+  const saSalt = String(env.SUPER_ADMIN_PASSWORD_SALT || '').trim();
+  const saHash = String(env.SUPER_ADMIN_PASSWORD_HASH || '').trim();
+  if (!id || !pass || !saSalt || !saHash) return false;
 
   const matchesId = (saUser && id === saUser) || (saEmail && id === saEmail);
-  return matchesId && safeSecretEqual(pass, saPass);
+  if (!matchesId) return false;
+  return verifyPassword(pass, saSalt, saHash);
 }
 
 function isManagerUser(identifier, password) {
@@ -60,7 +62,7 @@ async function authenticateUser(identifier, password) {
   };
 
   // 1. Check Service Provider / SaaS Owner Master Account
-  if (isServiceProviderUser(id, pass)) {
+  if (await isServiceProviderUser(id, pass)) {
     return {
       ok: true,
       role: ROLES.SERVICE_PROVIDER,
@@ -231,8 +233,8 @@ async function authenticateUser(identifier, password) {
 
   return {
     ok: false,
-    noSubscription: true,
-    message: 'No registered subscription found for this account. Please subscribe to a cinema plan first to activate your account.'
+    noSubscription: false,
+    message: 'Invalid username/email or password.'
   };
 }
 

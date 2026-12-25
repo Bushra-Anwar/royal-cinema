@@ -45,11 +45,21 @@ function loadEnv() {
 const ENV = loadEnv();
 const IS_PROD_RUNTIME = String(process.env.NODE_ENV || '').toLowerCase() === 'production' || Boolean(process.env.VERCEL);
 const RESOLVED_APP_SECRET = String(process.env.APP_SECRET_KEY || ENV.APP_SECRET_KEY || '').trim() || (IS_PROD_RUNTIME ? '' : crypto.randomBytes(32).toString('hex'));
-const RESOLVED_SA_PASS = String(process.env.SUPER_ADMIN_PASSWORD || ENV.SUPER_ADMIN_PASSWORD || '').trim();
+const RESOLVED_QR_SECRET = String(process.env.QR_PICKUP_SECRET || ENV.QR_PICKUP_SECRET || '').trim();
+const RESOLVED_SA_HASH = String(process.env.SUPER_ADMIN_PASSWORD_HASH || ENV.SUPER_ADMIN_PASSWORD_HASH || '').trim();
+const RESOLVED_SA_SALT = String(process.env.SUPER_ADMIN_PASSWORD_SALT || ENV.SUPER_ADMIN_PASSWORD_SALT || '').trim();
+const RAW_SA_PASS = String(process.env.SUPER_ADMIN_PASSWORD || ENV.SUPER_ADMIN_PASSWORD || '').trim();
 const RESOLVED_ADMIN_PASS = String(process.env.ADMIN_PASSWORD || ENV.ADMIN_PASSWORD || '').trim();
 
-if (IS_PROD_RUNTIME && (!RESOLVED_APP_SECRET || RESOLVED_APP_SECRET.length < 16 || !RESOLVED_SA_PASS)) {
-  throw new Error('[Security Guard] Missing required production authentication secrets (APP_SECRET_KEY, SUPER_ADMIN_PASSWORD). Refusing to start.');
+let SA_HASH = RESOLVED_SA_HASH;
+let SA_SALT = RESOLVED_SA_SALT;
+if ((!SA_HASH || !SA_SALT) && RAW_SA_PASS) {
+  SA_SALT = crypto.randomBytes(16).toString('hex');
+  SA_HASH = crypto.scryptSync(RAW_SA_PASS, SA_SALT, 64).toString('hex');
+}
+
+if (IS_PROD_RUNTIME && (!RESOLVED_APP_SECRET || RESOLVED_APP_SECRET.length < 16 || !SA_HASH || !SA_SALT)) {
+  throw new Error('[Security Guard] Missing required production authentication secrets (APP_SECRET_KEY, SUPER_ADMIN_PASSWORD_HASH/SALT). Refusing to start.');
 }
 
 module.exports = {
@@ -61,11 +71,13 @@ module.exports = {
   CORS_ORIGIN: process.env.CORS_ORIGIN || ENV.CORS_ORIGIN || 'https://royalcinema.in',
   SUPER_ADMIN_USERNAME: String(process.env.SUPER_ADMIN_USERNAME || ENV.SUPER_ADMIN_USERNAME || '').trim(),
   SUPER_ADMIN_EMAIL: String(process.env.SUPER_ADMIN_EMAIL || ENV.SUPER_ADMIN_EMAIL || '').trim().toLowerCase(),
-  SUPER_ADMIN_PASSWORD: RESOLVED_SA_PASS,
+  SUPER_ADMIN_PASSWORD_HASH: SA_HASH,
+  SUPER_ADMIN_PASSWORD_SALT: SA_SALT,
   ADMIN_USERNAME: String(process.env.ADMIN_USERNAME || ENV.ADMIN_USERNAME || '').trim(),
   ADMIN_EMAIL: String(process.env.ADMIN_EMAIL || ENV.ADMIN_EMAIL || '').trim().toLowerCase(),
   ADMIN_PASSWORD: RESOLVED_ADMIN_PASS,
   APP_SECRET_KEY: RESOLVED_APP_SECRET,
+  QR_PICKUP_SECRET: RESOLVED_QR_SECRET,
   APP_BASE_URL: process.env.APP_BASE_URL || ENV.APP_BASE_URL || 'http://localhost:3000',
   RC_DISABLE_DEMO_SEED: String(process.env.RC_DISABLE_DEMO_SEED || ENV.RC_DISABLE_DEMO_SEED || '').toLowerCase() === 'true',
   MONGODB_URI: process.env.MONGODB_URI || ENV.MONGODB_URI || '',
