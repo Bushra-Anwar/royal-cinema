@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Interactive Windows PowerShell operator prerequisite & security preparation script
   for Royal Cinema ERP production cutover (release/client-ready-v0.3.2 @ 9321fe4+).
@@ -75,8 +75,15 @@ function New-RandomHexSecret([int]$Bytes = 48) {
 
 function Invoke-PipeToCommand([string]$Exe, [string[]]$CmdArgs, [string]$SecretInput) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo
-  $psi.FileName = $Exe
-  $psi.Arguments = ($CmdArgs -join ' ')
+
+  if ($Exe -match '\.cmd$') {
+    $psi.FileName = $env:ComSpec
+    $psi.Arguments = '/d /s /c ""' + $Exe + '" ' + ($CmdArgs -join ' ') + '"'
+  } else {
+    $psi.FileName = $Exe
+    $psi.Arguments = ($CmdArgs -join ' ')
+  }
+
   $psi.UseShellExecute = $false
   $psi.RedirectStandardInput = $true
   $psi.RedirectStandardOutput = $true
@@ -84,15 +91,23 @@ function Invoke-PipeToCommand([string]$Exe, [string[]]$CmdArgs, [string]$SecretI
   $psi.CreateNoWindow = $true
 
   $proc = [System.Diagnostics.Process]::Start($psi)
+
   try {
     $proc.StandardInput.Write($SecretInput)
     $proc.StandardInput.Close()
-    $out = $proc.StandardOutput.ReadToEnd()
-    $err = $proc.StandardError.ReadToEnd()
+
+    $outTask = $proc.StandardOutput.ReadToEndAsync()
+    $errTask = $proc.StandardError.ReadToEndAsync()
+
     $proc.WaitForExit()
+
+    $out = $outTask.Result
+    $err = $errTask.Result
+
     if ($proc.ExitCode -ne 0) {
       throw "Command '$Exe $($CmdArgs -join ' ')' exited with $($proc.ExitCode): $err"
     }
+
     return $out
   } finally {
     $proc.Dispose()
@@ -175,10 +190,10 @@ try {
   if ($DryRun) {
     Write-Host "[DRY-RUN] Mocked Vercel authentication verified." -ForegroundColor Yellow
   } else {
-    $vUser = (& vercel whoami 2>$null)
+    $vUser = (& vercel.cmd whoami 2>$null)
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($vUser | Out-String))) {
       Write-Host "Launching interactive Vercel login..." -ForegroundColor Yellow
-      & vercel login
+      & vercel.cmd login
       if ($LASTEXITCODE -ne 0) { Fail-Stop "Vercel authentication failed." }
     } else {
       Write-Host "  [OK] Vercel authenticated as: $($vUser.Trim())" -ForegroundColor Green
@@ -329,7 +344,13 @@ try {
 
   # 10 & 11. Generate independent secrets, prompt for SaaS Owner password, configure Vercel safely
   Write-Step "10-11/13 Configuring Vercel Production secrets (safe rerun: prompts before overwriting)"
-  $existingVarsRaw = if ($DryRun) { '' } else { (& vercel env ls production 2>$null | Out-String) }
+  $existingVarsRaw = ''
+  if (-not $DryRun) {
+    $existingVarsRaw = (& vercel.cmd env ls production 2>&1 | Out-String)
+    if ($LASTEXITCODE -ne 0) {
+      Fail-Stop "Failed to list existing Vercel Production variables. Aborting to prevent accidental secret overwrite."
+    }
+  }
 
   $appSecret = New-RandomHexSecret 48
   $qrSecret = New-RandomHexSecret 48
@@ -352,7 +373,7 @@ try {
         Write-Host "  [KEEP] Preserving existing $($pair.Name) in Vercel Production." -ForegroundColor Yellow
         continue
       }
-      Invoke-PipeToCommand 'vercel' @('env', 'add', $pair.Name, 'production', '--force') $pair.Value | Out-Null
+      Invoke-PipeToCommand 'vercel.cmd' @('env', 'add', $pair.Name, 'production', '--force') $pair.Value | Out-Null
       Write-Host "  [SET] $($pair.Name) configured in Vercel Production." -ForegroundColor Green
     }
 
@@ -380,16 +401,16 @@ try {
         Clear-Bstr $pw1Ptr; Clear-Bstr $pw2Ptr; $pw1Ptr = [IntPtr]::Zero; $pw2Ptr = [IntPtr]::Zero
         Fail-Stop "Passwords did not match or were shorter than 12 characters."
       }
-      # Hash via passwordService reading password over stdin (never argv)
-      $hashJson = Invoke-PipeToCommand 'node' @('-e', '"let s=\"\";process.stdin.on(\"data\",d=>s+=d);process.stdin.on(\"end\",async()=>{const {hashPassword}=require(\"./Backend/backend/services/passwordService\");const r=await hashPassword(s.trim());console.log(JSON.stringify(r));});"') $p1
+      # Hash via passwordService reading exact password over stdin (never argv)
+      $hashJson = Invoke-PipeToCommand 'node' @('-e', '"let s=\"\";process.stdin.on(\"data\",d=>s+=d);process.stdin.on(\"end\",async()=>{const {hashPassword}=require(\"./Backend/backend/services/passwordService\");const r=await hashPassword(s);console.log(JSON.stringify(r));});"') $p1
       $p1 = $null; $p2 = $null
       Clear-Bstr $pw1Ptr; Clear-Bstr $pw2Ptr; $pw1Ptr = [IntPtr]::Zero; $pw2Ptr = [IntPtr]::Zero
       $parsed = $hashJson | ConvertFrom-Json
       if (-not $parsed -or $parsed.hash.Length -ne 128 -or $parsed.salt.Length -ne 32) {
         Fail-Stop "Generated owner hash/salt failed format validation; existing Vercel secrets left untouched."
       }
-      Invoke-PipeToCommand 'vercel' @('env', 'add', 'SUPER_ADMIN_PASSWORD_HASH', 'production', '--force') $parsed.hash | Out-Null
-      Invoke-PipeToCommand 'vercel' @('env', 'add', 'SUPER_ADMIN_PASSWORD_SALT', 'production', '--force') $parsed.salt | Out-Null
+      Invoke-PipeToCommand 'vercel.cmd' @('env', 'add', 'SUPER_ADMIN_PASSWORD_HASH', 'production', '--force') $parsed.hash | Out-Null
+      Invoke-PipeToCommand 'vercel.cmd' @('env', 'add', 'SUPER_ADMIN_PASSWORD_SALT', 'production', '--force') $parsed.salt | Out-Null
       $parsed = $null
       Write-Host "  [SET] SUPER_ADMIN_PASSWORD_HASH & SUPER_ADMIN_PASSWORD_SALT configured as a pair." -ForegroundColor Green
     }
@@ -401,7 +422,7 @@ try {
   if ($DryRun) {
     Write-Host "[DRY-RUN] Verified required names: APP_SECRET_KEY, QR_PICKUP_SECRET, SUPER_ADMIN_PASSWORD_HASH, SUPER_ADMIN_PASSWORD_SALT." -ForegroundColor Yellow
   } else {
-    $finalList = (& vercel env ls production | Out-String)
+    $finalList = (& vercel.cmd env ls production | Out-String)
     foreach ($reqVar in @('APP_SECRET_KEY', 'QR_PICKUP_SECRET', 'SUPER_ADMIN_PASSWORD_HASH', 'SUPER_ADMIN_PASSWORD_SALT')) {
       if ($finalList -notmatch "(?m)^\s*$reqVar\b") {
         Fail-Stop "Required Production variable '$reqVar' is missing after configuration."
