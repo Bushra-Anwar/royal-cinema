@@ -5592,9 +5592,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   window.openForgotPassModal = function() {
     setTimeout(() => { if (window.lucide) lucide.createIcons(); }, 10);
     fpResolvedEmail = '';
-    const loginId = (document.getElementById('loginIdentifier')?.value || '').trim();
-    if (loginId && document.getElementById('fpIdentifier')) {
-      document.getElementById('fpIdentifier').value = loginId;
+    const loginId = (document.getElementById('loginUser')?.value || document.getElementById('loginIdentifier')?.value || '').trim();
+    const fpInp = document.getElementById('fpIdentifier');
+    if (fpInp) {
+      fpInp.value = loginId;
     }
     if (document.getElementById('fpStep1')) document.getElementById('fpStep1').style.display = 'block';
     if (document.getElementById('fpStep2')) document.getElementById('fpStep2').style.display = 'none';
