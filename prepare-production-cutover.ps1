@@ -62,6 +62,24 @@ function Clear-Bstr([IntPtr]$Ptr) {
   }
 }
 
+function Set-RestrictedOwnerAcl([string]$FilePath) {
+  $currentSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+  $adminSid = New-Object System.Security.Principal.SecurityIdentifier([System.Security.Principal.WellKnownSidType]::BuiltinAdministratorsSid, $null)
+  $systemSid = New-Object System.Security.Principal.SecurityIdentifier([System.Security.Principal.WellKnownSidType]::LocalSystemSid, $null)
+
+  $acl = New-Object System.Security.AccessControl.FileSecurity
+  $acl.SetAccessRuleProtection($true, $false)
+  foreach ($sid in @($currentSid, $systemSid, $adminSid)) {
+    $rule = New-Object System.Security.AccessControl.FileSystemAccessRule(
+      $sid,
+      [System.Security.AccessControl.FileSystemRights]::FullControl,
+      [System.Security.AccessControl.AccessControlType]::Allow
+    )
+    $acl.AddAccessRule($rule)
+  }
+  [System.IO.File]::SetAccessControl($FilePath, $acl)
+}
+
 function New-RandomHexSecret([int]$Bytes = 48) {
   $buf = New-Object byte[] $Bytes
   $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
@@ -301,7 +319,7 @@ try {
     $tempDumpCfg = Join-Path ([System.IO.Path]::GetTempPath()) ("rc_mongodump_" + [guid]::NewGuid().ToString('N') + ".conf")
     try {
       [System.IO.File]::WriteAllText($tempDumpCfg, "uri: `"$($env:MONGODB_URI -replace '"', '\"')`"`n")
-      & icacls $tempDumpCfg /inheritance:r /grant:r "$($env:USERNAME):R" | Out-Null
+      Set-RestrictedOwnerAcl -FilePath $tempDumpCfg
       & mongodump --config="$tempDumpCfg" --db=royalcinema --out="$backupDir" --quiet
       $dumpExit = $LASTEXITCODE
     } finally {
