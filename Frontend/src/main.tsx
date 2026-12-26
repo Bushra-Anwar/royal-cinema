@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes, useSearchParams } from 'react-router-dom';
 import './styles/tailwind.css';
 import { useSession } from './hooks/useSession';
+import { ErrorBoundary } from './components/ui';
 
 const SaasWebsitePage = lazy(() => import('./features/saas/SaasWebsitePage').then(m => ({ default: m.SaasWebsitePage })));
 const SubscriptionPlansPage = lazy(() => import('./features/saas/SubscriptionPlansPage').then(m => ({ default: m.SubscriptionPlansPage })));
@@ -15,6 +16,10 @@ const CustomerBookingPage = lazy(() => import('./features/booking/CustomerBookin
 const ERPShellPage = lazy(() => import('./features/erp/ERPShellPage').then(m => ({ default: m.ERPShellPage })));
 const BoxOfficePOSPage = lazy(() => import('./features/erp/BoxOfficePOSPage').then(m => ({ default: m.BoxOfficePOSPage })));
 const FoodPOSPage = lazy(() => import('./features/erp/FoodPOSPage').then(m => ({ default: m.FoodPOSPage })));
+const DcrReportPage = lazy(() => import('./features/erp/DcrReportPage').then(m => ({ default: m.DcrReportPage })));
+const EInvoicePage = lazy(() => import('./features/erp/EInvoicePage').then(m => ({ default: m.EInvoicePage })));
+const DesktopDownloadPage = lazy(() => import('./features/erp/DesktopDownloadPage').then(m => ({ default: m.DesktopDownloadPage })));
+const CommandCenterPage = lazy(() => import('./features/erp/CommandCenterPage').then(m => ({ default: m.CommandCenterPage })));
 
 const PageShellSkeleton: React.FC = () => (
   <div className="min-h-[60vh] w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-pulse" aria-busy="true" aria-label="Loading page">
@@ -41,6 +46,10 @@ const QueryAwareDefaultRoute: React.FC = () => {
   if (page === 'erp') return <ERPShellPage />;
   if (page === 'boxoffice') return <BoxOfficePOSPage />;
   if (page === 'foodpos') return <FoodPOSPage />;
+  if (page === 'dcr-report') return <DcrReportPage />;
+  if (page === 'e-invoice') return <EInvoicePage />;
+  if (page === 'desktop-download') return <DesktopDownloadPage />;
+  if (page === 'command-center') return <CommandCenterPage />;
   return <SaasWebsitePage />;
 };
 
@@ -55,8 +64,9 @@ const ModernPilotShell: React.FC = () => {
         </div>
       )}
       <div className="flex-1 min-w-0 w-full flex flex-col">
-        <Suspense fallback={<PageShellSkeleton />}>
-          <Routes>
+        <ErrorBoundary>
+          <Suspense fallback={<PageShellSkeleton />}>
+            <Routes>
             <Route path="/subscription-plans" element={<SubscriptionPlansPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/legal" element={<LegalCentrePage />} />
@@ -74,7 +84,10 @@ const ModernPilotShell: React.FC = () => {
             <Route path="/login" element={<ERPShellPage />} />
             <Route path="/signin" element={<ERPShellPage />} />
             <Route path="/manager" element={<ERPShellPage />} />
-            <Route path="/command-center" element={<ERPShellPage />} />
+            <Route path="/command-center" element={<CommandCenterPage />} />
+            <Route path="/dcr-report" element={<DcrReportPage />} />
+            <Route path="/e-invoice" element={<EInvoicePage />} />
+            <Route path="/desktop-download" element={<DesktopDownloadPage />} />
             <Route path="/counter" element={<BoxOfficePOSPage />} />
             <Route path="/pos" element={<BoxOfficePOSPage />} />
             <Route path="/food" element={<FoodPOSPage />} />
@@ -85,6 +98,7 @@ const ModernPilotShell: React.FC = () => {
             <Route path="*" element={<QueryAwareDefaultRoute />} />
           </Routes>
         </Suspense>
+        </ErrorBoundary>
       </div>
     </div>
   );

@@ -10,4 +10,5 @@ export { Modal } from './Modal';
 export type { ModalProps } from './Modal';
 export { ResponsiveTable } from './ResponsiveTable';
 export type { ResponsiveTableProps } from './ResponsiveTable';
+export { ErrorBoundary } from './ErrorBoundary';
 

@@ -307,19 +307,34 @@ test('Centralized SaaS pricing, pending registration, UPI/Bank/Cash payments, Ow
     });
     assert.equal(conflict2.status, 409);
 
-    // 9. Controlled Free Trial Grant & Revoke
+    // 9. Controlled Free Trial Grant, Extend & Revoke + Cancellation Requests RBAC
     const trialGrant = await reqJson(baseUrl, '/api/saas/trials', {
       method: 'POST',
       token: ownerToken,
       body: { companyId: reg1.data.companyId, days: 7, screenLimit: 2 }
     });
     assert.equal(trialGrant.status, 200);
+    const trialExtend = await reqJson(baseUrl, '/api/saas/trials/extend', {
+      method: 'POST',
+      token: ownerToken,
+      body: { trialId: trialGrant.data.trial.trialId, extraDays: 7 }
+    });
+    assert.equal(trialExtend.status, 200);
+    assert.equal(trialExtend.data.trial.days, 14);
     const trialRevoke = await reqJson(baseUrl, '/api/saas/trials/revoke', {
       method: 'POST',
       token: ownerToken,
       body: { trialId: trialGrant.data.trial.trialId }
     });
     assert.equal(trialRevoke.status, 200);
+
+    const cancelAnon = await reqJson(baseUrl, '/api/saas/cancellation-requests');
+    assert.equal(cancelAnon.status, 401);
+    const cancelClient = await reqJson(baseUrl, '/api/saas/cancellation-requests', { token: clientLogin.data.token });
+    assert.equal(cancelClient.status, 403);
+    const cancelOwner = await reqJson(baseUrl, '/api/saas/cancellation-requests', { token: ownerToken });
+    assert.equal(cancelOwner.status, 200);
+    assert.ok(Array.isArray(cancelOwner.data.requests));
   } finally {
     server.close();
   }

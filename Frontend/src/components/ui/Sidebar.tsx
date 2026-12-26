@@ -17,8 +17,8 @@ export interface SidebarProps {
 }
 
 export const SidebarShell: React.FC<SidebarProps> = ({
-  title = 'ROYAL CINEMA',
-  subtitle = 'ERP WORKSPACE',
+  title = 'ARTEYSSA',
+  subtitle = 'IT SOLUTIONS',
   items,
   activeId,
   onSelect,
@@ -52,9 +52,12 @@ export const SidebarShell: React.FC<SidebarProps> = ({
       >
         <div className="p-4 overflow-y-auto flex-1">
           <div className="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-royal-border">
-            <div className="min-w-0">
-              <div className="font-extrabold text-sm tracking-tight text-royal-ink truncate">{title}</div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-royal-orange truncate">{subtitle}</div>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" className="w-7 h-7 object-contain shrink-0" />
+              <div className="min-w-0">
+                <div className="font-extrabold text-sm tracking-tight text-royal-ink truncate">{title}</div>
+                <div className="text-[10px] font-bold uppercase tracking-widest text-royal-orange truncate">{subtitle}</div>
+              </div>
             </div>
             <button
               type="button"

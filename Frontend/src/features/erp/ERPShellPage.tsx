@@ -267,7 +267,12 @@ export const ERPShellPage: React.FC = () => {
             </div>
           </form>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-3">
+              <Button href="/subscription-plans" variant="outline" size="sm">Plans &amp; Pricing</Button>
+              <Button href="/checkout" variant="primary" size="sm">Subscribe / Renew</Button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <div className="h-full flex flex-col justify-between rounded-2xl bg-white border border-royal-border p-5">
               <span className="text-xs font-bold uppercase tracking-wider text-royal-ink-muted">Total Revenue</span>
               <span className="mt-2 text-3xl font-extrabold text-royal-ink tabular-nums">
@@ -285,6 +290,7 @@ export const ERPShellPage: React.FC = () => {
               <span className="mt-2 text-3xl font-extrabold text-royal-ink tabular-nums">
                 ₹{(kpis.foodRevenue ?? 0).toLocaleString('en-IN')}
               </span>
+            </div>
             </div>
           </div>
         )}

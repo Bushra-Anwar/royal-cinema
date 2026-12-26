@@ -15,7 +15,7 @@ export interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  brandTitle = 'ROYAL CINEMA',
+  brandTitle = 'ARTEYSSA IT SOLUTIONS',
   brandHref = '/',
   items = [],
   actions
@@ -37,9 +37,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           to={brandHref}
           className="inline-flex items-center gap-2.5 font-bold text-base sm:text-lg text-royal-ink whitespace-nowrap min-h-[44px]"
         >
-          <span className="inline-grid place-items-center w-9 h-9 rounded-xl bg-royal-orange text-white font-black text-base shadow-sm">
-            R
-          </span>
+          <img
+            src="/arteyssa-symbol.png"
+            alt="Arteyssa IT Solutions"
+            className="w-9 h-9 rounded-lg object-contain shrink-0"
+          />
           <span>{brandTitle}</span>
         </Link>
 

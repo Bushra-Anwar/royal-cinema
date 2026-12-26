@@ -762,6 +762,38 @@ async function grantTrial({ companyId, days = 7, startDate, screenLimit = 1, per
   return { ok: true, trial: record };
 }
 
+async function extendTrial({ trialId, extraDays = 7, actor = 'SaaS Owner' }) {
+  const add = parseInt(extraDays, 10);
+  if (!trialId || !Number.isFinite(add) || add < 1 || add > 90) {
+    return { ok: false, statusCode: 400, message: 'Valid trialId and extraDays (1–90) are required.' };
+  }
+  const trials = readKv(TRIALS_KEY, []);
+  const idx = trials.findIndex((t) => t.trialId === trialId);
+  if (idx === -1) return { ok: false, statusCode: 404, message: 'Trial record not found.' };
+  if (trials[idx].status === 'Revoked') {
+    return { ok: false, statusCode: 409, message: 'Revoked trial cannot be extended.' };
+  }
+
+  const baseDate = new Date(trials[idx].expiryDate || Date.now());
+  const nextExpiry = new Date(baseDate.getTime() + add * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  trials[idx].days = Number(trials[idx].days || 0) + add;
+  trials[idx].expiryDate = nextExpiry;
+  trials[idx].status = 'Active';
+  await writeKv(TRIALS_KEY, trials);
+
+  const companies = getCompanies() || [];
+  const cmp = companies.find((c) => c.id === trials[idx].companyId);
+  if (cmp && cmp.subscription && cmp.subscription.trialId === trialId) {
+    cmp.subscription.validTill = nextExpiry;
+    cmp.subscription.nextDueDate = nextExpiry;
+    cmp.subscription.status = 'Trial Active';
+    saveCompanies(companies);
+  }
+  if (flushWrites) await flushWrites();
+  appendAudit('TRIAL_EXTENDED', actor, trialId, { extraDays: add, nextExpiry });
+  return { ok: true, trial: trials[idx] };
+}
+
 async function revokeTrial({ trialId, actor = 'SaaS Owner' }) {
   const trials = readKv(TRIALS_KEY, []);
   const idx = trials.findIndex((t) => t.trialId === trialId);
@@ -854,5 +886,6 @@ module.exports = {
   updatePaymentStatus,
   listTrials,
   grantTrial,
+  extendTrial,
   revokeTrial
 };

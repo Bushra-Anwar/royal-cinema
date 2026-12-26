@@ -41,8 +41,9 @@ const FEATURE_PILLARS = [
 export const SaasWebsitePage: React.FC = () => {
   const [content, setContent] = useState<WebsiteContent>({});
   const [ads, setAds] = useState<AdvertisementItem[]>([]);
+  const [plans, setPlans] = useState<{ id: string; planName: string; screenLimit: number; annualPrice: number | null }[]>([]);
   const [demoModalOpen, setDemoModalOpen] = useState(false);
-  const [demoForm, setDemoForm] = useState({ name: '', email: '', phone: '', cinemaName: '', screens: '2' });
+  const [demoForm, setDemoForm] = useState({ name: '', email: '', phone: '', cinemaName: '', cityState: '', screens: '2', preferredDate: '', preferredTime: '' });
   const [demoStatus, setDemoStatus] = useState<string>('');
 
   useEffect(() => {
@@ -59,19 +60,35 @@ export const SaasWebsitePage: React.FC = () => {
         }
       })
       .catch(() => {});
+
+    royalFetch<{ ok?: boolean; plans?: { id: string; planName: string; screenLimit: number; annualPrice: number | null }[] }>('/api/saas/pricing')
+      .then((res) => {
+        if (res.ok && Array.isArray(res.json?.plans)) setPlans(res.json.plans);
+      })
+      .catch(() => {});
   }, []);
 
   const submitDemoRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     setDemoStatus('Submitting...');
-    const res = await royalFetch<{ ok?: boolean; message?: string }>('/api/sales/demo-request', {
+    const res = await royalFetch<{ ok?: boolean; message?: string }>('/api/saas/demo-requests', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(demoForm)
+      body: JSON.stringify({
+        source: 'website',
+        ownerName: demoForm.name,
+        email: demoForm.email,
+        phone: demoForm.phone,
+        cinemaName: demoForm.cinemaName,
+        cityState: demoForm.cityState || 'India',
+        screensPerBranch: `${demoForm.screens} Screen(s)`,
+        preferredDate: demoForm.preferredDate,
+        preferredTime: demoForm.preferredTime
+      })
     });
     if (res.ok && res.json?.ok) {
-      setDemoStatus(res.json.message || 'Demo request submitted! Our team will reach out shortly.');
-      setDemoForm({ name: '', email: '', phone: '', cinemaName: '', screens: '2' });
+      setDemoStatus(res.json.message || 'Your demo request has been received. Our team will review your preferred schedule and confirm your appointment.');
+      setDemoForm({ name: '', email: '', phone: '', cinemaName: '', cityState: '', screens: '2', preferredDate: '', preferredTime: '' });
     } else {
       setDemoStatus(res.json?.message || 'Unable to submit demo request.');
     }
@@ -83,7 +100,7 @@ export const SaasWebsitePage: React.FC = () => {
   return (
     <div className="min-h-dvh flex flex-col bg-royal-cream text-royal-ink">
       <Navbar
-        brandTitle="ROYAL CINEMA ERP"
+        brandTitle="ARTEYSSA IT SOLUTIONS"
         brandHref="/saas"
         items={NAV_ITEMS}
         actions={
@@ -251,10 +268,34 @@ export const SaasWebsitePage: React.FC = () => {
                   placeholder="Cinema / Multiplex Name"
                   required
                 />
+                <input
+                  className={inputClass}
+                  value={demoForm.cityState}
+                  onChange={(e) => setDemoForm({ ...demoForm, cityState: e.target.value })}
+                  placeholder="City & State"
+                  required
+                />
+                <input
+                  className={inputClass}
+                  type="date"
+                  value={demoForm.preferredDate}
+                  onChange={(e) => setDemoForm({ ...demoForm, preferredDate: e.target.value })}
+                />
+                <input
+                  className={inputClass}
+                  type="time"
+                  value={demoForm.preferredTime}
+                  onChange={(e) => setDemoForm({ ...demoForm, preferredTime: e.target.value })}
+                />
                 <div className="sm:col-span-2 flex flex-wrap gap-3 pt-1">
                   <Button type="submit" variant="primary" fullWidthMobile>
                     Request Demo
                   </Button>
+                  {plans.length > 0 && (
+                    <div className="text-xs text-royal-ink-muted self-center">
+                      Plans: {plans.map(p => `${p.planName} (${p.annualPrice ? '₹' + Number(p.annualPrice).toLocaleString('en-IN') + '/yr' : 'Contact for Pricing'})`).join(' · ')}
+                    </div>
+                  )}
                 </div>
               </form>
               {demoStatus && (

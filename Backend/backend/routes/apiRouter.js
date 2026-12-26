@@ -1808,6 +1808,18 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  if (pathname === '/api/saas/trials/extend' && method === 'POST') {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const actor = authSession?.email || authSession?.name || 'SaaS Owner';
+    const result = await saasPaymentService.extendTrial({ trialId: body.trialId, extraDays: body.extraDays, actor });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
   if (pathname === '/api/saas/trials/revoke' && method === 'POST') {
     if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
       sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
@@ -3109,6 +3121,16 @@ async function handleApiRequestInner(req, res) {
     const out = clientSubscriptionService.recoverAndBackfillRecords();
     if (db.flushWrites) await db.flushWrites();
     sendJson(res, 200, out);
+    return true;
+  }
+
+  if (pathname === '/api/saas/cancellation-requests' && method === 'GET') {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    const requests = db.getCancellationRequests ? (db.getCancellationRequests() || []) : [];
+    sendJson(res, 200, { ok: true, requests });
     return true;
   }
 
