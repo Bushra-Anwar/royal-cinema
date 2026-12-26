@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Distributor Collection Report (DCR) — Royal Cinema ERP</title>
+  <title>Distributor Collection Report (DCR) — Arteyssa IT Solutions</title>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script src="/report-footer.js"></script>
   <style>
@@ -989,7 +989,7 @@
       const sheet = document.getElementById('dcrSheet');
       sheet.innerHTML = `
         <div class="food-top-banner">
-          <div style="font-weight:800;font-size:14px;letter-spacing:0.4px;">ROYAL CINEMA ERP &nbsp;·&nbsp; Tax Summary Report (CA / GST)</div>
+          <div style="font-weight:800;font-size:14px;letter-spacing:0.4px;"><img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:18px;height:18px;vertical-align:middle;margin-right:6px;object-fit:contain;">ARTEYSSA IT SOLUTIONS &nbsp;·&nbsp; Tax Summary Report (CA / GST)</div>
           <div style="font-size:11px;opacity:0.9;">Period: <strong>${esc(h.dateLabel)}</strong></div>
         </div>
         <div class="food-body">
@@ -1144,7 +1144,7 @@
           </div>
 
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#78716c;padding-top:6px;border-top:1px solid #e6d8c5;">
-            <span><strong>ROYAL CINEMA ERP</strong> &nbsp;·&nbsp; Printed On: ${esc(h.printedOn)}</span>
+            <span><img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:14px;height:14px;vertical-align:middle;margin-right:5px;object-fit:contain;"><strong>Powered by Arteyssa IT Solutions</strong> &nbsp;·&nbsp; Printed On: ${esc(h.printedOn)}</span>
             <span>CA / GST Reconciliation Total: <strong>₹${fmt(t.finalGross)}</strong></span>
           </div>
         </div>
@@ -1164,7 +1164,7 @@
       const sheet = document.getElementById('dcrSheet');
       sheet.innerHTML = `
         <div class="food-top-banner">
-          <div style="font-weight:800;font-size:14px;letter-spacing:0.4px;">ROYAL CINEMA ERP &nbsp;·&nbsp; Performance Report (MIS)</div>
+          <div style="font-weight:800;font-size:14px;letter-spacing:0.4px;"><img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:18px;height:18px;vertical-align:middle;margin-right:6px;object-fit:contain;">ARTEYSSA IT SOLUTIONS &nbsp;·&nbsp; Performance Report (MIS)</div>
           <div style="font-size:11px;opacity:0.9;">Period: <strong>${esc(h.dateLabel)}</strong></div>
         </div>
         <div class="food-body">
@@ -1383,7 +1383,7 @@
           </div>
 
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#78716c;padding-top:10px;margin-top:12px;border-top:1px solid #e6d8c5;">
-            <span><strong>ROYAL CINEMA ERP</strong> &nbsp;·&nbsp; Printed On: ${esc(h.printedOn)}</span>
+            <span><img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:14px;height:14px;vertical-align:middle;margin-right:5px;object-fit:contain;"><strong>Powered by Arteyssa IT Solutions</strong> &nbsp;·&nbsp; Printed On: ${esc(h.printedOn)}</span>
             <span>MIS Grand Total Revenue (Incl. GST): <strong>₹${fmt(b.grandTotal?.gross)}</strong></span>
           </div>
         </div>
@@ -1534,7 +1534,7 @@
       sheet.classList.add('food-mode');
       sheet.innerHTML = `
         <div class="food-top-banner">
-          <div style="font-weight:800;font-size:14px;letter-spacing:0.4px;">ROYAL CINEMA ERP &nbsp;·&nbsp; Food &amp; F&amp;B Financial Report</div>
+          <div style="font-weight:800;font-size:14px;letter-spacing:0.4px;"><img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:18px;height:18px;vertical-align:middle;margin-right:6px;object-fit:contain;">ARTEYSSA IT SOLUTIONS &nbsp;·&nbsp; Food &amp; F&amp;B Financial Report</div>
           <div style="font-size:11px;opacity:0.9;">Period: <strong>${esc(h.dateLabel)}</strong></div>
         </div>
         <div class="food-body">
@@ -1720,7 +1720,7 @@
           </div>
 
           <div class="print-footer" style="margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0;">
-            <span><strong>ROYAL CINEMA ERP</strong> &nbsp; Generated On : ${esc(h.printedOn)}</span>
+            <span><img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:14px;height:14px;vertical-align:middle;margin-right:5px;object-fit:contain;"><strong>Powered by Arteyssa IT Solutions</strong> &nbsp; Generated On : ${esc(h.printedOn)}</span>
             <span>Combined Revenue (Incl. GST): <strong>₹${fmt(s.combined.grandTotal)}</strong></span>
           </div>
         </div>
@@ -1939,7 +1939,7 @@
         </div>
 
         <div class="print-footer">
-          <span><strong>ROYAL CINEMA ERP</strong> &nbsp; Printed On : ${esc(r.printedOn)}</span>
+          <span><img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:14px;height:14px;vertical-align:middle;margin-right:5px;object-fit:contain;"><strong>Powered by Arteyssa IT Solutions</strong> &nbsp; Printed On : ${esc(r.printedOn)}</span>
           <span>Page 1 of 1</span>
         </div>
       `;
@@ -2089,6 +2089,7 @@
       rows.push(['Todays Total', '', '', '', '', '', '', '', '', r.todaysTotal.totalSold, r.todaysTotal.nett, r.todaysTotal.cgst, r.todaysTotal.sgst, r.todaysTotal.grossReceipts, r.todaysTotal.serviceCharge]);
       rows.push(['Previous Total', '', '', '', '', '', '', '', '', r.previousTotal.totalSold, r.previousTotal.nett, r.previousTotal.cgst, r.previousTotal.sgst, r.previousTotal.grossReceipts, r.previousTotal.serviceCharge]);
       rows.push(['Grand Total', '', '', '', '', '', '', '', '', r.grandTotal.totalSold, r.grandTotal.nett, r.grandTotal.cgst, r.grandTotal.sgst, r.grandTotal.grossReceipts, r.grandTotal.serviceCharge]);
+      rows.push(['Powered by Arteyssa IT Solutions']);
       const csv = rows.map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
