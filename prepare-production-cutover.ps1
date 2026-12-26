@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Interactive Windows PowerShell operator prerequisite & security preparation script
   for Royal Cinema ERP production cutover (release/client-ready-v0.3.2 @ 9321fe4+).
@@ -71,6 +71,36 @@ function New-RandomHexSecret([int]$Bytes = 48) {
     $rng.Dispose()
   }
   return ([BitConverter]::ToString($buf) -replace '-', '').ToLowerInvariant()
+}
+
+function Invoke-ExternalCommand([string]$Exe, [string[]]$CmdArgs) {
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  if ($Exe -match '\.cmd$') {
+    $psi.FileName = $env:ComSpec
+    $psi.Arguments = '/d /s /c ""' + $Exe + '" ' + ($CmdArgs -join ' ') + '"'
+  } else {
+    $psi.FileName = $Exe
+    $psi.Arguments = ($CmdArgs -join ' ')
+  }
+  $psi.UseShellExecute = $false
+  $psi.RedirectStandardOutput = $true
+  $psi.RedirectStandardError = $true
+  $psi.CreateNoWindow = $true
+
+  $proc = [System.Diagnostics.Process]::Start($psi)
+  try {
+    $outTask = $proc.StandardOutput.ReadToEndAsync()
+    $errTask = $proc.StandardError.ReadToEndAsync()
+    $proc.WaitForExit()
+    return [PSCustomObject]@{
+      ExitCode = $proc.ExitCode
+      StdOut   = $outTask.Result
+      StdErr   = $errTask.Result
+      Combined = ($outTask.Result + "`n" + $errTask.Result).Trim()
+    }
+  } finally {
+    $proc.Dispose()
+  }
 }
 
 function Invoke-PipeToCommand([string]$Exe, [string[]]$CmdArgs, [string]$SecretInput) {
@@ -190,13 +220,15 @@ try {
   if ($DryRun) {
     Write-Host "[DRY-RUN] Mocked Vercel authentication verified." -ForegroundColor Yellow
   } else {
-    $vUser = (& vercel.cmd whoami 2>$null)
-    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($vUser | Out-String))) {
+    $whoRes = Invoke-ExternalCommand 'vercel.cmd' @('whoami')
+    $whoText = if (-not [string]::IsNullOrWhiteSpace($whoRes.StdOut)) { $whoRes.StdOut.Trim() } else { $whoRes.Combined }
+    if ($whoRes.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($whoText)) {
       Write-Host "Launching interactive Vercel login..." -ForegroundColor Yellow
       & vercel.cmd login
       if ($LASTEXITCODE -ne 0) { Fail-Stop "Vercel authentication failed." }
     } else {
-      Write-Host "  [OK] Vercel authenticated as: $($vUser.Trim())" -ForegroundColor Green
+      Write-Host "  [OK] Vercel authenticated:" -ForegroundColor Green
+      $whoText -split "`r?`n" | ForEach-Object { Write-Host "    $_" -ForegroundColor Green }
     }
   }
 
@@ -346,10 +378,11 @@ try {
   Write-Step "10-11/13 Configuring Vercel Production secrets (safe rerun: prompts before overwriting)"
   $existingVarsRaw = ''
   if (-not $DryRun) {
-    $existingVarsRaw = (& vercel.cmd env ls production 2>&1 | Out-String)
-    if ($LASTEXITCODE -ne 0) {
-      Fail-Stop "Failed to list existing Vercel Production variables. Aborting to prevent accidental secret overwrite."
+    $lsRes = Invoke-ExternalCommand 'vercel.cmd' @('env', 'ls', 'production')
+    if ($lsRes.ExitCode -ne 0) {
+      Fail-Stop "Failed to list existing Vercel Production variables (exit $($lsRes.ExitCode)). Aborting to prevent accidental secret overwrite."
     }
+    $existingVarsRaw = $lsRes.Combined
   }
 
   $appSecret = New-RandomHexSecret 48
@@ -422,7 +455,11 @@ try {
   if ($DryRun) {
     Write-Host "[DRY-RUN] Verified required names: APP_SECRET_KEY, QR_PICKUP_SECRET, SUPER_ADMIN_PASSWORD_HASH, SUPER_ADMIN_PASSWORD_SALT." -ForegroundColor Yellow
   } else {
-    $finalList = (& vercel.cmd env ls production | Out-String)
+    $finalRes = Invoke-ExternalCommand 'vercel.cmd' @('env', 'ls', 'production')
+    if ($finalRes.ExitCode -ne 0) {
+      Fail-Stop "Failed to verify Vercel Production variables (exit $($finalRes.ExitCode))."
+    }
+    $finalList = $finalRes.Combined
     foreach ($reqVar in @('APP_SECRET_KEY', 'QR_PICKUP_SECRET', 'SUPER_ADMIN_PASSWORD_HASH', 'SUPER_ADMIN_PASSWORD_SALT')) {
       if ($finalList -notmatch "(?m)^\s*$reqVar\b") {
         Fail-Stop "Required Production variable '$reqVar' is missing after configuration."
