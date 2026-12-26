@@ -3679,6 +3679,11 @@ async function handleApiRequestInner(req, res) {
   }
 
   if (pathname === '/api/owner/analytics' && method === 'GET') {
+    const actorRole = roleRbacService.normalizeRole(authSession?.role);
+    if (actorRole !== roleRbacService.ROLES.SERVICE_PROVIDER && actorRole !== roleRbacService.ROLES.MANAGER) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cinema Manager or Owner privileges required.' });
+      return true;
+    }
     const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
     const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
     const out = ownerAnalyticsService.buildOwnerAnalytics({
