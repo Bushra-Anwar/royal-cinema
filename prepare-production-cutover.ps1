@@ -129,15 +129,31 @@ function New-RandomHexSecret([int]$Bytes = 48) {
   return ([BitConverter]::ToString($buf) -replace '-', '').ToLowerInvariant()
 }
 
-function Invoke-ExternalCommand([string]$Exe, [string[]]$CmdArgs) {
-  $psi = New-Object System.Diagnostics.ProcessStartInfo
-  if ($Exe -match '\.cmd$') {
-    $psi.FileName = $env:ComSpec
-    $psi.Arguments = '/d /s /c ""' + $Exe + '" ' + ($CmdArgs -join ' ') + '"'
-  } else {
-    $psi.FileName = $Exe
-    $psi.Arguments = ($CmdArgs -join ' ')
+function Resolve-CmdTarget([string]$Exe, [string[]]$CmdArgs) {
+  if ($Exe -ieq 'vercel.cmd' -or $Exe -ieq 'vercel') {
+    $cmdInfo = Get-Command 'vercel.cmd' -ErrorAction SilentlyContinue
+    if ($cmdInfo) {
+      $vcJs = Join-Path (Split-Path $cmdInfo.Source -Parent) 'node_modules\vercel\dist\vc.js'
+      if (Test-Path $vcJs) {
+        $escapedArgs = @("`"$vcJs`"") + ($CmdArgs | ForEach-Object {
+          if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ }
+        })
+        return @{ FileName = 'node'; Arguments = ($escapedArgs -join ' ') }
+      }
+    }
   }
+  if ($Exe -match '\.cmd$') {
+    return @{ FileName = $env:ComSpec; Arguments = '/d /s /c ""' + $Exe + '" ' + ($CmdArgs -join ' ') + '"' }
+  }
+  return @{ FileName = $Exe; Arguments = ($CmdArgs -join ' ') }
+}
+
+function Invoke-ExternalCommand([string]$Exe, [string[]]$CmdArgs) {
+  $target = Resolve-CmdTarget -Exe $Exe -CmdArgs $CmdArgs
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $target.FileName
+  $psi.Arguments = $target.Arguments
+  $psi.WorkingDirectory = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
   $psi.UseShellExecute = $false
   $psi.RedirectStandardOutput = $true
   $psi.RedirectStandardError = $true
@@ -160,16 +176,11 @@ function Invoke-ExternalCommand([string]$Exe, [string[]]$CmdArgs) {
 }
 
 function Invoke-PipeToCommand([string]$Exe, [string[]]$CmdArgs, [string]$SecretInput) {
+  $target = Resolve-CmdTarget -Exe $Exe -CmdArgs $CmdArgs
   $psi = New-Object System.Diagnostics.ProcessStartInfo
-
-  if ($Exe -match '\.cmd$') {
-    $psi.FileName = $env:ComSpec
-    $psi.Arguments = '/d /s /c ""' + $Exe + '" ' + ($CmdArgs -join ' ') + '"'
-  } else {
-    $psi.FileName = $Exe
-    $psi.Arguments = ($CmdArgs -join ' ')
-  }
-
+  $psi.FileName = $target.FileName
+  $psi.Arguments = $target.Arguments
+  $psi.WorkingDirectory = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
   $psi.UseShellExecute = $false
   $psi.RedirectStandardInput = $true
   $psi.RedirectStandardOutput = $true
