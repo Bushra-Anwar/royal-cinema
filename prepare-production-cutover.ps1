@@ -450,7 +450,7 @@ try {
   Write-Step "10-11/13 Configuring Vercel Production secrets (safe rerun: prompts before overwriting)"
   $existingVarsRaw = ''
   if (-not $DryRun) {
-    $lsRes = Invoke-ExternalCommand 'vercel.cmd' @('env', 'ls', 'production')
+    $lsRes = Invoke-ExternalCommand 'vercel.cmd' @('env', 'ls', '--environment=production')
     if ($lsRes.ExitCode -ne 0) {
       Fail-Stop "Failed to list existing Vercel Production variables (exit $($lsRes.ExitCode)). Aborting to prevent accidental secret overwrite."
     }
@@ -499,8 +499,8 @@ try {
       $secPw2 = Read-Host "Confirm new SaaS Owner password (hidden)" -AsSecureString
       $pw1Ptr = ConvertFrom-SecureStringToPtr $secPw1
       $pw2Ptr = ConvertFrom-SecureStringToPtr $secPw2
-      $p1 = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($pw1Ptr)
-      $p2 = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($pw2Ptr)
+      $p1 = [System.Runtime.InteropServices.Marshal]::PtrToStringUni($pw1Ptr)
+      $p2 = [System.Runtime.InteropServices.Marshal]::PtrToStringUni($pw2Ptr)
       if ($p1 -ne $p2 -or $p1.Length -lt 12) {
         $p1 = $null; $p2 = $null
         Clear-Bstr $pw1Ptr; Clear-Bstr $pw2Ptr; $pw1Ptr = [IntPtr]::Zero; $pw2Ptr = [IntPtr]::Zero
@@ -527,7 +527,7 @@ try {
   if ($DryRun) {
     Write-Host "[DRY-RUN] Verified required names: APP_SECRET_KEY, QR_PICKUP_SECRET, SUPER_ADMIN_PASSWORD_HASH, SUPER_ADMIN_PASSWORD_SALT." -ForegroundColor Yellow
   } else {
-    $finalRes = Invoke-ExternalCommand 'vercel.cmd' @('env', 'ls', 'production')
+    $finalRes = Invoke-ExternalCommand 'vercel.cmd' @('env', 'ls', '--environment=production')
     if ($finalRes.ExitCode -ne 0) {
       Fail-Stop "Failed to verify Vercel Production variables (exit $($finalRes.ExitCode))."
     }
