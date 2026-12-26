@@ -1,18 +1,20 @@
 <#
 .SYNOPSIS
   Interactive Windows PowerShell operator prerequisite & security preparation script
-  for Royal Cinema ERP production cutover (release/client-ready-v0.3.2 @ fce235b).
+  for Royal Cinema ERP production cutover (release/client-ready-v0.3.2 @ 9321fe4+).
 
 .DESCRIPTION
   Executes pre-cutover checks in order without modifying production DB data,
   rotating staff credentials, merging into main, or deploying:
   1. Verifies Git branch, commit, and clean working tree.
-  2. Checks Node.js, Vercel CLI, MongoDB Atlas CLI, and MongoDB Database Tools.
+  2. Checks Node.js, Vercel CLI, and MongoDB Database Tools (mongodump/mongorestore).
   3. Installs missing tools only after explicit operator confirmation.
-  4. Authenticates Vercel and MongoDB Atlas interactively.
-  5. Confirms existing Vercel project (.vercel/project.json) and Atlas cluster.
-  6. Creates and verifies a MongoDB Atlas production backup snapshot.
-  7. Guides temporary read@royalcinema database user setup.
+  4. Authenticates Vercel interactively.
+  5. Confirms existing Vercel project (.vercel/project.json) and production Atlas cluster (M0 Cluster0).
+  6. Guides temporary read@royalcinema database user setup (read on royalcinema only).
+  7. Creates a verified MongoDB logical backup using mongodump in a timestamped folder
+     outside the repository, verifies .bson/.metadata.json integrity, and runs a
+     restore-verification check against a separate temporary local database (never production).
   8. Runs Backend/scripts/rotateExposedStaffPasswords.cjs in read-only dry-run mode.
   9. Verifies owner password scrypt hashing format from source code.
   10. Generates independent APP_SECRET_KEY and QR_PICKUP_SECRET values in memory.
@@ -28,7 +30,7 @@
 param(
   [switch]$DryRun,
   [string]$ExpectedBranch = 'release/client-ready-v0.3.2',
-  [string]$ExpectedCommit = 'fce235b'
+  [string]$ExpectedCommit = '9321fe4'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -129,12 +131,12 @@ try {
   Write-Host "Verified branch '$branch' at commit '$commit' (clean working tree)." -ForegroundColor Green
 
   # 2. Check required tools
-  Write-Step "2/13 Checking Node.js, Vercel CLI, MongoDB Atlas CLI, and MongoDB Database Tools"
+  Write-Step "2/13 Checking Node.js, Vercel CLI, and MongoDB Database Tools (mongodump/mongorestore)"
   $tools = @(
     @{ Name = 'Node.js'; Cmd = 'node'; InstallHint = 'winget install OpenJS.NodeJS.LTS' },
     @{ Name = 'Vercel CLI'; Cmd = 'vercel'; InstallHint = 'npm install -g vercel' },
-    @{ Name = 'MongoDB Atlas CLI'; Cmd = 'atlas'; InstallHint = 'winget install MongoDB.MongoDBAtlasCLI' },
-    @{ Name = 'MongoDB Database Tools (mongodump)'; Cmd = 'mongodump'; InstallHint = 'winget install MongoDB.DatabaseTools' }
+    @{ Name = 'MongoDB Database Tools (mongodump)'; Cmd = 'mongodump'; InstallHint = 'winget install MongoDB.DatabaseTools' },
+    @{ Name = 'MongoDB Database Tools (mongorestore)'; Cmd = 'mongorestore'; InstallHint = 'winget install MongoDB.DatabaseTools' }
   )
 
   $missing = @()
@@ -167,10 +169,10 @@ try {
     Write-Step "3/13 All required CLI tools are already installed"
   }
 
-  # 4. Authenticate Vercel and MongoDB Atlas interactively
-  Write-Step "4/13 Verifying Vercel & MongoDB Atlas authentication"
+  # 4. Authenticate Vercel interactively (Atlas CLI optional on M0 tier)
+  Write-Step "4/13 Verifying Vercel authentication"
   if ($DryRun) {
-    Write-Host "[DRY-RUN] Mocked Vercel & Atlas authentication verified." -ForegroundColor Yellow
+    Write-Host "[DRY-RUN] Mocked Vercel authentication verified." -ForegroundColor Yellow
   } else {
     $vUser = (& vercel whoami 2>$null)
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($vUser | Out-String))) {
@@ -180,19 +182,10 @@ try {
     } else {
       Write-Host "  [OK] Vercel authenticated as: $($vUser.Trim())" -ForegroundColor Green
     }
-
-    $aUser = (& atlas auth whoami 2>$null)
-    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($aUser | Out-String))) {
-      Write-Host "Launching interactive MongoDB Atlas login..." -ForegroundColor Yellow
-      & atlas auth login
-      if ($LASTEXITCODE -ne 0) { Fail-Stop "MongoDB Atlas authentication failed." }
-    } else {
-      Write-Host "  [OK] Atlas authenticated." -ForegroundColor Green
-    }
   }
 
-  # 5. Confirm existing Vercel project & MongoDB Atlas cluster
-  Write-Step "5/13 Confirming existing Vercel project and Atlas cluster"
+  # 5. Confirm existing Vercel project & production Atlas cluster (M0 Cluster0)
+  Write-Step "5/13 Confirming existing Vercel project and production Atlas cluster"
   $vercelProjFile = Join-Path $PSScriptRoot '.vercel/project.json'
   if (-not (Test-Path $vercelProjFile)) {
     Fail-Stop "Missing .vercel/project.json. Run 'vercel link' manually and select the intended existing project (never auto-create)."
@@ -203,66 +196,25 @@ try {
     if (-not (Confirm-Action "Confirm this is the intended Royal Cinema ERP PRODUCTION Vercel project?" $false)) {
       Fail-Stop "Operator aborted: Vercel project not confirmed."
     }
-    Write-Host "`nActive Atlas CLI context:" -ForegroundColor Gray
-    & atlas config describe
-    if ($LASTEXITCODE -ne 0) { Fail-Stop "Failed to read Atlas CLI context (org/project)." }
-    if (-not (Confirm-Action "Confirm the Atlas Organization and Project above are the PRODUCTION Royal Cinema account?" $false)) {
-      Fail-Stop "Operator aborted: Atlas Organization/Project not confirmed."
+    $clusterName = (Read-Host "Enter exact PRODUCTION Atlas cluster name [default: Cluster0]").Trim()
+    if ([string]::IsNullOrWhiteSpace($clusterName)) { $clusterName = 'Cluster0' }
+    if (-not (Confirm-Action "Confirm logical mongodump backup for '$clusterName' (FREE M0 tier, database 'royalcinema')?" $false)) {
+      Fail-Stop "Operator aborted: Production cluster not confirmed."
     }
-    Write-Host "`nAvailable Atlas clusters:" -ForegroundColor Gray
-    & atlas clusters list
-    if ($LASTEXITCODE -ne 0) { Fail-Stop "Failed to list MongoDB Atlas clusters." }
-    $clusterName = (Read-Host "Enter exact PRODUCTION Atlas cluster name to snapshot").Trim()
-    if ([string]::IsNullOrWhiteSpace($clusterName)) { Fail-Stop "Cluster name is required." }
   } else {
-    $clusterName = 'royalcinema-prod-mock'
-    Write-Host "[DRY-RUN] Confirmed mocked Vercel project, Atlas org/project, and cluster '$clusterName'." -ForegroundColor Yellow
+    $clusterName = 'Cluster0'
+    Write-Host "[DRY-RUN] Confirmed mocked Vercel project and M0 cluster '$clusterName' (db: royalcinema)." -ForegroundColor Yellow
   }
 
-  # 6. Create and verify Atlas production snapshot
-  Write-Step "6/13 Creating & verifying MongoDB Atlas production snapshot"
-  if ($DryRun) {
-    Write-Host "[DRY-RUN] Mocked Atlas snapshot created and verified automatically (status: completed)." -ForegroundColor Yellow
-  } else {
-    $createdSnapId = $null
-    if (Confirm-Action "Create a new on-demand Atlas snapshot on '$clusterName' now?" $true) {
-      $createOut = (& atlas backups snapshots create $clusterName --desc "pre-cutover-$commit" --output json | Out-String)
-      if ($LASTEXITCODE -ne 0) { Fail-Stop "Failed to trigger Atlas snapshot (verify cluster tier supports cloud backups)." }
-      try { $createdSnapId = ($createOut | ConvertFrom-Json).id } catch {}
-    }
-    $snapCompleted = $false
-    for ($poll = 1; $poll -le 20; $poll++) {
-      $snapJson = (& atlas backups snapshots list $clusterName --output json | Out-String)
-      if ($LASTEXITCODE -ne 0) { Fail-Stop "Failed to query Atlas snapshots." }
-      $snapObj = $snapJson | ConvertFrom-Json
-      $targetSnap = if ($createdSnapId -and $snapObj.results) {
-        $snapObj.results | Where-Object { $_.id -eq $createdSnapId } | Select-Object -First 1
-      } elseif ($snapObj.results -and $snapObj.results.Count -gt 0) {
-        $snapObj.results[0]
-      } else { $null }
-      if ($targetSnap -and $targetSnap.status -eq 'completed') {
-        Write-Host "  [OK] Verified completed Atlas snapshot ID: $($targetSnap.id) ($($targetSnap.createdAt))" -ForegroundColor Green
-        $snapCompleted = $true
-        break
-      }
-      $st = if ($targetSnap) { $targetSnap.status } else { 'pending' }
-      Write-Host "  Waiting for Atlas snapshot completion (attempt $poll/20, status=$st)..." -ForegroundColor Gray
-      Start-Sleep -Seconds 15
-    }
-    if (-not $snapCompleted) {
-      Fail-Stop "No completed Atlas snapshot found for '$clusterName'."
-    }
-  }
-
-  # 7. Temporary read@royalcinema database user setup
-  Write-Step "7/13 Temporary read@royalcinema database access for read-only audit"
+  # 6. Temporary read@royalcinema database user setup (used for both mongodump & read-only audit)
+  Write-Step "6/13 Temporary read@royalcinema database access (read on royalcinema only)"
   Write-Host "In MongoDB Atlas -> Database Access, ensure a temporary user exists with:" -ForegroundColor Gray
   Write-Host "  - Built-in role: 'read' on database 'royalcinema' ONLY (never 'readAnyDatabase')." -ForegroundColor Gray
   if ($DryRun) {
     Write-Host "[DRY-RUN] Skipping interactive SecureString URI prompt." -ForegroundColor Yellow
   } else {
     if (-not (Confirm-Action "Is the temporary read@royalcinema user ready?" $false)) {
-      Fail-Stop "Create the temporary read@royalcinema user before running the audit."
+      Fail-Stop "Create the temporary read@royalcinema user before running backup and audit."
     }
     $secUri = Read-Host "Enter temporary read@royalcinema MONGODB_URI (hidden)" -AsSecureString
     $tempUriPtr = ConvertFrom-SecureStringToPtr $secUri
@@ -270,6 +222,63 @@ try {
     if ([string]::IsNullOrWhiteSpace($env:MONGODB_URI)) {
       Fail-Stop "Empty MONGODB_URI provided."
     }
+  }
+
+  # 7. Create & verify MongoDB logical backup using mongodump outside the repository
+  Write-Step "7/13 Creating & verifying logical backup (mongodump) outside repository"
+  $backupRoot = Join-Path $env:USERPROFILE 'RoyalCinemaBackups'
+  $backupStamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+  $backupDir = Join-Path $backupRoot "royalcinema_$backupStamp"
+  if ($backupDir.StartsWith($PSScriptRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+    Fail-Stop "Backup directory must be outside the application repository."
+  }
+
+  if ($DryRun) {
+    $mockDumpDbDir = Join-Path ([System.IO.Path]::GetTempPath()) "rc_mock_dump_$backupStamp\royalcinema"
+    New-Item -ItemType Directory -Path $mockDumpDbDir -Force | Out-Null
+    try {
+      [System.IO.File]::WriteAllBytes((Join-Path $mockDumpDbDir 'companies.bson'), [byte[]]@(1,2,3,4))
+      Set-Content -Path (Join-Path $mockDumpDbDir 'companies.metadata.json') -Value '{"options":{},"indexes":[]}'
+      $bsonFiles = @(Get-ChildItem -Path $mockDumpDbDir -Filter '*.bson' -File)
+      $metaFiles = @(Get-ChildItem -Path $mockDumpDbDir -Filter '*.metadata.json' -File)
+      if ($bsonFiles.Count -eq 0 -or $metaFiles.Count -lt $bsonFiles.Count) {
+        Fail-Stop "Mock backup file verification failed."
+      }
+      Write-Host "[DRY-RUN] Verified backup folder placement outside repo ($backupDir), .bson/.metadata.json integrity check ($($bsonFiles.Count) collection(s)), and separate temp-DB restore-verify flow (royalcinema_backup_verify)." -ForegroundColor Yellow
+    } finally {
+      Remove-Item -Path (Split-Path $mockDumpDbDir -Parent) -Recurse -Force -ErrorAction SilentlyContinue
+    }
+  } else {
+    New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
+    & mongodump --uri="$($env:MONGODB_URI)" --db=royalcinema --out="$backupDir" --quiet
+    if ($LASTEXITCODE -ne 0) {
+      Fail-Stop "mongodump failed with exit code $LASTEXITCODE. Production cutover halted."
+    }
+    $dumpDbDir = Join-Path $backupDir 'royalcinema'
+    if (-not (Test-Path $dumpDbDir)) {
+      Fail-Stop "Backup verification failed: expected folder '$dumpDbDir' not found."
+    }
+    $bsonFiles = @(Get-ChildItem -Path $dumpDbDir -Filter '*.bson' -File)
+    $metaFiles = @(Get-ChildItem -Path $dumpDbDir -Filter '*.metadata.json' -File)
+    $totalBytes = ($bsonFiles | Measure-Object -Property Length -Sum).Sum
+    if ($bsonFiles.Count -eq 0 -or $totalBytes -le 0 -or $metaFiles.Count -lt $bsonFiles.Count) {
+      Fail-Stop "Backup verification failed: invalid or empty .bson/.metadata.json files in '$dumpDbDir'."
+    }
+    $totalMb = [Math]::Round(($totalBytes / 1MB), 2)
+    Write-Host "  [OK] Logical backup saved outside repo: $backupDir" -ForegroundColor Green
+    Write-Host "  [OK] Verified $($bsonFiles.Count) collections ($totalMb MB raw BSON + metadata)." -ForegroundColor Green
+
+    $verifyDb = 'royalcinema_backup_verify'
+    $localVerifyUri = "mongodb://127.0.0.1:27017/$verifyDb"
+    & mongorestore --uri="$localVerifyUri" --nsInclude="royalcinema.*" --nsFrom="royalcinema.*" --nsTo="$verifyDb.*" --drop "$dumpDbDir" --quiet
+    if ($LASTEXITCODE -ne 0) {
+      Fail-Stop "Restore verification into temporary local DB '$verifyDb' failed. Ensure local MongoDB (127.0.0.1:27017) is running."
+    }
+    $restoredCols = (node -e "const {MongoClient}=require('mongodb');(async()=>{const c=new MongoClient('mongodb://127.0.0.1:27017');await c.connect();const d=c.db('$verifyDb');const cols=await d.listCollections().toArray();await d.dropDatabase();await c.close();console.log(cols.length);})().catch(()=>process.exit(1));").Trim()
+    if ($LASTEXITCODE -ne 0 -or [int]$restoredCols -lt $bsonFiles.Count) {
+      Fail-Stop "Restore verification failed: expected $($bsonFiles.Count) collections in '$verifyDb', found '$restoredCols'."
+    }
+    Write-Host "  [OK] Restore verification PASSED ($restoredCols collections restored to temporary local DB '$verifyDb' and dropped cleanly)." -ForegroundColor Green
   }
 
   # 8. Run staff credential rotation script in strictly read-only dry-run mode
