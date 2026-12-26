@@ -62,6 +62,44 @@ function Clear-Bstr([IntPtr]$Ptr) {
   }
 }
 
+function Redact-SensitiveText([string]$Text) {
+  if ([string]::IsNullOrEmpty($Text)) { return '' }
+  $redacted = [regex]::Replace($Text, 'mongodb(\+srv)?://[^\s"''`]+', 'mongodb$1://***:***@***')
+  $redacted = [regex]::Replace($redacted, '(?i)(password|pwd|secret|token)=[^\s&"''`]+', '$1=***')
+  return $redacted.Trim()
+}
+
+function Test-MongoUriAndDns([string]$UriText) {
+  if ([string]::IsNullOrWhiteSpace($UriText)) {
+    Fail-Stop "Empty MONGODB_URI provided."
+  }
+  if ($UriText -notmatch '^(mongodb(?:\+srv)?)://(?:[^/@\s]+@)?([^/?\s,]+)') {
+    Fail-Stop "Invalid MONGODB_URI format. Expected mongodb:// or mongodb+srv:// URI (details redacted)."
+  }
+  $scheme = $Matches[1]
+  $hostPort = ($Matches[2] -split ',')[0]
+  $hostOnly = ($hostPort -split ':')[0]
+  if ([string]::IsNullOrWhiteSpace($hostOnly)) {
+    Fail-Stop "Could not extract MongoDB hostname from URI."
+  }
+  Write-Host "  [OK] Validated $scheme URI format for host '$hostOnly'." -ForegroundColor Green
+  if ($scheme -eq 'mongodb+srv') {
+    try {
+      $srv = Resolve-DnsName -Name "_mongodb._tcp.$hostOnly" -Type SRV -ErrorAction Stop
+      Write-Host "  [OK] DNS SRV lookup succeeded for '_mongodb._tcp.$hostOnly' ($($srv.Count) record(s))." -ForegroundColor Green
+    } catch {
+      Write-Host "  [WARN] DNS SRV lookup failed for '_mongodb._tcp.$hostOnly': $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+  } else {
+    try {
+      $aRec = Resolve-DnsName -Name $hostOnly -ErrorAction Stop
+      Write-Host "  [OK] DNS lookup succeeded for '$hostOnly' ($($aRec.Count) record(s))." -ForegroundColor Green
+    } catch {
+      Write-Host "  [WARN] DNS lookup failed for '$hostOnly': $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+  }
+}
+
 function Set-RestrictedOwnerAcl([string]$FilePath) {
   $currentSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
   $adminSid = New-Object System.Security.Principal.SecurityIdentifier([System.Security.Principal.WellKnownSidType]::BuiltinAdministratorsSid, $null)
@@ -284,10 +322,13 @@ try {
     }
     $secUri = Read-Host "Enter temporary read@royalcinema MONGODB_URI (hidden)" -AsSecureString
     $tempUriPtr = ConvertFrom-SecureStringToPtr $secUri
-    $env:MONGODB_URI = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($tempUriPtr)
-    if ([string]::IsNullOrWhiteSpace($env:MONGODB_URI)) {
-      Fail-Stop "Empty MONGODB_URI provided."
+    $rawUri = [System.Runtime.InteropServices.Marshal]::PtrToStringUni($tempUriPtr)
+    if ($null -ne $rawUri) {
+      $rawUri = $rawUri.Trim().Trim('"').Trim("'")
     }
+    $env:MONGODB_URI = $rawUri
+    $rawUri = $null
+    Test-MongoUriAndDns -UriText $env:MONGODB_URI
   }
 
   # 7. Create & verify MongoDB logical backup using mongodump outside the repository
@@ -317,11 +358,19 @@ try {
   } else {
     New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
     $tempDumpCfg = Join-Path ([System.IO.Path]::GetTempPath()) ("rc_mongodump_" + [guid]::NewGuid().ToString('N') + ".conf")
+    $dumpRes = $null
     try {
-      [System.IO.File]::WriteAllText($tempDumpCfg, "uri: `"$($env:MONGODB_URI -replace '"', '\"')`"`n")
+      $cfgUri = $env:MONGODB_URI
+      if ($cfgUri -notmatch '^mongodb(?:\+srv)?://') {
+        Fail-Stop "Temporary config validation failed: invalid MongoDB URI scheme."
+      }
+      [System.IO.File]::WriteAllText($tempDumpCfg, "uri: `"$($cfgUri -replace '"', '\"')`"`n")
+      $cfgUri = $null
       Set-RestrictedOwnerAcl -FilePath $tempDumpCfg
-      & mongodump --config="$tempDumpCfg" --db=royalcinema --out="$backupDir" --quiet
-      $dumpExit = $LASTEXITCODE
+      if ((Get-Item $tempDumpCfg).Length -le 10) {
+        Fail-Stop "Temporary config file validation failed (empty config)."
+      }
+      $dumpRes = Invoke-ExternalCommand 'mongodump' @("--config=`"$tempDumpCfg`"", '--db=royalcinema', "--out=`"$backupDir`"")
     } finally {
       if ($tempDumpCfg -and (Test-Path $tempDumpCfg)) {
         try { [System.IO.File]::WriteAllBytes($tempDumpCfg, (New-Object byte[] 256)) } catch {}
@@ -329,8 +378,13 @@ try {
       }
       $tempDumpCfg = $null
     }
-    if ($dumpExit -ne 0) {
-      Fail-Stop "mongodump failed with exit code $dumpExit. Production cutover halted."
+    if (-not $dumpRes -or $dumpRes.ExitCode -ne 0) {
+      $diag = if ($dumpRes) { Redact-SensitiveText $dumpRes.Combined } else { 'No output captured.' }
+      if (-not [string]::IsNullOrWhiteSpace($diag)) {
+        Write-Host "  [mongodump diagnostic (redacted)]:`n$diag" -ForegroundColor Yellow
+      }
+      $code = if ($dumpRes) { $dumpRes.ExitCode } else { 1 }
+      Fail-Stop "mongodump failed with exit code $code. Production cutover halted."
     }
     $dumpDbDir = Join-Path $backupDir 'royalcinema'
     if (-not (Test-Path $dumpDbDir)) {
