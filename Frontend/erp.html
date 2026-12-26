@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="alternate icon" href="/favicon.ico">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#ea580c">
@@ -2123,6 +2122,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   .erp-settings-grid { grid-template-columns: 1fr !important; }
 }
 </style>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261227">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261227">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261227">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261227">
 </head>
 <body>
 
@@ -2317,25 +2320,25 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
           <div id="obExistingClientAlert" class="hidden" style="margin-bottom:14px;"></div>
 
-          <!-- 3 Plan Cards (1 Screen, 2 Screen, 4 Screen Pro) -->
-          <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;margin-bottom:14px;">
-            <div onclick="selectOnboardPlan('1 Screen Starter Plan', '₹9,999', this)" class="ob-plan-card" style="padding:10px 6px;border-radius:10px;border:1.5px solid #e2e8f0;background:#ffffff;cursor:pointer;text-align:center;transition:all .18s">
+          <!-- 3 Plan Cards (Dynamically Loaded from /api/saas/pricing) -->
+          <div id="obPlanCardsGrid" style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;margin-bottom:14px;">
+            <div data-plan-id="single_screen" onclick="selectOnboardPlan('single_screen', 'Single Screen', 9999, this)" class="ob-plan-card" style="padding:10px 6px;border-radius:10px;border:1.5px solid #e2e8f0;background:#ffffff;cursor:pointer;text-align:center;transition:all .18s">
               <div style="font-size:11px;font-weight:800;color:#0e2942">1 Screen</div>
-              <div style="font-size:13px;font-weight:800;color:#b45309">₹9,999/yr</div>
+              <div class="ob-plan-price" style="font-size:13px;font-weight:800;color:#b45309">₹9,999/yr</div>
               <div style="font-size:9.5px;color:#64748b">Single Screen</div>
             </div>
-            <div onclick="selectOnboardPlan('2 Screen Twin Multiplex', '₹16,999', this)" class="ob-plan-card" style="padding:10px 6px;border-radius:10px;border:1.5px solid #e2e8f0;background:#ffffff;cursor:pointer;text-align:center;transition:all .18s">
-              <div style="font-size:11px;font-weight:800;color:#0e2942">2 Screens</div>
-              <div style="font-size:13px;font-weight:800;color:#b45309">₹16,999/yr</div>
+            <div data-plan-id="two_screens" onclick="selectOnboardPlan('two_screens', 'Twin Multiplex', 60000, this)" class="ob-plan-card active" style="padding:10px 6px;border-radius:10px;border:1.5px solid #0e2942;background:#f0f4f9;cursor:pointer;text-align:center;transition:all .18s">
+              <div style="font-size:11px;font-weight:800;color:#0e2942">2 Screens ★</div>
+              <div class="ob-plan-price" style="font-size:13px;font-weight:800;color:#16a34a">₹60,000/yr</div>
               <div style="font-size:9.5px;color:#64748b">Twin Multiplex</div>
             </div>
-            <div onclick="selectOnboardPlan('4 Screen Multiplex Pro', '₹24,999', this)" class="ob-plan-card active" style="padding:10px 6px;border-radius:10px;border:1.5px solid #0e2942;background:#f0f4f9;cursor:pointer;text-align:center;transition:all .18s">
-              <div style="font-size:11px;font-weight:800;color:#0e2942">4 Screens ★</div>
-              <div style="font-size:13px;font-weight:800;color:#16a34a">₹24,999/yr</div>
-              <div style="font-size:9.5px;color:#64748b">Multiplex Pro</div>
+            <div data-plan-id="four_screens" onclick="selectOnboardPlan('four_screens', 'Four Screens', null, this)" class="ob-plan-card" style="padding:10px 6px;border-radius:10px;border:1.5px solid #e2e8f0;background:#ffffff;cursor:pointer;text-align:center;transition:all .18s">
+              <div style="font-size:11px;font-weight:800;color:#0e2942">4 Screens</div>
+              <div class="ob-plan-price" style="font-size:11.5px;font-weight:800;color:#64748b">Contact for Pricing</div>
+              <div style="font-size:9.5px;color:#64748b">Four Screens</div>
             </div>
           </div>
-          <input type="hidden" id="obSelectedPlan" value="4 Screen Multiplex Pro">
+          <input type="hidden" id="obSelectedPlan" value="two_screens">
 
           <form id="onboardForm" novalidate>
             <div class="input-field-wrap">
@@ -2365,8 +2368,33 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
             </div>
 
             <div class="error" id="obError" role="alert"></div>
-            <button class="signin-submit-btn" id="obSubmitBtn" type="submit" style="margin-top:8px">Activate Subscription &amp; Launch ERP &rarr;</button>
+            <button class="signin-submit-btn" id="obSubmitBtn" type="submit" style="margin-top:8px">Register &amp; Proceed to Payment &rarr;</button>
           </form>
+
+          <!-- Step 2: Payment Method Selection Panel (UPI / Bank / Cash / Gateway) -->
+          <div id="obPaymentPanel" class="hidden" style="margin-top:10px;padding:14px;border-radius:12px;border:1px solid #e2e8f0;background:#fffaf3;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:13px;color:#0e2942;">Complete Subscription Payment</strong>
+              <span id="obPayAppBadge" style="font-size:11px;font-weight:700;color:#c2410c;"></span>
+            </div>
+            <div id="obPayQuoteSummary" style="font-size:12px;color:#334155;margin-bottom:10px;padding:8px 10px;background:#fff;border-radius:8px;border:1px solid #eadfce;"></div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;">
+              <button type="button" class="ob-pm-btn active" onclick="selectPaymentMethodTab('UPI', this)" style="padding:7px 4px;border-radius:8px;border:1.5px solid #ea580c;background:#fff7ed;font-size:11px;font-weight:700;cursor:pointer;">UPI</button>
+              <button type="button" class="ob-pm-btn" onclick="selectPaymentMethodTab('BANK_TRANSFER', this)" style="padding:7px 4px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:700;cursor:pointer;">Bank</button>
+              <button type="button" class="ob-pm-btn" onclick="selectPaymentMethodTab('CASH', this)" style="padding:7px 4px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:700;cursor:pointer;">Cash</button>
+              <button type="button" class="ob-pm-btn" onclick="selectPaymentMethodTab('GATEWAY', this)" style="padding:7px 4px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:700;cursor:pointer;">Gateway</button>
+            </div>
+            <div id="obPayInstructionsBox" style="font-size:12px;color:#1e293b;background:#fff;padding:10px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:10px;"></div>
+            <div id="obPayRefWrap" style="display:grid;gap:8px;margin-bottom:10px;">
+              <input id="obPayPayerName" class="styled-input" style="padding-left:12px" placeholder="Payer / Sender Name (optional)">
+              <input id="obPayPayerSource" class="styled-input" style="padding-left:12px" placeholder="Payer UPI ID / VPA (optional)">
+              <input id="obPayRefInput" class="styled-input" style="padding-left:12px" placeholder="Transaction / UTR Reference Number *">
+              <input id="obPayDateInput" type="date" class="styled-input hidden" style="padding-left:12px">
+              <div style="font-size:11px;color:#64748b;">Optional Receipt (PNG/JPG/PDF, max 2MB): <input id="obPayReceiptInput" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" style="font-size:11px;"></div>
+            </div>
+            <div id="obPayMsg" style="font-size:12px;font-weight:700;margin-bottom:8px;"></div>
+            <button type="button" id="obPaySubmitBtn" onclick="submitSubscriptionPayment()" class="signin-submit-btn">Submit Payment for Verification &rarr;</button>
+          </div>
         </div>
       </div>
 
@@ -3999,7 +4027,149 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   $('obAdminUser').addEventListener('blur', () => checkExistingSubscription($('obAdminUser').value.trim()));
 
 
-  // --- Client Onboarding & Subscription Submission ---
+  // --- Centralized Pricing & Pending Application / Payment Flow ---
+  let _erpPricingConfig = null;
+  let _pendingAppContext = null;
+  let _selectedPaymentMethod = 'UPI';
+
+  async function syncErpPricingCards() {
+    try {
+      const r = await fetch('/api/saas/pricing');
+      const data = await r.json();
+      if (!data || !Array.isArray(data.plans)) return;
+      _erpPricingConfig = data;
+      data.plans.forEach((p) => {
+        const card = document.querySelector(`#obPlanCardsGrid [data-plan-id="${p.id}"]`);
+        if (!card) return;
+        const priceEl = card.querySelector('.ob-plan-price');
+        if (priceEl) {
+          priceEl.textContent = p.annualPrice ? ('₹' + Number(p.annualPrice).toLocaleString('en-IN') + '/yr') : 'Contact for Pricing';
+          priceEl.style.color = p.annualPrice ? '#16a34a' : '#64748b';
+        }
+        card.setAttribute('onclick', `selectOnboardPlan('${p.id}', '${p.planName.replace(/'/g, '')}', ${p.annualPrice || 'null'}, this)`);
+      });
+    } catch (_) {}
+  }
+  syncErpPricingCards();
+
+  window.selectOnboardPlan = function(planId, planName, annualPrice, el) {
+    document.querySelectorAll('#obPlanCardsGrid .ob-plan-card').forEach(c => {
+      c.classList.remove('active');
+      c.style.border = '1.5px solid #e2e8f0';
+      c.style.background = '#ffffff';
+    });
+    if (el) {
+      el.classList.add('active');
+      el.style.border = '1.5px solid #0e2942';
+      el.style.background = '#f0f4f9';
+    }
+    if ($('obSelectedPlan')) $('obSelectedPlan').value = planId;
+    if ($('obAmountPaid')) $('obAmountPaid').value = annualPrice ? ('₹' + Number(annualPrice).toLocaleString('en-IN')) : 'Contact for Pricing';
+  };
+
+  window.selectPaymentMethodTab = function(method, btn) {
+    _selectedPaymentMethod = method;
+    document.querySelectorAll('.ob-pm-btn').forEach(b => {
+      b.classList.remove('active');
+      b.style.border = '1px solid #cbd5e1';
+      b.style.background = '#fff';
+    });
+    if (btn) {
+      btn.classList.add('active');
+      btn.style.border = '1.5px solid #ea580c';
+      btn.style.background = '#fff7ed';
+    }
+    const inst = (_pendingAppContext && _pendingAppContext.paymentInstructions) || {};
+    const box = $('obPayInstructionsBox');
+    const refWrap = $('obPayRefWrap');
+    const dateInp = $('obPayDateInput');
+    const submitBtn = $('obPaySubmitBtn');
+    if (method === 'UPI') {
+      box.innerHTML = (inst.upiId ? `<div><strong>Business UPI ID:</strong> ${esc(inst.upiId)}</div>` : '<div style="color:#b45309;">UPI ID not yet configured by Owner.</div>') +
+        (inst.upiQrDataUrl ? `<div style="margin-top:8px;"><img src="${esc(inst.upiQrDataUrl)}" alt="UPI QR" style="max-width:140px;border-radius:8px;border:1px solid #e2e8f0;"></div>` : '') +
+        `<div style="margin-top:6px;font-size:11px;color:#475569;">${esc(inst.paymentInstructions || '')}</div>`;
+      refWrap.style.display = 'grid';
+      if (dateInp) dateInp.classList.add('hidden');
+      if (submitBtn) submitBtn.disabled = false;
+    } else if (method === 'BANK_TRANSFER') {
+      box.innerHTML = inst.bankConfigured
+        ? `<div><strong>Account Holder:</strong> ${esc(inst.accountHolderName)}</div><div><strong>Bank:</strong> ${esc(inst.bankName)} (${esc(inst.branch)})</div><div><strong>A/C No:</strong> ${esc(inst.accountNumber)}</div><div><strong>IFSC:</strong> ${esc(inst.ifscCode)}</div>`
+        : '<div style="color:#b45309;">Bank details not yet configured by Owner.</div>';
+      refWrap.style.display = 'grid';
+      if (dateInp) { dateInp.classList.remove('hidden'); dateInp.value = new Date().toISOString().slice(0, 10); }
+      if (submitBtn) submitBtn.disabled = false;
+    } else if (method === 'CASH') {
+      box.innerHTML = '<div><strong>Cash Payment:</strong> Status will be marked <em>Pending Collection</em>. Your ERP activates after Owner confirms cash receipt.</div>';
+      refWrap.style.display = 'none';
+      if (submitBtn) submitBtn.disabled = false;
+    } else {
+      box.innerHTML = inst.razorpayConfigured
+        ? '<div><strong>Online Gateway (Razorpay):</strong> Authenticated server-side webhook verification enabled.</div>'
+        : '<div><strong>Online Gateway (Future Integration):</strong> Razorpay is not activated yet. Please use UPI, Bank Transfer, or Cash.</div>';
+      refWrap.style.display = 'none';
+      if (submitBtn) submitBtn.disabled = true;
+    }
+  };
+
+  window.submitSubscriptionPayment = async function() {
+    if (!_pendingAppContext) return;
+    const msg = $('obPayMsg');
+    const btn = $('obPaySubmitBtn');
+    msg.textContent = '';
+    const ref = ($('obPayRefInput')?.value || '').trim();
+    const pDate = ($('obPayDateInput')?.value || '').trim();
+    const payerName = ($('obPayPayerName')?.value || '').trim();
+    const payerSource = ($('obPayPayerSource')?.value || '').trim();
+    const fileInp = $('obPayReceiptInput');
+    let receiptDataUrl = '';
+    if (fileInp && fileInp.files && fileInp.files[0]) {
+      const f = fileInp.files[0];
+      if (f.size > 2 * 1024 * 1024) {
+        msg.style.color = '#dc2626';
+        msg.textContent = 'Receipt file must be under 2 MB.';
+        return;
+      }
+      receiptDataUrl = await new Promise((res) => {
+        const reader = new FileReader();
+        reader.onload = () => res(String(reader.result || ''));
+        reader.onerror = () => res('');
+        reader.readAsDataURL(f);
+      });
+    }
+    try {
+      btn.disabled = true;
+      const r = await fetch('/api/saas/payments/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paymentId: _pendingAppContext.paymentId,
+          applicationId: _pendingAppContext.applicationId,
+          paymentMethod: _selectedPaymentMethod,
+          transactionRef: ref,
+          paymentDate: pDate,
+          payerName: _selectedPaymentMethod === 'UPI' ? payerName : '',
+          payerUpiId: _selectedPaymentMethod === 'UPI' ? payerSource : '',
+          senderName: _selectedPaymentMethod === 'BANK_TRANSFER' ? payerName : '',
+          senderBankName: _selectedPaymentMethod === 'BANK_TRANSFER' ? payerSource : '',
+          receiptDataUrl
+        })
+      });
+      const data = await r.json();
+      if (!r.ok || !data.ok) {
+        msg.style.color = '#dc2626';
+        msg.textContent = data.message || 'Payment submission failed.';
+        btn.disabled = false;
+        return;
+      }
+      msg.style.color = '#16a34a';
+      msg.textContent = data.message + ` (App ID: ${_pendingAppContext.applicationId}, Payment ID: ${_pendingAppContext.paymentId})`;
+    } catch (err) {
+      msg.style.color = '#dc2626';
+      msg.textContent = 'Network error submitting payment.';
+      btn.disabled = false;
+    }
+  };
+
   $('onboardForm').addEventListener('submit', async e => {
     e.preventDefault();
     $('obError').textContent = '';
@@ -4012,53 +4182,46 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     const adminUsername = $('obAdminUser').value.trim();
     const adminEmail = $('obAdminEmail').value.trim();
     const adminPassword = $('obAdminPass').value.trim();
+    const planId = $('obSelectedPlan')?.value || 'two_screens';
 
-    const amountPaid = $('obAmountPaid').value.trim();
-    const paidDate = $('obPaidDate').value;
-    const validTill = $('obValidTill').value;
-    const nextDueDate = $('obNextDue').value;
-
-    if (!companyName || !adminUsername || !adminEmail || !adminPassword || !amountPaid || !paidDate || !validTill) {
-      $('obError').textContent = 'Please fill all required company & subscription fields.';
+    if (!companyName || !phone || !adminUsername || !adminEmail || !adminPassword) {
+      $('obError').textContent = 'Please fill all required cinema, phone, email, and password fields.';
       return;
     }
 
     try {
       btn.disabled = true;
-      btn.textContent = 'Activating Subscription & Cloud Services... 🚀';
+      btn.textContent = 'Validating Plan & Creating Application...';
 
-      const res = await window.royalERP.onboardCompany({
-        companyName, companyType, phone,
-        adminUsername, adminEmail, adminPassword,
-        planName: $('obSelectedPlan')?.value || '4 Screen Multiplex Pro',
-        amountPaid, paidDate, validTill, nextDueDate,
-        billingCycle: 'Yearly / Annual',
-        paymentMethod: 'UPI / Bank Transfer (Ref: RC-99421)'
+      const r = await fetch('/api/saas/register-application', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyName,
+          companyType,
+          phone,
+          businessEmail: adminEmail,
+          loginEmail: adminEmail,
+          adminUsername,
+          password: adminPassword,
+          planId
+        })
       });
-
-      if (!res.ok) {
-        $('obError').textContent = res.message || 'Onboarding failed.';
-        btn.disabled = false;
-        btn.textContent = orig;
+      const res = await r.json();
+      if (!r.ok || !res.ok) {
+        $('obError').textContent = res.message || 'Registration failed.';
         return;
       }
 
-      currentUser = res.user;
-      try {
-        if (res.token) localStorage.setItem('royal_erp_token', res.token);
-        localStorage.setItem('royal_current_user', JSON.stringify(currentUser));
-        localStorage.setItem('royal_erp_session', JSON.stringify({
-          name: res.user?.name,
-          role: res.user?.role,
-          companyId: res.user?.companyId,
-          companyName: res.user?.companyName
-        }));
-      } catch (err) {}
-
-      // Play welcome animation
-      openAppShell();
+      _pendingAppContext = res;
+      $('onboardForm').classList.add('hidden');
+      $('obPaymentPanel').classList.remove('hidden');
+      $('obPayAppBadge').textContent = `${res.applicationId} · ${res.paymentId}`;
+      const q = res.quote || {};
+      $('obPayQuoteSummary').innerHTML = `<strong>${esc(q.planName)}</strong> (${q.screenLimit} Screen(s), Yearly) — Payable: <strong style="color:#16a34a;">₹${Number(q.finalPayableAmount || 0).toLocaleString('en-IN')}</strong>` +
+        (q.gstEnabled && q.gstAmount > 0 ? ` (Base ₹${Number(q.baseAmount).toLocaleString('en-IN')} + ${q.gstRatePercent}% GST ₹${Number(q.gstAmount).toLocaleString('en-IN')})` : '');
+      selectPaymentMethodTab('UPI', document.querySelector('.ob-pm-btn'));
     } catch (err) {
-      console.error(err);
       $('obError').textContent = 'Error: ' + err.message;
     } finally {
       btn.disabled = false;
@@ -4069,9 +4232,12 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   // Restore remembered login if available
   try {
     const savedId = localStorage.getItem('rc_remember_id');
-    if (savedId && $('loginId')) {
+    const savedFlag = localStorage.getItem('rc_remember_enabled');
+    if ($('rememberMe') && savedFlag !== null) {
+      $('rememberMe').checked = savedFlag === 'true';
+    }
+    if (savedId && $('loginId') && savedFlag !== 'false') {
       $('loginId').value = savedId;
-      if ($('rememberMe')) $('rememberMe').checked = true;
     }
   } catch (err) {}
 
@@ -4084,8 +4250,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
     const identifier = $('loginId').value.trim();
     const password = $('loginPass').value.trim();
+    const rememberChecked = Boolean($('rememberMe') && $('rememberMe').checked);
 
-    if ($('rememberMe') && $('rememberMe').checked) {
+    try { localStorage.setItem('rc_remember_enabled', rememberChecked ? 'true' : 'false'); } catch (err) {}
+    if (rememberChecked) {
       try { localStorage.setItem('rc_remember_id', identifier); } catch (err) {}
     } else {
       try { localStorage.removeItem('rc_remember_id'); } catch (err) {}
@@ -4100,7 +4268,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       btn.disabled = true;
       btn.textContent = 'Verifying credentials...';
 
-      const res = await window.royalERP.login({ identifier, password });
+      const res = await window.royalERP.login({ identifier, password, rememberMe: rememberChecked });
       if (!res.ok) {
         if (res.noSubscription) {
           if (document.body.classList.contains('rc-desktop-app')) {
@@ -5592,9 +5760,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   window.openForgotPassModal = function() {
     setTimeout(() => { if (window.lucide) lucide.createIcons(); }, 10);
     fpResolvedEmail = '';
-    const loginId = (document.getElementById('loginIdentifier')?.value || '').trim();
-    if (loginId && document.getElementById('fpIdentifier')) {
-      document.getElementById('fpIdentifier').value = loginId;
+    const loginId = (document.getElementById('loginUser')?.value || document.getElementById('loginIdentifier')?.value || '').trim();
+    const fpInp = document.getElementById('fpIdentifier');
+    if (fpInp) {
+      fpInp.value = loginId;
     }
     if (document.getElementById('fpStep1')) document.getElementById('fpStep1').style.display = 'block';
     if (document.getElementById('fpStep2')) document.getElementById('fpStep2').style.display = 'none';
@@ -5722,25 +5891,29 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     const phone = document.getElementById('dmPhone').value.trim();
     const city = document.getElementById('dmCity').value.trim();
     const screens = document.getElementById('dmScreens').value;
+    const msg = document.getElementById('dmResultMsg');
 
     try {
-      await fetch('/api/sales/demo-request', {
+      const r = await fetch('/api/saas/demo-requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cinemaName, contactName, phone, city, screens, email: '' })
+        body: JSON.stringify({ source: 'login_modal', cinemaName, contactName, phone, city, screensPerBranch: screens })
       });
-      const msg = document.getElementById('dmResultMsg');
+      const data = await r.json();
+      if (!r.ok || !data.ok) {
+        msg.style.color = '#dc2626';
+        msg.textContent = data.message || 'Could not submit demo request.';
+        return;
+      }
       msg.style.color = '#16a34a';
-      msg.textContent = 'Demo booked! Our cinema consultant will contact ' + phone + ' today.';
+      msg.textContent = data.message || 'Your demo request has been received. Our team will review your preferred schedule and confirm your appointment.';
       setTimeout(() => {
         closeDemoModal();
-        showToast('Demo booked successfully for ' + cinemaName + '!');
-      }, 1800);
+        if (typeof showToast === 'function') showToast('Demo request received (' + (data.requestId || '') + ').');
+      }, 2200);
     } catch (err) {
-      const msg = document.getElementById('dmResultMsg');
-      msg.style.color = '#16a34a';
-      msg.textContent = 'Demo requested! We will call ' + phone + ' shortly.';
-      setTimeout(() => { closeDemoModal(); }, 1800);
+      msg.style.color = '#dc2626';
+      msg.textContent = 'Network error submitting demo request.';
     }
   };
 

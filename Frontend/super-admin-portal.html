@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="alternate icon" href="/favicon.ico">
 
 <meta charset="utf-8">
@@ -575,6 +574,10 @@ input:focus, select:focus, textarea:focus {
   .kpi-grid, .stats-grid { grid-template-columns: 1fr !important; }
 }
 </style>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261227">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261227">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261227">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261227">
 </head>
 <body>
 
@@ -607,9 +610,21 @@ input:focus, select:focus, textarea:focus {
     <a class="nav-item" onclick="showView('organizationsView', this)">
       <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="building-2" class="nav-icon"></i> <span class="sa-hide">Branches &amp; Screens</span></span>
     </a>
-    <a class="nav-item" onclick="showView('demoRequestsView', this)">
-      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="target" class="nav-icon"></i> <span class="sa-hide">Demo Requests</span></span>
+    <a class="nav-item" onclick="showView('demoRequestsView', this); loadSaasDemos();">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="target" class="nav-icon"></i> <span class="sa-hide">Demo Management</span></span>
       <span class="badge" id="demoBadge">New</span>
+    </a>
+    <a class="nav-item" onclick="showView('pricingPlansView', this); loadPricingConfig();">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="tags" class="nav-icon"></i> <span class="sa-hide">Pricing &amp; Plans</span></span>
+    </a>
+    <a class="nav-item" onclick="showView('subscriptionPaymentsView', this); loadSubscriptionPayments();">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="credit-card" class="nav-icon"></i> <span class="sa-hide">Subscription Payments</span></span>
+    </a>
+    <a class="nav-item" onclick="showView('paymentSettingsView', this); loadPaymentSettings();">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="landmark" class="nav-icon"></i> <span class="sa-hide">Payment Settings</span></span>
+    </a>
+    <a class="nav-item" onclick="showView('trialManagementView', this); loadTrialsManagement();">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="clock" class="nav-icon"></i> <span class="sa-hide">Free Trial Mgmt</span></span>
     </a>
     <a class="nav-item" onclick="showView('saasWebsiteView', this)">
       <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="globe" class="nav-icon"></i> <span class="sa-hide">Website CMS &amp; Publish</span></span>
@@ -1004,33 +1019,177 @@ input:focus, select:focus, textarea:focus {
     </div>
   </div>
 
-  <!-- VIEW 3: DEMO REQUESTS -->
+  <!-- VIEW 3: DEMO MANAGEMENT & AVAILABILITY -->
   <div id="demoRequestsView" class="content-view">
-    <div class="card-table">
+    <div class="card-table" style="margin-bottom:16px;">
       <div class="table-head-bar">
         <div>
-          <h3><i data-lucide="target" class="section-icon"></i> Demo Leads from Public SaaS Website</h3>
-          <p style="font-size:12px;color:#64748b;margin-top:2px">Prospective cinema owners who requested product demonstration.</p>
+          <h3><i data-lucide="target" class="section-icon"></i> Centralized Demo Management (Website + Login Modal)</h3>
+          <p style="font-size:12px;color:#64748b;margin-top:2px">Confirm/reschedule demos, prevent rep conflicts, log follow-ups, and send real email confirmations.</p>
+        </div>
+        <button class="top-btn" onclick="toggleDemoAvailPanel()">Availability Settings (IST)</button>
+      </div>
+      <div id="demoAvailPanel" style="display:none;padding:16px;border-bottom:1px solid #e2e8f0;background:#fffaf3;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px;">
+          <label style="font-size:12px;">Work Start <input id="avStart" type="time" value="10:00" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></label>
+          <label style="font-size:12px;">Work End <input id="avEnd" type="time" value="19:00" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></label>
+          <label style="font-size:12px;">Max Demos/Day <input id="avMaxDay" type="number" value="8" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></label>
+          <label style="font-size:12px;">Min Advance (hrs) <input id="avMinAdv" type="number" value="2" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></label>
+          <label style="font-size:12px;">Holidays (comma YYYY-MM-DD) <input id="avHolidays" type="text" placeholder="2026-12-31" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;"></label>
+        </div>
+        <button class="top-btn primary" onclick="saveDemoAvailability()">Save Availability</button>
+        <span id="avSaveMsg" style="margin-left:10px;font-size:12px;font-weight:700;"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Req ID / Source</th>
+              <th>Cinema / Contact</th>
+              <th>Email &amp; Phone</th>
+              <th>City / Screens</th>
+              <th>Preferred / Confirmed</th>
+              <th>Status / Outcome</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="saasDemosTableBody">
+            <tr><td colspan="7" style="text-align:center;color:#64748b;padding:24px;">Loading demo requests...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW 3B: CENTRALIZED PRICING & PLANS -->
+  <div id="pricingPlansView" class="content-view">
+    <div class="card-table" style="padding:20px;">
+      <h3 style="margin-bottom:6px;">Centralized Subscription Pricing (Annual INR)</h3>
+      <p style="font-size:12px;color:#64748b;margin-bottom:16px;">Single source of truth for Website, Client Registration, Checkout, Invoices, and E-Bills.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:16px;">
+        <div style="padding:14px;border:1px solid #e2e8f0;border-radius:10px;">
+          <strong>Plan 1 — Single Screen (1 Screen)</strong>
+          <input id="cfgPrice1" type="number" value="9999" style="width:100%;margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
+        </div>
+        <div style="padding:14px;border:1px solid #e2e8f0;border-radius:10px;">
+          <strong>Plan 2 — Twin Multiplex (2 Screens)</strong>
+          <input id="cfgPrice2" type="number" value="60000" style="width:100%;margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
+        </div>
+        <div style="padding:14px;border:1px solid #e2e8f0;border-radius:10px;">
+          <strong>Plan 3 — Four Screens (&gt; ₹60,000 or blank)</strong>
+          <input id="cfgPrice4" type="number" placeholder="Leave blank for Contact for Pricing" style="width:100%;margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
+        </div>
+      </div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+        <label style="font-size:13px;"><input id="cfgGstEnabled" type="checkbox"> Enable GST</label>
+        <input id="cfgGstRate" type="number" placeholder="GST %" style="width:100px;padding:7px;border:1px solid #cbd5e1;border-radius:8px;">
+        <input id="cfgGstin" type="text" placeholder="Business GSTIN (optional)" style="width:220px;padding:7px;border:1px solid #cbd5e1;border-radius:8px;">
+      </div>
+      <button class="top-btn primary" onclick="savePricingConfig()">Save Centralized Pricing</button>
+      <span id="cfgPriceMsg" style="margin-left:10px;font-size:12px;font-weight:700;"></span>
+    </div>
+  </div>
+
+  <!-- VIEW 3C: SUBSCRIPTION PAYMENTS & RECONCILIATION -->
+  <div id="subscriptionPaymentsView" class="content-view">
+    <div id="payReconSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px;">
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;"><div style="font-size:11px;color:#64748b;">Total Submitted</div><strong id="recTotalSub" style="font-size:16px;">₹0</strong></div>
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;"><div style="font-size:11px;color:#16a34a;">Verified / Received</div><strong id="recVerified" style="font-size:16px;color:#16a34a;">₹0</strong></div>
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;"><div style="font-size:11px;color:#b45309;">Pending Verification</div><strong id="recPending" style="font-size:16px;color:#b45309;">₹0</strong></div>
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;"><div style="font-size:11px;color:#dc2626;">Rejected / Duplicate</div><strong id="recRejected" style="font-size:16px;color:#dc2626;">₹0</strong></div>
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;"><div style="font-size:11px;color:#475569;">Refunds</div><strong id="recRefund" style="font-size:16px;">₹0</strong></div>
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;"><div style="font-size:11px;color:#c2410c;">Unmatched Statements</div><strong id="recUnmatched" style="font-size:16px;color:#c2410c;">0 (₹0)</strong></div>
+    </div>
+    <div class="card-table">
+      <div class="table-head-bar" style="flex-wrap:wrap;gap:10px;">
+        <div>
+          <h3>Payment Source Identification &amp; Reconciliation</h3>
+          <p style="font-size:12px;color:#64748b;">Verify against actual bank/UPI statement before approving. Never auto-activates on screenshot/UTR alone.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="payDateFrom" type="date" onchange="loadSubscriptionPayments()" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
+          <input id="payDateTo" type="date" onchange="loadSubscriptionPayments()" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
+          <select id="payMethodFilter" onchange="loadSubscriptionPayments()" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
+            <option value="ALL">All Methods</option>
+            <option value="UPI">UPI</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Cash">Cash</option>
+          </select>
+          <input id="paySearchInput" type="text" placeholder="Search ID, Cinema, UTR, VPA..." oninput="loadSubscriptionPayments()" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
+          <select id="payStatusFilter" onchange="loadSubscriptionPayments()" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
+            <option value="ALL">All Statuses</option>
+            <option value="Pending Verification">Pending Verification</option>
+            <option value="Pending Collection">Pending Collection (Cash)</option>
+            <option value="Verified / Received">Verified / Received</option>
+            <option value="Rejected">Rejected</option>
+            <option value="Duplicate Transaction">Duplicate Transaction</option>
+            <option value="Refund Pending">Refund Pending</option>
+            <option value="Refunded">Refunded</option>
+          </select>
         </div>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Owner Name</th>
-              <th>Cinema / Company</th>
-              <th>Email</th>
-              <th>Phone</th>
-              <th>City</th>
-              <th>Branches</th>
-              <th>Screens</th>
+              <th>Payment / App ID</th>
+              <th>Cinema &amp; Contact</th>
+              <th>Plan / Screens</th>
+              <th>Amount</th>
+              <th>Method / Ref</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
           </thead>
-          <tbody id="demoTableBody">
-            <tr><td colspan="9" style="text-align:center;color:#64748b;padding:24px;">Loading demo leads...</td></tr>
+          <tbody id="saasPaymentsTableBody">
+            <tr><td colspan="7" style="text-align:center;color:#64748b;padding:24px;">Loading payments...</td></tr>
           </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW 3D: BUSINESS PAYMENT SETTINGS -->
+  <div id="paymentSettingsView" class="content-view">
+    <div class="card-table" style="padding:20px;">
+      <h3 style="margin-bottom:6px;">Business Payment Configuration</h3>
+      <p style="font-size:12px;color:#64748b;margin-bottom:16px;">Configure official UPI ID, QR code, and Bank details shown to registering clients.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:14px;">
+        <input id="psUpiId" placeholder="Business UPI ID (e.g. arteyssa@okaxis)" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+        <input id="psUpiQr" placeholder="UPI QR Image URL or Data URL" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+        <input id="psHolder" placeholder="Bank Account Holder Name" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+        <input id="psBank" placeholder="Bank Name" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+        <input id="psAcct" placeholder="Bank Account Number" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+        <input id="psIfsc" placeholder="IFSC Code" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+        <input id="psBranch" placeholder="Branch Name" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+      </div>
+      <textarea id="psInst" rows="2" placeholder="Customer Payment Instructions..." style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:12px;"></textarea>
+      <button class="top-btn primary" onclick="savePaymentSettings()">Save Payment Settings</button>
+      <span id="psSaveMsg" style="margin-left:10px;font-size:12px;font-weight:700;"></span>
+    </div>
+  </div>
+
+  <!-- VIEW 3E: CONTROLLED FREE TRIAL MANAGEMENT -->
+  <div id="trialManagementView" class="content-view">
+    <div class="card-table" style="padding:20px;">
+      <h3 style="margin-bottom:6px;">Controlled Free Trial Management</h3>
+      <p style="font-size:12px;color:#64748b;margin-bottom:14px;">Grant time-limited ERP trials (3, 7, 14, or custom days) to verified clients only.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+        <input id="trCompanyId" placeholder="Company ID (e.g. cmp-xxxx)" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
+        <select id="trDays" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
+          <option value="3">3-Day Trial</option>
+          <option value="7" selected>7-Day Trial</option>
+          <option value="14">14-Day Trial</option>
+          <option value="30">30-Day Custom Trial</option>
+        </select>
+        <input id="trScreens" type="number" value="1" min="1" max="10" placeholder="Screens" style="width:100px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
+        <button class="top-btn primary" onclick="grantClientTrial()">Grant Trial</button>
+        <span id="trMsg" style="font-size:12px;font-weight:700;align-self:center;"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Trial ID</th><th>Company</th><th>Duration</th><th>Start → Expiry</th><th>Screens</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="saasTrialsTableBody"><tr><td colspan="7" style="text-align:center;color:#64748b;padding:20px;">Loading trials...</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -1449,7 +1608,11 @@ function showView(viewId, navEl) {
     supportTeamView: 'SaaS Support Team & RBAC Engine',
     auditLogsView: 'Security & Administrative Audit Logs',
     organizationsView: 'Organizations & Branch Entitlements',
-    demoRequestsView: 'Demo Leads Pipeline',
+    demoRequestsView: 'Centralized Demo Management & Scheduling',
+    pricingPlansView: 'Centralized Subscription Pricing & GST',
+    subscriptionPaymentsView: 'Subscription Payments & Verification',
+    paymentSettingsView: 'Business Payment Configuration',
+    trialManagementView: 'Controlled Free Trial Management',
     supportInboxView: 'Support Inbox (3-Column SLA Engine)',
     releasesView: 'Desktop App Releases & Downloads',
     legalComplianceView: 'Legal & Compliance Center'
@@ -2700,6 +2863,281 @@ window.addEventListener('DOMContentLoaded', () => {
       });
       saasPoller.start();
     });
+  </script>
+  <script>
+    // --- Centralized Pricing, Payments, Demo Management & Trials ---
+    async function loadPricingConfig() {
+      try {
+        const r = await fetch('/api/saas/pricing/config', { headers: getSaAuthHeaders() });
+        const d = await r.json();
+        if (!d.ok) return;
+        const p1 = d.config.plans.find(p => p.id === 'single_screen');
+        const p2 = d.config.plans.find(p => p.id === 'two_screens');
+        const p4 = d.config.plans.find(p => p.id === 'four_screens');
+        if (p1) document.getElementById('cfgPrice1').value = p1.annualPrice || 9999;
+        if (p2) document.getElementById('cfgPrice2').value = p2.annualPrice || 60000;
+        if (p4) document.getElementById('cfgPrice4').value = p4.annualPrice || '';
+        document.getElementById('cfgGstEnabled').checked = Boolean(d.config.gst?.enabled);
+        document.getElementById('cfgGstRate').value = d.config.gst?.ratePercent || 0;
+        document.getElementById('cfgGstin').value = d.config.gst?.gstin || '';
+      } catch (_) {}
+    }
+
+    async function savePricingConfig() {
+      const msg = document.getElementById('cfgPriceMsg');
+      const p4Val = document.getElementById('cfgPrice4').value.trim();
+      const payload = {
+        plans: [
+          { id: 'single_screen', annualPrice: Number(document.getElementById('cfgPrice1').value || 9999) },
+          { id: 'two_screens', annualPrice: Number(document.getElementById('cfgPrice2').value || 60000) },
+          { id: 'four_screens', annualPrice: p4Val ? Number(p4Val) : null }
+        ],
+        gst: {
+          enabled: document.getElementById('cfgGstEnabled').checked,
+          ratePercent: Number(document.getElementById('cfgGstRate').value || 0),
+          gstin: document.getElementById('cfgGstin').value.trim()
+        }
+      };
+      const r = await fetch('/api/saas/pricing/config', { method: 'POST', headers: getSaAuthHeaders(), body: JSON.stringify(payload) });
+      const d = await r.json();
+      msg.style.color = d.ok ? '#16a34a' : '#dc2626';
+      msg.textContent = d.ok ? 'Saved! All pages now use updated pricing.' : (d.message || 'Save failed');
+    }
+
+    async function loadPaymentSettings() {
+      try {
+        const r = await fetch('/api/saas/payment-settings', { headers: getSaAuthHeaders() });
+        const d = await r.json();
+        if (!d.ok) return;
+        const s = d.settings || {};
+        document.getElementById('psUpiId').value = s.upiId || '';
+        document.getElementById('psUpiQr').value = s.upiQrDataUrl || '';
+        document.getElementById('psHolder').value = s.accountHolderName || '';
+        document.getElementById('psBank').value = s.bankName || '';
+        document.getElementById('psAcct').value = s.accountNumber || '';
+        document.getElementById('psIfsc').value = s.ifscCode || '';
+        document.getElementById('psBranch').value = s.branch || '';
+        document.getElementById('psInst').value = s.paymentInstructions || '';
+      } catch (_) {}
+    }
+
+    async function savePaymentSettings() {
+      const msg = document.getElementById('psSaveMsg');
+      const r = await fetch('/api/saas/payment-settings', {
+        method: 'POST',
+        headers: getSaAuthHeaders(),
+        body: JSON.stringify({
+          upiId: document.getElementById('psUpiId').value.trim(),
+          upiQrDataUrl: document.getElementById('psUpiQr').value.trim(),
+          accountHolderName: document.getElementById('psHolder').value.trim(),
+          bankName: document.getElementById('psBank').value.trim(),
+          accountNumber: document.getElementById('psAcct').value.trim(),
+          ifscCode: document.getElementById('psIfsc').value.trim(),
+          branch: document.getElementById('psBranch').value.trim(),
+          paymentInstructions: document.getElementById('psInst').value.trim()
+        })
+      });
+      const d = await r.json();
+      msg.style.color = d.ok ? '#16a34a' : '#dc2626';
+      msg.textContent = d.ok ? 'Payment settings saved.' : (d.message || 'Save failed');
+    }
+
+    async function loadSubscriptionPayments() {
+      const tbody = document.getElementById('saasPaymentsTableBody');
+      if (!tbody) return;
+      const status = document.getElementById('payStatusFilter')?.value || 'ALL';
+      const method = document.getElementById('payMethodFilter')?.value || 'ALL';
+      const dateFrom = document.getElementById('payDateFrom')?.value || '';
+      const dateTo = document.getElementById('payDateTo')?.value || '';
+      const q = document.getElementById('paySearchInput')?.value || '';
+      const qs = 'status=' + encodeURIComponent(status) + '&paymentMethod=' + encodeURIComponent(method) + '&dateFrom=' + encodeURIComponent(dateFrom) + '&dateTo=' + encodeURIComponent(dateTo) + '&q=' + encodeURIComponent(q);
+      const r = await fetch('/api/saas/payments/reconciliation?' + qs, { headers: getSaAuthHeaders() });
+      const d = await r.json();
+      const s = d.summary || {};
+      const fmtRs = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
+      if (document.getElementById('recTotalSub')) document.getElementById('recTotalSub').textContent = fmtRs(s.totalSubmittedAmount);
+      if (document.getElementById('recVerified')) document.getElementById('recVerified').textContent = fmtRs(s.totalVerifiedAmount);
+      if (document.getElementById('recPending')) document.getElementById('recPending').textContent = fmtRs(s.pendingVerificationAmount);
+      if (document.getElementById('recRejected')) document.getElementById('recRejected').textContent = fmtRs(s.rejectedAmount);
+      if (document.getElementById('recRefund')) document.getElementById('recRefund').textContent = fmtRs(s.refundAmount);
+      if (document.getElementById('recUnmatched')) document.getElementById('recUnmatched').textContent = (s.unmatchedCount || 0) + ' (' + fmtRs(s.unmatchedAmount) + ')';
+      const list = d.payments || [];
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:20px;">No payment records found.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(p => {
+        const src = p.sourceDetails || {};
+        const srcLine = src.payerName || src.senderName || src.collectorName || src.payerUpiId || src.senderBankName || '';
+        const matchBadge = p.reconciliation && p.reconciliation.matched
+          ? '<div style="font-size:10.5px;color:#16a34a;">Matched: ' + p.reconciliation.statementRef + '</div>'
+          : '<div style="font-size:10.5px;color:#b45309;">Unmatched</div>';
+        return '<tr>' +
+          '<td><strong>' + p.paymentId + '</strong><div style="font-size:11px;color:#64748b;">' + p.applicationId + '</div></td>' +
+          '<td><strong>' + p.companyName + '</strong><div style="font-size:11px;color:#64748b;">' + (p.customerContact || '') + '</div>' + (srcLine ? '<div style="font-size:10.5px;color:#334155;">Source: ' + srcLine + '</div>' : '') + '</td>' +
+          '<td>' + p.planName + ' (' + p.screenCount + ' Screen)</td>' +
+          '<td><strong>₹' + Number(p.amount).toLocaleString('en-IN') + '</strong>' + (p.taxAmount ? '<div style="font-size:10px;">+GST ₹' + p.taxAmount + '</div>' : '') + '</td>' +
+          '<td>' + p.paymentMethod + '<div style="font-size:11px;color:#64748b;">' + (p.transactionRef || '-') + '</div><div style="font-size:10.5px;color:#64748b;">To: ' + (p.receivingAccount || '-') + '</div>' + matchBadge + '</td>' +
+          '<td><strong>' + (p.verificationLabel || p.status) + '</strong>' + (p.invoiceNumber ? '<div style="font-size:11px;color:#16a34a;">' + p.invoiceNumber + '</div>' : '') + '</td>' +
+          '<td style="display:flex;gap:5px;flex-wrap:wrap;">' +
+            (p.status === 'Pending Verification' ? '<button class="act-btn" onclick="approveSaPayment('' + p.paymentId + '', false)">Approve</button>' : '') +
+            (p.status === 'Pending Collection' ? '<button class="act-btn" onclick="approveSaPayment('' + p.paymentId + '', true)">Confirm Cash</button>' : '') +
+            ((!p.reconciliation || !p.reconciliation.matched) ? '<button class="act-btn" onclick="matchSaStatement('' + p.paymentId + '')">Match Stmt</button>' : '') +
+            (p.status !== 'Approved' && p.status !== 'Rejected' ? '<button class="act-btn" onclick="rejectSaPayment('' + p.paymentId + '')">Reject</button>' : '') +
+          '</td></tr>';
+      }).join('');
+    }
+    async function matchSaStatement(paymentId) {
+      const statementRef = prompt('Enter Bank/UPI Statement Reference ID:');
+      if (!statementRef) return;
+      const r = await fetch('/api/saas/payments/match-statement', { method: 'POST', headers: getSaAuthHeaders(), body: JSON.stringify({ paymentId, statementRef }) });
+      const d = await r.json();
+      if (!d.ok) return alert(d.message || 'Statement match failed');
+      loadSubscriptionPayments();
+    }
+
+    async function approveSaPayment(paymentId, confirmCash) {
+      const r = await fetch(confirmCash ? '/api/saas/payments/confirm-cash' : '/api/saas/payments/approve', {
+        method: 'POST', headers: getSaAuthHeaders(), body: JSON.stringify({ paymentId, confirmCash })
+      });
+      const d = await r.json();
+      if (!d.ok) return alert(d.message || 'Approval failed');
+      loadSubscriptionPayments();
+      if (typeof loadSaaSClients === 'function') loadSaaSClients(1);
+    }
+
+    async function rejectSaPayment(paymentId) {
+      const reason = prompt('Enter rejection reason:');
+      if (!reason) return;
+      const r = await fetch('/api/saas/payments/reject', {
+        method: 'POST', headers: getSaAuthHeaders(), body: JSON.stringify({ paymentId, reason })
+      });
+      const d = await r.json();
+      if (!d.ok) return alert(d.message || 'Rejection failed');
+      loadSubscriptionPayments();
+    }
+
+    function toggleDemoAvailPanel() {
+      const el = document.getElementById('demoAvailPanel');
+      el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    }
+
+    async function saveDemoAvailability() {
+      const hol = document.getElementById('avHolidays').value.split(',').map(s => s.trim()).filter(Boolean);
+      const r = await fetch('/api/saas/demo-availability', {
+        method: 'POST',
+        headers: getSaAuthHeaders(),
+        body: JSON.stringify({
+          workingHoursStart: document.getElementById('avStart').value,
+          workingHoursEnd: document.getElementById('avEnd').value,
+          maxDemosPerDay: Number(document.getElementById('avMaxDay').value || 8),
+          minAdvanceHours: Number(document.getElementById('avMinAdv').value || 2),
+          holidays: hol
+        })
+      });
+      const d = await r.json();
+      const msg = document.getElementById('avSaveMsg');
+      msg.style.color = d.ok ? '#16a34a' : '#dc2626';
+      msg.textContent = d.ok ? 'Availability saved (Asia/Kolkata).' : (d.message || 'Failed');
+    }
+
+    async function loadSaasDemos() {
+      const tbody = document.getElementById('saasDemosTableBody');
+      if (!tbody) return;
+      const r = await fetch('/api/saas/demos', { headers: getSaAuthHeaders() });
+      const d = await r.json();
+      const list = d.demos || [];
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:24px;">No demo requests yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(dm => `
+        <tr>
+          <td><strong>${dm.requestId || dm.id}</strong><div style="font-size:11px;color:#64748b;">${dm.source || 'website'}</div></td>
+          <td><strong>${dm.cinemaName}</strong><div style="font-size:11px;color:#64748b;">${dm.contactName}</div></td>
+          <td>${dm.email || '-'}<div style="font-size:11px;color:#64748b;">${dm.phone}</div></td>
+          <td>${dm.cityState || dm.city || '-'} · ${dm.screensPerBranch || '-'}</td>
+          <td>Pref: ${dm.preferredDate || '-'} ${dm.preferredTime || ''}<div style="font-size:11px;color:#16a34a;">Conf: ${dm.confirmedDate || '-'} ${dm.confirmedTime || ''}</div></td>
+          <td><strong>${dm.status}</strong>${dm.outcome ? `<div style="font-size:11px;color:#c2410c;">${dm.outcome}</div>` : ''}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="act-btn" onclick="confirmSaDemo('${dm.requestId || dm.id}', false)">Confirm</button>
+            <button class="act-btn" onclick="confirmSaDemo('${dm.requestId || dm.id}', true)">Reschedule</button>
+            <button class="act-btn" onclick="completeSaDemo('${dm.requestId || dm.id}')">Complete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    async function confirmSaDemo(requestId, reschedule) {
+      const confirmedDate = prompt('Confirmed Date (YYYY-MM-DD):', new Date(Date.now() + 86400000).toISOString().slice(0, 10));
+      if (!confirmedDate) return;
+      const confirmedTime = prompt('Confirmed Time (HH:MM, 24h IST):', '11:00');
+      if (!confirmedTime) return;
+      const durationMin = Number(prompt('Duration (15, 30, or 45 minutes):', '15') || 15);
+      const assignedRep = prompt('Assigned Representative:', 'Primary Specialist') || 'Primary Specialist';
+      const r = await fetch('/api/saas/demos/confirm', {
+        method: 'POST', headers: getSaAuthHeaders(),
+        body: JSON.stringify({ requestId, confirmedDate, confirmedTime, durationMin, assignedRep, reschedule })
+      });
+      const d = await r.json();
+      if (!d.ok) return alert(d.message || 'Scheduling failed');
+      alert(`Demo updated (${d.demo.status}). Email sent: ${d.emailSent ? 'Yes' : 'No (' + (d.emailNote || 'SMTP unavailable') + ')'}`);
+      loadSaasDemos();
+    }
+
+    async function completeSaDemo(requestId) {
+      const outcome = prompt('Outcome (Interested / Follow-up Required / Not Interested / Subscription Requested):', 'Interested');
+      if (!outcome) return;
+      const r = await fetch('/api/saas/demos/update', {
+        method: 'POST', headers: getSaAuthHeaders(),
+        body: JSON.stringify({ requestId, status: 'Completed', outcome })
+      });
+      const d = await r.json();
+      if (!d.ok) return alert(d.message || 'Update failed');
+      loadSaasDemos();
+    }
+
+    async function loadTrialsManagement() {
+      const tbody = document.getElementById('saasTrialsTableBody');
+      if (!tbody) return;
+      const r = await fetch('/api/saas/trials', { headers: getSaAuthHeaders() });
+      const d = await r.json();
+      const list = d.trials || [];
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:20px;">No trials granted yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(t => `
+        <tr>
+          <td><strong>${t.trialId}</strong></td>
+          <td>${t.companyName} (${t.companyId})</td>
+          <td>${t.days} days</td>
+          <td>${t.startDate} → ${t.expiryDate}</td>
+          <td>${t.screenLimit}</td>
+          <td><strong>${t.computedStatus}</strong></td>
+          <td>${t.computedStatus === 'Active' ? `<button class="act-btn" onclick="revokeSaTrial('${t.trialId}')">Revoke</button>` : '-'}</td>
+        </tr>`).join('');
+    }
+
+    async function grantClientTrial() {
+      const msg = document.getElementById('trMsg');
+      const r = await fetch('/api/saas/trials', {
+        method: 'POST', headers: getSaAuthHeaders(),
+        body: JSON.stringify({
+          companyId: document.getElementById('trCompanyId').value.trim(),
+          days: Number(document.getElementById('trDays').value || 7),
+          screenLimit: Number(document.getElementById('trScreens').value || 1)
+        })
+      });
+      const d = await r.json();
+      msg.style.color = d.ok ? '#16a34a' : '#dc2626';
+      msg.textContent = d.ok ? `Trial ${d.trial.trialId} granted.` : (d.message || 'Failed');
+      loadTrialsManagement();
+    }
+
+    async function revokeSaTrial(trialId) {
+      await fetch('/api/saas/trials/revoke', { method: 'POST', headers: getSaAuthHeaders(), body: JSON.stringify({ trialId }) });
+      loadTrialsManagement();
+    }
   </script>
 </body>
 </html>

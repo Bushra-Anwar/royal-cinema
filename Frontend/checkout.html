@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Checkout &amp; Instant Activation — Royal Cinema ERP Cloud SaaS</title>
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="alternate icon" href="/favicon.ico">
 <link rel="stylesheet" href="/assets/css/royal-erp-ds.css">
   <link rel="stylesheet" href="/assets/css/royal-responsive.css">
@@ -171,6 +170,10 @@ body {
 .conf-grid div span { color: var(--ink-400); font-size: 11px; text-transform: uppercase; font-weight: 700; }
 </style>
   <link rel="stylesheet" href="/assets/css/royal-responsive.css">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261227">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261227">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261227">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261227">
 </head>
 <body>
 
@@ -178,7 +181,7 @@ body {
   <header class="checkout-header">
     <div class="container header-inner">
       <a href="saas-website.html" class="brand-link">
-        <img src="/royal-cinema-logo.svg" alt="Royal Cinema" style="width:36px;height:36px;flex-shrink:0;">
+        <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:36px;height:36px;flex-shrink:0;">
         <div>
           <strong style="font-size:15px; font-family:'Space Grotesk',sans-serif">ROYAL CINEMA ERP</strong>
           <small style="display:block; font-size:10px; color:var(--brand-orange); font-weight:800; letter-spacing:1px">ENTERPRISE SAAS CHECKOUT</small>
@@ -296,7 +299,7 @@ body {
           </div>
           <div>
             <select id="billingCycle" onchange="updatePlanPrices()" style="height:38px; padding:0 12px; border-radius:8px; border:1.5px solid var(--border-light); font-weight:750;">
-              <option value="Yearly" selected>Yearly Billing (Save 20%)</option>
+              <option value="Yearly" selected>Yearly Billing</option>
               <option value="Monthly">Monthly Billing</option>
             </select>
           </div>
@@ -313,7 +316,7 @@ body {
           <!-- Professional -->
           <div class="plan-opt-card" id="planCardProfessional" onclick="selectCheckoutPlan('Professional')">
             <div class="plan-opt-name">Professional</div>
-            <div class="plan-opt-price" id="priceTagProfessional">₹16,999/yr</div>
+            <div class="plan-opt-price" id="priceTagProfessional">₹60,000/yr</div>
             <div class="plan-opt-desc">Twin Multiplex · F&amp;B POS · Advanced reports · 4 Devices</div>
           </div>
 
@@ -321,7 +324,7 @@ body {
           <div class="plan-opt-card selected" id="planCardEnterprise" onclick="selectCheckoutPlan('Enterprise')">
             <div style="position:absolute; top:-10px; right:12px; background:var(--brand-orange); color:#fff; font-size:9.5px; font-weight:800; padding:2px 8px; border-radius:99px;">RECOMMENDED</div>
             <div class="plan-opt-name">Enterprise</div>
-            <div class="plan-opt-price" id="priceTagEnterprise">₹24,999/yr</div>
+            <div class="plan-opt-price" id="priceTagEnterprise">Contact for Pricing</div>
             <div class="plan-opt-desc">4 Screens Pro · Command Center · Multi-branch dashboard · 8 Devices</div>
           </div>
         </div>
@@ -385,7 +388,7 @@ body {
           </div>
           <div class="breakup-row total">
             <span>Total Payable Amount:</span>
-            <span id="sumGrandTotal" style="color:var(--brand-orange)">₹24,999.00</span>
+            <span id="sumGrandTotal" style="color:var(--brand-orange)">₹60,000.00</span>
           </div>
         </div>
 
@@ -520,13 +523,13 @@ body {
     function updatePlanPrices() {
       const cycle = document.getElementById('billingCycle').value;
       if (cycle === 'Monthly') {
-        document.getElementById('priceTagStarter').textContent = '₹999/mo';
-        document.getElementById('priceTagProfessional').textContent = '₹1,699/mo';
-        document.getElementById('priceTagEnterprise').textContent = '₹2,499/mo';
+        document.getElementById('priceTagStarter').textContent = 'Contact for Pricing';
+        document.getElementById('priceTagProfessional').textContent = 'Contact for Pricing';
+        document.getElementById('priceTagEnterprise').textContent = 'Contact for Pricing';
       } else {
         document.getElementById('priceTagStarter').textContent = '₹9,999/yr';
-        document.getElementById('priceTagProfessional').textContent = '₹16,999/yr';
-        document.getElementById('priceTagEnterprise').textContent = '₹24,999/yr';
+        document.getElementById('priceTagProfessional').textContent = '₹60,000/yr';
+        document.getElementById('priceTagEnterprise').textContent = 'Contact for Pricing';
       }
       updateSummary();
     }
@@ -536,10 +539,10 @@ body {
       const bName = document.getElementById('branchName').value || 'Main Branch';
       const scr = document.getElementById('screensCount').value || '4';
 
-      const map = {
+      const map = window._centralPricingMap || {
         'Starter': { Monthly: 999, Yearly: 9999 },
-        'Professional': { Monthly: 1699, Yearly: 16999 },
-        'Enterprise': { Monthly: 2499, Yearly: 24999 }
+        'Professional': { Monthly: 5000, Yearly: 60000 },
+        'Enterprise': { Monthly: 0, Yearly: 0 }
       };
 
       const total = map[selectedPlan][cycle];

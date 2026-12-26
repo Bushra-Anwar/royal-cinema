@@ -356,7 +356,7 @@ function buildDistributorCollectionReport(params = {}) {
         const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), rate);
         const svc = Number(b.serviceCharge || b.convenienceFee || 0) > 0
           ? round2(b.serviceCharge || b.convenienceFee)
-          : round2(gross * 0.125);
+          : round2(gross * 0.12);
 
         if (!classMap.has(clsName)) {
           classMap.set(clsName, { className: clsName, rate, sold: 0, nett: 0, cgst: 0, sgst: 0, gross: 0, serviceCharge: 0 });
@@ -465,7 +465,7 @@ function buildDistributorCollectionReport(params = {}) {
         const split = computeGstSplit(gross, Number(b.baseAmount || 0), Number(b.cgst || 0), Number(b.sgst || 0), rate);
         const svc = Number(b.serviceCharge || b.convenienceFee || 0) > 0
           ? round2(b.serviceCharge || b.convenienceFee)
-          : round2(gross * 0.125);
+          : round2(gross * 0.12);
         prevAdmits += seatsCount;
         prevNett = round2(prevNett + split.nett);
         prevCgst = round2(prevCgst + split.cgst);
