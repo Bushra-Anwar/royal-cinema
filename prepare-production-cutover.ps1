@@ -103,6 +103,7 @@ function Invoke-PipeToCommand([string]$Exe, [string[]]$CmdArgs, [string]$SecretI
 $tempUriPtr = [IntPtr]::Zero
 $pw1Ptr = [IntPtr]::Zero
 $pw2Ptr = [IntPtr]::Zero
+$tempDumpCfg = $null
 
 try {
   if ($DryRun) {
@@ -250,9 +251,21 @@ try {
     }
   } else {
     New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
-    & mongodump --uri="$($env:MONGODB_URI)" --db=royalcinema --out="$backupDir" --quiet
-    if ($LASTEXITCODE -ne 0) {
-      Fail-Stop "mongodump failed with exit code $LASTEXITCODE. Production cutover halted."
+    $tempDumpCfg = Join-Path ([System.IO.Path]::GetTempPath()) ("rc_mongodump_" + [guid]::NewGuid().ToString('N') + ".conf")
+    try {
+      [System.IO.File]::WriteAllText($tempDumpCfg, "uri: `"$($env:MONGODB_URI -replace '"', '\"')`"`n")
+      & icacls $tempDumpCfg /inheritance:r /grant:r "$($env:USERNAME):R" | Out-Null
+      & mongodump --config="$tempDumpCfg" --db=royalcinema --out="$backupDir" --quiet
+      $dumpExit = $LASTEXITCODE
+    } finally {
+      if ($tempDumpCfg -and (Test-Path $tempDumpCfg)) {
+        try { [System.IO.File]::WriteAllBytes($tempDumpCfg, (New-Object byte[] 256)) } catch {}
+        Remove-Item -Path $tempDumpCfg -Force -ErrorAction SilentlyContinue
+      }
+      $tempDumpCfg = $null
+    }
+    if ($dumpExit -ne 0) {
+      Fail-Stop "mongodump failed with exit code $dumpExit. Production cutover halted."
     }
     $dumpDbDir = Join-Path $backupDir 'royalcinema'
     if (-not (Test-Path $dumpDbDir)) {
@@ -407,6 +420,10 @@ try {
   Write-Host "`nPrerequisites check complete. No production DB writes, main merges, or deployments were performed." -ForegroundColor Green
 } finally {
   $env:MONGODB_URI = $null
+  if ($tempDumpCfg -and (Test-Path $tempDumpCfg)) {
+    try { [System.IO.File]::WriteAllBytes($tempDumpCfg, (New-Object byte[] 256)) } catch {}
+    Remove-Item -Path $tempDumpCfg -Force -ErrorAction SilentlyContinue
+  }
   Clear-Bstr $tempUriPtr
   Clear-Bstr $pw1Ptr
   Clear-Bstr $pw2Ptr
