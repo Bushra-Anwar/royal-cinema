@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cinema ERP &amp; POS Cloud Service — Client Subscription Plans</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="alternate icon" href="/favicon.ico">
   <link rel="stylesheet" href="/assets/css/royal-erp-ds.css">
   <link rel="stylesheet" href="/assets/css/royal-responsive.css">
@@ -422,6 +421,10 @@
     }
   </style>
   <link rel="stylesheet" href="/assets/css/royal-responsive.css">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261227">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261227">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261227">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261227">
 </head>
 <body>
 
@@ -438,7 +441,7 @@
 
   <!-- Hero Section -->
   <section class="hero-section">
-    <div class="hero-badge">ENTERPRISE SAAS PROVIDER PLATFORM &bull; 🔥 2 MONTHS FREE ON ANNUAL PLANS</div>
+    <div class="hero-badge">ARTEYSSA IT SOLUTIONS &bull; ROYAL CINEMA CLOUD ERP</div>
     <h1 class="hero-title">Select Your Cinema ERP &amp; POS Subscription Plan</h1>
     <p class="hero-subtitle">
       Deploy Box Office Ticketing, Concessions F&amp;B POS, Live Kitchen Stream, and Cinema Owner Command Center for your theatre or multiplex.
@@ -469,12 +472,12 @@
     </div>
 
     <!-- Plan 2: 2 Screen Twin Multiplex -->
-    <div class="plan-card" data-plan="2 Screen Twin Multiplex" data-price="16,999" data-val="₹16,999">
+    <div class="plan-card" data-plan="2 Screen Twin Multiplex" data-price="60,000" data-val="₹60,000">
       <div>
         <div class="plan-name">2 Screen Twin Multiplex</div>
         <div class="plan-desc">Designed for twin-theatre venues with dual show schedules &amp; food counter.</div>
         <div class="plan-price-wrap">
-          <span class="plan-price">₹16,999</span>
+          <span class="plan-price">₹60,000</span>
           <span class="plan-period">/ Year (Billed Annually)</span>
         </div>
         <ul class="features-list">
@@ -485,17 +488,17 @@
           <li><span class="check-icon">✓</span> Shift Settlement &amp; Distributor Ledger</li>
         </ul>
       </div>
-      <button class="btn-select-plan" onclick="selectPlan(this, '2 Screen Twin Multiplex', '₹16,999')">Choose 2 Screen Plan</button>
+      <button class="btn-select-plan" onclick="selectPlan(this, '2 Screen Twin Multiplex', '₹60,000')">Choose 2 Screen Plan</button>
     </div>
 
     <!-- Plan 3: 4 Screen Multiplex Pro (Recommended) -->
-    <div class="plan-card active" data-plan="4 Screen Multiplex Pro" data-price="24,999" data-val="₹24,999">
+    <div class="plan-card active" data-plan="4 Screen Multiplex Pro" data-price="0" data-val="Contact for Pricing">
       <div class="popular-tag">MOST POPULAR ★</div>
       <div>
         <div class="plan-name">4 Screen Multiplex Pro</div>
         <div class="plan-desc">Complete flagship suite for modern 4-screen multiplexes.</div>
         <div class="plan-price-wrap">
-          <span class="plan-price">₹24,999</span>
+          <span class="plan-price">Contact for Pricing</span>
           <span class="plan-period">/ Year (Billed Annually)</span>
         </div>
         <ul class="features-list">
@@ -507,7 +510,7 @@
           <li><span class="check-icon">✓</span> Dual Supervisor Cash Till Audits &amp; Cloud Backup</li>
         </ul>
       </div>
-      <button class="btn-select-plan" onclick="selectPlan(this, '4 Screen Multiplex Pro', '₹24,999')">Selected 4 Screen Plan ✓</button>
+      <button class="btn-select-plan" onclick="selectPlan(this, '4 Screen Multiplex Pro', 'Contact for Pricing')">Selected 4 Screen Plan ✓</button>
     </div>
 
   </section>
@@ -583,7 +586,7 @@
               </div>
               <div>
                 <div class="summary-item-label">AMOUNT PAID</div>
-                <div class="summary-item-val" id="sumAmount" style="color:#16a34a">₹24,999</div>
+                <div class="summary-item-val" id="sumAmount" style="color:#16a34a">₹60,000</div>
               </div>
               <div>
                 <div class="summary-item-label">VALID TILL (1 YEAR)</div>
@@ -636,8 +639,32 @@
   </div>
 
   <script>
-    let selectedPlanName = '4 Screen Multiplex Pro';
-    let selectedPlanAmount = '₹24,999';
+    (async function syncSubPlansPricing() {
+      try {
+        const r = await fetch('/api/saas/pricing');
+        const d = await r.json();
+        if (!d || !Array.isArray(d.plans)) return;
+        const map = { single_screen: '1 Screen Starter Plan', two_screens: '2 Screen Twin Multiplex', four_screens: '4 Screen Multiplex Pro' };
+        d.plans.forEach((p) => {
+          const card = document.querySelector(`.plan-card[data-plan="${map[p.id]}"]`);
+          if (!card) return;
+          const priceEl = card.querySelector('.plan-price');
+          const btn = card.querySelector('.btn-select-plan');
+          const label = p.annualPrice ? ('₹' + Number(p.annualPrice).toLocaleString('en-IN')) : 'Contact for Pricing';
+          if (priceEl) priceEl.textContent = label;
+          if (btn) {
+            if (!p.annualPrice) {
+              btn.disabled = true;
+              btn.textContent = 'Contact for Pricing';
+            } else {
+              btn.setAttribute('onclick', `selectPlan(this, '${p.planName}', '${label}')`);
+            }
+          }
+        });
+      } catch (_) {}
+    })();
+    let selectedPlanName = 'Twin Multiplex';
+    let selectedPlanAmount = '₹60,000';
 
     // Set today and 1-year future date
     const today = new Date();

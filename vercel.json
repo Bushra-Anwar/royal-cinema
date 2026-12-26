@@ -102,6 +102,18 @@
       "destination": "/Frontend/favicon.ico"
     },
     {
+      "source": "/favicon-16x16.png",
+      "destination": "/Frontend/favicon-16x16.png"
+    },
+    {
+      "source": "/favicon-32x32.png",
+      "destination": "/Frontend/favicon-32x32.png"
+    },
+    {
+      "source": "/apple-touch-icon.png",
+      "destination": "/Frontend/apple-touch-icon.png"
+    },
+    {
       "source": "/sw.js",
       "destination": "/Frontend/sw.js"
     },

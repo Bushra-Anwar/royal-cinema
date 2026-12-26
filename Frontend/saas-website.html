@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="alternate icon" href="/favicon.ico">
   <link rel="stylesheet" href="/assets/css/feature-video-modal.css">
 
@@ -1397,6 +1396,10 @@ section[id] {
   </style>
   <link rel="stylesheet" href="/assets/css/royal-erp-ds.css">
   <link rel="stylesheet" href="/assets/css/royal-responsive.css">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261227">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261227">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261227">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261227">
 </head>
 <body>
   <canvas id="goldParticles"></canvas>
@@ -1513,7 +1516,7 @@ section[id] {
           </div>
           <div>
             <div class="pillar-title">Monthly / Yearly</div>
-            <div class="pillar-desc">Two flexible billing cycles. Save 20% with annual plans.</div>
+            <div class="pillar-desc">Transparent annual cinema licensing tailored per branch.</div>
           </div>
         </div>
 
@@ -2033,9 +2036,9 @@ section[id] {
           <span style="font-size:13.5px; font-weight:700">Monthly</span>
           <div class="toggle-switch-container">
             <button class="toggle-btn" id="btnMonthly" onclick="setBillingCycle('monthly')">Monthly</button>
-            <button class="toggle-btn active" id="btnYearly" onclick="setBillingCycle('yearly')">Yearly (Save 20%)</button>
+            <button class="toggle-btn active" id="btnYearly" onclick="setBillingCycle('yearly')">Yearly</button>
           </div>
-          <span class="discount-tag">🔥 2 MONTHS FREE</span>
+          <span class="discount-tag" id="pricingDiscountBadge" style="display:none"></span>
         </div>
       </div>
 
@@ -2062,7 +2065,7 @@ section[id] {
             <li class="price-feature-item">✓ Standard Cash change &amp; daily reports</li>
             <li class="price-feature-item">✓ WhatsApp &amp; Ticket Support</li>
           </ul>
-          <a href="#demo" class="btn-login" style="text-align:center; justify-content:center">Choose 1 Screen &rarr;</a>
+          <a href="/erp.html?mode=onboard&plan=single_screen" class="btn-login" style="text-align:center; justify-content:center">Choose 1 Screen &rarr;</a>
         </div>
 
         <!-- Plan 2 -->
@@ -2078,7 +2081,7 @@ section[id] {
           <div class="price-plan-sub">Ideal for growing twin-screen cinema multiplexes</div>
           <span class="per-branch-pill">Per Branch / Location</span>
           <div class="price-amount-box">
-            <span class="price-val" id="price-twin">₹16,999</span>
+            <span class="price-val" id="price-twin">₹60,000</span>
             <span class="price-period" id="period-twin">/ year</span>
           </div>
           <ul class="price-features-list">
@@ -2088,7 +2091,7 @@ section[id] {
             <li class="price-feature-item">✓ Online direct mobile ticket booking</li>
             <li class="price-feature-item">✓ Priority WhatsApp Business support</li>
           </ul>
-          <a href="#demo" class="btn-login" style="text-align:center; justify-content:center">Choose 2 Screens &rarr;</a>
+          <a href="/erp.html?mode=onboard&plan=two_screens" class="btn-login" style="text-align:center; justify-content:center">Choose 2 Screens &rarr;</a>
         </div>
 
         <!-- Plan 3 (Popular) -->
@@ -2106,8 +2109,8 @@ section[id] {
           <div class="price-plan-sub">Comprehensive solution for flagship multiplexes</div>
           <span class="per-branch-pill">Per Branch / Location</span>
           <div class="price-amount-box">
-            <span class="price-val" id="price-pro" style="color:var(--brand-orange)">₹24,999</span>
-            <span class="price-period" id="period-pro">/ year</span>
+            <span class="price-val" id="price-pro" style="color:var(--brand-orange)">Contact for Pricing</span>
+            <span class="price-period" id="period-pro"></span>
           </div>
           <ul class="price-features-list">
             <li class="price-feature-item">✓ <strong>4 Screen Auditoriums</strong> (Audi 1, 2, 3, 4)</li>
@@ -2116,7 +2119,7 @@ section[id] {
             <li class="price-feature-item">✓ Automated Distributor 50/50 net gross split</li>
             <li class="price-feature-item">✓ 24/7 Dedicated Account Manager &amp; Phone Line</li>
           </ul>
-          <a href="#demo" class="btn-demo-primary" style="text-align:center; justify-content:center">Choose 4 Screens Pro &rarr;</a>
+          <a href="/erp.html?mode=onboard&plan=four_screens" class="btn-demo-primary" style="text-align:center; justify-content:center">Choose 4 Screens Pro &rarr;</a>
         </div>
       </div>
     </div>
@@ -2513,33 +2516,70 @@ section[id] {
 
   <!-- ==================== CLIENT INTERACTION JAVASCRIPT ==================== -->
   <script>
-    // --- Billing Cycle Switcher ---
+    // --- Billing Cycle Switcher (Centralized Pricing) ---
     let currentBilling = 'yearly';
-    function setBillingCycle(mode) {
-      currentBilling = mode;
-      document.getElementById('btnMonthly').classList.toggle('active', mode === 'monthly');
-      document.getElementById('btnYearly').classList.toggle('active', mode === 'yearly');
+    window._centralPricing = {
+      hasMonthlyPricing: false,
+      plans: [
+        { id: 'single_screen', planName: 'Single Screen', annualPrice: 9999, monthlyPrice: null, yearlyDiscountPercent: 0 },
+        { id: 'two_screens', planName: 'Twin Multiplex', annualPrice: 60000, monthlyPrice: null, yearlyDiscountPercent: 0 },
+        { id: 'four_screens', planName: 'Four Screens', annualPrice: null, monthlyPrice: null, yearlyDiscountPercent: 0 }
+      ]
+    };
+
+    function renderCentralPricing() {
+      const mode = currentBilling;
+      const plans = window._centralPricing.plans || [];
+      const p1 = plans.find(p => p.id === 'single_screen') || {};
+      const p2 = plans.find(p => p.id === 'two_screens') || {};
+      const p4 = plans.find(p => p.id === 'four_screens') || {};
+      const btnY = document.getElementById('btnYearly');
+      const badge = document.getElementById('pricingDiscountBadge');
+      const maxDisc = Math.max(Number(p1.yearlyDiscountPercent || 0), Number(p2.yearlyDiscountPercent || 0), Number(p4.yearlyDiscountPercent || 0));
+
+      if (window._centralPricing.hasMonthlyPricing && maxDisc > 0) {
+        if (btnY) btnY.textContent = 'Yearly (Save ' + maxDisc + '%)';
+        if (badge) { badge.style.display = 'inline-block'; badge.textContent = 'Save up to ' + maxDisc + '%'; }
+      } else {
+        if (btnY) btnY.textContent = 'Yearly';
+        if (badge) badge.style.display = 'none';
+      }
+
+      const setCard = (vId, pId, val, unit) => {
+        const vEl = document.getElementById(vId);
+        const pEl = document.getElementById(pId);
+        if (vEl) vEl.textContent = val ? ('₹' + Number(val).toLocaleString('en-IN')) : 'Contact for Pricing';
+        if (pEl) pEl.textContent = val ? unit : '';
+      };
 
       if (mode === 'monthly') {
-        document.getElementById('price-starter').textContent = '₹999';
-        document.getElementById('period-starter').textContent = '/ month';
-
-        document.getElementById('price-twin').textContent = '₹1,699';
-        document.getElementById('period-twin').textContent = '/ month';
-
-        document.getElementById('price-pro').textContent = '₹2,499';
-        document.getElementById('period-pro').textContent = '/ month';
+        setCard('price-starter', 'period-starter', p1.monthlyPrice, '/ month');
+        setCard('price-twin', 'period-twin', p2.monthlyPrice, '/ month');
+        setCard('price-pro', 'period-pro', p4.monthlyPrice, '/ month');
       } else {
-        document.getElementById('price-starter').textContent = '₹9,999';
-        document.getElementById('period-starter').textContent = '/ year';
-
-        document.getElementById('price-twin').textContent = '₹16,999';
-        document.getElementById('period-twin').textContent = '/ year';
-
-        document.getElementById('price-pro').textContent = '₹24,999';
-        document.getElementById('period-pro').textContent = '/ year';
+        setCard('price-starter', 'period-starter', p1.annualPrice, '/ year');
+        setCard('price-twin', 'period-twin', p2.annualPrice, '/ year');
+        setCard('price-pro', 'period-pro', p4.annualPrice, '/ year');
       }
     }
+
+    function setBillingCycle(mode) {
+      currentBilling = mode;
+      document.getElementById('btnMonthly')?.classList.toggle('active', mode === 'monthly');
+      document.getElementById('btnYearly')?.classList.toggle('active', mode === 'yearly');
+      renderCentralPricing();
+    }
+
+    (async function syncCentralWebsitePricing() {
+      try {
+        const r = await fetch('/api/saas/pricing');
+        const data = await r.json();
+        if (data && Array.isArray(data.plans)) {
+          window._centralPricing = data;
+          renderCentralPricing();
+        }
+      } catch (_) {}
+    })();
 
     // --- Product Preview Switcher ---
     function switchPreview(tabKey, btn) {
@@ -2565,7 +2605,10 @@ section[id] {
       btn.disabled = true;
       btn.innerHTML = '<span>⏳ Logging Sales Enquiry &amp; Preparing Sandbox...</span>';
 
+      const dtRaw = document.getElementById('demoDateTime').value || '';
+      const dtParts = dtRaw.split('T');
       const payload = {
+        source: 'website',
         ownerName: document.getElementById('demoOwnerName').value.trim(),
         companyName: document.getElementById('demoCompanyName').value.trim(),
         email: document.getElementById('demoEmail').value.trim(),
@@ -2573,12 +2616,13 @@ section[id] {
         cityState: document.getElementById('demoCityState').value.trim(),
         branchesCount: document.getElementById('demoBranches').value,
         screensPerBranch: document.getElementById('demoScreens').value,
-        preferredDateTime: document.getElementById('demoDateTime').value,
+        preferredDate: dtParts[0] || '',
+        preferredTime: (dtParts[1] || '').slice(0, 5),
         requirements: document.getElementById('demoRequirements').value.trim()
       };
 
       try {
-        const response = await fetch('/api/sales/demo-request', {
+        const response = await fetch('/api/saas/demo-requests', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -2589,9 +2633,9 @@ section[id] {
           document.getElementById('demoForm').style.display = 'none';
           const successCard = document.getElementById('demoSuccessCard');
           successCard.classList.add('active');
-          document.getElementById('resEnquiryId').textContent = result.enquiryId || 'DEMO-99421';
+          document.getElementById('resEnquiryId').textContent = result.requestId || result.enquiryId || 'DEMO-RECEIVED';
           document.getElementById('resCinema').textContent = payload.companyName;
-          document.getElementById('resDate').textContent = payload.preferredDateTime ? new Date(payload.preferredDateTime).toLocaleString('en-IN') : 'Confirmed on Call';
+          document.getElementById('resDate').textContent = result.message || 'Your demo request has been received. Our team will review your preferred schedule and confirm your appointment.';
         } else {
           alert(result?.message || 'Could not submit demo request. Please try again.');
         }

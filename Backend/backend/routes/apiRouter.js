@@ -23,6 +23,9 @@ const supportService = require('../services/supportService');
 const db = require('../database/db');
 const notificationService = require('../services/notificationService');
 const supportRbacService = require('../services/supportRbacService');
+const saasPricingService = require('../services/saasPricingService');
+const saasPaymentService = require('../services/saasPaymentService');
+const saasDemoService = require('../services/saasDemoService');
 const workflowService = require('../services/workflowService');
 const syncService = require('../services/syncService');
 const roleRbacService = require('../services/roleRbacService');
@@ -129,6 +132,12 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/legal/compliance' ||
     pathname === '/api/legal/grievance' ||
     pathname === '/api/legal/my-grievances' ||
+    pathname === '/api/saas/pricing' ||
+    pathname === '/api/saas/payment-instructions' ||
+    pathname === '/api/saas/register-application' ||
+    pathname === '/api/saas/payments/submit' ||
+    pathname === '/api/saas/demo-requests' ||
+    pathname === '/api/saas/demo-availability/public' ||
     pathname.startsWith('/api/workflows/razorpay/')
   ) {
     return true;
@@ -779,7 +788,7 @@ async function handleApiRequestInner(req, res) {
 
   // 1. Unified Auth Login (Atomic Rate-Limited, HTTP 401 on Invalid Credentials)
   if (pathname === '/api/auth/login' && method === 'POST') {
-    const { identifier, password, clientType } = await readBody(req);
+    const { identifier, password, clientType, rememberMe } = await readBody(req);
     const rateKey = getLoginRateKey(req, identifier);
     const rate = await mongoStore.consumeLoginRateLimitSlot(rateKey, LOGIN_RATE_LIMIT_WINDOW_MS, LOGIN_RATE_LIMIT_MAX_ATTEMPTS);
     if (rate.blocked) {
@@ -835,12 +844,13 @@ async function handleApiRequestInner(req, res) {
 
     const isHttps = req.headers['x-forwarded-proto'] === 'https' || (req.headers.host && !req.headers.host.startsWith('localhost') && !req.headers.host.startsWith('127.0.0.1'));
     const secureFlag = isHttps ? '; Secure' : '';
+    const maxAgePart = rememberMe === false ? '' : '; Max-Age=2592000';
     const allowOrigin = resolveCorsOrigin(req);
     res.writeHead(200, {
       'Content-Type': 'application/json',
       'Access-Control-Allow-Origin': allowOrigin,
       'Access-Control-Allow-Credentials': 'true',
-      'Set-Cookie': `rc_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400${secureFlag}`
+      'Set-Cookie': `rc_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/${maxAgePart}${secureFlag}`
     });
     res.end(JSON.stringify({ ...result, token }));
     return true;
@@ -1568,8 +1578,212 @@ async function handleApiRequestInner(req, res) {
 
   // 15. List Sales Demo Requests (Super Admin)
   if (pathname === '/api/sales/demo-requests' && method === 'GET') {
-    const list = salesService.listDemoRequests();
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    const list = saasDemoService.listDemos(parsedUrl.query || {});
     sendJson(res, 200, list);
+    return true;
+  }
+
+  // =========================================================================
+  // CENTRALIZED SAAS PRICING, PAYMENTS, DEMOS & TRIAL MANAGEMENT
+  // =========================================================================
+
+  if (pathname === '/api/saas/pricing' && method === 'GET') {
+    sendJson(res, 200, { ok: true, ...saasPricingService.getPricingConfig() });
+    return true;
+  }
+
+  if (pathname === '/api/saas/pricing/config' && (method === 'GET' || method === 'POST')) {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    if (method === 'GET') {
+      sendJson(res, 200, { ok: true, config: saasPricingService.getPricingConfig() });
+      return true;
+    }
+    const body = await readBody(req);
+    const actor = authSession?.email || authSession?.name || 'SaaS Owner';
+    const result = await saasPricingService.updatePricingConfig(body, actor);
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname === '/api/saas/payment-instructions' && method === 'GET') {
+    sendJson(res, 200, { ok: true, instructions: saasPaymentService.getPublicPaymentInstructions() });
+    return true;
+  }
+
+  if (pathname === '/api/saas/payment-settings' && (method === 'GET' || method === 'POST')) {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    if (method === 'GET') {
+      sendJson(res, 200, { ok: true, settings: saasPaymentService.getPaymentSettings() });
+      return true;
+    }
+    const body = await readBody(req);
+    const actor = authSession?.email || authSession?.name || 'SaaS Owner';
+    const result = await saasPaymentService.updatePaymentSettings(body, actor);
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname === '/api/saas/register-application' && method === 'POST') {
+    const body = await readBody(req);
+    const result = await saasPaymentService.registerPendingApplication(body);
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname === '/api/saas/payments/submit' && method === 'POST') {
+    const body = await readBody(req);
+    const result = await saasPaymentService.submitPaymentDetails(body);
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname === '/api/saas/payments' && method === 'GET') {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    sendJson(res, 200, { ok: true, payments: saasPaymentService.listPayments(parsedUrl.query || {}) });
+    return true;
+  }
+
+  if ((pathname === '/api/saas/payments/approve' || pathname === '/api/saas/payments/confirm-cash') && method === 'POST') {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: Only SaaS Owner can approve payments.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const actor = authSession?.email || authSession?.name || 'SaaS Owner';
+    const result = await saasPaymentService.approvePayment({
+      paymentId: body.paymentId,
+      confirmCash: pathname.endsWith('/confirm-cash') || Boolean(body.confirmCash),
+      actor
+    });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname === '/api/saas/payments/reject' && method === 'POST') {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: Only SaaS Owner can reject payments.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const actor = authSession?.email || authSession?.name || 'SaaS Owner';
+    const result = await saasPaymentService.rejectPayment({
+      paymentId: body.paymentId,
+      reason: body.reason,
+      actor
+    });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname === '/api/saas/demo-requests' && method === 'POST') {
+    const body = await readBody(req);
+    const result = await saasDemoService.submitDemoRequest(body);
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname === '/api/saas/demo-availability/public' && method === 'GET') {
+    const avail = saasDemoService.getAvailabilitySettings();
+    sendJson(res, 200, {
+      ok: true,
+      timezone: avail.timezone,
+      weekdays: avail.weekdays,
+      workingHoursStart: avail.workingHoursStart,
+      workingHoursEnd: avail.workingHoursEnd,
+      standardDurationMin: avail.standardDurationMin,
+      detailedDurationMin: avail.detailedDurationMin,
+      extendedDurationMin: avail.extendedDurationMin
+    });
+    return true;
+  }
+
+  if (pathname === '/api/saas/demos' && method === 'GET') {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    sendJson(res, 200, { ok: true, demos: saasDemoService.listDemos(parsedUrl.query || {}) });
+    return true;
+  }
+
+  if (pathname === '/api/saas/demos/confirm' && method === 'POST') {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const actor = authSession?.email || authSession?.name || 'SaaS Owner';
+    const result = await saasDemoService.confirmOrRescheduleDemo(body, actor);
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname === '/api/saas/demos/update' && method === 'POST') {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const actor = authSession?.email || authSession?.name || 'SaaS Owner';
+    const result = await saasDemoService.updateDemoWorkflow(body, actor);
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname === '/api/saas/demo-availability' && (method === 'GET' || method === 'POST')) {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    if (method === 'GET') {
+      sendJson(res, 200, { ok: true, availability: saasDemoService.getAvailabilitySettings() });
+      return true;
+    }
+    const body = await readBody(req);
+    const actor = authSession?.email || authSession?.name || 'SaaS Owner';
+    const result = await saasDemoService.updateAvailabilitySettings(body, actor);
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname === '/api/saas/trials' && (method === 'GET' || method === 'POST')) {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    if (method === 'GET') {
+      sendJson(res, 200, { ok: true, trials: saasPaymentService.listTrials() });
+      return true;
+    }
+    const body = await readBody(req);
+    const actor = authSession?.email || authSession?.name || 'SaaS Owner';
+    const result = await saasPaymentService.grantTrial({ ...body, actor });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname === '/api/saas/trials/revoke' && method === 'POST') {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const actor = authSession?.email || authSession?.name || 'SaaS Owner';
+    const result = await saasPaymentService.revokeTrial({ trialId: body.trialId, actor });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
     return true;
   }
 
