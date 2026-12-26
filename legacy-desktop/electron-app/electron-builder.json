@@ -1,0 +1,52 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.arteyssa.royalcinema.erp",
+  "productName": "Arteyssa IT Solutions ERP",
+  "electronVersion": "33.2.0",
+  "copyright": "Copyright © 2026 Arteyssa IT Solutions",
+  "directories": {
+    "app": "resources/app",
+    "output": "dist-installer"
+  },
+  "files": [
+    "**/*",
+    "!backend/tests/**"
+  ],
+  "asar": true,
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "resources/app/arteyssa-app.ico",
+    "artifactName": "Arteyssa-IT-Solutions-Setup-${version}.${ext}",
+    "verifyUpdateCodeSignature": true,
+    "signtoolOptions": {
+      "publisherName": ["Arteyssa IT Solutions"],
+      "rfc3161TimeStampServer": "http://timestamp.digicert.com",
+      "signingHashAlgorithms": ["sha256"]
+    }
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "deleteAppDataOnUninstall": false,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Arteyssa IT Solutions ERP",
+    "installerIcon": "resources/app/arteyssa-app.ico",
+    "uninstallerIcon": "resources/app/arteyssa-app.ico",
+    "allowElevation": true,
+    "runAfterFinish": true
+  },
+  "publish": [
+    {
+      "provider": "generic",
+      "url": "https://royalcinema.in/releases/desktop/stable",
+      "channel": "latest"
+    }
+  ]
+}

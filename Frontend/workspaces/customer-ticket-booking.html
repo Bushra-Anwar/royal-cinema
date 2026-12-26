@@ -9,6 +9,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#070709">
   <script src="/assets/js/royal-demo-sync.js"></script>
+  <script src="/report-footer.js"></script>
   
   <meta name="description" content="Book movie tickets online at Royal Cinema. Real-time 3D seat selection, latest releases, IMAX sound, and gourmet concessions.">
   <link rel="canonical" href="https://royalcinema.in/booking">
@@ -743,8 +744,19 @@
       border-radius: 14px;
       overflow: hidden;
       cursor: pointer;
-      transition: transform 0.2s, border-color 0.2s;
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
       position: relative;
+      will-change: transform, box-shadow;
+      backface-visibility: hidden;
+    }
+
+    .movie-card::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -8px;
+      height: 8px;
     }
 
     .movie-card:hover {
@@ -2142,10 +2154,10 @@
       <!-- Header (100% Full Width Edge-to-Edge) -->
       <header class="app-header">
         <div class="brand-group" onclick="showScreen('screen-movies')">
-          <img src="/royal-cinema-logo.svg" alt="Royal Cinema" style="width:40px;height:40px;display:inline-block;vertical-align:middle;object-fit:contain;filter:drop-shadow(0 2px 5px rgba(217,119,6,0.4));">
+          <img id="kioskBrandLogo" src="/royal-cinema-logo.svg" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='../royal-cinema-logo.svg';}" alt="Cinema Logo" style="width:40px;height:40px;display:inline-block;vertical-align:middle;object-fit:contain;border-radius:8px;filter:drop-shadow(0 2px 5px rgba(217,119,6,0.4));">
           <div>
-            <div class="brand-title" id="kioskBrandTitle">Arteyssa IT Solutions</div>
-            <small class="brand-sub" id="hdrBranchLabel">PALANPUR · SCREEN 1 (DOLBY ATMOS)</small>
+            <div class="brand-title" id="kioskBrandTitle">Loading Cinema...</div>
+            <small class="brand-sub" id="hdrBranchLabel">LOADING BRANCH...</small>
           </div>
         </div>
 
@@ -2160,7 +2172,7 @@
         <div class="nav-actions royal-customer-actions">
           <button type="button" id="headerMovieManager" class="header-btn" style="display:inline-flex!important;align-items:center;gap:5px;background:#fff1dd!important;color:#7c3500!important;border:2px solid #e87900!important;font-weight:800;white-space:nowrap;" onclick="openKioskMovieManager()" title="Add, edit or remove movies">⚙ Manage Movies</button>
           <button class="header-btn royal-location-btn" onclick="showScreen('screen-branches')" aria-label="Choose cinema location">
-            <i data-lucide="map-pin" class="rc-icon-btn" aria-hidden="true"></i> <span id="headerBranchName">Palanpur</span>
+            <i data-lucide="map-pin" class="rc-icon-btn" aria-hidden="true"></i> <span id="headerBranchName">Select Branch</span>
           </button>
           <button class="royal-profile-button" id="customerProfileButton" type="button" onclick="openCustomerLogin()" aria-label="Customer profile and login" title="Profile / Login">
             <span id="customerProfileInitial" hidden></span><svg id="customerProfileIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -2198,7 +2210,7 @@
       </div>
           <section class="royal-hero" aria-label="Featured movie">
             <div class="royal-hero-copy">
-              <div class="royal-eyebrow"><span></span> NOW PLAYING AT <strong id="eyebrowBrandName" style="font-weight:inherit;">ARTEYSSA IT SOLUTIONS</strong></div>
+              <div class="royal-eyebrow"><span></span> NOW PLAYING AT <strong id="eyebrowBrandName" style="font-weight:inherit;">CINEMA</strong></div>
               <h1>Every story deserves<br><em>the big screen.</em></h1>
               <p>Feel every frame, every sound, every emotion. Your next cinema night starts here.</p>
               <div class="royal-hero-actions">
@@ -2207,10 +2219,10 @@
               </div>
               <div class="royal-tech-notes"><span><b>4K</b><small>Laser projection</small></span><i></i><span><b>Dolby</b><small>Atmos sound</small></span><i></i><span><b>7.1</b><small>Surround audio</small></span></div>
             </div>
-            <button class="royal-hero-poster" id="featuredHeroPoster" onclick="selectMovieForDetail(MOVIES[0]?.id)" aria-label="Book the featured movie">
-              <span class="royal-rating-chip">★ <b id="featuredHeroRating">8.2</b><small>Rating</small></span>
+            <button class="royal-hero-poster" id="featuredHeroPoster" onclick="if(MOVIES[0]?.id) selectMovieForDetail(MOVIES[0].id)" aria-label="Book the featured movie">
+              <span class="royal-rating-chip">★ <b id="featuredHeroRating">—</b><small>Rating</small></span>
               <span class="royal-poster-shade"></span>
-              <span class="royal-poster-copy"><small>NOW SHOWING</small><strong id="featuredHeroTitle">JAWAN</strong><span>ONLY IN CINEMAS</span></span>
+              <span class="royal-poster-copy"><small>NOW SHOWING</small><strong id="featuredHeroTitle">LOADING...</strong><span>ONLY IN CINEMAS</span></span>
             </button>
           </section>
 
@@ -2222,7 +2234,7 @@
                 oninput="filterMoviesList()">
             </div>
             <button class="branch-pill-btn" onclick="showScreen('screen-branches')">
-              ⌖ <span id="currentBranchChip">Palanpur</span> ▾
+              ⌖ <span id="currentBranchChip">Branch</span> ▾
             </button>
           </div>
 
@@ -2235,7 +2247,7 @@
 
           <div class="sec-header">
             <div>
-              <h2 class="sec-title" id="catalogHeading">Now Showing at City Lite Palanpur</h2>
+              <h2 class="sec-title" id="catalogHeading">Now Showing</h2>
               <small class="sec-subtitle">Hardware-accelerated 3D view & instant atomic seat booking</small>
             </div>
           </div>
@@ -3468,24 +3480,43 @@
     }
 
     /**
-     * Multi-Branch Master Data
+     * Multi-Branch Master Data (Loaded dynamically per authenticated tenant)
      */
-    const BRANCHES = [
-      { id: 'branch_pal', code: 'PAL', name: 'City Lite Cinema · Palanpur', city: 'Palanpur', address: 'Station Road, Palanpur 385001', gstin: '24AABCC1234F1Z5', screens: [{ id: 'S1', name: 'Screen 1 - Dolby Atmos 7.1', type: 'Dolby Atmos', seats: 324 }, { id: 'S2', name: 'Screen 2 - 4K Laser', type: 'Laser', seats: 92 }] },
-      { id: 'branch_ahm', code: 'AHM', name: 'City Lite Cinema · Ahmedabad', city: 'Ahmedabad', address: 'CG Road, Navrangpura 380009', gstin: '24AABCC1234F2Z4', screens: [{ id: 'S1', name: 'Audi 1 - IMAX Laser', type: 'IMAX', seats: 120 }] },
-      { id: 'branch_mhs', code: 'MHS', name: 'City Lite Cinema · Mehsana', city: 'Mehsana', address: 'Modhera Cross Road 384002', gstin: '24AABCC1234F3Z3', screens: [{ id: 'S1', name: 'Screen 1 - Dolby Atmos', type: 'Dolby Atmos', seats: 70 }] },
-      { id: 'branch_sur', code: 'SUR', name: 'City Lite Cinema · Surat', city: 'Surat', address: 'Ring Road, Surat 395002', gstin: '24AABCC1234F4Z2', screens: [{ id: 'S1', name: 'Screen 1 - Laser 4K', type: 'Laser 4K', seats: 110 }] }
-    ];
-    let activeBranch = BRANCHES[0] || { id: '', name: 'No published cinema', city: 'Cinema', screens: [] };
-    let activeScreen = activeBranch.screens[0] || { id: '', name: 'No published screen', type: '—' };
+    const BRANCHES = [];
+    let activeBranch = { id: '', name: 'Loading cinema...', city: 'Branch', screens: [] };
+    let activeScreen = { id: '', name: 'Screen 1', type: '—' };
     let publishedCinemaSchedules = null;
     window.__publishedCinemaScreens = [];
 
-    (async function syncPublishedClientScreens() {
+    function applyTenantCinemaBranding(companyMeta) {
+      if (!companyMeta) return;
+      const cname = String(companyMeta.name || '').trim();
+      if (cname) {
+        const brandTitle = document.getElementById('kioskBrandTitle');
+        if (brandTitle) brandTitle.textContent = cname;
+        const eyebrow = document.getElementById('eyebrowBrandName');
+        if (eyebrow) eyebrow.textContent = cname.toUpperCase();
+        document.title = `${cname} — Online Movie Tickets & Seat Booking`;
+      }
+      const logoUrl = String(companyMeta.logoUrl || '').trim();
+      const logoEl = document.getElementById('kioskBrandLogo');
+      if (logoEl && logoUrl) {
+        logoEl.src = logoUrl;
+      }
+    }
+
+    async function syncPublishedClientScreens(overrideBranchId, overrideCompanyId) {
       try {
-        const res = await fetch('/api/public/cinema-screens', { credentials: 'include', cache: 'no-store' });
+        const sp = new URLSearchParams(window.location.search);
+        const qCompanyId = overrideCompanyId || sp.get('companyId') || '';
+        const qBranchId = overrideBranchId || sp.get('branchId') || '';
+        const qs = new URLSearchParams();
+        if (qCompanyId) qs.set('companyId', qCompanyId);
+        if (qBranchId) qs.set('branchId', qBranchId);
+        const res = await fetch('/api/public/cinema-screens' + (qs.toString() ? '?' + qs.toString() : ''), { credentials: 'include', cache: 'no-store' });
         if (!res.ok) return;
         const data = await res.json();
+        if (data && data.company) applyTenantCinemaBranding(data.company);
         if (data && data.ok && Array.isArray(data.schedules)) publishedCinemaSchedules = data.schedules;
         const apiBranches = (data && data.ok && Array.isArray(data.branches)) ? data.branches : [];
         const apiScreens = (data && data.ok && Array.isArray(data.screens)) ? data.screens : [];
@@ -3502,7 +3533,7 @@
             screenNumber: s.screenNumber,
             layout: s.layout
           }));
-          const previousBranchId = new URLSearchParams(window.location.search).get('branchId') || activeBranch.id;
+          const previousBranchId = qBranchId || activeBranch.id;
           const previousScreenId = activeScreen.id;
           const groups = new Map();
           for (const br of apiBranches) {
@@ -3581,9 +3612,19 @@
           if (typeof scene !== 'undefined' && scene) { buildAuditoriumGeometry(); build3DSeats(); refresh3DColors(); }
           if (document.getElementById('screen-seats')?.classList.contains('active')) refreshSeatScreenView();
           if (typeof syncPublishedPublicMovies === 'function') syncPublishedPublicMovies(activeBranch.id, activeBranch.companyId);
+        } else {
+          if (typeof syncPublishedPublicMovies === 'function') syncPublishedPublicMovies(qBranchId, qCompanyId);
         }
       } catch (_) {}
-    })();
+    }
+    syncPublishedClientScreens();
+
+    window.addEventListener('message', (event) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.data && event.data.type === 'rc-branch-changed') {
+        syncPublishedClientScreens(event.data.branchId || '', event.data.companyId || '');
+      }
+    });
 
     async function syncPublishedPublicMovies(branchIdArg, companyIdArg) {
       try {
@@ -3618,9 +3659,8 @@
           availabilityStatus: m.availabilityStatus || 'NOW_PLAYING',
           distributorName: m.distributorName || '',
           distributor: m.distributor || null,
-          desc: m.synopsis || 'Now showing in Royal Cinema with premium projection and sound.'
+          desc: m.synopsis || 'Now showing with premium projection and sound.'
         }));
-        if (!liveMovies.length && !data.strictTenant) return;
         const previousMovieId = selectedMovie.id;
         MOVIES.splice(0, MOVIES.length, ...liveMovies);
         selectedMovie = MOVIES.find(movie => movie.id === previousMovieId) || MOVIES[0] ||
@@ -3643,15 +3683,7 @@
       return m && m.poster ? `url('${m.poster}'), url('${fb}')` : `url('${fb}')`;
     }
 
-    const MOVIES = [
-      { id: 'mov_1', title: 'Jawan', lang: 'Hindi', genre: 'Action · Thriller', duration: '2h 49m', rating: '8.2', poster: 'https://image.tmdb.org/t/p/w500/jFt1gS4BGHlK8xt76Y81Alp4dbt.jpg', cert: 'UA', trailer: 'COv52Qyctws', director: 'Atlee', cast: [['Shah Rukh Khan','Azad / Vikram'],['Nayanthara','Narmada'],['Vijay Sethupathi','Kalee'],['Deepika Padukone','Aishwarya']], desc: 'An emotionally driven journey of a prison warden committed to rectifying evils in society.' },
-      { id: 'mov_2', title: 'Gadar 2', lang: 'Hindi', genre: 'Action · Drama', duration: '2h 50m', rating: '7.8', poster: 'https://image.tmdb.org/t/p/w500/ktvSd1jUY0xDg9t3RY1K2k7uJq.jpg', cert: 'UA', director: 'Anil Sharma', cast: [['Sunny Deol','Tara Singh'],['Ameesha Patel','Sakina'],['Utkarsh Sharma','Jeete'],['Simrat Kaur','Muskaan']], desc: 'Tara Singh embarks on a daring rescue mission to Lahore to bring back his captured son.' },
-      { id: 'mov_3', title: 'Oppenheimer', lang: 'English', genre: 'Drama · History', duration: '3h 00m', rating: '8.9', poster: 'https://image.tmdb.org/t/p/w500/ptpr0kGAckfQkJeJIt8st5dglvd.jpg', cert: 'A', director: 'Christopher Nolan', cast: [['Cillian Murphy','J. Robert Oppenheimer'],['Emily Blunt','Kitty Oppenheimer'],['Matt Damon','Leslie Groves'],['Robert Downey Jr.','Lewis Strauss']], desc: 'The story of American scientist J. Robert Oppenheimer and the Manhattan Project.' },
-      { id: 'mov_4', title: '3 Ekka', lang: 'Gujarati', genre: 'Comedy · Drama', duration: '2h 20m', rating: '8.4', poster: 'https://image.tmdb.org/t/p/w500/3b6lD9sSTdRXR7cAup0bCxAlz4j.jpg', cert: 'U', director: 'Rajesh Sharma', cast: [['Malhar Thakar','Aarav'],['Yash Soni','Kabir'],['Mitra Gadhvi','Dev'],['Kinjal Rajpriya','Maya']], desc: 'Three friends down on their luck get entangled in an audacious, hilarious scheme.' },
-      { id: 'mov_5', title: 'Avengers: Doomsday', lang: 'English', genre: 'Action · Sci-Fi', duration: '2h 45m', rating: '9.2', poster: '', cert: 'UA', director: 'Anthony & Joe Russo', cast: [['Robert Downey Jr.','Doctor Doom'],['Chris Evans','Steve Rogers'],['Pedro Pascal','Reed Richards'],['Benedict Cumberbatch','Doctor Strange']], desc: 'Earth\'s mightiest heroes unite across the multiverse to face Victor Von Doom in an epic battle for reality.' },
-      { id: 'mov_6', title: 'King', lang: 'Hindi', genre: 'Action · Thriller', duration: '2h 35m', rating: '9.0', poster: '', cert: 'UA', director: 'Siddharth Anand', cast: [['Shah Rukh Khan','The King'],['Suhana Khan','Aria'],['Abhishek Bachchan','Antagonist']], desc: 'A ruthless underworld mentor takes on a high-stakes syndicate in a stylish international action thriller.' },
-      { id: 'mov_7', title: 'Itta', lang: 'Hindi', genre: 'Drama · Action', duration: '2h 25m', rating: '8.5', poster: '', cert: 'UA', director: 'Royal Studios', cast: [['Lead Cast','Protagonist'],['Supporting Cast','Co-Star']], desc: 'A gripping drama of courage, resilience, and determination.' }
-    ];
+    const MOVIES = [];
 
     let selectedMovie = MOVIES[0] || { id: '', title: 'No published movies', lang: '', genre: '', rating: '' };
     function localDateISO(offset = 0) {
@@ -5208,19 +5240,30 @@
 
     function renderMoviesCatalog(list = MOVIES) {
       const container = document.getElementById('movieCardsGrid');
-      const featured = MOVIES[0] || { title: 'No movies available', rating: '' };
+      const featured = MOVIES[0] || null;
       const featuredPoster = document.getElementById('featuredHeroPoster');
       const featuredTitle = document.getElementById('featuredHeroTitle');
       const featuredRating = document.getElementById('featuredHeroRating');
-      if (featuredPoster) featuredPoster.style.backgroundImage = getMoviePosterCss(featured);
-      if (featuredTitle) featuredTitle.textContent = featured.title.toUpperCase();
-      if (featuredRating) featuredRating.textContent = featured.rating;
+      if (featuredPoster) {
+        featuredPoster.style.backgroundImage = featured ? getMoviePosterCss(featured) : 'linear-gradient(135deg,#1e293b 0%,#0f172a 100%)';
+      }
+      if (featuredTitle) featuredTitle.textContent = featured ? featured.title.toUpperCase() : 'NO MOVIES SCHEDULED';
+      if (featuredRating) featuredRating.textContent = featured ? (featured.rating || '—') : '—';
       if (!list.length) {
-        const message = document.createElement('p');
-        message.textContent = 'No published movies are available. Please check the cinema catalogue.';
-        container.replaceChildren(message);
+        if (container.dataset.renderSig === '__EMPTY__') return;
+        container.dataset.renderSig = '__EMPTY__';
+        container.innerHTML = `
+          <div style="grid-column:1/-1;padding:36px 20px;border-radius:16px;border:1.5px dashed #cbd5e1;background:#f8fafc;text-align:center;">
+            <div style="font-size:16px;font-weight:800;color:#0f172a;margin-bottom:6px;">No Movies Published for This Cinema Branch</div>
+            <p style="font-size:13px;color:#64748b;margin:0 0 14px;">Add or publish movies in Manage Movies to display showtimes and seat booking here.</p>
+            <button type="button" class="header-btn primary" onclick="openKioskMovieManager()">+ Manage Movies</button>
+          </div>
+        `;
         return;
       }
+      const renderSig = list.map(m => `${m.id}|${m.title}|${m.lang}|${m.genre}|${m.duration}|${m.rating}|${m.availabilityStatus}|${getMoviePosterCss(m)}`).join(';;');
+      if (container.dataset.renderSig === renderSig) return;
+      container.dataset.renderSig = renderSig;
       container.innerHTML = list.map(m => `
     <article class="movie-card" onclick="selectMovieForDetail('${m.id}')">
       <div class="movie-poster-box" style="background-image:${getMoviePosterCss(m)}">
@@ -5625,6 +5668,9 @@
       pDoc.open();
       pDoc.write(html);
       pDoc.close();
+      try {
+        window.ArteyssaReportFooter?.ensurePrintFooter(pDoc, { attributionOnly: true, compact: true, printOnly: false });
+      } catch (_) {}
 
       setTimeout(function() {
         try {
@@ -6082,6 +6128,20 @@
       if (titleEl) titleEl.textContent = comp;
       if (eyeEl) eyeEl.textContent = comp.toUpperCase();
       document.title = comp + ' — Movies, Shows & Tickets';
+    } catch (_) {}
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const isEmbeddedErp =
+        sp.get('embed') === '1' ||
+        sp.get('desktop') === '1' ||
+        /Electron/i.test(navigator.userAgent || '') ||
+        (window.self !== window.top) ||
+        (window.location.hash && window.location.hash.includes('cl-session='));
+      if (isEmbeddedErp) {
+        document.body.classList.add('rc-desktop-kiosk');
+        const profBtn = document.getElementById('customerProfileButton');
+        if (profBtn) profBtn.remove();
+      }
     } catch (_) {}
   })();
 </script>

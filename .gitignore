@@ -64,3 +64,5 @@ enterprise-production/
 
 .vercel
 .env*
+
+legacy-desktop/electron-app/dist-installer/

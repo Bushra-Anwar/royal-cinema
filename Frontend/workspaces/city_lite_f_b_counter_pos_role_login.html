@@ -12,6 +12,12 @@
   <!-- Lucide Icons -->
   <script src="lucide.min.js"></script>
   <script src="/assets/js/royal-demo-sync.js"></script>
+  <script src="/report-footer.js"></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', function () {
+      window.ArteyssaReportFooter?.ensurePrintFooter(document, { printOnly: true });
+    });
+  </script>
 
   <script>
     tailwind.config = {
@@ -4756,7 +4762,8 @@ table tbody td {
         <div style="font-size:11px;font-weight:800;">ROW ${s.row || ''} · SEAT ${s.seatLabel}</div>
       </div>`;
     }).join('');
-    win.document.write(`<html><body style="font-family:sans-serif;padding:16px;"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;">${cards}</div><script>window.onload=()=>window.print();<\/script></body></html>`);
+    const fHtml = window.ArteyssaReportFooter ? window.ArteyssaReportFooter.buildFooterHtml({ attributionOnly: true }) : '';
+    win.document.write(`<html><body style="font-family:sans-serif;padding:16px;"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;">${cards}</div><div style="margin-top:16px;">${fHtml}</div><script>window.onload=()=>window.print();<\/script></body></html>`);
     win.document.close();
   }
 

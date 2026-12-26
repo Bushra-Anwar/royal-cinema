@@ -1,7 +1,12 @@
 {
-  "name": "royal-cinema-erp-desktop",
-  "version": "0.3.0",
+  "name": "arteyssa-it-solutions-erp",
+  "productName": "Arteyssa IT Solutions ERP",
+  "version": "0.3.2",
   "private": true,
-  "description": "Royal Cinema two-station desktop prototype",
-  "main": "main.cjs"
+  "description": "Arteyssa IT Solutions — Royal Cinema ERP Desktop Client",
+  "author": "Arteyssa IT Solutions",
+  "main": "main.cjs",
+  "dependencies": {
+    "electron-updater": "^6.8.3"
+  }
 }

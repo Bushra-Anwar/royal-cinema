@@ -15,11 +15,14 @@ function base64UrlDecode(str) {
 }
 
 function getSigningSecret() {
-  return process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+  const s = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
+  if (!s) throw new Error('[Security Guard] JWT/APP signing secret is not configured.');
+  return s;
 }
 
 function signSessionToken(payload, ttlSeconds = 86400) {
-  const now = Math.floor(Date.now() / 1000);
+  const nowMs = Date.now();
+  const now = Math.floor(nowMs / 1000);
   const claims = {
     sub: payload.userId || payload.username || payload.email || 'user',
     userId: payload.userId || null,
@@ -30,7 +33,9 @@ function signSessionToken(payload, ttlSeconds = 86400) {
     role: payload.role,
     companyId: payload.companyId || null,
     branchId: payload.branchId || null,
+    tempPasswordPendingChange: Boolean(payload.tempPasswordPendingChange),
     iat: now,
+    iatMs: nowMs,
     exp: now + ttlSeconds
   };
   const headerB64 = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));

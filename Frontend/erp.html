@@ -177,10 +177,10 @@ body.rc-desktop-app .staff-autofill-bar { display: none !important; }
   color: #ffffff;
 }
 .brand-title-cinema {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: var(--accent-gold, #f59e0b);
 }
 
 /* Headline & Subtitle */
@@ -2158,8 +2158,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
 <div id="sessionBootLoader" style="position:fixed;inset:0;z-index:9999;background:#faf6f2;display:grid;place-items:center;">
   <div style="text-align:center;font-family:Inter,system-ui,sans-serif;">
-    <div style="width:46px;height:46px;border-radius:14px;background:#ea580c;color:#fff;display:grid;place-items:center;margin:0 auto 12px;box-shadow:0 10px 24px rgba(234,88,12,0.28);"><i data-lucide="film" style="width:22px;height:22px;" aria-hidden="true"></i></div>
-    <div style="font-size:15px;font-weight:800;color:#181412;">Arteyssa IT Solutions ERP</div>
+    <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:52px;height:52px;object-fit:contain;margin:0 auto 12px;display:block;">
+    <div style="font-size:15px;font-weight:800;color:#181412;">Arteyssa <span style="color:#ea580c;">IT Solutions</span> ERP</div>
     <div style="font-size:12.5px;color:#786f6a;margin-top:4px;">Restoring your secure session...</div>
   </div>
 </div>
@@ -2173,28 +2173,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       <div class="cinema-content-top">
         <!-- Top Left Brand Logo (Crown + 5-hole Reel) -->
         <div class="brand-header-row">
-          <svg class="brand-logo-icon" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#fbbf24"/>
-                <stop offset="100%" stop-color="#d97706"/>
-              </linearGradient>
-            </defs>
-            <!-- Crown -->
-            <path d="M16 23L22 14L32 20L42 14L48 23L45 27H19L16 23Z" fill="url(#goldGrad)" stroke="#b45309" stroke-width="1.2"/>
-            <circle cx="22" cy="13" r="2.2" fill="#fef08a"/>
-            <circle cx="32" cy="18" r="2.5" fill="#fef08a"/>
-            <circle cx="42" cy="13" r="2.2" fill="#fef08a"/>
-            <!-- 5-Hole Film Reel -->
-            <circle cx="32" cy="41" r="19" fill="url(#goldGrad)" stroke="#b45309" stroke-width="1.5"/>
-            <circle cx="32" cy="41" r="6" fill="#0a121e" stroke="url(#goldGrad)" stroke-width="1.5"/>
-            <!-- 5 Spool Holes -->
-            <circle cx="32" cy="29" r="3.2" fill="#0a121e"/>
-            <circle cx="42" cy="36" r="3.2" fill="#0a121e"/>
-            <circle cx="38" cy="48" r="3.2" fill="#0a121e"/>
-            <circle cx="26" cy="48" r="3.2" fill="#0a121e"/>
-            <circle cx="22" cy="36" r="3.2" fill="#0a121e"/>
-          </svg>
+          <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" class="brand-logo-icon" style="object-fit:contain;background:rgba(255,255,255,0.95);border-radius:12px;padding:4px;box-shadow:0 4px 14px rgba(0,0,0,0.25);">
           <div class="brand-title-wrap">
             <span class="brand-title-royal">ARTEYSSA</span>
             <span class="brand-title-cinema">IT SOLUTIONS</span>
@@ -2407,11 +2386,6 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           </button>
         </div>
 
-        <!-- Staff Access Autofill Pills (SaaS Owner only) -->
-        <div class="staff-autofill-bar">
-          <span class="staff-autofill-title">STAFF AUTOFILL:</span>
-          <button type="button" class="staff-autofill-pill" onclick="quickFillRole('superadmin', 'Royal@Super2026', 'SaaS Owner')">SaaS Owner</button>
-        </div>
       </div>
     </section>
   </section>
@@ -2459,7 +2433,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           <a href="super-admin-portal.html" id="headerSaasConsoleBtn" class="sb-link" title="Open SaaS Owner Console">
             <i data-lucide="layout-dashboard" class="tab-icon-lucide"></i> <span class="sb-hide">SaaS Console</span>
           </a>
-          <a href="saas-website.html" target="_blank" class="sb-link" title="Open Public SaaS Website">
+          <a href="/desktop-download.html" id="headerDesktopErpBtn" target="_blank" class="sb-link" title="Open Windows Desktop ERP Installer">
+            <i data-lucide="monitor-down" class="tab-icon-lucide"></i> <span class="sb-hide">Desktop ERP</span>
+          </a>
+          <a href="/booking" target="_blank" class="sb-link" title="Open Public Cinema Booking Website">
             <i data-lucide="globe" class="tab-icon-lucide"></i> <span class="sb-hide">Public Website</span>
           </a>
         </div>
@@ -2474,13 +2451,16 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           <button type="button" class="tab-btn" data-tab="about" onclick="selectTab('about')" title="About Royal Cinema ERP">
             <i data-lucide="info" class="tab-icon-lucide"></i> <span class="sb-hide">About</span>
           </button>
+          <button type="button" id="sidebarSupportBtn" class="tab-btn" data-tab="support" onclick="openSupportModal()" title="Cinema Help &amp; Support">
+            <i data-lucide="headset" class="tab-icon-lucide"></i> <span class="sb-hide">Support</span>
+          </button>
         </div>
       </div>
     </div>
 
     <div class="sb-footer sb-hide">
       <div style="font-size:11px;color:var(--ink-500);">Cloud POS &amp; Multi-Station</div>
-      <div style="font-size:11.5px;font-weight:700;color:var(--ink-900);margin-top:2px;">Arteyssa IT Solutions ERP v1.2</div>
+      <div id="erpFooterVersion" style="font-size:11.5px;font-weight:700;color:var(--ink-900);margin-top:2px;">Arteyssa IT Solutions ERP v0.3.2</div>
       <a href="/legal-centre.html" target="_blank" style="display:inline-block;margin-top:4px;font-size:11px;color:var(--brand-orange);text-decoration:none;font-weight:600;">Legal &amp; Compliance Centre</a>
     </div>
   </aside>
@@ -2768,16 +2748,64 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     <div id="erpAboutView" class="dash-content hidden" style="max-width:960px;width:100%;margin:0 auto;">
       <div style="background:#ffffff;border:1px solid #ede7e4;border-radius:16px;padding:20px;box-shadow:0 4px 18px rgba(24,20,18,0.04);">
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #f1ece8;">
-          <div>
-            <span style="display:inline-block;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;margin-bottom:6px;">ROYAL CINEMA ERP v1.2</span>
-            <h2 style="font-size:20px;font-weight:800;color:#181412;margin:0;">About Royal Cinema ERP</h2>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:46px;height:46px;object-fit:contain;flex-shrink:0;">
+            <div>
+              <span id="erpAboutVersion" style="display:inline-block;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;margin-bottom:4px;">ARTEYSSA IT SOLUTIONS ERP v0.3.2</span>
+              <h2 style="font-size:20px;font-weight:800;color:#181412;margin:0;">About Arteyssa <span style="color:#ea580c;">IT Solutions</span> ERP</h2>
+            </div>
           </div>
-          <a href="/legal-centre.html" target="_blank" style="min-height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;background:#faf6f2;color:#ea580c;border:1px solid #fed7aa;font-size:12.5px;font-weight:700;text-decoration:none;white-space:nowrap;">Legal &amp; Compliance</a>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btnCheckUpdatesAbout" onclick="checkDesktopUpdatesInAbout()" style="min-height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;background:#ea580c;color:#fff;border:0;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;">Check for Updates</button>
+            <a href="/legal-centre.html" target="_blank" style="min-height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;background:#faf6f2;color:#ea580c;border:1px solid #fed7aa;font-size:12.5px;font-weight:700;text-decoration:none;white-space:nowrap;">Legal &amp; Compliance</a>
+          </div>
         </div>
 
         <p style="font-size:13.5px;line-height:1.65;color:#475569;margin:0 0 16px;">
-          <strong>Royal Cinema ERP</strong> is a unified cloud &amp; desktop cinema operations platform built for multiplexes and single-screen theatres. All ticketing, concessions, seat QR orders, and GST e-bills sync in real time with MongoDB Atlas.
+          <strong>Arteyssa IT Solutions ERP</strong> is a unified cloud &amp; desktop cinema operations platform built for multiplexes and single-screen theatres. All ticketing, concessions, seat QR orders, and GST e-bills sync securely with your cinema tenant.
         </p>
+
+        <div id="aboutClientLicenseGrid" class="erp-settings-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px;">
+          <div style="padding:12px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Registered Cinema</div>
+            <div id="aboutCompanyName" style="font-size:13px;font-weight:800;color:#181412;margin-top:3px;">—</div>
+          </div>
+          <div style="padding:12px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Current Branch</div>
+            <div id="aboutBranchName" style="font-size:13px;font-weight:800;color:#181412;margin-top:3px;">—</div>
+          </div>
+          <div style="padding:12px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Subscription Plan</div>
+            <div id="aboutPlanName" style="font-size:13px;font-weight:800;color:#181412;margin-top:3px;">—</div>
+          </div>
+          <div style="padding:12px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Subscription Status</div>
+            <div id="aboutSubStatus" style="font-size:13px;font-weight:800;color:#047857;margin-top:3px;">—</div>
+          </div>
+          <div style="padding:12px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Start / Paid Date</div>
+            <div id="aboutSubStart" style="font-size:13px;font-weight:800;color:#181412;margin-top:3px;">—</div>
+          </div>
+          <div style="padding:12px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Expiry / Valid Till</div>
+            <div id="aboutSubExpiry" style="font-size:13px;font-weight:800;color:#181412;margin-top:3px;">—</div>
+          </div>
+        </div>
+
+        <div id="aboutUpdateStatusBox" style="padding:12px 14px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12.5px;color:#334155;margin-bottom:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+          <span><strong>Application &amp; Update Status:</strong> <span id="aboutUpdateStatusText">Running Arteyssa IT Solutions ERP v0.3.2</span></span>
+          <span style="font-size:12px;color:#64748b;">License: Authorized Client Workstation</span>
+        </div>
+
+        <div style="padding:12px 14px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#475569;">
+          <div>
+            <strong>Website:</strong> <a href="https://royalcinema.in" target="_blank" style="color:#ea580c;text-decoration:none;font-weight:700;">royalcinema.in</a> &nbsp;|&nbsp;
+            <strong>Support:</strong> <button type="button" onclick="openSupportModal()" style="background:none;border:0;padding:0;color:#ea580c;font-weight:700;cursor:pointer;font-size:12px;">Contact Support</button> &nbsp;|&nbsp;
+            <a href="/legal-centre.html#terms" target="_blank" style="color:#ea580c;text-decoration:none;font-weight:600;">Terms &amp; Conditions</a> &nbsp;|&nbsp;
+            <a href="/legal-centre.html#privacy" target="_blank" style="color:#ea580c;text-decoration:none;font-weight:600;">Privacy Policy</a>
+          </div>
+          <div>&copy; 2026 Arteyssa IT Solutions. All rights reserved.</div>
+        </div>
 
         <div class="erp-settings-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
           <div style="padding:14px;border-radius:12px;background:#faf6f2;border:1px solid #ede7e4;">
@@ -2933,28 +2961,81 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   }
 
   window.selectBranchFromModal = function(branchId) {
-    const target = companyBranchesCache.find(b => b.branchId === branchId);
+    const target = companyBranchesCache.find(b => (b.branchId || b.id) === branchId);
     if (!target) return;
+    const tName = target.branchName || target.name || target.city || 'Main Branch';
 
     if (target.subscription && target.subscription.status !== 'active') {
       const alertBox = document.getElementById('branchAlertBox');
       alertBox.classList.remove('hidden');
       alertBox.innerHTML = `
-        <strong>⚠️ Surat Branch Subscription Expired:</strong><br>
-        Surat branch subscription ended on ${target.subscription.validTill}. Workstation access for Surat is temporarily restricted.<br>
-        <strong>Important:</strong> Your other cinema branches (Ahmedabad &amp; Gandhinagar) remain fully operational and active.
+        <strong>⚠️ ${tName} Subscription Expired:</strong><br>
+        ${tName} subscription ended on ${target.subscription.validTill || 'N/A'}. Workstation access for this branch is temporarily restricted.
         <div style="margin-top:8px;">
-          <a href="client-portal.html" target="_blank" style="color:#dc2626;font-weight:800;text-decoration:underline;">Click here to Renew Surat Branch in Client Portal &rarr;</a>
+          <a href="client-portal.html" target="_blank" style="color:#dc2626;font-weight:800;text-decoration:underline;">Click here to Renew Branch in Client Portal &rarr;</a>
         </div>
       `;
       return;
     }
 
     activeBranchId = branchId;
-    activeBranchName = target.branchName;
+    activeBranchName = tName;
+    try {
+      const cid = currentUser?.companyId || 'default';
+      localStorage.setItem('rc_active_branch_' + cid, branchId);
+    } catch (_) {}
     const disp = document.getElementById('currentBranchDisplay');
-    if (disp) disp.textContent = target.branchName.replace('Royal Cinema - ', '');
+    if (disp) {
+      const compName = currentUser?.companyName ? String(currentUser.companyName).trim() : '';
+      let cleanName = String(tName).trim();
+      if (compName && cleanName.toLowerCase().startsWith(compName.toLowerCase() + ' - ')) {
+        cleanName = cleanName.slice(compName.length + 3);
+      }
+      disp.textContent = cleanName || target.city || 'Main Branch';
+    }
     closeBranchModal();
+    if (typeof loadErpSettings === 'function') loadErpSettings();
+    const frame = document.getElementById('activeWorkspaceFrame');
+    if (frame && frame.contentWindow) {
+      try {
+        frame.contentWindow.postMessage({ type: 'rc-branch-changed', companyId: currentUser?.companyId || '', branchId }, window.location.origin);
+      } catch (_) {}
+    }
+    if (window.__activeWorkspaceKey) {
+      loadWorkspaceIframe(window.__activeWorkspaceKey);
+    }
+  };
+
+  window.syncHeaderBranchesFromBackend = async function() {
+    try {
+      const tok = (() => { try { return localStorage.getItem('royal_erp_token') || ''; } catch (_) { return ''; } })();
+      const res = await fetch('/api/client/branches', {
+        credentials: 'include',
+        cache: 'no-store',
+        headers: tok ? { Authorization: 'Bearer ' + tok } : {}
+      }).then(r => r.json()).catch(() => null);
+      if (res && Array.isArray(res.branches) && res.branches.length > 0) {
+        companyBranchesCache = res.branches.map(b => ({
+          ...b,
+          branchId: b.branchId || b.id,
+          branchName: b.branchName || b.name || b.city || 'Main Branch'
+        }));
+        const cid = currentUser?.companyId || 'default';
+        const savedId = (() => { try { return localStorage.getItem('rc_active_branch_' + cid) || ''; } catch (_) { return ''; } })();
+        const chosen = companyBranchesCache.find(b => b.branchId === (currentUser?.branchId || savedId))
+          || companyBranchesCache.find(b => b.subscription?.status === 'active')
+          || companyBranchesCache[0];
+        if (chosen) {
+          activeBranchId = chosen.branchId;
+          activeBranchName = chosen.branchName;
+          const disp = document.getElementById('currentBranchDisplay');
+          if (disp) disp.textContent = chosen.branchName || chosen.city || 'Main Branch';
+        }
+      } else {
+        const disp = document.getElementById('currentBranchDisplay');
+        if (disp) disp.textContent = currentUser?.branchName || currentUser?.companyName || 'Main Branch';
+      }
+    } catch (_) {}
   };
 
   // --- Help & Support Modal Functions (Production Dynamic Data) ---
@@ -4048,6 +4129,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         }));
       } catch (err) {}
 
+      if (res.user?.tempPasswordPendingChange) {
+        await promptMandatoryPasswordChange(password);
+      }
+
       // Trigger Welcome Animation before opening workspace
       showWelcomeSplash(currentUser, () => {
         openAppShell();
@@ -4060,6 +4145,68 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       btn.textContent = origText;
     }
   });
+
+  function promptMandatoryPasswordChange(initialCurrentPassword) {
+    return new Promise((resolve, reject) => {
+      const existing = document.getElementById('mandatoryPwChangeModal');
+      if (existing) existing.remove();
+      const modal = document.createElement('div');
+      modal.id = 'mandatoryPwChangeModal';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,0.72);display:grid;place-items:center;padding:16px;';
+      modal.innerHTML = `
+        <div style="background:#fff;border-radius:16px;max-width:420px;width:100%;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,0.28);font-family:Inter,system-ui,sans-serif;">
+          <h3 style="margin:0 0 6px;font-size:18px;font-weight:800;color:#0f172a;">Set Permanent Password</h3>
+          <p style="margin:0 0 14px;font-size:13px;color:#475569;">You signed in with a one-time recovery credential. Please set a new password (min 8 characters) to continue.</p>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <input id="mpcCurrPw" type="password" placeholder="Temporary / current password" style="padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:13.5px;">
+            <input id="mpcNewPw" type="password" placeholder="New password (min 8 chars)" style="padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:13.5px;">
+            <input id="mpcConfirmPw" type="password" placeholder="Confirm new password" style="padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:13.5px;">
+            <div id="mpcErr" style="color:#dc2626;font-size:12.5px;min-height:18px;"></div>
+            <button id="mpcSubmitBtn" type="button" style="padding:11px 16px;border-radius:10px;border:0;background:#ea580c;color:#fff;font-weight:700;font-size:14px;cursor:pointer;">Update Password &amp; Continue</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      const currEl = modal.querySelector('#mpcCurrPw');
+      if (initialCurrentPassword) currEl.value = initialCurrentPassword;
+      const errEl = modal.querySelector('#mpcErr');
+      const submitBtn = modal.querySelector('#mpcSubmitBtn');
+      submitBtn.addEventListener('click', async () => {
+        const cur = currEl.value;
+        const np = modal.querySelector('#mpcNewPw').value;
+        const cp = modal.querySelector('#mpcConfirmPw').value;
+        if (!cur || np.length < 8) { errEl.textContent = 'New password must be at least 8 characters.'; return; }
+        if (np !== cp) { errEl.textContent = 'Passwords do not match.'; return; }
+        submitBtn.disabled = true;
+        errEl.textContent = '';
+        try {
+          const tok = localStorage.getItem('royal_erp_token') || '';
+          const r = await fetch('/api/auth/change-password', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) },
+            body: JSON.stringify({ currentPassword: cur, newPassword: np })
+          });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok || !data.ok) {
+            errEl.textContent = data.error || data.message || 'Could not update password.';
+            submitBtn.disabled = false;
+            return;
+          }
+          if (data.token) localStorage.setItem('royal_erp_token', data.token);
+          if (currentUser) {
+            currentUser.tempPasswordPendingChange = false;
+            localStorage.setItem('royal_current_user', JSON.stringify(currentUser));
+          }
+          modal.remove();
+          resolve(true);
+        } catch (e) {
+          errEl.textContent = 'Network error: ' + (e?.message || e);
+          submitBtn.disabled = false;
+        }
+      });
+    });
+  }
 
   // --- Welcome Animation ---
   function showWelcomeSplash(user, callback) {
@@ -4106,6 +4253,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   };
 
   function openAppShell() {
+    if (currentUser?.tempPasswordPendingChange) {
+      promptMandatoryPasswordChange('').then(() => openAppShell());
+      return;
+    }
     window.__rcCurrentUser = currentUser;
     if (typeof showToast === 'function') window.showToast = showToast;
     const wasAlreadyOpen = !$('appShell').classList.contains('hidden');
@@ -4121,6 +4272,21 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       const rUpper = String(currentUser.role || '').trim().toUpperCase();
       const isOwner = rUpper === 'SERVICE_PROVIDER' || rUpper === 'SAAS_OWNER' || rUpper === 'PROVIDER';
       sbBrandEl.textContent = (!isOwner && currentUser.companyName) ? String(currentUser.companyName).toUpperCase() : 'ARTEYSSA IT SOLUTIONS';
+      const sbBadgeEl = document.querySelector('.sb-logo-badge');
+      if (sbBadgeEl) {
+        if (isOwner) {
+          sbBadgeEl.style.background = '#ffffff';
+          sbBadgeEl.style.border = '1px solid #e2e8f0';
+          sbBadgeEl.innerHTML = '<img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:24px;height:24px;object-fit:contain;display:block;">';
+        } else {
+          sbBadgeEl.style.background = '';
+          sbBadgeEl.style.border = '';
+          sbBadgeEl.innerHTML = '<i data-lucide="film" style="width:18px;height:18px;"></i>';
+        }
+      }
+    }
+    if (typeof syncHeaderBranchesFromBackend === 'function') {
+      syncHeaderBranchesFromBackend();
     }
 
     const badge = $('headerRoleBadge');
@@ -4683,41 +4849,84 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       if (typeof loadErpSettings === 'function') loadErpSettings();
     } else if (tabKey === 'about') {
       if ($('erpAboutView')) $('erpAboutView').classList.remove('hidden');
+      if (typeof window.refreshClientAboutView === 'function') window.refreshClientAboutView();
     } else if (WORKSPACES[tabKey]) {
       $('workspaceFrameContainer').classList.remove('hidden');
       loadWorkspaceIframe(tabKey);
     }
   }
 
-  function loadErpSettings() {
+  async function loadErpSettings() {
     try {
-      const saved = JSON.parse(localStorage.getItem('rc_erp_settings') || '{}');
-      if ($('erpSetCinemaName')) $('erpSetCinemaName').value = saved.cinemaName || currentUser?.companyName || 'Royal Cinema';
-      if ($('erpSetBranchName')) $('erpSetBranchName').value = saved.branchName || ($('currentBranchDisplay')?.textContent || 'Ahmedabad');
-      if ($('erpSetCurrency')) $('erpSetCurrency').value = saved.currency || 'INR';
-      if ($('erpSetGstMode')) $('erpSetGstMode').value = saved.gstMode || 'inclusive';
-      if ($('erpSetThermalPrint')) $('erpSetThermalPrint').checked = saved.thermalPrint !== false;
-      if ($('erpSetOrderAlerts')) $('erpSetOrderAlerts').checked = saved.orderAlerts !== false;
+      const legacy = JSON.parse(localStorage.getItem('rc_erp_settings') || '{}');
+      const wsPrefs = JSON.parse(localStorage.getItem('rc_erp_workstation_prefs') || '{}');
+      let cloud = null;
+      try {
+        const res = await fetch('/api/client/erp-settings', { credentials: 'include', cache: 'no-store' });
+        if (res.ok) {
+          const d = await res.json().catch(() => ({}));
+          cloud = d?.settings || null;
+        }
+      } catch (_) {}
+      if (!cloud && (legacy.cinemaName || legacy.currency || legacy.gstMode)) {
+        cloud = {
+          cinemaName: legacy.cinemaName || currentUser?.companyName || 'Royal Cinema',
+          branchName: legacy.branchName || ($('currentBranchDisplay')?.textContent || 'Ahmedabad'),
+          currency: legacy.currency || 'INR',
+          gstMode: legacy.gstMode || 'inclusive',
+          orderAlerts: legacy.orderAlerts !== false
+        };
+        fetch('/api/client/erp-settings', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(cloud)
+        }).catch(() => {});
+      }
+      const eff = cloud || legacy || {};
+      if ($('erpSetCinemaName')) $('erpSetCinemaName').value = eff.cinemaName || currentUser?.companyName || 'Royal Cinema';
+      if ($('erpSetBranchName')) $('erpSetBranchName').value = eff.branchName || ($('currentBranchDisplay')?.textContent || 'Ahmedabad');
+      if ($('erpSetCurrency')) $('erpSetCurrency').value = eff.currency || 'INR';
+      if ($('erpSetGstMode')) $('erpSetGstMode').value = eff.gstMode || 'inclusive';
+      if ($('erpSetOrderAlerts')) $('erpSetOrderAlerts').checked = eff.orderAlerts !== false;
+      const thermalVal = wsPrefs.thermalPrint !== undefined ? wsPrefs.thermalPrint : (legacy.thermalPrint !== false);
+      if ($('erpSetThermalPrint')) $('erpSetThermalPrint').checked = Boolean(thermalVal);
     } catch (_) {}
   }
 
-  window.saveErpSettings = function() {
-    const payload = {
+  window.saveErpSettings = async function() {
+    const cloudPayload = {
       cinemaName: $('erpSetCinemaName')?.value?.trim() || 'Royal Cinema',
       branchName: $('erpSetBranchName')?.value?.trim() || 'Ahmedabad',
       currency: $('erpSetCurrency')?.value || 'INR',
       gstMode: $('erpSetGstMode')?.value || 'inclusive',
-      thermalPrint: Boolean($('erpSetThermalPrint')?.checked),
       orderAlerts: Boolean($('erpSetOrderAlerts')?.checked)
     };
-    try { localStorage.setItem('rc_erp_settings', JSON.stringify(payload)); } catch (_) {}
-    if ($('currentBranchDisplay')) $('currentBranchDisplay').textContent = payload.branchName;
+    const wsPayload = {
+      thermalPrint: Boolean($('erpSetThermalPrint')?.checked)
+    };
+    try {
+      localStorage.setItem('rc_erp_workstation_prefs', JSON.stringify(wsPayload));
+      localStorage.setItem('rc_erp_settings', JSON.stringify({ ...cloudPayload, ...wsPayload }));
+    } catch (_) {}
+    let cloudSaved = false;
+    try {
+      const res = await fetch('/api/client/erp-settings', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cloudPayload)
+      });
+      cloudSaved = res.ok;
+    } catch (_) {}
+    if ($('currentBranchDisplay')) $('currentBranchDisplay').textContent = cloudPayload.branchName;
     const badge = $('erpSettingsSavedBadge');
     if (badge) {
+      badge.textContent = cloudSaved ? 'Cloud Synced ✓' : 'Saved Locally ✓';
       badge.classList.remove('hidden');
       setTimeout(() => badge.classList.add('hidden'), 2500);
     }
-    if (typeof showToast === 'function') showToast('Workspace settings saved.');
+    if (typeof showToast === 'function') showToast(cloudSaved ? 'Settings synced to cloud.' : 'Settings saved locally.');
   };
 
   function loadWorkspaceIframe(wsKey) {
@@ -4750,12 +4959,16 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       screens: screenCount,
       plan: cleanPlan
     };
+    window.__activeWorkspaceKey = wsKey;
     const params = new URLSearchParams({
+      embed: '1',
       screens: screenCount,
       plan: cleanPlan,
       company: company
     });
     if (companyId) params.set('companyId', companyId);
+    if (typeof activeBranchId !== 'undefined' && activeBranchId) params.set('branchId', activeBranchId);
+    if (document.body.classList.contains('rc-desktop-app')) params.set('desktop', '1');
     const prefix = ws.rootLevel ? '' : 'workspaces/';
     const frame = $('activeWorkspaceFrame');
     if (frame) {
@@ -4778,23 +4991,28 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         $('authView')?.classList.remove('hidden');
         return;
       }
+      const isDesktopSess =
+        new URLSearchParams(window.location.search).get('desktop') === '1' ||
+        /Electron/i.test(navigator.userAgent || '');
       let savedToken = '';
       try {
-        if (window.location.hash && window.location.hash.includes('desktop_token=')) {
-          const dt = decodeURIComponent(window.location.hash.split('desktop_token=')[1].split('&')[0] || '');
-          if (dt) {
-            localStorage.setItem('royal_erp_token', dt);
+        if (isDesktopSess) {
+          localStorage.removeItem('royal_erp_token');
+          sessionStorage.removeItem('royal_erp_token');
+          if (window.location.hash && window.location.hash.includes('desktop_token=')) {
             history.replaceState(null, '', window.location.pathname + window.location.search);
           }
+        } else {
+          savedToken = localStorage.getItem('royal_erp_token') || '';
         }
-        savedToken = localStorage.getItem('royal_erp_token') || '';
       } catch (_) {}
       const hdrs = savedToken ? { 'Authorization': 'Bearer ' + savedToken } : {};
+      const sessionUrl = isDesktopSess ? '/api/auth/session?clientType=desktop' : '/api/auth/session';
 
-      let sRes = await fetch('/api/auth/session', { credentials: 'include', headers: hdrs, cache: 'no-store' }).catch(() => null);
-      if ((!sRes || sRes.status >= 500) && savedToken) {
+      let sRes = await fetch(sessionUrl, { credentials: 'include', headers: hdrs, cache: 'no-store' }).catch(() => null);
+      if ((!sRes || sRes.status >= 500) && (savedToken || isDesktopSess)) {
         await new Promise(r => setTimeout(r, 500));
-        sRes = await fetch('/api/auth/session', { credentials: 'include', headers: hdrs, cache: 'no-store' }).catch(() => null);
+        sRes = await fetch(sessionUrl, { credentials: 'include', headers: hdrs, cache: 'no-store' }).catch(() => null);
       }
 
       if (!sRes || !sRes.ok) {
@@ -4817,9 +5035,14 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           companyId: sData.companyId !== undefined ? sData.companyId : sData.user.companyId,
           branchId: sData.branchId !== undefined ? sData.branchId : sData.user.branchId,
           subscription: sData.subscription || sData.user.subscription,
-          accountCategory: sData.accountCategory || sData.user.accountCategory
+          accountCategory: sData.accountCategory || sData.user.accountCategory,
+          tempPasswordPendingChange: Boolean(sData.user.tempPasswordPendingChange || sData.tempPasswordPendingChange)
         };
         try { localStorage.setItem('royal_current_user', JSON.stringify(currentUser)); } catch (_) {}
+        if (currentUser.tempPasswordPendingChange) {
+          hideSessionBootLoader();
+          await promptMandatoryPasswordChange('');
+        }
         openAppShell();
         hideSessionBootLoader();
       } else {
@@ -4851,6 +5074,21 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     if ($('activeWorkspaceFrame')) {
       $('activeWorkspaceFrame').src = 'about:blank';
     }
+    try {
+      if (window.cinemaAuth && typeof window.cinemaAuth.logout === 'function') {
+        window.cinemaAuth.logout().catch(() => {});
+        return;
+      }
+      const isDesktopEmbed = window.parent && window.parent !== window && (
+        document.body.classList.contains('rc-desktop-app') ||
+        new URLSearchParams(window.location.search).get('desktop') === '1' ||
+        /Electron/i.test(navigator.userAgent || '')
+      );
+      if (isDesktopEmbed) {
+        window.parent.postMessage({ type: 'royal-cinema-logout' }, '*');
+        return;
+      }
+    } catch (_) {}
     $('appShell').classList.add('hidden');
     $('authView').classList.remove('hidden');
     $('tabModeLogin').click();
@@ -5098,11 +5336,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           <td>${stationBadge}</td>
           <td style="font-family:monospace;color:#ea580c;font-weight:700">${esc(u.username)}</td>
           <td>${esc(u.email)}</td>
-          <td><span class="cred-tag" style="display:inline-flex;align-items:center;gap:4px;"><i data-lucide="key" style="width:12px;height:12px;color:#d97706;"></i> ${esc(u.plainPassword || 'User@12345')}</span></td>
+          <td><span class="cred-tag" style="display:inline-flex;align-items:center;gap:4px;"><i data-lucide="key" style="width:12px;height:12px;color:#d97706;"></i> Protected (Hashed)</span></td>
           <td style="font-size:11px;color:#64748b">${formatDate(u.createdAt)}</td>
           <td><span class="status ${u.status}">${u.status}</span></td>
           <td>
-            <button class="action-btn quick-login" onclick="loginAsStaff('${esc(u.username)}', '${esc(u.plainPassword || 'User@12345')}')" title="Test login as this staff" style="display:inline-flex;align-items:center;gap:3px;"><i data-lucide="log-in" style="width:12px;height:12px;"></i> Switch Login</button>
             <button class="action-btn" onclick="toggleStaff('${u.id}')">${u.status === 'active' ? 'Deactivate' : 'Activate'}</button>
             <button class="action-btn danger" onclick="deleteStaff('${u.id}', '${esc(u.name)}')">Delete</button>
           </td>
@@ -5343,21 +5580,11 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     }, duration);
   };
 
-  // --- Left Hero Feature Cards Handler ---
-  window.handleFeatureCardClick = function(type) {
-    if (type === 'booking') {
-      quickFillRole('ticketstaff', 'User@12345', 'Box Office Ticketing');
-      showToast('Box Office Ticketing selected. Click Sign In to launch.');
-    } else if (type === 'pos') {
-      quickFillRole('ticketstaff', 'User@12345', 'Counter POS');
-      showToast('🎫 Counter POS role selected. Click Sign In to launch POS counter.');
-    } else if (type === 'food') {
-      quickFillRole('foodstaff', 'User@12345', 'Food Staff');
-      showToast('Food & Beverage Concession role selected. Click Sign In.');
-    } else if (type === 'admin') {
-      quickFillRole('admin@royalcinema.in', 'Admin@12345', 'Cinema Manager');
-      showToast('Super Admin & Analytics role selected. Click Sign In.');
-    }
+  // --- Left Hero Feature Cards Handler (No Hardcoded Credentials) ---
+  window.handleFeatureCardClick = function() {
+    const userInp = $('loginUser');
+    if (userInp) userInp.focus();
+    if (typeof showToast === 'function') showToast('Sign in with your authorized cinema account.');
   };
 
   // --- Forgot Password Modal Functions (Gmail OTP Reset) ---
@@ -6245,10 +6472,85 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         if (isDesktop) {
           const pSec = document.getElementById('platformPortalsSection');
           if (pSec) { pSec.classList.add('hidden'); pSec.style.display = 'none'; }
-          const sb = document.getElementById('erpSidebar');
-          if (sb) sb.classList.add('collapsed');
-          document.body.classList.add('rc-sidebar-collapsed');
         }
+        window.refreshClientAboutView = async function() {
+          try {
+            const cEl = document.getElementById('aboutCompanyName');
+            const bEl = document.getElementById('aboutBranchName');
+            const pEl = document.getElementById('aboutPlanName');
+            const sEl = document.getElementById('aboutSubStatus');
+            const stEl = document.getElementById('aboutSubStart');
+            const exEl = document.getElementById('aboutSubExpiry');
+            const hdrComp = document.getElementById('headerCompanyName')?.textContent?.trim();
+            if (cEl && hdrComp) cEl.textContent = hdrComp;
+            if (bEl) bEl.textContent = document.getElementById('currentBranchDisplay')?.textContent?.trim() || 'Main Branch';
+            const res = await fetch('/api/auth/session?clientType=desktop', { credentials: 'include', cache: 'no-store' }).catch(() => null);
+            if (res && res.ok) {
+              const d = await res.json().catch(() => ({}));
+              const sub = d?.subscription || d?.user?.subscription || {};
+              if (cEl) cEl.textContent = d?.user?.companyName || hdrComp || 'Authorized Cinema';
+              if (pEl) pEl.textContent = sub.planName || 'Active Cinema Plan';
+              if (sEl) sEl.textContent = sub.status || 'Active';
+              if (stEl) stEl.textContent = sub.paidDate || sub.startDate || 'Active';
+              if (exEl) exEl.textContent = sub.validTill || sub.nextDueDate || 'Active';
+            }
+          } catch (_) {}
+        };
+        window.checkDesktopUpdatesInAbout = async function() {
+          const statusEl = document.getElementById('aboutUpdateStatusText');
+          const btn = document.getElementById('btnCheckUpdatesAbout');
+          if (btn) btn.disabled = true;
+          if (statusEl) statusEl.textContent = 'Checking official release server...';
+          try {
+            if (window.cinemaUpdater && typeof window.cinemaUpdater.checkForUpdates === 'function') {
+              const res = await window.cinemaUpdater.checkForUpdates();
+              const st = res?.status || (await window.cinemaUpdater.getStatus?.()) || {};
+              if (statusEl) {
+                if (st.state === 'ready_to_install') {
+                  statusEl.textContent = `Update v${st.downloadedVersion || ''} downloaded and ready to install.`;
+                } else if (st.state === 'downloaded_deferred') {
+                  statusEl.textContent = `Update v${st.downloadedVersion || ''} downloaded (waiting for active booking/shift to finish).`;
+                } else if (st.state === 'downloading') {
+                  statusEl.textContent = `Downloading update v${st.availableVersion || ''} (${st.progressPercent || 0}%)...`;
+                } else if (st.state === 'up_to_date') {
+                  statusEl.textContent = `You are up to date (v${st.currentVersion || '0.3.2'} · ${st.channel || 'stable'} channel).`;
+                } else if (st.error) {
+                  statusEl.textContent = st.error;
+                } else {
+                  statusEl.textContent = `Checked (${st.channel || 'stable'} channel).`;
+                }
+              }
+              return;
+            }
+            const res = await fetch('/api/desktop/latest-version', { credentials: 'include', cache: 'no-store' });
+            const data = await res.json().catch(() => ({}));
+            const latest = String(data?.version || data?.release?.version || '0.3.2').replace(/^v/i, '');
+            const current = '0.3.2';
+            if (statusEl) {
+              statusEl.textContent = latest === current
+                ? `You are up to date (v${current}).`
+                : `Update available: v${latest} (current: v${current}).`;
+            }
+          } catch (_) {
+            if (statusEl) statusEl.textContent = 'Unable to reach release server. Check your internet connection.';
+          } finally {
+            if (btn) btn.disabled = false;
+          }
+        };
+        try {
+          fetch('/api/desktop/latest-version', { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+              const v = d && (d.version || d.release?.version);
+              if (!v) return;
+              const cleanV = String(v).replace(/^v/i, '');
+              const fv = document.getElementById('erpFooterVersion');
+              if (fv) fv.textContent = 'Arteyssa IT Solutions ERP v' + cleanV;
+              const av = document.getElementById('erpAboutVersion');
+              if (av) av.textContent = 'ARTEYSSA IT SOLUTIONS ERP v' + cleanV;
+            })
+            .catch(() => {});
+        } catch (_) {}
         if (isDesktop && new URLSearchParams(window.location.search).get('desktop') === '1') {
           try { localStorage.setItem('royal_active_tab', 'booking'); } catch (_) {}
         }
@@ -6260,6 +6562,18 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
       } catch (_) {}
 
       // Centralized Cloud Sync Status & Safe Offline Queue Flush
+      let backendReachable = true;
+      async function probeCloudHealth() {
+        if (!navigator.onLine) { backendReachable = false; updateCloudSyncBadge(); return; }
+        try {
+          const r = await fetch('/api/health/storage', { cache: 'no-store' });
+          const d = r && r.ok ? await r.json().catch(() => null) : null;
+          backendReachable = Boolean(d && d.ok);
+        } catch (_) {
+          backendReachable = false;
+        }
+        updateCloudSyncBadge();
+      }
       function updateCloudSyncBadge() {
         const badge = document.getElementById('cloudSyncStatusBadge');
         if (!badge) return;
@@ -6268,11 +6582,11 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           const q = JSON.parse(localStorage.getItem('rc_offline_sync_queue') || '[]');
           if (Array.isArray(q)) pendingCount = q.length;
         } catch (_) {}
-        if (!navigator.onLine) {
+        if (!navigator.onLine || !backendReachable) {
           badge.style.background = '#fef2f2';
           badge.style.color = '#dc2626';
           badge.style.borderColor = '#fecaca';
-          badge.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#ef4444;display:inline-block;"></span> Offline${pendingCount ? ' · Not Synced (' + pendingCount + ')' : ''}`;
+          badge.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#ef4444;display:inline-block;"></span> ${!navigator.onLine ? 'Offline' : 'Sync Error'}${pendingCount ? ' · Queued (' + pendingCount + ')' : ''}`;
         } else if (pendingCount > 0) {
           badge.style.background = '#fffbeb';
           badge.style.color = '#b45309';
@@ -6304,9 +6618,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         } catch (_) {}
         updateCloudSyncBadge();
       }
-      window.addEventListener('online', flushOfflineSyncQueue);
+      window.addEventListener('online', () => { probeCloudHealth(); flushOfflineSyncQueue(); });
       window.addEventListener('offline', updateCloudSyncBadge);
-      updateCloudSyncBadge();
+      probeCloudHealth();
+      setInterval(probeCloudHealth, 30000);
     })();
   </script>
   <script src="/assets/js/royal-icons.js" defer></script>

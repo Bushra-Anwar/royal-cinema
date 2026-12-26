@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 // Root directory is resources/app
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
@@ -10,6 +11,9 @@ const FRONTEND_DIR = fs.existsSync(path.resolve(ROOT_DIR, '..', 'Frontend'))
     : ROOT_DIR);
 
 function loadEnv() {
+  if (String(process.env.RC_IGNORE_DOTENV || '').trim() === '1') {
+    return {};
+  }
   const candidates = [
     path.join(ROOT_DIR, '..', '.env'),
     path.join(ROOT_DIR, '..', '.env.local'),
@@ -42,6 +46,24 @@ function loadEnv() {
 }
 
 const ENV = loadEnv();
+const IS_PROD_RUNTIME = String(process.env.NODE_ENV || '').toLowerCase() === 'production' || Boolean(process.env.VERCEL);
+const RESOLVED_APP_SECRET = String(process.env.APP_SECRET_KEY || ENV.APP_SECRET_KEY || '').trim() || (IS_PROD_RUNTIME ? '' : crypto.randomBytes(32).toString('hex'));
+const RESOLVED_QR_SECRET = String(process.env.QR_PICKUP_SECRET || ENV.QR_PICKUP_SECRET || '').trim() || (IS_PROD_RUNTIME ? '' : crypto.randomBytes(32).toString('hex'));
+const RESOLVED_SA_HASH = String(process.env.SUPER_ADMIN_PASSWORD_HASH || ENV.SUPER_ADMIN_PASSWORD_HASH || '').trim();
+const RESOLVED_SA_SALT = String(process.env.SUPER_ADMIN_PASSWORD_SALT || ENV.SUPER_ADMIN_PASSWORD_SALT || '').trim();
+const RAW_SA_PASS = String(process.env.SUPER_ADMIN_PASSWORD || ENV.SUPER_ADMIN_PASSWORD || '').trim();
+const RESOLVED_ADMIN_PASS = String(process.env.ADMIN_PASSWORD || ENV.ADMIN_PASSWORD || '').trim();
+
+let SA_HASH = RESOLVED_SA_HASH;
+let SA_SALT = RESOLVED_SA_SALT;
+if ((!SA_HASH || !SA_SALT) && RAW_SA_PASS) {
+  SA_SALT = crypto.randomBytes(16).toString('hex');
+  SA_HASH = crypto.scryptSync(RAW_SA_PASS, SA_SALT, 64).toString('hex');
+}
+
+if (IS_PROD_RUNTIME && (!RESOLVED_APP_SECRET || RESOLVED_APP_SECRET.length < 16 || !RESOLVED_QR_SECRET || RESOLVED_QR_SECRET.length < 16 || RESOLVED_QR_SECRET === RESOLVED_APP_SECRET || !SA_HASH || !SA_SALT)) {
+  throw new Error('[Security Guard] Missing or invalid required production authentication secrets (APP_SECRET_KEY, independent QR_PICKUP_SECRET, SUPER_ADMIN_PASSWORD_HASH/SALT). Refusing to start.');
+}
 
 module.exports = {
   PORT: process.env.PORT || ENV.PORT || 3000,
@@ -50,13 +72,15 @@ module.exports = {
   FRONTEND_URL: process.env.FRONTEND_URL || ENV.FRONTEND_URL || 'https://royalcinema.in',
   API_BASE_URL: process.env.API_BASE_URL || ENV.API_BASE_URL || 'https://api.royalcinema.in',
   CORS_ORIGIN: process.env.CORS_ORIGIN || ENV.CORS_ORIGIN || 'https://royalcinema.in',
-  SUPER_ADMIN_USERNAME: ENV.SUPER_ADMIN_USERNAME || 'superadmin',
-  SUPER_ADMIN_EMAIL: (ENV.SUPER_ADMIN_EMAIL || 'superadmin@royalcinema.in').toLowerCase(),
-  SUPER_ADMIN_PASSWORD: ENV.SUPER_ADMIN_PASSWORD || 'Royal@Super2026',
-  ADMIN_USERNAME: ENV.ADMIN_USERNAME || 'admin',
-  ADMIN_EMAIL: (ENV.ADMIN_EMAIL || 'admin@royalcinema.in').toLowerCase(),
-  ADMIN_PASSWORD: ENV.ADMIN_PASSWORD || 'Admin@12345',
-  APP_SECRET_KEY: process.env.APP_SECRET_KEY || ENV.APP_SECRET_KEY || 'royal-cinema-secret-key-2026',
+  SUPER_ADMIN_USERNAME: String(process.env.SUPER_ADMIN_USERNAME || ENV.SUPER_ADMIN_USERNAME || '').trim(),
+  SUPER_ADMIN_EMAIL: String(process.env.SUPER_ADMIN_EMAIL || ENV.SUPER_ADMIN_EMAIL || '').trim().toLowerCase(),
+  SUPER_ADMIN_PASSWORD_HASH: SA_HASH,
+  SUPER_ADMIN_PASSWORD_SALT: SA_SALT,
+  ADMIN_USERNAME: String(process.env.ADMIN_USERNAME || ENV.ADMIN_USERNAME || '').trim(),
+  ADMIN_EMAIL: String(process.env.ADMIN_EMAIL || ENV.ADMIN_EMAIL || '').trim().toLowerCase(),
+  ADMIN_PASSWORD: RESOLVED_ADMIN_PASS,
+  APP_SECRET_KEY: RESOLVED_APP_SECRET,
+  QR_PICKUP_SECRET: RESOLVED_QR_SECRET,
   APP_BASE_URL: process.env.APP_BASE_URL || ENV.APP_BASE_URL || 'http://localhost:3000',
   RC_DISABLE_DEMO_SEED: String(process.env.RC_DISABLE_DEMO_SEED || ENV.RC_DISABLE_DEMO_SEED || '').toLowerCase() === 'true',
   MONGODB_URI: process.env.MONGODB_URI || ENV.MONGODB_URI || '',

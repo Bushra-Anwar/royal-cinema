@@ -7,6 +7,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Royal Cinema ERP — Service Provider &amp; SaaS Owner Console</title>
+<script src="/report-footer.js"></script>
+<script>
+  window.addEventListener('DOMContentLoaded', function () {
+    window.ArteyssaReportFooter?.ensurePrintFooter(document, { printOnly: true });
+  });
+</script>
 <style>
 :root {
   --primary: #ea580c;
@@ -577,10 +583,10 @@ input:focus, select:focus, textarea:focus {
 <aside id="saSidebar" class="sidebar">
   <div class="sidebar-header">
     <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-      <div class="brand-icon">R</div>
+      <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:34px;height:34px;object-fit:contain;flex-shrink:0;">
       <div class="brand-text sa-hide">
-        <h1>Royal Cinema ERP</h1>
-        <span>SERVICE PROVIDER CONSOLE</span>
+        <h1>ARTEYSSA</h1>
+        <span>IT SOLUTIONS · OWNER CONSOLE</span>
       </div>
     </div>
     <button type="button" id="saCollapseBtn" class="sa-collapse-btn" onclick="toggleSaCollapse()" title="Collapse Sidebar">
@@ -630,18 +636,18 @@ input:focus, select:focus, textarea:focus {
       <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="package" class="nav-icon"></i> <span class="sa-hide">Releases &amp; Downloads</span></span>
     </a>
 
-    <a class="nav-item" href="/legal-centre.html" target="_blank">
+    <a class="nav-item" onclick="showView('legalComplianceView', this)">
       <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="scale" class="nav-icon"></i> <span class="sa-hide">Legal &amp; Compliance</span></span>
     </a>
     <div class="sa-group-label sa-hide">External Portals</div>
     <a class="nav-item" href="client-portal.html" target="_blank">
       <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="external-link" class="nav-icon"></i> <span class="sa-hide">Open Client Portal</span></span>
     </a>
-    <a class="nav-item" href="saas-website.html" target="_blank">
-      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="globe" class="nav-icon"></i> <span class="sa-hide">Public SaaS Website</span></span>
+    <a class="nav-item" href="/booking" target="_blank">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="globe" class="nav-icon"></i> <span class="sa-hide">Public Website</span></span>
     </a>
-    <a class="nav-item" href="index.html">
-      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="monitor" class="nav-icon"></i> <span class="sa-hide">Desktop ERP Login</span></span>
+    <a class="nav-item" href="/desktop-download.html" target="_blank">
+      <span style="display:flex;align-items:center;gap:10px;"><i data-lucide="monitor-down" class="nav-icon"></i> <span class="sa-hide">Desktop ERP</span></span>
     </a>
   </nav>
 
@@ -663,10 +669,16 @@ input:focus, select:focus, textarea:focus {
       <button type="button" id="saMobileMenuBtn" class="sa-mobile-menu-btn" onclick="toggleSaMobileMenu()" aria-label="Toggle menu">
         <i data-lucide="menu" style="width:18px;height:18px;"></i>
       </button>
-      <div class="topbar-title" id="pageTitle">Platform Overview &amp; Health</div>
+      <div style="display:flex;flex-direction:column;min-width:0;">
+        <span style="font-size:10px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;color:#64748b;line-height:1.1;">SaaS Console Dashboard</span>
+        <div class="topbar-title" id="pageTitle">Platform Overview &amp; Health</div>
+      </div>
       <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;background:#fff7ed;border:1px solid #fed7aa;color:#ea580c;font-size:10.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;"><i data-lucide="crown" style="width:13px;height:13px;"></i> SERVICE PROVIDER</span>
     </div>
     <div class="topbar-actions">
+      <a href="/erp.html" id="saBackToErpBtn" class="top-btn" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-weight:700;padding:7px 12px;border-radius:8px;font-size:12px;">
+        <i data-lucide="arrow-left" style="width:14px;height:14px;"></i> Back to ERP
+      </a>
       <span style="font-size:12px;color:#047857;font-weight:700;display:flex;align-items:center;gap:6px">
         <span style="width:8px;height:8px;border-radius:50%;background:#10B981;display:inline-block"></span> All Microservices Operational
       </span>
@@ -1368,6 +1380,20 @@ input:focus, select:focus, textarea:focus {
       </div>
     </div>
   </div>
+
+  <!-- VIEW: LEGAL & COMPLIANCE (Inside SaaS Console Layout) -->
+  <div id="legalComplianceView" class="content-view">
+    <div class="card-table" style="padding:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0;font-size:16px;color:#0f172a;">Legal &amp; Compliance Center</h3>
+          <p style="margin:2px 0 0;font-size:12px;color:#64748b;">Terms of Service, Privacy Policy, Refund &amp; Cancellation Policy, and Cinema Compliance Documentation.</p>
+        </div>
+        <a href="/legal-centre.html" target="_blank" class="top-btn" style="text-decoration:none;font-size:12px;font-weight:700;padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;color:#0f172a;background:#fff;">Open Full View ↗</a>
+      </div>
+      <iframe id="saLegalFrame" title="Legal & Compliance" src="/legal-centre.html" style="width:100%;height:72vh;min-height:520px;border:1px solid #e2e8f0;border-radius:12px;background:#fff;"></iframe>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -1425,7 +1451,8 @@ function showView(viewId, navEl) {
     organizationsView: 'Organizations & Branch Entitlements',
     demoRequestsView: 'Demo Leads Pipeline',
     supportInboxView: 'Support Inbox (3-Column SLA Engine)',
-    releasesView: 'Desktop App Releases & Downloads'
+    releasesView: 'Desktop App Releases & Downloads',
+    legalComplianceView: 'Legal & Compliance Center'
   };
   document.getElementById('pageTitle').textContent = titles[viewId] || 'Super Admin Control Center';
   toggleSaMobileMenu(false);

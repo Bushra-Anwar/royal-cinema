@@ -8,6 +8,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CITY LITE • Cinema Palanpur ERP — Owner Command Center</title>
+  <script src="/report-footer.js"></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', function () {
+      window.ArteyssaReportFooter?.ensurePrintFooter(document, { printOnly: true });
+    });
+  </script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Playfair Display (Authoritative Serif), Plus Jakarta Sans (Clean UI), JetBrains Mono (Tabular/Financial) -->
@@ -4908,6 +4914,7 @@
         '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:bold"><span>TOTAL AMOUNT:</span><span>₹' + t.amount + '</span></div>' +
         '<div class="border-b my-2"></div>' +
         '<div class="text-center" style="font-size:9px">Please retain ticket for auditorium entry.<br>Enjoy your show at Royal Cinema!</div>' +
+        (window.ArteyssaReportFooter ? window.ArteyssaReportFooter.buildFooterHtml({ attributionOnly: true, compact: true }) : '') +
         '</body></html>'
       );
       pDoc.close();

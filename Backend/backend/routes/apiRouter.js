@@ -2,6 +2,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const url = require('node:url');
 const crypto = require('node:crypto');
+const mongoStore = require('../database/mongoStore');
+const { getDataDir } = require('../config/paths');
+
+const LOGIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 8;
+function getLoginRateKey(req, identifier) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+  const id = String(identifier || '').trim().toLowerCase().slice(0, 80);
+  return `${ip}|${id}`;
+}
 const authService = require('../services/authService');
 const companyService = require('../services/companyService');
 const subscriptionService = require('../services/subscriptionService');
@@ -50,6 +60,9 @@ function resolveAuthenticatedSession(req) {
       role: roleRbacService.normalizeRole(jwtClaims.role),
       companyId: jwtClaims.companyId || null,
       branchId: jwtClaims.branchId || null,
+      tempPasswordPendingChange: Boolean(jwtClaims.tempPasswordPendingChange),
+      iat: jwtClaims.iat || null,
+      iatMs: jwtClaims.iatMs || null,
       user: jwtClaims
     };
   }
@@ -86,10 +99,8 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/company/renew-direct' ||
     pathname.startsWith('/api/sales/') ||
     pathname.startsWith('/api/checkout/') ||
-    pathname === '/api/demo-accounts' ||
     pathname === '/api/bookings/confirm' ||
     pathname === '/api/bookings/release' ||
-    pathname === '/api/food-orders' ||
     pathname === '/api/food-products/public' ||
     pathname === '/api/fnb/menu' ||
     pathname === '/api/public/cinema-screens' ||
@@ -285,6 +296,45 @@ async function handleApiRequestInner(req, res) {
       return true;
     }
 
+    // Immediate session invalidation & mandatory password-change enforcement
+    const authUsers = db.getUsers() || [];
+    const authCompanies = db.getCompanies() || [];
+    const sessId = String(authSession.userId || authSession.id || '');
+    const sessUser = String(authSession.username || '').toLowerCase();
+    const sessEmail = String(authSession.email || '').toLowerCase();
+    const matchedUsr = authUsers.find((u) =>
+      (sessId && String(u.id || '') === sessId) ||
+      (sessUser && String(u.username || '').toLowerCase() === sessUser) ||
+      (sessEmail && String(u.email || '').toLowerCase() === sessEmail)
+    );
+    const matchedCmp = !matchedUsr ? authCompanies.find((c) =>
+      (authSession.companyId && String(c.id || '') === String(authSession.companyId)) &&
+      ((sessUser && String(c.adminUsername || '').toLowerCase() === sessUser) ||
+       (sessEmail && String(c.adminEmail || '').toLowerCase() === sessEmail))
+    ) : null;
+    const authRecord = matchedUsr || matchedCmp;
+    const tokenIssuedMs = Number(authSession.iatMs || (Number(authSession.iat || 0) * 1000));
+    if (authRecord?.passwordInvalidatedBeforeMs && tokenIssuedMs < Number(authRecord.passwordInvalidatedBeforeMs)) {
+      sendJson(res, 401, { ok: false, code: 'SESSION_INVALIDATED', error: 'Session invalidated due to password reset or recovery. Please sign in again.' });
+      return true;
+    }
+    const pendingPwChange = Boolean(authSession.tempPasswordPendingChange || authRecord?.tempPasswordPendingChange);
+    if (pendingPwChange) {
+      const allowedPending =
+        pathname === '/api/auth/change-password' ||
+        pathname === '/api/auth/logout' ||
+        pathname === '/api/auth/session';
+      if (!allowedPending) {
+        sendJson(res, 403, {
+          ok: false,
+          code: 'PASSWORD_CHANGE_REQUIRED',
+          tempPasswordPendingChange: true,
+          error: 'Password change required before accessing ERP APIs.'
+        });
+        return true;
+      }
+    }
+
     const role = authSession.role;
     const isServiceProvider = role === roleRbacService.ROLES.SERVICE_PROVIDER;
     const isManagerOrAbove = role === roleRbacService.ROLES.MANAGER || isServiceProvider;
@@ -307,7 +357,6 @@ async function handleApiRequestInner(req, res) {
       pathname === '/api/saas/device-requests/process' ||
       pathname === '/api/saas/releases' ||
       pathname === '/api/saas/releases/toggle' ||
-      pathname === '/api/saas/releases/download-token' ||
       pathname === '/api/client/releases' ||
       pathname === '/api/saas-staff/list' ||
       pathname === '/api/saas/clients/features' ||
@@ -587,7 +636,8 @@ async function handleApiRequestInner(req, res) {
           email: dbUser.email,
           role: liveRole,
           companyId: liveCompanyId,
-          branchId: liveBranchId
+          branchId: liveBranchId,
+          tempPasswordPendingChange: Boolean(session.tempPasswordPendingChange || dbUser.tempPasswordPendingChange)
         };
       }
       if (liveCompanyId && db.getCompanies) {
@@ -596,16 +646,38 @@ async function handleApiRequestInner(req, res) {
           liveSubscription = cmp.subscription || null;
           liveUserObj.companyName = cmp.name;
           liveUserObj.subscription = liveSubscription;
+          if (!dbUser && cmp.tempPasswordPendingChange) {
+            liveUserObj.tempPasswordPendingChange = true;
+          }
         }
       }
+    }
+    if (session.tempPasswordPendingChange) {
+      liveUserObj.tempPasswordPendingChange = true;
     }
 
     const permissions = roleRbacService.getPermissionsForRole(liveRole);
     let allowedWorkspaces = roleRbacService.getAllowedWorkspacesForRole(liveRole);
     const canAccessPlatformPortals = liveRole === roleRbacService.ROLES.SERVICE_PROVIDER;
     const subSt = String(liveSubscription?.status || '').toLowerCase();
+    const liveValidTillMs = liveSubscription?.validTill ? Date.parse(liveSubscription.validTill) : NaN;
+    const isLiveExpired = Number.isFinite(liveValidTillMs) && Date.now() > liveValidTillMs + 86400000;
     const hasActiveSub = liveRole === roleRbacService.ROLES.SERVICE_PROVIDER ||
-      (Boolean(liveCompanyId) && !['expired', 'cancelled', 'suspended', 'payment failed', 'payment_failed', 'unsubscribed'].includes(subSt));
+      (Boolean(liveCompanyId) && !isLiveExpired && !['expired', 'cancelled', 'suspended', 'payment failed', 'payment_failed', 'unsubscribed'].includes(subSt));
+    if (parsedUrl.query.clientType === 'desktop') {
+      if (liveRole === roleRbacService.ROLES.SERVICE_PROVIDER || liveRole === 'SUPER_ADMIN') {
+        sendJson(res, 403, { ok: false, code: 'DESKTOP_CLIENT_ONLY', message: 'This desktop app is exclusively for subscribed cinema clients. Please use the SaaS Owner web portal.' });
+        return true;
+      }
+      if (liveRole === roleRbacService.ROLES.CUSTOMER || liveRole === roleRbacService.ROLES.BUSINESS_USER || !liveCompanyId) {
+        sendJson(res, 403, { ok: false, code: 'SUBSCRIPTION_REQUIRED', message: 'No active cinema subscription found for this account. Please purchase a subscription at https://royalcinema.in.' });
+        return true;
+      }
+      if (!hasActiveSub) {
+        sendJson(res, 403, { ok: false, code: 'SUBSCRIPTION_INACTIVE', message: 'Your cinema subscription has expired or is inactive. Please renew at https://royalcinema.in to restore desktop access.' });
+        return true;
+      }
+    }
     if (liveRole === roleRbacService.ROLES.MANAGER && !hasActiveSub) {
       allowedWorkspaces = [];
     }
@@ -686,6 +758,11 @@ async function handleApiRequestInner(req, res) {
 
   // 0. Health / Readiness Endpoint (No credentials exposed)
   if (pathname === '/api/health' && method === 'GET') {
+    const isOwner = authSession?.role === roleRbacService.ROLES.SERVICE_PROVIDER;
+    if (!isOwner) {
+      sendJson(res, 200, { ok: true, status: 'healthy', timestamp: new Date().toISOString() });
+      return true;
+    }
     const mem = process.memoryUsage();
     sendJson(res, 200, {
       ok: true,
@@ -700,13 +777,48 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
-  // 1. Unified Auth Login
+  // 1. Unified Auth Login (Atomic Rate-Limited, HTTP 401 on Invalid Credentials)
   if (pathname === '/api/auth/login' && method === 'POST') {
-    const { identifier, password } = await readBody(req);
+    const { identifier, password, clientType } = await readBody(req);
+    const rateKey = getLoginRateKey(req, identifier);
+    const rate = await mongoStore.consumeLoginRateLimitSlot(rateKey, LOGIN_RATE_LIMIT_WINDOW_MS, LOGIN_RATE_LIMIT_MAX_ATTEMPTS);
+    if (rate.blocked) {
+      res.writeHead(429, {
+        'Content-Type': 'application/json',
+        'Retry-After': String(rate.retryAfterSec)
+      });
+      res.end(JSON.stringify({ ok: false, code: 'RATE_LIMITED', message: `Too many failed login attempts. Try again in ${rate.retryAfterSec} seconds.` }));
+      return true;
+    }
     const result = await authService.authenticateUser(identifier, password);
     if (!result.ok) {
-      sendJson(res, 200, result);
+      const status = (clientType === 'desktop' && result.noSubscription)
+        ? 403
+        : ((result.noSubscription || result.forcePasswordReset) ? 403 : 401);
+      sendJson(res, status, result.noSubscription ? { ...result, code: 'SUBSCRIPTION_INACTIVE' } : result);
       return true;
+    }
+    await mongoStore.clearLoginRateLimit(rateKey);
+
+    if (clientType === 'desktop') {
+      const rRole = roleRbacService.normalizeRole(result.user?.role || result.role);
+      const rCmpId = result.user?.companyId || null;
+      const rSub = result.user?.subscription || null;
+      const rSubSt = String(rSub?.status || '').toLowerCase();
+      const rValidTillMs = rSub?.validTill ? Date.parse(rSub.validTill) : NaN;
+      const rExpired = Number.isFinite(rValidTillMs) && Date.now() > rValidTillMs + 86400000;
+      if (rRole === roleRbacService.ROLES.SERVICE_PROVIDER || rRole === 'SUPER_ADMIN') {
+        sendJson(res, 403, { ok: false, code: 'DESKTOP_CLIENT_ONLY', message: 'This desktop app is exclusively for subscribed cinema clients. Please use the SaaS Owner web portal.' });
+        return true;
+      }
+      if (rRole === roleRbacService.ROLES.CUSTOMER || rRole === roleRbacService.ROLES.BUSINESS_USER || result.requiresSubscription || !rCmpId) {
+        sendJson(res, 403, { ok: false, code: 'SUBSCRIPTION_REQUIRED', message: 'No active cinema subscription found for this account. Please purchase a subscription at https://royalcinema.in.' });
+        return true;
+      }
+      if (rExpired || ['expired', 'cancelled', 'suspended', 'payment failed', 'payment_failed', 'unsubscribed'].includes(rSubSt)) {
+        sendJson(res, 403, { ok: false, code: 'SUBSCRIPTION_INACTIVE', message: 'Your cinema subscription has expired or is inactive. Please renew at https://royalcinema.in to restore desktop access.' });
+        return true;
+      }
     }
 
     const { token } = tokenService.signSessionToken({
@@ -717,7 +829,8 @@ async function handleApiRequestInner(req, res) {
       name: result.user?.name,
       role: result.user?.role || result.role,
       companyId: result.user?.companyId || null,
-      branchId: result.user?.branchId || null
+      branchId: result.user?.branchId || null,
+      tempPasswordPendingChange: Boolean(result.user?.tempPasswordPendingChange)
     });
 
     const isHttps = req.headers['x-forwarded-proto'] === 'https' || (req.headers.host && !req.headers.host.startsWith('localhost') && !req.headers.host.startsWith('127.0.0.1'));
@@ -804,7 +917,301 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
-  // 2. Onboard Company & Admin
+  // 1g. Administrative Staff / Company Admin Recovery (For Accounts Without Registered Email or Locked-Out Managers)
+  if (pathname === '/api/admin/accounts/recover-password' && method === 'POST') {
+    const actorSession = req.authSession;
+    if (!actorSession) {
+      sendJson(res, 401, { ok: false, error: 'Unauthorized: Valid authentication token required.' });
+      return true;
+    }
+    const actorRole = String(actorSession.role || '').toUpperCase();
+    const isOwner = actorRole === roleRbacService.ROLES.SERVICE_PROVIDER;
+    const isCompanyAdminOrManager = actorRole === roleRbacService.ROLES.MANAGER || actorRole === 'ADMIN';
+    if (!isOwner && !isCompanyAdminOrManager) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Only SaaS Owner or authorized Company Admin/Manager can recover accounts.' });
+      return true;
+    }
+
+    const body = await readBody(req);
+    const targetId = String(body.targetId || body.userId || '').trim();
+    const targetIdentifier = String(body.identifier || body.username || body.email || '').trim().toLowerCase();
+    const targetCompanyId = String(body.companyId || '').trim();
+    const requestedTemp = body.temporaryPassword ? String(body.temporaryPassword) : '';
+    if (requestedTemp && requestedTemp.length < 8) {
+      sendJson(res, 400, { ok: false, error: 'Temporary password must be at least 8 characters.' });
+      return true;
+    }
+    if (!targetId && !targetIdentifier && !targetCompanyId) {
+      sendJson(res, 400, { ok: false, error: 'Provide targetId, identifier/username/email, or companyId.' });
+      return true;
+    }
+    const saEmail = String(env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+    const saUser = String(env.SUPER_ADMIN_USERNAME || '').trim().toLowerCase();
+    if (!isOwner && targetIdentifier && ((saEmail && targetIdentifier === saEmail) || (saUser && targetIdentifier === saUser))) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cannot recover a higher-privileged account.' });
+      return true;
+    }
+
+    const tempPassword = requestedTemp || crypto.randomBytes(12).toString('base64url');
+    const { salt, hash } = await passwordService.hashPassword(tempPassword);
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresAtMs = nowMs + 20 * 60 * 1000; // 20-minute single-use recovery credential
+    const expiresAtIso = new Date(expiresAtMs).toISOString();
+
+    const users = db.getUsers() || [];
+    const companies = db.getCompanies() || [];
+
+    // First look up staff in users collection
+    const staffMatch = users.find((u) => {
+      if (targetId && String(u.id || '') === targetId) return true;
+      if (targetIdentifier && (String(u.username || '').toLowerCase() === targetIdentifier || String(u.email || '').toLowerCase() === targetIdentifier)) return true;
+      return false;
+    });
+
+    if (staffMatch) {
+      if (!isOwner && (!actorSession.companyId || staffMatch.companyId !== actorSession.companyId)) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cannot recover staff outside your authorized company.' });
+        return true;
+      }
+      const targetRoleUpper = String(staffMatch.role || '').toUpperCase();
+      if (!isOwner && (targetRoleUpper === roleRbacService.ROLES.SERVICE_PROVIDER || targetRoleUpper === 'SAAS_OWNER' || targetRoleUpper === 'SUPER_ADMIN')) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cannot recover a higher-privileged account.' });
+        return true;
+      }
+      staffMatch.recoveryCredential = {
+        salt,
+        hash,
+        expiresAt: expiresAtMs,
+        used: false,
+        issuedAt: nowIso,
+        issuedBy: actorSession.email || actorSession.username || actorRole
+      };
+      staffMatch.salt = '';
+      staffMatch.hash = '';
+      delete staffMatch.plainPassword;
+      staffMatch.forcePasswordReset = false;
+      staffMatch.tempPasswordPendingChange = true;
+      staffMatch.passwordInvalidatedBeforeMs = nowMs;
+      db.saveUsers(users);
+      if (db.flushWrites) await db.flushWrites();
+
+      supportRbacService.recordAuditLog({
+        actorName: actorSession.email || actorSession.username || actorRole,
+        action: 'ADMIN_ACCOUNT_PASSWORD_RECOVERY',
+        targetResource: `${staffMatch.role || 'STAFF'}:${staffMatch.username || staffMatch.id}`,
+        details: {
+          targetType: 'staff',
+          targetId: staffMatch.id,
+          companyId: staffMatch.companyId || null,
+          actorRole,
+          expiresAt: expiresAtIso,
+          hasRegisteredEmail: Boolean(staffMatch.email && String(staffMatch.email).includes('@'))
+        }
+      });
+
+      sendJson(res, 200, {
+        ok: true,
+        deliveryMethod: 'DIRECT_ADMIN_HANDOFF',
+        targetType: 'staff',
+        targetId: staffMatch.id,
+        username: staffMatch.username || null,
+        role: staffMatch.role || null,
+        companyId: staffMatch.companyId || null,
+        temporaryCredential: tempPassword,
+        expiresAt: expiresAtIso,
+        expiresInMinutes: 20,
+        tempPasswordPendingChange: true,
+        message: 'One-time 20-minute recovery credential issued. Communicate securely to the employee; password change is mandatory on sign-in.'
+      });
+      return true;
+    }
+
+    // Otherwise check Company Admin in companies collection (SaaS Owner only)
+    const cmpMatch = companies.find((c) => {
+      if (targetCompanyId && String(c.id || '') === targetCompanyId) return true;
+      if (targetId && String(c.id || '') === targetId) return true;
+      if (targetIdentifier && (String(c.adminUsername || '').toLowerCase() === targetIdentifier || String(c.adminEmail || '').toLowerCase() === targetIdentifier)) return true;
+      return false;
+    });
+
+    if (cmpMatch) {
+      if (!isOwner) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Only SaaS Owner can recover a Company Admin account.' });
+        return true;
+      }
+      cmpMatch.recoveryCredential = {
+        salt,
+        hash,
+        expiresAt: expiresAtMs,
+        used: false,
+        issuedAt: nowIso,
+        issuedBy: actorSession.email || actorSession.username || actorRole
+      };
+      cmpMatch.adminSalt = '';
+      cmpMatch.adminHash = '';
+      delete cmpMatch.plainPassword;
+      cmpMatch.forcePasswordReset = false;
+      cmpMatch.tempPasswordPendingChange = true;
+      cmpMatch.passwordInvalidatedBeforeMs = nowMs;
+      db.saveCompanies(companies);
+      if (db.flushWrites) await db.flushWrites();
+
+      supportRbacService.recordAuditLog({
+        actorName: actorSession.email || actorSession.username || actorRole,
+        action: 'ADMIN_ACCOUNT_PASSWORD_RECOVERY',
+        targetResource: `COMPANY_ADMIN:${cmpMatch.adminUsername || cmpMatch.id}`,
+        details: {
+          targetType: 'company_admin',
+          targetId: cmpMatch.id,
+          companyId: cmpMatch.id,
+          actorRole,
+          expiresAt: expiresAtIso,
+          hasRegisteredEmail: Boolean(cmpMatch.adminEmail && String(cmpMatch.adminEmail).includes('@'))
+        }
+      });
+
+      sendJson(res, 200, {
+        ok: true,
+        deliveryMethod: 'DIRECT_ADMIN_HANDOFF',
+        targetType: 'company_admin',
+        targetId: cmpMatch.id,
+        username: cmpMatch.adminUsername || null,
+        role: 'MANAGER',
+        companyId: cmpMatch.id,
+        temporaryCredential: tempPassword,
+        expiresAt: expiresAtIso,
+        expiresInMinutes: 20,
+        tempPasswordPendingChange: true,
+        message: 'One-time 20-minute recovery credential issued for Company Admin. Password change is mandatory on sign-in.'
+      });
+      return true;
+    }
+
+    sendJson(res, 404, { ok: false, error: 'Target account not found.' });
+    return true;
+  }
+
+  // 1h. Authenticated Self-Service Password Change (Works Without Email After Temporary Credential Login)
+  if (pathname === '/api/auth/change-password' && method === 'POST') {
+    const actorSession = req.authSession;
+    if (!actorSession) {
+      sendJson(res, 401, { ok: false, error: 'Unauthorized: Valid authentication token required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const currentPassword = String(body.currentPassword || '');
+    const newPassword = String(body.newPassword || '');
+    if (!currentPassword || newPassword.length < 8) {
+      sendJson(res, 400, { ok: false, error: 'Provide currentPassword and a newPassword of at least 8 characters.' });
+      return true;
+    }
+
+    const users = db.getUsers() || [];
+    const companies = db.getCompanies() || [];
+    const sessionEmail = String(actorSession.email || '').toLowerCase();
+    const sessionUser = String(actorSession.username || '').toLowerCase();
+    const sessionId = String(actorSession.userId || actorSession.id || '');
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+
+    const usr = users.find((u) =>
+      (sessionId && String(u.id || '') === sessionId) ||
+      (sessionUser && String(u.username || '').toLowerCase() === sessionUser) ||
+      (sessionEmail && String(u.email || '').toLowerCase() === sessionEmail)
+    );
+    if (usr) {
+      const okNormal = await passwordService.verifyPassword(currentPassword, usr.salt, usr.hash);
+      const okRecovery = !okNormal && usr.tempPasswordPendingChange && usr.recoveryCredential &&
+        nowMs <= Number(usr.recoveryCredential.expiresAt || 0) &&
+        await passwordService.verifyPassword(currentPassword, usr.recoveryCredential.salt, usr.recoveryCredential.hash);
+      if (!okNormal && !okRecovery) {
+        sendJson(res, 401, { ok: false, error: 'Current password is incorrect or expired.' });
+        return true;
+      }
+      const { salt, hash } = await passwordService.hashPassword(newPassword);
+      usr.salt = salt;
+      usr.hash = hash;
+      delete usr.plainPassword;
+      delete usr.recoveryCredential;
+      usr.forcePasswordReset = false;
+      usr.tempPasswordPendingChange = false;
+      usr.passwordUpdatedAt = nowIso;
+      usr.passwordInvalidatedBeforeMs = nowMs;
+      db.saveUsers(users);
+      if (db.flushWrites) await db.flushWrites();
+
+      supportRbacService.recordAuditLog({
+        actorName: actorSession.email || actorSession.username || 'User',
+        action: 'ACCOUNT_PASSWORD_CHANGED',
+        targetResource: `${usr.role || 'STAFF'}:${usr.username || usr.id}`,
+        details: { userId: usr.id, companyId: usr.companyId || null }
+      });
+      const { token: freshToken } = tokenService.signSessionToken({
+        userId: actorSession.userId,
+        username: actorSession.username,
+        email: actorSession.email,
+        phone: actorSession.phone || null,
+        name: actorSession.name,
+        role: actorSession.role,
+        companyId: actorSession.companyId || null,
+        branchId: actorSession.branchId || null,
+        tempPasswordPendingChange: false
+      });
+      sendJson(res, 200, { ok: true, token: freshToken, tempPasswordPendingChange: false, message: 'Password updated successfully.' });
+      return true;
+    }
+
+    const cmp = companies.find((c) =>
+      (actorSession.companyId && String(c.id || '') === String(actorSession.companyId)) &&
+      ((sessionUser && String(c.adminUsername || '').toLowerCase() === sessionUser) ||
+       (sessionEmail && String(c.adminEmail || '').toLowerCase() === sessionEmail))
+    );
+    if (cmp) {
+      const okNormal = await passwordService.verifyPassword(currentPassword, cmp.adminSalt, cmp.adminHash);
+      const okRecovery = !okNormal && cmp.tempPasswordPendingChange && cmp.recoveryCredential &&
+        nowMs <= Number(cmp.recoveryCredential.expiresAt || 0) &&
+        await passwordService.verifyPassword(currentPassword, cmp.recoveryCredential.salt, cmp.recoveryCredential.hash);
+      if (!okNormal && !okRecovery) {
+        sendJson(res, 401, { ok: false, error: 'Current password is incorrect or expired.' });
+        return true;
+      }
+      const { salt, hash } = await passwordService.hashPassword(newPassword);
+      cmp.adminSalt = salt;
+      cmp.adminHash = hash;
+      delete cmp.plainPassword;
+      delete cmp.recoveryCredential;
+      cmp.forcePasswordReset = false;
+      cmp.tempPasswordPendingChange = false;
+      cmp.passwordUpdatedAt = nowIso;
+      cmp.passwordInvalidatedBeforeMs = nowMs;
+      db.saveCompanies(companies);
+      if (db.flushWrites) await db.flushWrites();
+
+      supportRbacService.recordAuditLog({
+        actorName: actorSession.email || actorSession.username || 'Company Admin',
+        action: 'ACCOUNT_PASSWORD_CHANGED',
+        targetResource: `COMPANY_ADMIN:${cmp.adminUsername || cmp.id}`,
+        details: { companyId: cmp.id }
+      });
+      const { token: freshToken } = tokenService.signSessionToken({
+        userId: actorSession.userId,
+        username: actorSession.username,
+        email: actorSession.email,
+        phone: actorSession.phone || null,
+        name: actorSession.name,
+        role: actorSession.role,
+        companyId: actorSession.companyId || null,
+        branchId: actorSession.branchId || null,
+        tempPasswordPendingChange: false
+      });
+      sendJson(res, 200, { ok: true, token: freshToken, tempPasswordPendingChange: false, message: 'Password updated successfully.' });
+      return true;
+    }
+
+    sendJson(res, 404, { ok: false, error: 'Authenticated account record not found.' });
+    return true;
+  }
   if (pathname === '/api/company/onboard' && method === 'POST') {
     const body = await readBody(req);
     const result = await companyService.onboardCompany(body);
@@ -997,7 +1404,7 @@ async function handleApiRequestInner(req, res) {
           return (uid && bUid === uid) || (uemail && bEmail === uemail) || (uphone.length >= 10 && bPhone === uphone);
         });
       } else if (role !== roleRbacService.ROLES.SERVICE_PROVIDER && authSession.companyId) {
-        bookings = bookings.filter(b => !b.companyId || b.companyId === authSession.companyId);
+        bookings = bookings.filter(b => b.companyId === authSession.companyId);
       }
     }
     sendJson(res, 200, { ok: true, success: true, bookings });
@@ -1145,10 +1552,9 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
-  // 13. Demo Accounts
+  // 13. Demo Accounts (Credential exposure disabled)
   if (pathname === '/api/demo-accounts' && method === 'GET') {
-    const accounts = authService.getDemoAccounts();
-    sendJson(res, 200, accounts);
+    sendJson(res, 403, { ok: false, error: 'Demo credential endpoint is disabled.' });
     return true;
   }
 
@@ -1341,6 +1747,65 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  // 22A-1. Cloud-Synced Client ERP Settings (Tenant & Branch Isolated, MongoDB-backed)
+  if (pathname === '/api/client/erp-settings' && (method === 'GET' || method === 'POST')) {
+    const body = method === 'POST' ? await readBody(req) : {};
+    const reqCid = method === 'POST' ? body.companyId : parsedUrl.query.companyId;
+    if (req.authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER && reqCid && String(reqCid).trim() !== String(req.authSession.companyId || '').trim()) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant settings access denied.' });
+      return true;
+    }
+    const companyId = resolveTenantCompanyId(req.authSession, reqCid);
+    if (!companyId) {
+      sendJson(res, 403, { ok: false, error: 'Tenant companyId is required.' });
+      return true;
+    }
+    const reqBid = method === 'POST' ? body.branchId : parsedUrl.query.branchId;
+    if (req.authSession.branchId && reqBid && String(reqBid).trim() !== String(req.authSession.branchId).trim()) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-branch settings access denied.' });
+      return true;
+    }
+    const branchId = String(req.authSession.branchId || reqBid || 'DEFAULT').trim();
+    const { getDataDir } = require('../config/paths');
+    const settingsFile = require('node:path').join(getDataDir(), 'client_erp_settings.json');
+    const allSettings = Array.isArray(db.readJson(settingsFile)) ? db.readJson(settingsFile) : [];
+
+    if (method === 'GET') {
+      const match =
+        allSettings.find(s => s && s.companyId === companyId && s.branchId === branchId) ||
+        allSettings.find(s => s && s.companyId === companyId && s.branchId === 'DEFAULT') ||
+        null;
+      sendJson(res, 200, { ok: true, companyId, branchId, settings: match ? match.settings : null });
+      return true;
+    }
+
+    const cleanCurrency = ['INR', 'USD'].includes(String(body.currency || '').toUpperCase())
+      ? String(body.currency).toUpperCase()
+      : 'INR';
+    const cleanGst = ['inclusive', 'exclusive'].includes(String(body.gstMode || '').toLowerCase())
+      ? String(body.gstMode).toLowerCase()
+      : 'inclusive';
+    const nextSettings = {
+      cinemaName: String(body.cinemaName || '').trim().slice(0, 100) || 'Royal Cinema',
+      branchName: String(body.branchName || '').trim().slice(0, 100) || 'Ahmedabad',
+      currency: cleanCurrency,
+      gstMode: cleanGst,
+      orderAlerts: body.orderAlerts !== false
+    };
+    const now = new Date().toISOString();
+    const filtered = allSettings.filter(s => !(s && s.companyId === companyId && s.branchId === branchId));
+    filtered.unshift({
+      companyId,
+      branchId,
+      settings: nextSettings,
+      updatedAt: now,
+      updatedBy: req.authSession?.email || req.authSession?.name || 'Manager'
+    });
+    await db.writeJsonAsync(settingsFile, filtered);
+    sendJson(res, 200, { ok: true, companyId, branchId, settings: nextSettings, updatedAt: now });
+    return true;
+  }
+
   // 22A-2. Client Subscription Cancellation & Auto-Renewal Controls (Tenant-Isolated)
   if (pathname === '/api/client/subscription/cancel-request' && method === 'POST') {
     const body = await readBody(req);
@@ -1522,7 +1987,7 @@ async function handleApiRequestInner(req, res) {
       sendJson(res, 404, { ok: false, error: 'E-Bill not found.' });
       return true;
     }
-    if (req.authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER && target.companyId && target.companyId !== req.authSession.companyId) {
+    if (req.authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER && target.companyId !== req.authSession.companyId) {
       sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant E-Bill modification denied.' });
       return true;
     }
@@ -1581,9 +2046,23 @@ async function handleApiRequestInner(req, res) {
   }
 
   if (pathname === '/api/saas/releases/download-token' && method === 'POST') {
-    if (req.authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
-      sendJson(res, 403, { ok: false, error: 'Forbidden: SaaS Owner privileges required.' });
+    const actorRole = roleRbacService.normalizeRole(req.authSession?.role);
+    const isOwner = actorRole === roleRbacService.ROLES.SERVICE_PROVIDER;
+    const isCompanyAdmin = actorRole === roleRbacService.ROLES.MANAGER && Boolean(req.authSession?.companyId);
+    if (!isOwner && !isCompanyAdmin) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Authorized Company Admin or SaaS Owner privileges required.' });
       return true;
+    }
+    if (!isOwner) {
+      const cmp = (db.getCompanies() || []).find(c => String(c.id) === String(req.authSession.companyId));
+      const cmpSt = String(cmp?.status || 'active').toLowerCase();
+      const subSt = String(cmp?.subscription?.status || '').toLowerCase();
+      const validMs = cmp?.subscription?.validTill ? Date.parse(String(cmp.subscription.validTill)) : NaN;
+      const isExpired = Number.isFinite(validMs) && Date.now() > validMs + 86400000;
+      if (!cmp || cmpSt !== 'active' || isExpired || subSt !== 'active') {
+        sendJson(res, 403, { ok: false, code: 'SUBSCRIPTION_INACTIVE', error: 'Forbidden: An active cinema subscription is required to download the desktop installer.' });
+        return true;
+      }
     }
     const body = await readBody(req);
     const list = db.getReleases() || [];
@@ -1593,7 +2072,7 @@ async function handleApiRequestInner(req, res) {
       return true;
     }
     const exp = Math.floor(Date.now() / 1000) + 300; // 5-min short-lived signed token
-    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
     const payloadB64 = Buffer.from(JSON.stringify({ version: rel.version, actor: req.authSession.email, exp })).toString('base64url');
     const sig = crypto.createHmac('sha256', secret).update('dl:' + payloadB64).digest('base64url');
     supportRbacService.recordAuditLog({
@@ -1624,7 +2103,7 @@ async function handleApiRequestInner(req, res) {
     }
     const payloadB64 = rawToken.slice(0, dotIdx);
     const sig = rawToken.slice(dotIdx + 1);
-    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
     const expectedSig = crypto.createHmac('sha256', secret).update('dl:' + payloadB64).digest('base64url');
     const sigBuf = Buffer.from(sig);
     const expBuf = Buffer.from(expectedSig);
@@ -1648,6 +2127,7 @@ async function handleApiRequestInner(req, res) {
     const localCandidates = [
       path.join(process.cwd(), fileName),
       path.join(process.cwd(), 'legacy-desktop', fileName),
+      path.join(process.cwd(), 'legacy-desktop', 'electron-app', 'dist-installer', fileName),
       'C:\\Users\\boxoffice2\\.gemini\\antigravity\\brain\\e8088aaa-acd7-4e16-af62-dd361d877a49\\scratch\\exe_build\\' + fileName
     ];
     const localFile = localCandidates.find(p => { try { return fs.existsSync(p) && fs.statSync(p).isFile(); } catch { return false; } });
@@ -1853,7 +2333,7 @@ async function handleApiRequestInner(req, res) {
     const amount = priceMap[planName][billingCycle];
     const orderId = 'chk_ord_' + crypto.randomBytes(6).toString('hex');
     const exp = Math.floor(Date.now() / 1000) + 1800;
-    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+    const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
     const payloadB64 = Buffer.from(JSON.stringify({ orderId, planName, billingCycle, amount, exp })).toString('base64url');
     const sig = crypto.createHmac('sha256', secret).update('chk:' + payloadB64).digest('base64url');
     sendJson(res, 200, {
@@ -1900,7 +2380,7 @@ async function handleApiRequestInner(req, res) {
       const parts = body.checkoutOrderToken.split('.');
       if (parts.length === 2) {
         const [pB64, sig] = parts;
-        const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY || 'royal-cinema-secret-key-2026';
+        const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
         const expectedSig = crypto.createHmac('sha256', secret).update('chk:' + pB64).digest('base64url');
         const a = Buffer.from(sig, 'utf8');
         const b = Buffer.from(expectedSig, 'utf8');
@@ -2175,7 +2655,7 @@ async function handleApiRequestInner(req, res) {
     const isProvider = roleRbacService.normalizeRole(authSession?.role) === roleRbacService.ROLES.SERVICE_PROVIDER;
     let logs = supportRbacService.getAuditLogs() || [];
     if (!isProvider && authSession?.companyId) {
-      logs = logs.filter(l => !l.details?.companyId || l.details.companyId === authSession.companyId);
+      logs = logs.filter(l => l.details?.companyId === authSession.companyId);
     }
     sendJson(res, 200, { ok: true, logs });
     return true;
@@ -2787,7 +3267,15 @@ async function handleApiRequestInner(req, res) {
   }
 
   if (pathname === '/api/public/movies' && method === 'GET') {
-    const companyId = parsedUrl.query.companyId || authSession?.companyId || null;
+    if (authSession && authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      if (parsedUrl.query.companyId && authSession.companyId && parsedUrl.query.companyId !== authSession.companyId) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant cinema access denied.' });
+        return true;
+      }
+    }
+    const companyId = (authSession && authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER)
+      ? (authSession.companyId || parsedUrl.query.companyId || null)
+      : (parsedUrl.query.companyId || authSession?.companyId || null);
     const branchId = parsedUrl.query.branchId || null;
     const strictTenant = Boolean(companyId && (!authSession || authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER));
     const out = moviesScheduleService.getPublicMovies({ companyId, branchId, strictTenant });
@@ -2796,7 +3284,15 @@ async function handleApiRequestInner(req, res) {
   }
 
   if (pathname === '/api/public/cinema-screens' && method === 'GET') {
-    const companyId = parsedUrl.query.companyId || authSession?.companyId || null;
+    if (authSession && authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      if (parsedUrl.query.companyId && authSession.companyId && parsedUrl.query.companyId !== authSession.companyId) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant cinema access denied.' });
+        return true;
+      }
+    }
+    const companyId = (authSession && authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER)
+      ? (authSession.companyId || parsedUrl.query.companyId || null)
+      : (parsedUrl.query.companyId || authSession?.companyId || null);
     const branchId = parsedUrl.query.branchId || null;
     const publishedOnly = parsedUrl.query.publishedOnly === 'true' || !authSession?.companyId;
     const screens = cinemaScreenService.listScreens({
@@ -2830,7 +3326,20 @@ async function handleApiRequestInner(req, res) {
         });
       });
     });
-    sendJson(res, 200, { ok: true, branches, screens, schedules: publicSchedules });
+    const primaryCompany = targetCompanies.length === 1 ? targetCompanies[0] : null;
+    sendJson(res, 200, {
+      ok: true,
+      company: primaryCompany ? {
+        id: primaryCompany.id,
+        name: primaryCompany.name,
+        logoUrl: primaryCompany.logoUrl || primaryCompany.brandLogo || '',
+        city: primaryCompany.city || '',
+        gstin: primaryCompany.gstin || ''
+      } : null,
+      branches,
+      screens,
+      schedules: publicSchedules
+    });
     return true;
   }
 
@@ -3170,6 +3679,11 @@ async function handleApiRequestInner(req, res) {
   }
 
   if (pathname === '/api/owner/analytics' && method === 'GET') {
+    const actorRole = roleRbacService.normalizeRole(authSession?.role);
+    if (actorRole !== roleRbacService.ROLES.SERVICE_PROVIDER && actorRole !== roleRbacService.ROLES.MANAGER) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cinema Manager or Owner privileges required.' });
+      return true;
+    }
     const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
     const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
     const out = ownerAnalyticsService.buildOwnerAnalytics({
@@ -4399,8 +4913,18 @@ async function handleApiRequestInner(req, res) {
     const mongoStore = require('../database/mongoStore');
     const baseStatus = mongoClient.getStorageStatus();
     const connTest = baseStatus.mongoConfigured
-      ? await mongoClient.testMongoConnection().catch(e => ({ ok: false, error: e.message }))
+      ? await mongoClient.testMongoConnection().catch(() => ({ ok: false }))
       : { ok: false, configured: false };
+    const isOwner = authSession?.role === roleRbacService.ROLES.SERVICE_PROVIDER;
+    if (!isOwner) {
+      sendJson(res, 200, {
+        ok: Boolean(connTest.ok),
+        synced: Boolean(connTest.ok),
+        status: connTest.ok ? 'synced' : 'degraded',
+        timestamp: new Date().toISOString()
+      });
+      return true;
+    }
     const meta = mongoStore.getStoreMeta();
     sendJson(res, 200, {
       ok: Boolean(connTest.ok),

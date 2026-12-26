@@ -210,6 +210,7 @@ body {
 </style>
   <script src="lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="/report-footer.js"></script>
   <style>
     .lucide { stroke-width: 1.85px; display: inline-block; vertical-align: middle; }
     .nav-icon { width: 18px; height: 18px; margin-right: 8px; stroke: currentColor; }
@@ -557,10 +558,10 @@ body {
   <aside id="cpSidebar" class="portal-sidebar">
     <div class="sidebar-brand">
       <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-        <img src="/royal-cinema-logo.svg" alt="Royal Cinema" style="width:32px;height:32px;flex-shrink:0;">
+        <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:34px;height:34px;object-fit:contain;flex-shrink:0;">
         <div class="cp-hide">
-          <strong style="font-family:'Space Grotesk',sans-serif;font-size:14px;display:block;line-height:1.2;">ROYAL CINEMA</strong>
-          <small style="display:block;font-size:10px;color:var(--brand-orange);font-weight:800;letter-spacing:0.9px;">CLIENT PORTAL</small>
+          <strong style="font-family:'Space Grotesk',sans-serif;font-size:14px;display:block;line-height:1.2;">ARTEYSSA</strong>
+          <small style="display:block;font-size:10px;color:var(--brand-orange);font-weight:800;letter-spacing:0.9px;">IT SOLUTIONS · CLIENT PORTAL</small>
         </div>
       </div>
       <button type="button" id="cpCollapseBtn" class="cp-collapse-btn" onclick="toggleCpCollapse()" title="Collapse Sidebar">
@@ -638,9 +639,21 @@ body {
       </div>
 
       <div class="header-right">
-        <a href="saas-website.html" class="btn-sm-secondary" target="_blank"><i data-lucide="globe" class="btn-icon"></i> SaaS Website</a>
+        <button type="button" id="cpBackToErpBtn" onclick="backToErpWorkspace()" class="btn-sm-secondary" style="display:inline-flex;align-items:center;gap:6px;font-weight:700;"><i data-lucide="arrow-left" class="btn-icon"></i> Back to ERP</button>
+        <a href="/booking" class="btn-sm-secondary" target="_blank"><i data-lucide="globe" class="btn-icon"></i> Public Website</a>
         <button onclick="openAddBranchModal()" class="btn-sm-primary">+ Add New Branch</button>
       </div>
+      <script>
+        function backToErpWorkspace() {
+          try {
+            if (document.referrer && /\/erp(\.html)?(\?|$)/i.test(document.referrer) && window.history.length > 1) {
+              window.history.back();
+              return;
+            }
+          } catch (_) {}
+          window.location.href = '/erp.html';
+        }
+      </script>
     </header>
 
     <div class="view-viewport">
@@ -2946,10 +2959,11 @@ body {
       if (activeViewEBillId !== id || !document.getElementById('modalEBillView').classList.contains('active')) {
         viewEBill(id);
       }
+      window.ArteyssaReportFooter?.ensurePrintFooter(document, { attributionOnly: true, printOnly: true });
       setTimeout(() => window.print(), 180);
     }
 
-    function downloadEBillPdf(id) {
+    async function downloadEBillPdf(id) {
       const b = globalEBills.find(x => x.id === id);
       if (!b) return;
       if (!window.jspdf || !window.jspdf.jsPDF) {
@@ -3020,6 +3034,9 @@ body {
       if (b.notes) {
         y += 30;
         doc.text(`Notes: ${b.notes}`, 45, y);
+      }
+      if (window.ArteyssaReportFooter) {
+        await window.ArteyssaReportFooter.stampJsPdf(doc, { attributionOnly: true, marginX: 45 });
       }
       doc.save(`${b.billNumber}.pdf`);
     }

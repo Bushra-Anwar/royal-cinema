@@ -6,6 +6,7 @@
   <title>Distributor Collection Report (DCR) — Royal Cinema ERP</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="/report-footer.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -613,6 +614,9 @@
   </div>
 
   <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      window.ArteyssaReportFooter?.ensurePrintFooter(document, { printOnly: true });
+    });
     let lastReportData = null;
     let lastFoodReportData = null;
     let lastTaxReportData = null;
@@ -870,6 +874,7 @@
       const activeData = isFood ? lastFoodReportData : (isTax ? lastTaxReportData : (isMis ? lastMisReportData : lastReportData));
       if (!activeData || !sheet) return;
       if (typeof window.html2pdf !== 'function') {
+        window.ArteyssaReportFooter?.ensurePrintFooter(document, { printOnly: true });
         window.print();
         return;
       }
@@ -880,15 +885,21 @@
         const safeName = String(activeData.header?.cinemaName || 'Cinema').replace(/[^A-Za-z0-9_-]+/g, '_');
         const dt = activeData.header?.date || activeData.header?.fromDate || document.getElementById('fDate').value || new Date().toISOString().slice(0, 10);
         const prefix = isFood ? 'Food_Report' : (isTax ? 'Tax_Summary' : (isMis ? 'Performance_MIS' : 'DCR'));
-        await window.html2pdf().set({
-          margin: [6, 5, 6, 5],
+        const worker = window.html2pdf().set({
+          margin: [6, 5, 14, 5],
           filename: `${prefix}_${safeName}_${dt}.pdf`,
           image: { type: 'jpeg', quality: 0.98 },
           pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.dcr-top', '.split-tables', '.deductions-box', '.sig-row', '.food-kpi-card', '.food-header-card'] },
           html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
           jsPDF: { unit: 'mm', format: 'a4', orientation: isTax ? 'landscape' : 'portrait' }
-        }).from(sheet).save();
+        }).from(sheet).toPdf();
+        const pdf = await worker.get('pdf');
+        if (window.ArteyssaReportFooter) {
+          await window.ArteyssaReportFooter.stampJsPdf(pdf, { marginX: 6 });
+        }
+        await worker.save();
       } catch (_) {
+        window.ArteyssaReportFooter?.ensurePrintFooter(document, { printOnly: true });
         window.print();
       } finally {
         sheet.classList.remove('pdf-export-compact');
