@@ -312,13 +312,59 @@ async function submitPaymentDetails(body = {}) {
   }
 
   const nextStatus = method === 'CASH' ? 'Pending Collection' : 'Pending Verification';
+  const bizSettings = getPaymentSettings();
+  const maskedBizAcct = bizSettings.accountNumber
+    ? `${bizSettings.bankName || 'Bank'} (****${bizSettings.accountNumber.slice(-4)} / ${bizSettings.ifscCode})`
+    : '';
+  const txTime = String(body.transactionDateTime || new Date().toISOString()).trim();
+
   target.paymentMethod = method === 'BANK_TRANSFER' ? 'Bank Transfer' : (method === 'UPI' ? 'UPI' : 'Cash');
   target.transactionRef = method === 'CASH' ? (transactionRef || `CASH-${target.paymentId}`) : transactionRef;
   target.paymentDate = paymentDate;
+  target.receivingAccount = method === 'UPI'
+    ? (bizSettings.upiId || 'Configured UPI')
+    : (method === 'BANK_TRANSFER' ? (maskedBizAcct || 'Configured Bank Account') : 'Cash Counter');
+  target.sourceDetails = method === 'UPI'
+    ? {
+      channel: 'UPI',
+      payerName: String(body.payerName || '').trim(),
+      payerUpiId: String(body.payerUpiId || '').trim(),
+      utrRef: target.transactionRef,
+      transactionDateTime: txTime,
+      receivingUpiId: bizSettings.upiId || '',
+      amountReceived: target.amount
+    }
+    : (method === 'BANK_TRANSFER'
+      ? {
+        channel: 'Bank Transfer',
+        senderName: String(body.senderName || '').trim(),
+        senderBankName: String(body.senderBankName || '').trim(),
+        utrRef: target.transactionRef,
+        receivingAccount: target.receivingAccount,
+        transactionDate: paymentDate,
+        amount: target.amount
+      }
+      : {
+        channel: 'Cash',
+        collectorName: String(body.collectorName || '').trim(),
+        collectionDate: paymentDate,
+        receiptNumber: String(body.cashReceiptNumber || target.transactionRef).trim(),
+        ownerConfirmed: false
+      });
+
   if (receiptCheck.value) target.receiptDataUrl = receiptCheck.value;
   target.status = nextStatus;
   target.submittedAt = new Date().toISOString();
   target.rejectionReason = '';
+  target.reconciliation = target.reconciliation || { matched: false, statementRef: '', matchedBy: null, matchedAt: null };
+  target.verificationHistory = Array.isArray(target.verificationHistory) ? target.verificationHistory : [];
+  target.verificationHistory.unshift({
+    at: target.submittedAt,
+    by: target.companyId,
+    action: `SUBMITTED_${method}`,
+    status: nextStatus,
+    ref: target.transactionRef
+  });
 
   await writeKv(PAYMENTS_KEY, payments);
 
@@ -345,19 +391,95 @@ async function submitPaymentDetails(body = {}) {
 function listPayments(filters = {}) {
   let list = readKv(PAYMENTS_KEY, []);
   const status = String(filters.status || '').trim();
+  const method = String(filters.paymentMethod || '').trim();
+  const companyId = String(filters.companyId || '').trim();
+  const receivingAccount = String(filters.receivingAccount || '').trim().toLowerCase();
+  const utr = String(filters.utr || '').trim().toLowerCase();
+  const dateFrom = String(filters.dateFrom || '').trim();
+  const dateTo = String(filters.dateTo || '').trim();
+  const minAmount = filters.minAmount !== undefined && filters.minAmount !== '' ? Number(filters.minAmount) : null;
+  const maxAmount = filters.maxAmount !== undefined && filters.maxAmount !== '' ? Number(filters.maxAmount) : null;
   const q = String(filters.q || '').trim().toLowerCase();
+
   if (status && status !== 'ALL') {
-    list = list.filter((p) => p.status === status);
+    if (status === 'Verified / Received' || status === 'Approved') {
+      list = list.filter((p) => p.status === 'Approved' || p.status === 'Verified / Received');
+    } else {
+      list = list.filter((p) => p.status === status);
+    }
+  }
+  if (method && method !== 'ALL') {
+    list = list.filter((p) => String(p.paymentMethod || '').toLowerCase() === method.toLowerCase());
+  }
+  if (companyId) {
+    list = list.filter((p) => p.companyId === companyId || String(p.companyName || '').toLowerCase().includes(companyId.toLowerCase()));
+  }
+  if (receivingAccount) {
+    list = list.filter((p) => String(p.receivingAccount || '').toLowerCase().includes(receivingAccount));
+  }
+  if (utr) {
+    list = list.filter((p) =>
+      String(p.transactionRef || '').toLowerCase().includes(utr) ||
+      String(p.sourceDetails?.gatewayTransactionId || '').toLowerCase().includes(utr)
+    );
+  }
+  if (dateFrom) {
+    list = list.filter((p) => String(p.paymentDate || p.submittedAt || '').slice(0, 10) >= dateFrom);
+  }
+  if (dateTo) {
+    list = list.filter((p) => String(p.paymentDate || p.submittedAt || '').slice(0, 10) <= dateTo);
+  }
+  if (Number.isFinite(minAmount)) {
+    list = list.filter((p) => Number(p.amount || 0) >= minAmount);
+  }
+  if (Number.isFinite(maxAmount)) {
+    list = list.filter((p) => Number(p.amount || 0) <= maxAmount);
   }
   if (q) {
     list = list.filter((p) =>
       String(p.paymentId || '').toLowerCase().includes(q) ||
       String(p.applicationId || '').toLowerCase().includes(q) ||
       String(p.companyName || '').toLowerCase().includes(q) ||
-      String(p.transactionRef || '').toLowerCase().includes(q)
+      String(p.transactionRef || '').toLowerCase().includes(q) ||
+      String(p.sourceDetails?.payerName || p.sourceDetails?.senderName || '').toLowerCase().includes(q) ||
+      String(p.sourceDetails?.payerUpiId || '').toLowerCase().includes(q)
     );
   }
   return list;
+}
+
+function reconcilePayments(filters = {}) {
+  const filtered = listPayments(filters);
+  const summary = {
+    totalSubmittedCount: filtered.length,
+    totalSubmittedAmount: 0,
+    totalVerifiedCount: 0,
+    totalVerifiedAmount: 0,
+    pendingVerificationAmount: 0,
+    rejectedAmount: 0,
+    refundAmount: 0,
+    unmatchedCount: 0,
+    unmatchedAmount: 0
+  };
+  for (const p of filtered) {
+    const amt = Number(p.amount || 0);
+    summary.totalSubmittedAmount += amt;
+    if (p.status === 'Approved' || p.status === 'Verified / Received') {
+      summary.totalVerifiedCount += 1;
+      summary.totalVerifiedAmount += amt;
+    } else if (p.status === 'Pending' || p.status === 'Pending Verification' || p.status === 'Pending Collection') {
+      summary.pendingVerificationAmount += amt;
+    } else if (p.status === 'Rejected' || p.status === 'Duplicate Transaction') {
+      summary.rejectedAmount += amt;
+    } else if (p.status === 'Refund Pending' || p.status === 'Refunded') {
+      summary.refundAmount += amt;
+    }
+    if (!p.reconciliation || !p.reconciliation.matched) {
+      summary.unmatchedCount += 1;
+      summary.unmatchedAmount += amt;
+    }
+  }
+  return { payments: filtered, summary };
 }
 
 /**
@@ -370,11 +492,25 @@ async function approvePayment({ paymentId, confirmCash = false, actor = 'SaaS Ow
     return { ok: false, statusCode: 404, message: 'Payment record not found.' };
   }
   const payment = payments[idx];
-  if (payment.status === 'Approved') {
+  if (payment.status === 'Approved' || payment.status === 'Verified / Received') {
     return { ok: false, statusCode: 409, message: 'Payment already approved. Duplicate approval blocked.' };
+  }
+  if (payment.status === 'Duplicate Transaction' || payment.status === 'Refunded') {
+    return { ok: false, statusCode: 409, message: `Cannot approve payment in status: ${payment.status}.` };
   }
   if (payment.status === 'Pending Collection' && !confirmCash && payment.paymentMethod === 'Cash') {
     return { ok: false, statusCode: 400, message: 'Use Confirm Cash Collection for Pending Collection cash payments.' };
+  }
+  if (payment.transactionRef && payment.paymentMethod !== 'Cash') {
+    const dupApproved = payments.find((p) =>
+      p.paymentId !== payment.paymentId &&
+      (p.status === 'Approved' || p.status === 'Verified / Received') &&
+      p.transactionRef &&
+      p.transactionRef.toLowerCase() === payment.transactionRef.toLowerCase()
+    );
+    if (dupApproved) {
+      return { ok: false, statusCode: 409, message: `Duplicate UTR/transaction ID already approved on ${dupApproved.paymentId}.` };
+    }
   }
 
   const now = new Date();
@@ -384,9 +520,21 @@ async function approvePayment({ paymentId, confirmCash = false, actor = 'SaaS Ow
   const invoiceNumber = payment.invoiceNumber || `INV-RC-${now.getFullYear()}-${payment.paymentId.replace('PAY-', '')}`;
 
   payment.status = 'Approved';
+  payment.verificationLabel = 'Verified / Received';
   payment.verifiedBy = actor;
   payment.verifiedAt = nowIso;
   payment.invoiceNumber = invoiceNumber;
+  if (payment.sourceDetails && payment.paymentMethod === 'Cash') {
+    payment.sourceDetails.ownerConfirmed = true;
+  }
+  payment.verificationHistory = Array.isArray(payment.verificationHistory) ? payment.verificationHistory : [];
+  payment.verificationHistory.unshift({
+    at: nowIso,
+    by: actor,
+    action: confirmCash ? 'CASH_CONFIRMED_AND_APPROVED' : 'VERIFIED_AND_APPROVED',
+    status: 'Verified / Received',
+    invoiceNumber
+  });
 
   await writeKv(PAYMENTS_KEY, payments);
 
@@ -529,6 +677,14 @@ async function rejectPayment({ paymentId, reason = '', actor = 'SaaS Owner' }) {
   payments[idx].rejectionReason = cleanReason;
   payments[idx].verifiedBy = actor;
   payments[idx].verifiedAt = new Date().toISOString();
+  payments[idx].verificationHistory = Array.isArray(payments[idx].verificationHistory) ? payments[idx].verificationHistory : [];
+  payments[idx].verificationHistory.unshift({
+    at: payments[idx].verifiedAt,
+    by: actor,
+    action: 'REJECTED',
+    status: 'Rejected',
+    reason: cleanReason
+  });
   await writeKv(PAYMENTS_KEY, payments);
 
   const companies = getCompanies() || [];
@@ -625,6 +781,65 @@ async function revokeTrial({ trialId, actor = 'SaaS Owner' }) {
   return { ok: true, trial: trials[idx] };
 }
 
+async function matchBankStatementTransaction({ paymentId, statementRef, statementDate, statementAmount, receivingAccount, notes = '', actor = 'SaaS Owner' }) {
+  const cleanRef = String(statementRef || '').trim();
+  if (!paymentId || !cleanRef) {
+    return { ok: false, statusCode: 400, message: 'paymentId and bank/UPI statement reference are required.' };
+  }
+  const payments = readKv(PAYMENTS_KEY, []);
+  const idx = payments.findIndex((p) => p.paymentId === paymentId);
+  if (idx === -1) return { ok: false, statusCode: 404, message: 'Payment record not found.' };
+
+  const nowIso = new Date().toISOString();
+  payments[idx].reconciliation = {
+    matched: true,
+    statementRef: cleanRef,
+    statementDate: String(statementDate || payments[idx].paymentDate || nowIso.slice(0, 10)).trim(),
+    statementAmount: statementAmount !== undefined && statementAmount !== '' ? Number(statementAmount) : Number(payments[idx].amount || 0),
+    receivingAccount: String(receivingAccount || payments[idx].receivingAccount || '').trim(),
+    notes: String(notes || '').trim(),
+    matchedBy: actor,
+    matchedAt: nowIso
+  };
+  payments[idx].verificationHistory = Array.isArray(payments[idx].verificationHistory) ? payments[idx].verificationHistory : [];
+  payments[idx].verificationHistory.unshift({
+    at: nowIso,
+    by: actor,
+    action: 'STATEMENT_MATCHED',
+    statementRef: cleanRef
+  });
+  await writeKv(PAYMENTS_KEY, payments);
+  appendAudit('PAYMENT_STATEMENT_MATCHED', actor, paymentId, { statementRef: cleanRef });
+  return { ok: true, payment: payments[idx] };
+}
+
+async function updatePaymentStatus({ paymentId, status, reason = '', actor = 'SaaS Owner' }) {
+  const allowed = ['Duplicate Transaction', 'Refund Pending', 'Refunded', 'Pending Verification'];
+  if (!allowed.includes(status)) {
+    return { ok: false, statusCode: 400, message: 'Invalid payment status update.' };
+  }
+  const payments = readKv(PAYMENTS_KEY, []);
+  const idx = payments.findIndex((p) => p.paymentId === paymentId);
+  if (idx === -1) return { ok: false, statusCode: 404, message: 'Payment record not found.' };
+
+  const nowIso = new Date().toISOString();
+  payments[idx].status = status;
+  payments[idx].verifiedBy = actor;
+  payments[idx].verifiedAt = nowIso;
+  if (reason) payments[idx].rejectionReason = String(reason).trim();
+  payments[idx].verificationHistory = Array.isArray(payments[idx].verificationHistory) ? payments[idx].verificationHistory : [];
+  payments[idx].verificationHistory.unshift({
+    at: nowIso,
+    by: actor,
+    action: 'STATUS_UPDATED',
+    status,
+    reason: String(reason || '').trim()
+  });
+  await writeKv(PAYMENTS_KEY, payments);
+  appendAudit('PAYMENT_STATUS_UPDATED', actor, paymentId, { status, reason });
+  return { ok: true, payment: payments[idx] };
+}
+
 module.exports = {
   getPaymentSettings,
   getPublicPaymentInstructions,
@@ -632,8 +847,11 @@ module.exports = {
   registerPendingApplication,
   submitPaymentDetails,
   listPayments,
+  reconcilePayments,
   approvePayment,
   rejectPayment,
+  matchBankStatementTransaction,
+  updatePaymentStatus,
   listTrials,
   grantTrial,
   revokeTrial

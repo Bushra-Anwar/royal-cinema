@@ -1090,23 +1090,41 @@ input:focus, select:focus, textarea:focus {
     </div>
   </div>
 
-  <!-- VIEW 3C: SUBSCRIPTION PAYMENTS VERIFICATION -->
+  <!-- VIEW 3C: SUBSCRIPTION PAYMENTS & RECONCILIATION -->
   <div id="subscriptionPaymentsView" class="content-view">
+    <div id="payReconSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px;">
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;"><div style="font-size:11px;color:#64748b;">Total Submitted</div><strong id="recTotalSub" style="font-size:16px;">₹0</strong></div>
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;"><div style="font-size:11px;color:#16a34a;">Verified / Received</div><strong id="recVerified" style="font-size:16px;color:#16a34a;">₹0</strong></div>
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;"><div style="font-size:11px;color:#b45309;">Pending Verification</div><strong id="recPending" style="font-size:16px;color:#b45309;">₹0</strong></div>
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;"><div style="font-size:11px;color:#dc2626;">Rejected / Duplicate</div><strong id="recRejected" style="font-size:16px;color:#dc2626;">₹0</strong></div>
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;"><div style="font-size:11px;color:#475569;">Refunds</div><strong id="recRefund" style="font-size:16px;">₹0</strong></div>
+      <div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px;"><div style="font-size:11px;color:#c2410c;">Unmatched Statements</div><strong id="recUnmatched" style="font-size:16px;color:#c2410c;">0 (₹0)</strong></div>
+    </div>
     <div class="card-table">
-      <div class="table-head-bar">
+      <div class="table-head-bar" style="flex-wrap:wrap;gap:10px;">
         <div>
-          <h3>Subscription Payments &amp; Verification</h3>
-          <p style="font-size:12px;color:#64748b;">Approve UPI/Bank transfers, confirm Cash collections, or reject invalid submissions.</p>
+          <h3>Payment Source Identification &amp; Reconciliation</h3>
+          <p style="font-size:12px;color:#64748b;">Verify against actual bank/UPI statement before approving. Never auto-activates on screenshot/UTR alone.</p>
         </div>
-        <div style="display:flex;gap:8px;">
-          <input id="paySearchInput" type="text" placeholder="Search ID, Cinema, UTR..." oninput="loadSubscriptionPayments()" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="payDateFrom" type="date" onchange="loadSubscriptionPayments()" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
+          <input id="payDateTo" type="date" onchange="loadSubscriptionPayments()" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
+          <select id="payMethodFilter" onchange="loadSubscriptionPayments()" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
+            <option value="ALL">All Methods</option>
+            <option value="UPI">UPI</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Cash">Cash</option>
+          </select>
+          <input id="paySearchInput" type="text" placeholder="Search ID, Cinema, UTR, VPA..." oninput="loadSubscriptionPayments()" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
           <select id="payStatusFilter" onchange="loadSubscriptionPayments()" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
             <option value="ALL">All Statuses</option>
             <option value="Pending Verification">Pending Verification</option>
             <option value="Pending Collection">Pending Collection (Cash)</option>
-            <option value="Pending">Pending</option>
-            <option value="Approved">Approved</option>
+            <option value="Verified / Received">Verified / Received</option>
             <option value="Rejected">Rejected</option>
+            <option value="Duplicate Transaction">Duplicate Transaction</option>
+            <option value="Refund Pending">Refund Pending</option>
+            <option value="Refunded">Refunded</option>
           </select>
         </div>
       </div>
@@ -2928,28 +2946,54 @@ window.addEventListener('DOMContentLoaded', () => {
       const tbody = document.getElementById('saasPaymentsTableBody');
       if (!tbody) return;
       const status = document.getElementById('payStatusFilter')?.value || 'ALL';
+      const method = document.getElementById('payMethodFilter')?.value || 'ALL';
+      const dateFrom = document.getElementById('payDateFrom')?.value || '';
+      const dateTo = document.getElementById('payDateTo')?.value || '';
       const q = document.getElementById('paySearchInput')?.value || '';
-      const r = await fetch(`/api/saas/payments?status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}`, { headers: getSaAuthHeaders() });
+      const qs = 'status=' + encodeURIComponent(status) + '&paymentMethod=' + encodeURIComponent(method) + '&dateFrom=' + encodeURIComponent(dateFrom) + '&dateTo=' + encodeURIComponent(dateTo) + '&q=' + encodeURIComponent(q);
+      const r = await fetch('/api/saas/payments/reconciliation?' + qs, { headers: getSaAuthHeaders() });
       const d = await r.json();
+      const s = d.summary || {};
+      const fmtRs = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
+      if (document.getElementById('recTotalSub')) document.getElementById('recTotalSub').textContent = fmtRs(s.totalSubmittedAmount);
+      if (document.getElementById('recVerified')) document.getElementById('recVerified').textContent = fmtRs(s.totalVerifiedAmount);
+      if (document.getElementById('recPending')) document.getElementById('recPending').textContent = fmtRs(s.pendingVerificationAmount);
+      if (document.getElementById('recRejected')) document.getElementById('recRejected').textContent = fmtRs(s.rejectedAmount);
+      if (document.getElementById('recRefund')) document.getElementById('recRefund').textContent = fmtRs(s.refundAmount);
+      if (document.getElementById('recUnmatched')) document.getElementById('recUnmatched').textContent = (s.unmatchedCount || 0) + ' (' + fmtRs(s.unmatchedAmount) + ')';
       const list = d.payments || [];
       if (!list.length) {
         tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:20px;">No payment records found.</td></tr>';
         return;
       }
-      tbody.innerHTML = list.map(p => `
-        <tr>
-          <td><strong>${p.paymentId}</strong><div style="font-size:11px;color:#64748b;">${p.applicationId}</div></td>
-          <td><strong>${p.companyName}</strong><div style="font-size:11px;color:#64748b;">${p.customerContact || ''}</div></td>
-          <td>${p.planName} (${p.screenCount} Screen)</td>
-          <td><strong>₹${Number(p.amount).toLocaleString('en-IN')}</strong>${p.taxAmount ? `<div style="font-size:10px;">+GST ₹${p.taxAmount}</div>` : ''}</td>
-          <td>${p.paymentMethod}<div style="font-size:11px;color:#64748b;">${p.transactionRef || '-'}</div></td>
-          <td><strong>${p.status}</strong>${p.invoiceNumber ? `<div style="font-size:11px;color:#16a34a;">${p.invoiceNumber}</div>` : ''}</td>
-          <td style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${p.status === 'Pending Verification' ? `<button class="act-btn" onclick="approveSaPayment('${p.paymentId}', false)">Approve</button>` : ''}
-            ${p.status === 'Pending Collection' ? `<button class="act-btn" onclick="approveSaPayment('${p.paymentId}', true)">Confirm Cash</button>` : ''}
-            ${p.status !== 'Approved' && p.status !== 'Rejected' ? `<button class="act-btn" onclick="rejectSaPayment('${p.paymentId}')">Reject</button>` : ''}
-          </td>
-        </tr>`).join('');
+      tbody.innerHTML = list.map(p => {
+        const src = p.sourceDetails || {};
+        const srcLine = src.payerName || src.senderName || src.collectorName || src.payerUpiId || src.senderBankName || '';
+        const matchBadge = p.reconciliation && p.reconciliation.matched
+          ? '<div style="font-size:10.5px;color:#16a34a;">Matched: ' + p.reconciliation.statementRef + '</div>'
+          : '<div style="font-size:10.5px;color:#b45309;">Unmatched</div>';
+        return '<tr>' +
+          '<td><strong>' + p.paymentId + '</strong><div style="font-size:11px;color:#64748b;">' + p.applicationId + '</div></td>' +
+          '<td><strong>' + p.companyName + '</strong><div style="font-size:11px;color:#64748b;">' + (p.customerContact || '') + '</div>' + (srcLine ? '<div style="font-size:10.5px;color:#334155;">Source: ' + srcLine + '</div>' : '') + '</td>' +
+          '<td>' + p.planName + ' (' + p.screenCount + ' Screen)</td>' +
+          '<td><strong>₹' + Number(p.amount).toLocaleString('en-IN') + '</strong>' + (p.taxAmount ? '<div style="font-size:10px;">+GST ₹' + p.taxAmount + '</div>' : '') + '</td>' +
+          '<td>' + p.paymentMethod + '<div style="font-size:11px;color:#64748b;">' + (p.transactionRef || '-') + '</div><div style="font-size:10.5px;color:#64748b;">To: ' + (p.receivingAccount || '-') + '</div>' + matchBadge + '</td>' +
+          '<td><strong>' + (p.verificationLabel || p.status) + '</strong>' + (p.invoiceNumber ? '<div style="font-size:11px;color:#16a34a;">' + p.invoiceNumber + '</div>' : '') + '</td>' +
+          '<td style="display:flex;gap:5px;flex-wrap:wrap;">' +
+            (p.status === 'Pending Verification' ? '<button class="act-btn" onclick="approveSaPayment('' + p.paymentId + '', false)">Approve</button>' : '') +
+            (p.status === 'Pending Collection' ? '<button class="act-btn" onclick="approveSaPayment('' + p.paymentId + '', true)">Confirm Cash</button>' : '') +
+            ((!p.reconciliation || !p.reconciliation.matched) ? '<button class="act-btn" onclick="matchSaStatement('' + p.paymentId + '')">Match Stmt</button>' : '') +
+            (p.status !== 'Approved' && p.status !== 'Rejected' ? '<button class="act-btn" onclick="rejectSaPayment('' + p.paymentId + '')">Reject</button>' : '') +
+          '</td></tr>';
+      }).join('');
+    }
+    async function matchSaStatement(paymentId) {
+      const statementRef = prompt('Enter Bank/UPI Statement Reference ID:');
+      if (!statementRef) return;
+      const r = await fetch('/api/saas/payments/match-statement', { method: 'POST', headers: getSaAuthHeaders(), body: JSON.stringify({ paymentId, statementRef }) });
+      const d = await r.json();
+      if (!d.ok) return alert(d.message || 'Statement match failed');
+      loadSubscriptionPayments();
     }
 
     async function approveSaPayment(paymentId, confirmCash) {

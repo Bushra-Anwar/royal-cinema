@@ -160,13 +160,33 @@ test('Centralized SaaS pricing, pending registration, UPI/Bank/Cash payments, Ow
     });
     assert.equal(badReceipt.status, 400);
 
-    // Valid UPI submission
+    // Valid UPI submission with source identification (payerName + payerUpiId)
     const upiSub = await reqJson(baseUrl, '/api/saas/payments/submit', {
       method: 'POST',
-      body: { paymentId: payId1, paymentMethod: 'UPI', transactionRef: `UTR${uniq}1` }
+      body: { paymentId: payId1, paymentMethod: 'UPI', transactionRef: `UTR${uniq}1`, payerName: 'Ramesh Shah', payerUpiId: 'ramesh@okaxis' }
     });
     assert.equal(upiSub.status, 200);
     assert.equal(upiSub.data.payment.status, 'Pending Verification');
+    assert.equal(upiSub.data.payment.sourceDetails.payerName, 'Ramesh Shah');
+    assert.equal(upiSub.data.payment.sourceDetails.payerUpiId, 'ramesh@okaxis');
+    assert.equal(upiSub.data.payment.sourceDetails.receivingUpiId, 'arteyssa@okaxis');
+
+    // Reconciliation summary & bank statement matching (Owner only)
+    const reconBefore = await reqJson(baseUrl, `/api/saas/payments/reconciliation?utr=UTR${uniq}1`, { token: ownerToken });
+    assert.equal(reconBefore.status, 200);
+    assert.equal(reconBefore.data.summary.unmatchedCount, 1);
+
+    const stmtMatch = await reqJson(baseUrl, '/api/saas/payments/match-statement', {
+      method: 'POST',
+      token: ownerToken,
+      body: { paymentId: payId1, statementRef: `STMT-${uniq}` }
+    });
+    assert.equal(stmtMatch.status, 200);
+    assert.equal(stmtMatch.data.payment.reconciliation.matched, true);
+
+    const reconAfter = await reqJson(baseUrl, `/api/saas/payments/reconciliation?utr=UTR${uniq}1`, { token: ownerToken });
+    assert.equal(reconAfter.status, 200);
+    assert.equal(reconAfter.data.summary.unmatchedCount, 0);
 
     // Anonymous access to Owner payments blocked (401)
     const anonPay = await reqJson(baseUrl, '/api/saas/payments');

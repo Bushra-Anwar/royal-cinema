@@ -1656,6 +1656,39 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  if (pathname === '/api/saas/payments/reconciliation' && method === 'GET') {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    sendJson(res, 200, { ok: true, ...saasPaymentService.reconcilePayments(parsedUrl.query || {}) });
+    return true;
+  }
+
+  if (pathname === '/api/saas/payments/match-statement' && method === 'POST') {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const actor = authSession?.email || authSession?.name || 'SaaS Owner';
+    const result = await saasPaymentService.matchBankStatementTransaction({ ...body, actor });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
+  if (pathname === '/api/saas/payments/status' && method === 'POST') {
+    if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      sendJson(res, 403, { ok: false, message: 'Forbidden: SaaS Owner access required.' });
+      return true;
+    }
+    const body = await readBody(req);
+    const actor = authSession?.email || authSession?.name || 'SaaS Owner';
+    const result = await saasPaymentService.updatePaymentStatus({ ...body, actor });
+    sendJson(res, result.ok ? 200 : (result.statusCode || 400), result);
+    return true;
+  }
+
   if ((pathname === '/api/saas/payments/approve' || pathname === '/api/saas/payments/confirm-cash') && method === 'POST') {
     if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
       sendJson(res, 403, { ok: false, message: 'Forbidden: Only SaaS Owner can approve payments.' });

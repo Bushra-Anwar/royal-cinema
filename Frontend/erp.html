@@ -2386,6 +2386,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
             </div>
             <div id="obPayInstructionsBox" style="font-size:12px;color:#1e293b;background:#fff;padding:10px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:10px;"></div>
             <div id="obPayRefWrap" style="display:grid;gap:8px;margin-bottom:10px;">
+              <input id="obPayPayerName" class="styled-input" style="padding-left:12px" placeholder="Payer / Sender Name (optional)">
+              <input id="obPayPayerSource" class="styled-input" style="padding-left:12px" placeholder="Payer UPI ID / VPA (optional)">
               <input id="obPayRefInput" class="styled-input" style="padding-left:12px" placeholder="Transaction / UTR Reference Number *">
               <input id="obPayDateInput" type="date" class="styled-input hidden" style="padding-left:12px">
               <div style="font-size:11px;color:#64748b;">Optional Receipt (PNG/JPG/PDF, max 2MB): <input id="obPayReceiptInput" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" style="font-size:11px;"></div>
@@ -4116,6 +4118,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     msg.textContent = '';
     const ref = ($('obPayRefInput')?.value || '').trim();
     const pDate = ($('obPayDateInput')?.value || '').trim();
+    const payerName = ($('obPayPayerName')?.value || '').trim();
+    const payerSource = ($('obPayPayerSource')?.value || '').trim();
     const fileInp = $('obPayReceiptInput');
     let receiptDataUrl = '';
     if (fileInp && fileInp.files && fileInp.files[0]) {
@@ -4143,6 +4147,10 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           paymentMethod: _selectedPaymentMethod,
           transactionRef: ref,
           paymentDate: pDate,
+          payerName: _selectedPaymentMethod === 'UPI' ? payerName : '',
+          payerUpiId: _selectedPaymentMethod === 'UPI' ? payerSource : '',
+          senderName: _selectedPaymentMethod === 'BANK_TRANSFER' ? payerName : '',
+          senderBankName: _selectedPaymentMethod === 'BANK_TRANSFER' ? payerSource : '',
           receiptDataUrl
         })
       });
