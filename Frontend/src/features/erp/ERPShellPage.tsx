@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { royalFetch } from '../../api/royalApiClient';
 import { useSession } from '../../hooks/useSession';
-import { Button, SidebarShell, SidebarItem } from '../../components/ui';
+import { Button, Modal, SidebarShell, SidebarItem } from '../../components/ui';
 
 interface OwnerKpis {
   ticketRevenue?: number;
@@ -12,10 +12,12 @@ interface OwnerKpis {
 
 const WORKSPACE_ITEMS: SidebarItem[] = [
   { id: 'command', label: 'Owner Command Center' },
+  { id: 'command-center', label: 'Operations Hub' },
   { id: 'booking', label: 'Customer Kiosk' },
   { id: 'foodpos', label: 'Food POS' },
   { id: 'foodmenu', label: 'Food Menu' },
   { id: 'boxoffice', label: 'Box Office' },
+  { id: 'dcr', label: 'DCR & Reports' },
   { id: 'portal', label: 'E-Bill & Client Portal' },
   { id: 'settings', label: 'Settings' }
 ];
@@ -31,14 +33,29 @@ export const ERPShellPage: React.FC = () => {
   const session = useSession();
   const [activeId, setActiveId] = useState<string>('command');
   const [kpis, setKpis] = useState<OwnerKpis>({});
-  const [loginForm, setLoginForm] = useState({ username: '', password: '' });
+  const [loginForm, setLoginForm] = useState({ identifier: '', password: '' });
+  const [rememberMe, setRememberMe] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('rc_erp_remember_me');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [oauthConfig, setOauthConfig] = useState<{ google?: { enabled?: boolean }; microsoft?: { enabled?: boolean } }>({});
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotStep, setForgotStep] = useState<'send' | 'reset'>('send');
+  const [forgotForm, setForgotForm] = useState({ identifier: '', otp: '', newPassword: '' });
+  const [forgotMsg, setForgotMsg] = useState('');
+  const [demoOpen, setDemoOpen] = useState(false);
+  const [demoForm, setDemoForm] = useState({ cinemaName: '', contactName: '', phone: '', cityState: '', screenCount: '1', email: '' });
+  const [demoMsg, setDemoMsg] = useState('');
   const [authMsg, setAuthMsg] = useState<string>('');
   const [settings, setSettings] = useState({
     cinemaName: 'Royal Cinema Palanpur',
-    branchName: 'Main Multiplex · Screen 1-4',
-    currency: 'INR (₹)',
-    gstMode: 'Standard GST (5% F&B / 18% Tickets)',
-    thermalPrint: true,
+    branchName: 'Ahmedabad',
+    currency: 'INR',
+    gstMode: 'inclusive',
     orderAlerts: true
   });
   const [settingsSavedMsg, setSettingsSavedMsg] = useState<string>('');
@@ -50,10 +67,31 @@ export const ERPShellPage: React.FC = () => {
   }, [isSaasOwner]);
 
   useEffect(() => {
+    royalFetch<{ ok?: boolean; google?: { enabled?: boolean }; microsoft?: { enabled?: boolean } }>('/api/auth/oauth/config')
+      .then((res) => {
+        if (res.ok && res.json) setOauthConfig(res.json);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (!session.authenticated) return;
     royalFetch<{ ok?: boolean; kpis?: OwnerKpis }>('/api/owner/analytics')
       .then((res) => {
         if (res.ok && res.json?.kpis) setKpis(res.json.kpis);
+      })
+      .catch(() => {});
+    royalFetch<{ ok?: boolean; settings?: { cinemaName?: string; branchName?: string; currency?: string; gstMode?: string; orderAlerts?: boolean } }>('/api/client/erp-settings')
+      .then((res) => {
+        if (res.ok && res.json?.settings) {
+          setSettings((prev) => ({
+            cinemaName: res.json?.settings?.cinemaName || prev.cinemaName,
+            branchName: res.json?.settings?.branchName || prev.branchName,
+            currency: res.json?.settings?.currency || prev.currency,
+            gstMode: res.json?.settings?.gstMode || prev.gstMode,
+            orderAlerts: res.json?.settings?.orderAlerts !== false
+          }));
+        }
       })
       .catch(() => {});
   }, [session.authenticated]);
@@ -61,15 +99,101 @@ export const ERPShellPage: React.FC = () => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthMsg('Signing in...');
-    const res = await royalFetch<{ ok?: boolean; message?: string }>('/api/auth/login', {
+    try {
+      localStorage.setItem('rc_erp_remember_me', String(rememberMe));
+    } catch {}
+    const res = await royalFetch<{ ok?: boolean; role?: string; message?: string; forcePasswordReset?: boolean }>('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(loginForm)
+      body: JSON.stringify({
+        identifier: loginForm.identifier.trim(),
+        password: loginForm.password,
+        rememberMe
+      })
     });
     if (res.ok && res.json?.ok) {
-      window.location.reload();
+      const r = String(res.json.role || '').toUpperCase();
+      if (r === 'SERVICE_PROVIDER' || r === 'SUPER_ADMIN') {
+        window.location.assign('/super-admin');
+      } else if (r === 'FOOD_PROVIDER') {
+        window.location.assign('/food');
+      } else if (r === 'CASHIER') {
+        window.location.assign('/counter');
+      } else {
+        window.location.reload();
+      }
+      return;
+    }
+    setAuthMsg(res.json?.message || 'Invalid credentials.');
+  };
+
+  const openForgotModal = () => {
+    setForgotForm({ identifier: loginForm.identifier.trim(), otp: '', newPassword: '' });
+    setForgotStep('send');
+    setForgotMsg('');
+    setForgotOpen(true);
+  };
+
+  const handleSendForgotOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotMsg('Sending 6-digit OTP...');
+    const res = await royalFetch<{ ok?: boolean; message?: string }>('/api/auth/forgot-password/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: forgotForm.identifier.trim(),
+        identifier: forgotForm.identifier.trim()
+      })
+    });
+    if (res.ok && res.json?.ok) {
+      setForgotStep('reset');
+      setForgotMsg(res.json.message || 'OTP sent to your registered Gmail.');
     } else {
-      setAuthMsg(res.json?.message || 'Invalid credentials.');
+      setForgotMsg(res.json?.message || 'Unable to send OTP.');
+    }
+  };
+
+  const handleResetForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotMsg('Updating password...');
+    const res = await royalFetch<{ ok?: boolean; message?: string }>('/api/auth/forgot-password/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: forgotForm.identifier.trim(),
+        identifier: forgotForm.identifier.trim(),
+        otp: forgotForm.otp.trim(),
+        newPassword: forgotForm.newPassword
+      })
+    });
+    if (res.ok && res.json?.ok) {
+      setForgotOpen(false);
+      setAuthMsg('Password updated. Please sign in with your new password.');
+    } else {
+      setForgotMsg(res.json?.message || 'Invalid OTP or password.');
+    }
+  };
+
+  const handleBookDemo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDemoMsg('Submitting demo request...');
+    const res = await royalFetch<{ ok?: boolean; message?: string }>('/api/saas/demo-requests', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cinemaName: demoForm.cinemaName,
+        contactName: demoForm.contactName,
+        phone: demoForm.phone,
+        cityState: demoForm.cityState,
+        screenCount: Number(demoForm.screenCount) || 1,
+        email: demoForm.email
+      })
+    });
+    if (res.ok && res.json?.ok) {
+      setDemoMsg('Demo request submitted! Our team will confirm shortly.');
+      setDemoForm({ cinemaName: '', contactName: '', phone: '', cityState: '', screenCount: '1', email: '' });
+    } else {
+      setDemoMsg(res.json?.message || 'Unable to submit demo request.');
     }
   };
 
@@ -79,10 +203,12 @@ export const ERPShellPage: React.FC = () => {
   };
 
   const routeMap: Record<string, string> = {
+    'command-center': '/command-center',
     booking: '/booking',
     foodpos: '/food',
     foodmenu: '/food-menu',
     boxoffice: '/counter',
+    dcr: '/dcr-report',
     portal: '/portal',
     subscription: '/subscription-plans',
     'saas-console': '/admin',
@@ -97,12 +223,19 @@ export const ERPShellPage: React.FC = () => {
     setActiveId(id);
   };
 
-  const handleSaveSettings = (e: React.FormEvent) => {
+  const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      localStorage.setItem('rc_erp_workspace_settings', JSON.stringify(settings));
-    } catch (_) {}
-    setSettingsSavedMsg('Workspace settings saved.');
+    setSettingsSavedMsg('Saving to cloud...');
+    const res = await royalFetch<{ ok?: boolean; error?: string; message?: string }>('/api/client/erp-settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings)
+    });
+    if (res.ok && res.json?.ok) {
+      setSettingsSavedMsg('Workspace settings saved to cloud.');
+    } else {
+      setSettingsSavedMsg(res.json?.error || res.json?.message || 'Failed to save workspace settings.');
+    }
   };
 
   const fieldClass =
@@ -112,16 +245,34 @@ export const ERPShellPage: React.FC = () => {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-royal-cream p-4">
         <div className="w-full max-w-md rounded-2xl bg-white border border-royal-border p-6 sm:p-8 shadow-sm">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-2.5">
+              <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" className="w-9 h-9 object-contain" />
+              <div>
+                <div className="text-[11px] font-extrabold tracking-wider text-royal-orange">ARTEYSSA IT SOLUTIONS</div>
+                <div className="text-xs text-royal-ink-muted">Royal Cinema ERP</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => { setDemoMsg(''); setDemoOpen(true); }}
+              className="text-xs font-bold text-royal-orange hover:underline"
+            >
+              Book a Demo &rarr;
+            </button>
+          </div>
+
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
-            Royal Cinema ERP Sign In
+            Sign In to Cinema ERP
           </h1>
           <p className="mt-1 text-sm text-royal-ink-muted">Sign in to access your cinema workspaces.</p>
           <form onSubmit={handleLogin} className="mt-5 grid grid-cols-1 gap-3.5">
             <input
               className={fieldClass}
-              value={loginForm.username}
-              onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
+              value={loginForm.identifier}
+              onChange={(e) => setLoginForm({ ...loginForm, identifier: e.target.value })}
               placeholder="Email or Username"
+              autoComplete="username"
               required
             />
             <input
@@ -130,14 +281,127 @@ export const ERPShellPage: React.FC = () => {
               value={loginForm.password}
               onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
               placeholder="Password"
+              autoComplete="current-password"
               required
             />
+            <div className="flex items-center justify-between text-xs">
+              <label className="inline-flex items-center gap-2 text-royal-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 accent-royal-orange"
+                />
+                <span>Remember me</span>
+              </label>
+              <button
+                type="button"
+                onClick={openForgotModal}
+                className="font-semibold text-royal-orange hover:underline"
+              >
+                Forgot Password?
+              </button>
+            </div>
             <Button type="submit" variant="primary" size="lg" className="w-full">
               Sign In
             </Button>
           </form>
-          {authMsg && <p className="mt-3 text-sm font-medium text-royal-orange">{authMsg}</p>}
+
+          {(oauthConfig.google?.enabled !== false || oauthConfig.microsoft?.enabled !== false) && (
+            <div className="mt-4 pt-4 border-t border-royal-border">
+              <div className="text-[11px] font-semibold text-royal-ink-muted text-center mb-2.5">OR CONTINUE WITH</div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {oauthConfig.google?.enabled !== false && (
+                  <a
+                    href="/api/auth/oauth/google/start?redirect=%2Ferp"
+                    className="min-h-[40px] flex items-center justify-center rounded-xl border border-royal-border bg-white text-xs font-bold text-royal-ink hover:bg-royal-subtle"
+                  >
+                    Google
+                  </a>
+                )}
+                {oauthConfig.microsoft?.enabled !== false && (
+                  <a
+                    href="/api/auth/oauth/microsoft/start?redirect=%2Ferp"
+                    className="min-h-[40px] flex items-center justify-center rounded-xl border border-royal-border bg-white text-xs font-bold text-royal-ink hover:bg-royal-subtle"
+                  >
+                    Microsoft
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+
+          {authMsg && <p role="alert" className="mt-3 text-sm font-medium text-royal-orange">{authMsg}</p>}
         </div>
+
+        <Modal open={forgotOpen} onClose={() => setForgotOpen(false)} title="Reset Password via Gmail">
+          {forgotStep === 'send' ? (
+            <form onSubmit={handleSendForgotOtp} className="space-y-3">
+              <p className="text-xs text-royal-ink-muted">Enter your registered Gmail or Username to receive a 6-digit OTP.</p>
+              <input
+                className={fieldClass}
+                value={forgotForm.identifier}
+                onChange={(e) => setForgotForm({ ...forgotForm, identifier: e.target.value })}
+                placeholder="Registered Gmail or Username"
+                required
+              />
+              {forgotMsg && <p className="text-xs font-medium text-royal-orange">{forgotMsg}</p>}
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setForgotOpen(false)}>Cancel</Button>
+                <Button type="submit" variant="primary" size="sm">Send Gmail OTP</Button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleResetForgotPassword} className="space-y-3">
+              <p className="text-xs text-royal-ink-muted">Enter the 6-digit OTP sent to <strong>{forgotForm.identifier}</strong> and your new password.</p>
+              <input
+                className={fieldClass}
+                value={forgotForm.otp}
+                onChange={(e) => setForgotForm({ ...forgotForm, otp: e.target.value })}
+                placeholder="6-Digit OTP"
+                required
+              />
+              <input
+                className={fieldClass}
+                type="password"
+                value={forgotForm.newPassword}
+                onChange={(e) => setForgotForm({ ...forgotForm, newPassword: e.target.value })}
+                placeholder="New Password (min 8 chars)"
+                minLength={8}
+                required
+              />
+              {forgotMsg && <p className="text-xs font-medium text-royal-orange">{forgotMsg}</p>}
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setForgotStep('send')}>Back</Button>
+                <Button type="submit" variant="primary" size="sm">Reset Password</Button>
+              </div>
+            </form>
+          )}
+        </Modal>
+
+        <Modal open={demoOpen} onClose={() => setDemoOpen(false)} title="Schedule a Live Cinema Demo">
+          <form onSubmit={handleBookDemo} className="space-y-3">
+            <input className={fieldClass} placeholder="Cinema / Multiplex Name *" value={demoForm.cinemaName} onChange={(e) => setDemoForm({ ...demoForm, cinemaName: e.target.value })} required />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input className={fieldClass} placeholder="Contact Name *" value={demoForm.contactName} onChange={(e) => setDemoForm({ ...demoForm, contactName: e.target.value })} required />
+              <input className={fieldClass} placeholder="Phone / WhatsApp *" value={demoForm.phone} onChange={(e) => setDemoForm({ ...demoForm, phone: e.target.value })} required />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input className={fieldClass} placeholder="City & State *" value={demoForm.cityState} onChange={(e) => setDemoForm({ ...demoForm, cityState: e.target.value })} required />
+              <input className={fieldClass} type="email" placeholder="Business Email" value={demoForm.email} onChange={(e) => setDemoForm({ ...demoForm, email: e.target.value })} />
+            </div>
+            <select className={fieldClass} value={demoForm.screenCount} onChange={(e) => setDemoForm({ ...demoForm, screenCount: e.target.value })}>
+              <option value="1">1 Screen (Single Screen)</option>
+              <option value="2">2 Screens (Twin Multiplex)</option>
+              <option value="4">4+ Screens (Multiplex Pro)</option>
+            </select>
+            {demoMsg && <p className="text-xs font-medium text-royal-orange">{demoMsg}</p>}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setDemoOpen(false)}>Close</Button>
+              <Button type="submit" variant="primary" size="sm">Book 15-Min Live Demo</Button>
+            </div>
+          </form>
+        </Modal>
       </div>
     );
   }
@@ -216,7 +480,8 @@ export const ERPShellPage: React.FC = () => {
                   value={settings.currency}
                   onChange={(e) => setSettings({ ...settings, currency: e.target.value })}
                 >
-                  <option value="INR (₹)">INR (₹)</option>
+                  <option value="INR">INR (₹)</option>
+                  <option value="USD">USD ($)</option>
                 </select>
               </div>
               <div>
@@ -228,22 +493,13 @@ export const ERPShellPage: React.FC = () => {
                   value={settings.gstMode}
                   onChange={(e) => setSettings({ ...settings, gstMode: e.target.value })}
                 >
-                  <option value="Standard GST (5% F&B / 18% Tickets)">Standard GST (5% F&amp;B / 18% Tickets)</option>
-                  <option value="Composition / Flat Tax">Composition / Flat Tax</option>
+                  <option value="inclusive">GST Inclusive Pricing</option>
+                  <option value="exclusive">GST Exclusive Pricing</option>
                 </select>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-royal-border">
-              <label className="min-h-[44px] flex items-center justify-between gap-3 rounded-xl border border-royal-border bg-royal-subtle/60 px-4 py-2.5 text-sm font-medium cursor-pointer">
-                <span>80mm Thermal Receipt &amp; KOT Auto-Print</span>
-                <input
-                  type="checkbox"
-                  checked={settings.thermalPrint}
-                  onChange={(e) => setSettings({ ...settings, thermalPrint: e.target.checked })}
-                  className="w-4 h-4 accent-royal-orange"
-                />
-              </label>
+            <div className="pt-2 border-t border-royal-border">
               <label className="min-h-[44px] flex items-center justify-between gap-3 rounded-xl border border-royal-border bg-royal-subtle/60 px-4 py-2.5 text-sm font-medium cursor-pointer">
                 <span>Live Kitchen &amp; Low-Stock Order Alerts</span>
                 <input

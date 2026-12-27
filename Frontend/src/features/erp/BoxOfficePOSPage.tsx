@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { royalFetch } from '../../api/royalApiClient';
-import { Button, ResponsiveTable, SidebarShell, SidebarItem } from '../../components/ui';
+import { useSession } from '../../hooks/useSession';
+import { Button, Modal, ResponsiveTable, SidebarShell, type SidebarItem } from '../../components/ui';
 
 interface SeatInfo {
   id: string;
@@ -10,24 +11,74 @@ interface SeatInfo {
   price?: number;
 }
 
+interface ShowOption {
+  id: string;
+  movieTitle?: string;
+  screenId?: string;
+  screenName?: string;
+  startTime?: string;
+  showtime?: string;
+}
+
+interface BookingRow {
+  id: string;
+  bookingRef?: string;
+  movieTitle?: string;
+  showtime?: string;
+  seats?: string[];
+  totalAmount?: number;
+  paymentMode?: string;
+  status?: string;
+  refundAmount?: number;
+  customerName?: string;
+  customerMobile?: string;
+  createdAt?: string;
+}
+
 const SIDEBAR_ITEMS: SidebarItem[] = [
   { id: 'ticket', label: 'Ticket Booking', badge: 'POS' },
+  { id: 'bookings', label: 'Bookings & Refunds' },
   { id: 'shift', label: 'Shift & Settlement' }
 ];
 
 const FALLBACK_ROWS = ['A', 'B', 'C', 'D', 'E'];
 
 export const BoxOfficePOSPage: React.FC = () => {
+  const session = useSession();
   const [activeTab, setActiveTab] = useState<string>('ticket');
+  const [shows, setShows] = useState<ShowOption[]>([]);
   const [seats, setSeats] = useState<SeatInfo[]>([]);
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [showId, setShowId] = useState<string>('show-1');
+  const [counterName, setCounterName] = useState<string>('Counter 1');
   const [paymentMode, setPaymentMode] = useState<'Cash' | 'UPI' | 'Card'>('Cash');
+  const [customerName, setCustomerName] = useState<string>('');
+  const [customerMobile, setCustomerMobile] = useState<string>('');
   const [totalAmount, setTotalAmount] = useState<number>(0);
   const [posMsg, setPosMsg] = useState<string>('');
+  const [bookings, setBookings] = useState<BookingRow[]>([]);
+  const [receiptBooking, setReceiptBooking] = useState<BookingRow | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<BookingRow | null>(null);
+  const [cancelFee, setCancelFee] = useState<string>('0');
+  const [cancelReason, setCancelReason] = useState<string>('Customer requested cancellation');
+  const [openingCash, setOpeningCash] = useState<string>('2000');
+  const [actualCash, setActualCash] = useState<string>('');
+  const [activeShiftId, setActiveShiftId] = useState<string>('');
+
+  const activeShow = shows.find((s) => s.id === showId);
 
   const loadBoxOffice = useCallback(async () => {
-    await royalFetch('/api/boxoffice/bootstrap').catch(() => {});
+    const boot = await royalFetch<{ ok?: boolean; shows?: ShowOption[]; activeShift?: { id?: string } }>('/api/boxoffice/bootstrap').catch(() => null);
+    if (boot?.ok && Array.isArray(boot.json?.shows) && boot.json!.shows.length > 0) {
+      setShows(boot.json!.shows);
+      if (!boot.json!.shows.some((s) => s.id === showId)) {
+        setShowId(boot.json!.shows[0].id);
+      }
+    }
+    if (boot?.ok && boot.json?.activeShift?.id) {
+      setActiveShiftId(boot.json.activeShift.id);
+    }
+
     const seatRes = await royalFetch<{ ok?: boolean; seats?: SeatInfo[] }>(
       `/api/boxoffice/seats?showId=${encodeURIComponent(showId)}`
     );
@@ -42,10 +93,16 @@ export const BoxOfficePOSPage: React.FC = () => {
       });
       setSeats(generated);
     }
+
+    const bRes = await royalFetch<BookingRow[] | { ok?: boolean; bookings?: BookingRow[] }>('/api/bookings');
+    if (bRes.ok && bRes.json) {
+      const list = Array.isArray(bRes.json) ? bRes.json : (Array.isArray(bRes.json.bookings) ? bRes.json.bookings : []);
+      setBookings(list.slice(0, 40));
+    }
   }, [showId]);
 
   useEffect(() => {
-    loadBoxOffice().catch(() => {});
+    loadBoxOffice().catch(() => { });
   }, [loadBoxOffice]);
 
   const toggleSeat = async (seat: SeatInfo) => {
@@ -54,21 +111,25 @@ export const BoxOfficePOSPage: React.FC = () => {
     const next = exists ? selectedSeats.filter((s) => s !== seat.id) : [...selectedSeats, seat.id];
     setSelectedSeats(next);
 
-    if (!exists) {
-      await royalFetch('/api/boxoffice/seat-lock', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ showId, seatId: seat.id })
-      }).catch(() => {});
-    }
-
-    const calc = await royalFetch<{ ok?: boolean; total?: number }>('/api/boxoffice/calculate', {
+    await royalFetch(exists ? '/api/boxoffice/seat-unlock' : '/api/boxoffice/seat-lock', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ showId, seats: next })
+      body: JSON.stringify({
+        showId,
+        screenId: activeShow?.screenId || '',
+        movieTitle: activeShow?.movieTitle || '',
+        showtime: activeShow?.startTime || activeShow?.showtime || '',
+        seats: [seat.id]
+      })
+    }).catch(() => {});
+
+    const calc = await royalFetch<{ ok?: boolean; total?: number; grandTotal?: number }>('/api/boxoffice/calculate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ showId, screenId: activeShow?.screenId || '', seats: next })
     });
-    if (calc.ok && typeof calc.json?.total === 'number') {
-      setTotalAmount(calc.json.total);
+    if (calc.ok && typeof (calc.json?.grandTotal ?? calc.json?.total) === 'number') {
+      setTotalAmount(Number(calc.json?.grandTotal ?? calc.json?.total));
     } else {
       setTotalAmount(next.length * 220);
     }
@@ -77,28 +138,90 @@ export const BoxOfficePOSPage: React.FC = () => {
   const confirmCounterTicket = async () => {
     if (selectedSeats.length === 0) return;
     setPosMsg('Issuing ticket...');
-    const res = await royalFetch<{ ok?: boolean; bookingId?: string; message?: string }>('/api/boxoffice/confirm', {
+    const res = await royalFetch<{ ok?: boolean; bookingId?: string; booking?: BookingRow; message?: string }>('/api/boxoffice/confirm', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ showId, seats: selectedSeats, paymentMode, totalAmount })
+      body: JSON.stringify({
+        showId,
+        screenId: activeShow?.screenId || '',
+        movieTitle: activeShow?.movieTitle || 'Feature Show',
+        showtime: activeShow?.startTime || activeShow?.showtime || '18:30',
+        counterName,
+        seats: selectedSeats,
+        paymentMode,
+        customerName: customerName.trim() || 'Walk-in Guest',
+        customerMobile: customerMobile.trim(),
+        totalAmount
+      })
     });
     if (res.ok && res.json?.ok) {
-      setPosMsg(`Ticket issued: ${res.json.bookingId || 'Confirmed'}`);
+      const issued: BookingRow = res.json.booking || {
+        id: res.json.bookingId || `TKT-${Date.now()}`,
+        bookingRef: res.json.bookingId || `TKT-${Date.now()}`,
+        movieTitle: activeShow?.movieTitle || 'Feature Show',
+        showtime: activeShow?.startTime || activeShow?.showtime || '18:30',
+        seats: [...selectedSeats],
+        totalAmount,
+        paymentMode,
+        status: 'CONFIRMED',
+        customerName: customerName.trim() || 'Walk-in Guest',
+        createdAt: new Date().toISOString()
+      };
+      setPosMsg(`Ticket issued: ${issued.bookingRef || issued.id}`);
+      setReceiptBooking(issued);
       setSelectedSeats([]);
       setTotalAmount(0);
-      loadBoxOffice().catch(() => {});
+      setCustomerName('');
+      setCustomerMobile('');
+      await loadBoxOffice();
     } else {
       setPosMsg(res.json?.message || 'Unable to issue ticket.');
     }
   };
 
-  const handleShift = async (action: 'open' | 'close') => {
-    const res = await royalFetch<{ ok?: boolean; message?: string }>(`/api/boxoffice/shift/${action}`, {
+  const handleReprint = async (booking: BookingRow) => {
+    await royalFetch('/api/boxoffice/reprint', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({})
+      body: JSON.stringify({ bookingId: booking.id })
+    }).catch(() => {});
+    setReceiptBooking(booking);
+  };
+
+  const handleCancelBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancelTarget) return;
+    const res = await royalFetch<{ ok?: boolean; error?: string; message?: string; booking?: BookingRow }>('/api/bookings/cancel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bookingId: cancelTarget.id,
+        cancellationFee: Number(cancelFee) || 0,
+        reason: cancelReason
+      })
     });
-    setPosMsg(res.json?.message || `Shift ${action} recorded.`);
+    if (res.ok && res.json?.ok) {
+      setPosMsg(`Booking ${cancelTarget.bookingRef || cancelTarget.id} cancelled & refunded (₹${res.json.booking?.refundAmount ?? 0}).`);
+      setCancelTarget(null);
+      await loadBoxOffice();
+    } else {
+      setPosMsg(res.json?.error || res.json?.message || 'Cancellation failed (Manager/Admin permission required).');
+    }
+  };
+
+  const handleShift = async (action: 'open' | 'close') => {
+    const body = action === 'open'
+      ? { counterName, openingCash: Number(openingCash) || 0 }
+      : { shiftId: activeShiftId, actualCash: Number(actualCash) || 0, notes: 'Closed from React Box Office POS' };
+    const res = await royalFetch<{ ok?: boolean; shift?: { id?: string }; message?: string; error?: string }>(`/api/boxoffice/shift/${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (res.ok && res.json?.shift?.id) {
+      setActiveShiftId(action === 'open' ? res.json.shift.id : '');
+    }
+    setPosMsg(res.json?.message || res.json?.error || `Shift ${action} recorded.`);
   };
 
   const groupedRows = Array.from(new Set(seats.map((s) => s.row)));
@@ -106,7 +229,7 @@ export const BoxOfficePOSPage: React.FC = () => {
   return (
     <SidebarShell
       title="BOX OFFICE POS"
-      subtitle="COUNTER TERMINAL"
+      subtitle={`${counterName} · ${session.role || 'STAFF'}`}
       items={SIDEBAR_ITEMS}
       activeId={activeTab}
       onSelect={setActiveTab}
@@ -122,21 +245,43 @@ export const BoxOfficePOSPage: React.FC = () => {
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
               Box Office Counter Ticketing
             </h1>
-            <p className="text-sm text-royal-ink-muted">Real-time seat locking and thermal ticket issuance.</p>
+            <p className="text-sm text-royal-ink-muted">Real-time seat locking, thermal ticket printing, and refunds.</p>
           </div>
-          <select
-            className="min-h-[44px] rounded-xl border border-royal-border-strong bg-white px-4 py-2 text-sm"
-            value={showId}
-            onChange={(e) => setShowId(e.target.value)}
-            aria-label="Active Show"
-          >
-            <option value="show-1">Audi 1 · 18:30 PM</option>
-            <option value="show-2">Audi 2 · 21:15 PM</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              className="min-h-[42px] rounded-xl border border-royal-border-strong bg-white px-3 py-2 text-sm"
+              value={counterName}
+              onChange={(e) => setCounterName(e.target.value)}
+              aria-label="Counter Terminal"
+            >
+              <option value="Counter 1">Counter 1</option>
+              <option value="Counter 2">Counter 2</option>
+              <option value="VIP Desk">VIP Desk</option>
+            </select>
+            <select
+              className="min-h-[42px] rounded-xl border border-royal-border-strong bg-white px-3 py-2 text-sm"
+              value={showId}
+              onChange={(e) => setShowId(e.target.value)}
+              aria-label="Active Show"
+            >
+              {shows.length > 0 ? (
+                shows.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.movieTitle || 'Show'} · {s.screenName || 'Screen'} · {s.startTime || s.showtime || ''}
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="show-1">Audi 1 · 18:30 PM</option>
+                  <option value="show-2">Audi 2 · 21:15 PM</option>
+                </>
+              )}
+            </select>
+          </div>
         </header>
 
         {posMsg && (
-          <div className="rounded-xl bg-royal-orange-soft border border-royal-orange-border px-4 py-3 text-sm font-semibold text-royal-orange">
+          <div role="status" className="rounded-xl bg-royal-orange-soft border border-royal-orange-border px-4 py-3 text-sm font-semibold text-royal-orange">
             {posMsg}
           </div>
         )}
@@ -159,14 +304,13 @@ export const BoxOfficePOSPage: React.FC = () => {
                               key={seat.id}
                               type="button"
                               disabled={booked}
-                              onClick={() => toggleSeat(seat)}
-                              className={`min-w-[44px] min-h-[44px] rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-                                booked
-                                  ? 'bg-neutral-200 text-neutral-400 border-neutral-300 cursor-not-allowed'
-                                  : selected
+                              onClick={() => void toggleSeat(seat)}
+                              className={`min-w-[44px] min-h-[44px] rounded-lg text-xs font-bold border transition-colors cursor-pointer ${booked
+                                ? 'bg-neutral-200 text-neutral-400 border-neutral-300 cursor-not-allowed'
+                                : selected
                                   ? 'bg-royal-orange text-white border-royal-orange'
                                   : 'bg-white text-royal-ink border-royal-border-strong hover:border-royal-orange'
-                              }`}
+                                }`}
                             >
                               {seat.id}
                             </button>
@@ -180,6 +324,20 @@ export const BoxOfficePOSPage: React.FC = () => {
 
             <aside className="lg:col-span-4 min-w-0 rounded-2xl bg-white border border-royal-border p-5 space-y-4">
               <h2 className="text-lg sm:text-xl font-bold text-royal-ink">Counter Checkout</h2>
+              <div className="space-y-2">
+                <input
+                  className="w-full min-h-[40px] rounded-xl border border-royal-border-strong px-3 text-sm"
+                  placeholder="Guest Name (optional)"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                />
+                <input
+                  className="w-full min-h-[40px] rounded-xl border border-royal-border-strong px-3 text-sm"
+                  placeholder="Guest Mobile (optional)"
+                  value={customerMobile}
+                  onChange={(e) => setCustomerMobile(e.target.value)}
+                />
+              </div>
               <div className="text-sm space-y-1.5">
                 <div className="flex justify-between">
                   <span className="text-royal-ink-muted">Selected Seats</span>
@@ -209,7 +367,7 @@ export const BoxOfficePOSPage: React.FC = () => {
                 size="lg"
                 className="w-full"
                 disabled={selectedSeats.length === 0}
-                onClick={confirmCounterTicket}
+                onClick={() => void confirmCounterTicket()}
               >
                 Issue Ticket (₹{totalAmount})
               </Button>
@@ -217,17 +375,124 @@ export const BoxOfficePOSPage: React.FC = () => {
           </div>
         )}
 
+        {activeTab === 'bookings' && (
+          <div className="rounded-2xl bg-white border border-royal-border p-5">
+            <h2 className="text-lg font-bold text-royal-ink mb-3">Recent Box Office Bookings</h2>
+            <ResponsiveTable>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-royal-border text-left text-xs text-royal-ink-muted">
+                    <th className="py-2 pr-3">Ref / ID</th>
+                    <th className="py-2 pr-3">Guest</th>
+                    <th className="py-2 pr-3">Seats</th>
+                    <th className="py-2 pr-3">Amount</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bookings.map((b) => (
+                    <tr key={b.id} className="border-b border-royal-border/60">
+                      <td className="py-2 pr-3 font-semibold">{b.bookingRef || b.id}</td>
+                      <td className="py-2 pr-3">{b.customerName || 'Walk-in'}</td>
+                      <td className="py-2 pr-3">{Array.isArray(b.seats) ? b.seats.join(', ') : '-'}</td>
+                      <td className="py-2 pr-3">₹{Number(b.totalAmount || 0)}</td>
+                      <td className="py-2 pr-3">{b.status || 'CONFIRMED'}</td>
+                      <td className="py-2 flex flex-wrap gap-2">
+                        <Button size="sm" variant="outline" onClick={() => void handleReprint(b)}>Thermal Print</Button>
+                        {String(b.status || '').toUpperCase() !== 'CANCELLED' && (
+                          <Button size="sm" variant="outline" onClick={() => { setCancelTarget(b); setCancelFee('0'); }}>
+                            Cancel &amp; Refund
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {bookings.length === 0 && (
+                    <tr><td colSpan={6} className="py-6 text-center text-royal-ink-muted">No bookings found for this cinema.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </ResponsiveTable>
+          </div>
+        )}
+
         {activeTab === 'shift' && (
-          <div className="rounded-2xl bg-white border border-royal-border p-6 flex flex-wrap gap-3">
-            <Button variant="primary" onClick={() => handleShift('open')}>
-              Open Counter Shift
-            </Button>
-            <Button variant="outline" onClick={() => handleShift('close')}>
-              Close Counter Shift
-            </Button>
+          <div className="rounded-2xl bg-white border border-royal-border p-6 space-y-4">
+            <h2 className="text-lg font-bold text-royal-ink">Counter Shift &amp; Cash Settlement</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl border border-royal-border space-y-3">
+                <div className="text-xs font-bold text-royal-ink-muted uppercase">Open Shift ({counterName})</div>
+                <input
+                  type="number"
+                  className="w-full min-h-[40px] rounded-xl border border-royal-border px-3 text-sm"
+                  placeholder="Opening Cash Float (₹)"
+                  value={openingCash}
+                  onChange={(e) => setOpeningCash(e.target.value)}
+                />
+                <Button variant="primary" size="sm" onClick={() => void handleShift('open')}>Open Counter Shift</Button>
+              </div>
+              <div className="p-4 rounded-xl border border-royal-border space-y-3">
+                <div className="text-xs font-bold text-royal-ink-muted uppercase">Close Shift</div>
+                <input
+                  type="number"
+                  className="w-full min-h-[40px] rounded-xl border border-royal-border px-3 text-sm"
+                  placeholder="Actual Cash Counted (₹)"
+                  value={actualCash}
+                  onChange={(e) => setActualCash(e.target.value)}
+                />
+                <Button variant="outline" size="sm" onClick={() => void handleShift('close')}>Close Counter Shift</Button>
+              </div>
+            </div>
           </div>
         )}
       </div>
+
+      <Modal open={Boolean(receiptBooking)} onClose={() => setReceiptBooking(null)} title="80mm Thermal Ticket Receipt">
+        {receiptBooking && (
+          <div className="space-y-3 font-mono text-xs">
+            <div className="text-center border-b border-dashed border-royal-border pb-2">
+              <div className="font-bold text-sm">{String(session.user?.companyName || 'Royal Cinema')}</div>
+              <div>{counterName} &middot; Box Office Ticket</div>
+            </div>
+            <div className="space-y-1">
+              <div><strong>Ref:</strong> {receiptBooking.bookingRef || receiptBooking.id}</div>
+              <div><strong>Movie:</strong> {receiptBooking.movieTitle || 'Feature Show'}</div>
+              <div><strong>Show:</strong> {receiptBooking.showtime || '-'}</div>
+              <div><strong>Seats:</strong> {Array.isArray(receiptBooking.seats) ? receiptBooking.seats.join(', ') : '-'}</div>
+              <div><strong>Mode:</strong> {receiptBooking.paymentMode || 'Cash'}</div>
+              <div className="text-sm font-bold pt-1">TOTAL PAID: ₹{receiptBooking.totalAmount ?? 0}</div>
+            </div>
+            <div className="text-center text-[10px] text-royal-ink-muted border-t border-dashed border-royal-border pt-2">
+              Powered by Arteyssa IT Solutions
+            </div>
+            <div className="flex justify-end gap-2 pt-2 print:hidden">
+              <Button variant="outline" size="sm" onClick={() => setReceiptBooking(null)}>Close</Button>
+              <Button variant="primary" size="sm" onClick={() => window.print()}>Print 80mm Ticket</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={Boolean(cancelTarget)} onClose={() => setCancelTarget(null)} title="Cancel Ticket & Process Refund">
+        <form onSubmit={handleCancelBooking} className="space-y-3">
+          <p className="text-xs text-royal-ink-muted">
+            Cancelling booking <strong>{cancelTarget?.bookingRef || cancelTarget?.id}</strong> (Paid: ₹{cancelTarget?.totalAmount ?? 0})
+          </p>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Cancellation Fee (₹)</label>
+            <input type="number" className="w-full min-h-[40px] rounded-xl border border-royal-border px-3 text-sm" value={cancelFee} onChange={(e) => setCancelFee(e.target.value)} min="0" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Reason</label>
+            <input className="w-full min-h-[40px] rounded-xl border border-royal-border px-3 text-sm" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} required />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setCancelTarget(null)}>Back</Button>
+            <Button type="submit" variant="primary" size="sm">Confirm Cancellation</Button>
+          </div>
+        </form>
+      </Modal>
     </SidebarShell>
   );
 };

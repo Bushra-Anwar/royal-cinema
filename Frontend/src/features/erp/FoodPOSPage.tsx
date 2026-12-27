@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { royalFetch } from '../../api/royalApiClient';
-import { Button, Modal, ResponsiveTable, SidebarShell, SidebarItem } from '../../components/ui';
+import { useSession } from '../../hooks/useSession';
+import { Button, Modal, ResponsiveTable, SidebarShell, type SidebarItem } from '../../components/ui';
 
 interface FnbProduct {
   id: string;
   name: string;
   category?: string;
   price: number;
+  stock?: number;
 }
 
 interface KdsOrder {
@@ -14,22 +16,38 @@ interface KdsOrder {
   kotNumber?: string;
   status: string;
   total?: number;
+  gstAmount?: number;
+  paymentMethod?: string;
+  items?: Array<{ name?: string; qty?: number; price?: number }>;
+  createdAt?: string;
+}
+
+interface CalcSummary {
+  subtotal: number;
+  gstAmount: number;
+  grandTotal: number;
 }
 
 const SIDEBAR_ITEMS: SidebarItem[] = [
   { id: 'pos', label: 'Counter POS' },
-  { id: 'kds', label: 'Kitchen KDS' }
+  { id: 'kds', label: 'Kitchen KDS' },
+  { id: 'inventory', label: 'Stock & Inventory' }
 ];
 
 export const FoodPOSPage: React.FC = () => {
+  const session = useSession();
   const [activeTab, setActiveTab] = useState<string>('pos');
   const [products, setProducts] = useState<FnbProduct[]>([]);
   const [kdsOrders, setKdsOrders] = useState<KdsOrder[]>([]);
   const [cart, setCart] = useState<Array<{ product: FnbProduct; qty: number }>>([]);
+  const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'UPI' | 'Card'>('Cash');
+  const [calcSummary, setCalcSummary] = useState<CalcSummary>({ subtotal: 0, gstAmount: 0, grandTotal: 0 });
   const [posMsg, setPosMsg] = useState<string>('');
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [receiptOrder, setReceiptOrder] = useState<KdsOrder | null>(null);
   const [newProduct, setNewProduct] = useState({ name: '', category: 'Combos', price: '180' });
+  const [stockDelta, setStockDelta] = useState<Record<string, string>>({});
 
   const loadFnb = useCallback(async () => {
     const res = await royalFetch<{ ok?: boolean; products?: FnbProduct[]; orders?: KdsOrder[] }>('/api/fnb/bootstrap');
@@ -43,6 +61,38 @@ export const FoodPOSPage: React.FC = () => {
     loadFnb().catch(() => {});
   }, [loadFnb]);
 
+  const subtotal = useMemo(() => cart.reduce((acc, i) => acc + i.product.price * i.qty, 0), [cart]);
+  const totalQty = useMemo(() => cart.reduce((acc, i) => acc + i.qty, 0), [cart]);
+
+  useEffect(() => {
+    if (cart.length === 0) {
+      setCalcSummary({ subtotal: 0, gstAmount: 0, grandTotal: 0 });
+      return;
+    }
+    royalFetch<{ ok?: boolean; subtotal?: number; gstAmount?: number; tax?: number; grandTotal?: number; total?: number }>('/api/fnb/calculate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items: cart.map((c) => ({ productId: c.product.id, name: c.product.name, qty: c.qty, price: c.product.price }))
+      })
+    })
+      .then((res) => {
+        if (res.ok && res.json) {
+          const sub = Number(res.json.subtotal ?? subtotal);
+          const gst = Number(res.json.gstAmount ?? res.json.tax ?? Number((sub * 0.05).toFixed(2)));
+          const grand = Number(res.json.grandTotal ?? res.json.total ?? Number((sub + gst).toFixed(2)));
+          setCalcSummary({ subtotal: sub, gstAmount: gst, grandTotal: grand });
+        } else {
+          const gst = Number((subtotal * 0.05).toFixed(2));
+          setCalcSummary({ subtotal, gstAmount: gst, grandTotal: Number((subtotal + gst).toFixed(2)) });
+        }
+      })
+      .catch(() => {
+        const gst = Number((subtotal * 0.05).toFixed(2));
+        setCalcSummary({ subtotal, gstAmount: gst, grandTotal: Number((subtotal + gst).toFixed(2)) });
+      });
+  }, [cart, subtotal]);
+
   const addItem = (product: FnbProduct) => {
     setCart((prev) => {
       const idx = prev.findIndex((i) => i.product.id === product.id);
@@ -55,33 +105,87 @@ export const FoodPOSPage: React.FC = () => {
     });
   };
 
-  const subtotal = useMemo(() => cart.reduce((acc, i) => acc + i.product.price * i.qty, 0), [cart]);
-  const totalQty = useMemo(() => cart.reduce((acc, i) => acc + i.qty, 0), [cart]);
-
   const checkoutCounter = async () => {
     if (cart.length === 0) return;
-    const res = await royalFetch<{ ok?: boolean; orderId?: string; message?: string }>('/api/fnb/checkout', {
+    const itemsPayload = cart.map((c) => ({ productId: c.product.id, name: c.product.name, qty: c.qty, price: c.product.price }));
+    const res = await royalFetch<{ ok?: boolean; orderId?: string; kotNumber?: string; order?: KdsOrder; message?: string; error?: string }>('/api/fnb/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        items: cart.map((c) => ({ productId: c.product.id, name: c.product.name, qty: c.qty, price: c.product.price })),
-        paymentMethod: 'Cash'
+        items: itemsPayload,
+        paymentMethod
       })
     });
-    setPosMsg(res.json?.message || (res.ok ? `Order ${res.json?.orderId || ''} billed & sent to KDS.` : 'Checkout failed.'));
-    if (res.ok) {
+    if (res.ok && res.json?.ok !== false) {
+      const issued: KdsOrder = res.json?.order || {
+        id: res.json?.orderId || `FNB-${Date.now()}`,
+        kotNumber: res.json?.kotNumber || 'KOT-1',
+        status: 'Pending',
+        total: calcSummary.grandTotal,
+        gstAmount: calcSummary.gstAmount,
+        paymentMethod,
+        items: itemsPayload,
+        createdAt: new Date().toISOString()
+      };
+      setPosMsg(res.json?.message || `Order ${issued.id} billed & sent to KDS.`);
+      setReceiptOrder(issued);
       setCart([]);
-      loadFnb().catch(() => {});
+      setMobileCartOpen(false);
+      await loadFnb();
+    } else {
+      setPosMsg(res.json?.error || res.json?.message || 'Checkout failed.');
     }
   };
 
   const updateKdsStatus = async (orderId: string, status: string) => {
-    await royalFetch('/api/fnb/kds-status', {
+    const res = await royalFetch<{ ok?: boolean; message?: string }>('/api/fnb/kds-status', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ orderId, status })
     });
-    loadFnb().catch(() => {});
+    if (res.ok) setPosMsg(`Order ${orderId} marked ${status}.`);
+    await loadFnb();
+  };
+
+  const refundOrder = async (order: KdsOrder) => {
+    const res = await royalFetch<{ ok?: boolean; error?: string; message?: string }>('/api/fnb/refund', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orderId: order.id,
+        refundAmount: order.total ?? 0,
+        reason: 'Cancelled from Food POS KDS'
+      })
+    });
+    if (res.ok && res.json?.ok !== false) {
+      setPosMsg(`Order ${order.id} cancelled & refunded.`);
+      await loadFnb();
+    } else {
+      setPosMsg(res.json?.error || res.json?.message || 'Refund denied (Manager/Admin permission required).');
+    }
+  };
+
+  const adjustInventory = async (productId: string) => {
+    const delta = Number(stockDelta[productId] || 0);
+    if (!delta) return;
+    const res = await royalFetch<{ ok?: boolean; message?: string; error?: string }>('/api/fnb/inventory/adjust', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        targetType: 'product',
+        targetId: productId,
+        delta,
+        movementType: delta > 0 ? 'RESTOCK' : 'ADJUSTMENT',
+        notes: 'Food POS stock adjustment'
+      })
+    });
+    if (res.ok && res.json?.ok !== false) {
+      setPosMsg('Stock updated.');
+      setStockDelta((prev) => ({ ...prev, [productId]: '' }));
+      await loadFnb();
+    } else {
+      setPosMsg(res.json?.error || res.json?.message || 'Failed to update stock.');
+    }
   };
 
   const createProduct = async (e: React.FormEvent) => {
@@ -94,7 +198,7 @@ export const FoodPOSPage: React.FC = () => {
     setPosMsg(res.json?.message || (res.ok ? 'Product synced to Food POS & Food Menu.' : 'Failed to add product.'));
     setAddModalOpen(false);
     setNewProduct({ name: '', category: 'Combos', price: '180' });
-    loadFnb().catch(() => {});
+    await loadFnb();
   };
 
   const fieldClass =
@@ -103,7 +207,7 @@ export const FoodPOSPage: React.FC = () => {
   return (
     <SidebarShell
       title="FOOD POS & KDS"
-      subtitle="CONCESSIONS"
+      subtitle={`CONCESSIONS · ${session.role || 'STAFF'}`}
       items={SIDEBAR_ITEMS}
       activeId={activeTab}
       onSelect={setActiveTab}
@@ -117,9 +221,13 @@ export const FoodPOSPage: React.FC = () => {
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
-              {activeTab === 'kds' ? 'Kitchen Display System (KDS)' : 'Food & Beverage POS'}
+              {activeTab === 'kds'
+                ? 'Kitchen Display System (KDS)'
+                : activeTab === 'inventory'
+                ? 'F&B Stock & Inventory'
+                : 'Food & Beverage POS'}
             </h1>
-            <p className="text-sm text-royal-ink-muted">Live menu sync, GST billing, and kitchen order tracking.</p>
+            <p className="text-sm text-royal-ink-muted">Live menu sync, GST billing, thermal KOT printing, and refunds.</p>
           </div>
           <Button variant="primary" size="sm" onClick={() => setAddModalOpen(true)}>
             + Add Product
@@ -127,7 +235,7 @@ export const FoodPOSPage: React.FC = () => {
         </header>
 
         {posMsg && (
-          <div className="rounded-xl bg-royal-orange-soft border border-royal-orange-border px-4 py-3 text-sm font-semibold text-royal-orange">
+          <div role="status" className="rounded-xl bg-royal-orange-soft border border-royal-orange-border px-4 py-3 text-sm font-semibold text-royal-orange">
             {posMsg}
           </div>
         )}
@@ -142,7 +250,10 @@ export const FoodPOSPage: React.FC = () => {
                 >
                   <div>
                     <h3 className="font-bold text-base text-royal-ink">{p.name}</h3>
-                    <span className="text-xs text-royal-ink-muted">{p.category || 'Menu'}</span>
+                    <div className="text-xs text-royal-ink-muted flex items-center justify-between mt-0.5">
+                      <span>{p.category || 'Menu'}</span>
+                      {typeof p.stock === 'number' && <span>Stock: {p.stock}</span>}
+                    </div>
                   </div>
                   <div className="mt-4 flex items-center justify-between gap-2">
                     <span className="font-extrabold text-royal-orange tabular-nums">₹{p.price}</span>
@@ -170,11 +281,33 @@ export const FoodPOSPage: React.FC = () => {
                   ))}
                 </div>
               )}
-              <div className="pt-3 border-t border-royal-border flex justify-between text-base font-extrabold">
-                <span>Subtotal</span>
-                <span className="tabular-nums">₹{subtotal}</span>
+              <div className="pt-3 border-t border-royal-border space-y-1 text-sm">
+                <div className="flex justify-between text-royal-ink-muted">
+                  <span>Subtotal</span>
+                  <span className="tabular-nums">₹{calcSummary.subtotal}</span>
+                </div>
+                <div className="flex justify-between text-royal-ink-muted">
+                  <span>GST (5%)</span>
+                  <span className="tabular-nums">₹{calcSummary.gstAmount}</span>
+                </div>
+                <div className="flex justify-between text-base font-extrabold pt-1">
+                  <span>Payable</span>
+                  <span className="tabular-nums">₹{calcSummary.grandTotal}</span>
+                </div>
               </div>
-              <Button variant="primary" size="lg" className="w-full" disabled={cart.length === 0} onClick={checkoutCounter}>
+              <div className="flex flex-wrap gap-2">
+                {(['Cash', 'UPI', 'Card'] as const).map((mode) => (
+                  <Button
+                    key={mode}
+                    size="sm"
+                    variant={paymentMethod === mode ? 'primary' : 'outline'}
+                    onClick={() => setPaymentMethod(mode)}
+                  >
+                    {mode}
+                  </Button>
+                ))}
+              </div>
+              <Button variant="primary" size="lg" className="w-full" disabled={cart.length === 0} onClick={() => void checkoutCounter()}>
                 Complete Sale &amp; Print KOT
               </Button>
             </aside>
@@ -183,14 +316,14 @@ export const FoodPOSPage: React.FC = () => {
 
         {activeTab === 'kds' && (
           <ResponsiveTable>
-            <table className="w-full min-w-[600px] text-left text-sm">
+            <table className="w-full min-w-[680px] text-left text-sm">
               <thead className="bg-royal-subtle text-xs uppercase text-royal-ink-muted">
                 <tr>
                   <th className="px-4 py-3">Order ID</th>
                   <th className="px-4 py-3">KOT</th>
                   <th className="px-4 py-3 text-right">Total</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Update</th>
+                  <th className="px-4 py-3">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -201,11 +334,58 @@ export const FoodPOSPage: React.FC = () => {
                     <td className="px-4 py-3 text-right tabular-nums">₹{o.total ?? 0}</td>
                     <td className="px-4 py-3 font-semibold">{o.status}</td>
                     <td className="px-4 py-3 flex flex-wrap gap-2">
-                      <Button size="sm" variant="outline" onClick={() => updateKdsStatus(o.id, 'Preparing')}>
+                      <Button size="sm" variant="outline" onClick={() => void updateKdsStatus(o.id, 'Preparing')}>
                         Preparing
                       </Button>
-                      <Button size="sm" variant="primary" onClick={() => updateKdsStatus(o.id, 'Ready')}>
+                      <Button size="sm" variant="outline" onClick={() => void updateKdsStatus(o.id, 'Ready')}>
                         Ready
+                      </Button>
+                      <Button size="sm" variant="primary" onClick={() => void updateKdsStatus(o.id, 'Completed')}>
+                        Complete
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setReceiptOrder(o)}>
+                        Print
+                      </Button>
+                      {String(o.status || '').toUpperCase() !== 'REFUNDED' && (
+                        <Button size="sm" variant="outline" onClick={() => void refundOrder(o)}>
+                          Cancel / Refund
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ResponsiveTable>
+        )}
+
+        {activeTab === 'inventory' && (
+          <ResponsiveTable>
+            <table className="w-full min-w-[540px] text-left text-sm">
+              <thead className="bg-royal-subtle text-xs uppercase text-royal-ink-muted">
+                <tr>
+                  <th className="px-4 py-3">Item</th>
+                  <th className="px-4 py-3">Category</th>
+                  <th className="px-4 py-3">Stock</th>
+                  <th className="px-4 py-3">Adjust (+/-)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {products.map((p) => (
+                  <tr key={p.id} className="border-t border-royal-border">
+                    <td className="px-4 py-3 font-semibold">{p.name}</td>
+                    <td className="px-4 py-3">{p.category || 'Menu'}</td>
+                    <td className="px-4 py-3 tabular-nums">{p.stock ?? 0}</td>
+                    <td className="px-4 py-3 flex items-center gap-2">
+                      <input
+                        type="number"
+                        className="w-24 min-h-[36px] rounded-lg border border-royal-border px-2 text-sm"
+                        placeholder="+/-"
+                        value={stockDelta[p.id] || ''}
+                        onChange={(e) => setStockDelta((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                      />
+                      <Button size="sm" variant="outline" onClick={() => void adjustInventory(p.id)}>
+                        Apply
                       </Button>
                     </td>
                   </tr>
@@ -218,7 +398,7 @@ export const FoodPOSPage: React.FC = () => {
 
       <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-royal-border px-4 py-2.5 flex items-center gap-3 shadow-2xl">
         <Button variant="primary" size="sm" className="flex-1" onClick={() => setMobileCartOpen(true)}>
-          Cart / Bill ({totalQty} · ₹{subtotal})
+          Cart / Bill ({totalQty} · ₹{calcSummary.grandTotal})
         </Button>
         <Button
           variant="outline"
@@ -246,62 +426,93 @@ export const FoodPOSPage: React.FC = () => {
                 <span className="font-bold tabular-nums">₹{c.product.price * c.qty}</span>
               </div>
             ))}
-            <div className="pt-3 border-t border-royal-border flex justify-between text-base font-extrabold">
-              <span>Subtotal</span>
-              <span className="tabular-nums">₹{subtotal}</span>
+            <div className="pt-3 border-t border-royal-border space-y-1">
+              <div className="flex justify-between text-royal-ink-muted">
+                <span>Subtotal</span>
+                <span className="tabular-nums">₹{calcSummary.subtotal}</span>
+              </div>
+              <div className="flex justify-between text-royal-ink-muted">
+                <span>GST (5%)</span>
+                <span className="tabular-nums">₹{calcSummary.gstAmount}</span>
+              </div>
+              <div className="flex justify-between text-base font-extrabold">
+                <span>Payable</span>
+                <span className="tabular-nums">₹{calcSummary.grandTotal}</span>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <Button
-                variant="primary"
-                fullWidthMobile
-                onClick={() => {
-                  setMobileCartOpen(false);
-                  checkoutCounter();
-                }}
-              >
-                Complete Sale &amp; Print KOT
-              </Button>
-              <Button variant="outline" fullWidthMobile onClick={() => setMobileCartOpen(false)}>
-                Close
-              </Button>
-            </div>
+            <Button variant="primary" size="lg" className="w-full" onClick={() => void checkoutCounter()}>
+              Complete Sale &amp; Print KOT
+            </Button>
           </div>
         )}
       </Modal>
 
-      <Modal open={addModalOpen} onClose={() => setAddModalOpen(false)} title="Add Food POS Product">
-        <form onSubmit={createProduct} className="grid grid-cols-1 gap-3.5">
+      <Modal open={addModalOpen} onClose={() => setAddModalOpen(false)} title="Add F&B Product">
+        <form onSubmit={createProduct} className="space-y-4">
           <input
             className={fieldClass}
+            placeholder="Item Name (e.g. Caramel Popcorn)"
             value={newProduct.name}
             onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
-            placeholder="Product Name"
             required
           />
           <input
             className={fieldClass}
+            placeholder="Category (e.g. Popcorn, Combos, Beverages)"
             value={newProduct.category}
             onChange={(e) => setNewProduct({ ...newProduct, category: e.target.value })}
-            placeholder="Category"
-            required
           />
           <input
             className={fieldClass}
             type="number"
+            min="1"
+            placeholder="Price (INR)"
             value={newProduct.price}
             onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })}
-            placeholder="Selling Price (INR)"
             required
           />
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Button type="submit" variant="primary" fullWidthMobile>
-              Save Product
-            </Button>
-            <Button variant="outline" fullWidthMobile onClick={() => setAddModalOpen(false)}>
-              Cancel
-            </Button>
-          </div>
+          <Button type="submit" variant="primary" className="w-full">
+            Save &amp; Sync Product
+          </Button>
         </form>
+      </Modal>
+
+      <Modal open={Boolean(receiptOrder)} onClose={() => setReceiptOrder(null)} title="80mm Thermal F&B Receipt / KOT">
+        {receiptOrder && (
+          <div className="space-y-3 font-mono text-xs">
+            <div className="text-center border-b border-dashed border-royal-border pb-2">
+              <div className="font-bold text-sm">{String(session.user?.companyName || 'Royal Cinema')}</div>
+              <div>Concessions POS &middot; KOT {receiptOrder.kotNumber || receiptOrder.id}</div>
+            </div>
+            <div className="space-y-1">
+              <div><strong>Order:</strong> {receiptOrder.id}</div>
+              <div><strong>Payment:</strong> {receiptOrder.paymentMethod || paymentMethod}</div>
+              {Array.isArray(receiptOrder.items) && receiptOrder.items.map((it, idx) => (
+                <div key={idx} className="flex justify-between">
+                  <span>{it.name} &times; {it.qty}</span>
+                  <span>₹{(it.price || 0) * (it.qty || 1)}</span>
+                </div>
+              ))}
+              {typeof receiptOrder.gstAmount === 'number' && (
+                <div className="flex justify-between text-royal-ink-muted">
+                  <span>GST</span>
+                  <span>₹{receiptOrder.gstAmount}</span>
+                </div>
+              )}
+              <div className="text-sm font-bold pt-1 border-t border-dashed border-royal-border flex justify-between">
+                <span>TOTAL</span>
+                <span>₹{receiptOrder.total ?? 0}</span>
+              </div>
+            </div>
+            <div className="text-center text-[10px] text-royal-ink-muted border-t border-dashed border-royal-border pt-2">
+              Powered by Arteyssa IT Solutions
+            </div>
+            <div className="flex justify-end gap-2 pt-2 print:hidden">
+              <Button variant="outline" size="sm" onClick={() => setReceiptOrder(null)}>Close</Button>
+              <Button variant="primary" size="sm" onClick={() => window.print()}>Print 80mm KOT</Button>
+            </div>
+          </div>
+        )}
       </Modal>
     </SidebarShell>
   );
