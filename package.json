@@ -8,7 +8,8 @@
     "verify:build": "node Backend/scripts/verify-build.cjs",
     "db:migrate:mongo": "node Backend/backend/database/migrate-to-mongo.js",
     "typecheck": "tsc --noEmit",
-    "build:modern": "vite build"
+    "build:modern": "vite build",
+    "build": "npm run build:modern"
   },
   "dependencies": {
     "mongodb": "^7.9.1",
