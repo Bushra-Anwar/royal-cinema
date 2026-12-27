@@ -11,6 +11,49 @@ interface ScreenItem {
   seatsPerRow?: number;
 }
 
+interface MovieItem {
+  id: string;
+  title: string;
+  language?: string;
+  genre?: string;
+  certificate?: string;
+  durationMinutes?: number;
+  basePrice?: number;
+}
+
+interface ShowItem {
+  id: string;
+  movieId?: string;
+  movieTitle?: string;
+  screenId?: string;
+  screenName?: string;
+  showDate?: string;
+  startTime?: string;
+  showtime?: string;
+  basePrice?: number;
+}
+
+interface QuoteData {
+  baseTotal?: number;
+  discountAmount?: number;
+  taxAmount?: number;
+  grandTotal?: number;
+  promoApplied?: string;
+  message?: string;
+}
+
+interface CustomerBookingRecord {
+  bookingId: string;
+  movieTitle: string;
+  screenName: string;
+  showDate: string;
+  showTime: string;
+  seats: string[];
+  amount: number;
+  paymentMode: string;
+  status: string;
+}
+
 const DEFAULT_ROWS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const NAV_ITEMS = [
   { label: 'Food Menu', href: '/food-menu' },
@@ -19,16 +62,44 @@ const NAV_ITEMS = [
 ];
 
 export const CustomerBookingPage: React.FC = () => {
+  const [movies, setMovies] = useState<MovieItem[]>([]);
+  const [shows, setShows] = useState<ShowItem[]>([]);
   const [screens, setScreens] = useState<ScreenItem[]>([]);
+  const [selectedMovieId, setSelectedMovieId] = useState<string>('ALL');
+  const [languageFilter, setLanguageFilter] = useState<string>('ALL');
+  const [selectedDate, setSelectedDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [selectedScreenId, setSelectedScreenId] = useState<string>('');
   const [showTime, setShowTime] = useState<string>('18:30');
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
+  const [promoCode, setPromoCode] = useState<string>('');
+  const [quote, setQuote] = useState<QuoteData | null>(null);
+  const [promoMsg, setPromoMsg] = useState<string>('');
+  const [paymentMode, setPaymentMode] = useState<'UPI' | 'Card' | 'Pay at Counter'>('UPI');
   const [customer, setCustomer] = useState({ name: '', mobile: '', email: '' });
   const [bookingMsg, setBookingMsg] = useState<string>('');
   const [ticketModalOpen, setTicketModalOpen] = useState(false);
   const [confirmedBookingId, setConfirmedBookingId] = useState<string>('');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [bookingHistory, setBookingHistory] = useState<CustomerBookingRecord[]>(() => {
+    try {
+      const raw = localStorage.getItem('rc_customer_booking_history');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
+    royalFetch<{ ok?: boolean; movies?: MovieItem[]; shows?: ShowItem[]; schedules?: ShowItem[] }>('/api/public/movies')
+      .then((res) => {
+        if (res.ok && res.json) {
+          if (Array.isArray(res.json.movies)) setMovies(res.json.movies);
+          const s = Array.isArray(res.json.shows) ? res.json.shows : (Array.isArray(res.json.schedules) ? res.json.schedules : []);
+          setShows(s);
+        }
+      })
+      .catch(() => {});
+
     royalFetch<{ ok?: boolean; screens?: ScreenItem[] }>('/api/public/cinema-screens')
       .then((res) => {
         if (res.ok && Array.isArray(res.json?.screens) && res.json!.screens.length > 0) {
@@ -41,6 +112,28 @@ export const CustomerBookingPage: React.FC = () => {
     royalFetch<{ ok?: boolean; layouts?: ScreenItem[] }>('/api/cinema-seating/layouts').catch(() => {});
   }, []);
 
+  const languages = useMemo(
+    () => Array.from(new Set(movies.map((m) => m.language).filter(Boolean) as string[])),
+    [movies]
+  );
+
+  const filteredMovies = useMemo(() => {
+    return movies.filter((m) => languageFilter === 'ALL' || m.language === languageFilter);
+  }, [movies, languageFilter]);
+
+  const filteredShows = useMemo(() => {
+    return shows.filter((s) => {
+      if (selectedMovieId !== 'ALL' && s.movieId !== selectedMovieId) return false;
+      if (s.showDate && selectedDate && s.showDate !== selectedDate) return false;
+      return true;
+    });
+  }, [shows, selectedMovieId, selectedDate]);
+
+  const activeMovie = useMemo(
+    () => movies.find((m) => m.id === selectedMovieId) || filteredMovies[0],
+    [movies, filteredMovies, selectedMovieId]
+  );
+
   const activeScreen = useMemo(
     () => screens.find((s) => s.id === selectedScreenId) || screens[0],
     [screens, selectedScreenId]
@@ -48,12 +141,45 @@ export const CustomerBookingPage: React.FC = () => {
 
   const rows = activeScreen?.rows && activeScreen.rows.length > 0 ? activeScreen.rows : DEFAULT_ROWS;
   const cols = activeScreen?.seatsPerRow || 8;
-  const ticketTotal = selectedSeats.length * 240;
+  const baseTicketPrice = Number(activeMovie?.basePrice || 240);
+  const fallbackTotal = selectedSeats.length * baseTicketPrice;
+  const payableTotal = quote?.grandTotal ?? fallbackTotal;
+
+  const requestQuote = async (seats: string[], code: string) => {
+    if (seats.length === 0) {
+      setQuote(null);
+      return;
+    }
+    const res = await royalFetch<{ ok?: boolean; quote?: QuoteData; error?: string }>('/api/public/ticket-quote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        movieId: activeMovie?.id || '',
+        movieTitle: activeMovie?.title || '',
+        screenId: selectedScreenId || 'screen-1',
+        showDate: selectedDate,
+        showTime,
+        seats,
+        seatCount: seats.length,
+        promoCode: code.trim() || undefined
+      })
+    });
+    if (res.ok && res.json?.quote) {
+      setQuote(res.json.quote);
+      if (code.trim()) {
+        setPromoMsg(res.json.quote.discountAmount ? `Promo applied: -₹${res.json.quote.discountAmount}` : 'Quote updated.');
+      }
+    } else if (code.trim()) {
+      setPromoMsg(res.json?.error || 'Promo code not applicable.');
+    }
+  };
 
   const toggleSeat = (seatId: string) => {
-    setSelectedSeats((prev) =>
-      prev.includes(seatId) ? prev.filter((s) => s !== seatId) : [...prev, seatId]
-    );
+    const next = selectedSeats.includes(seatId)
+      ? selectedSeats.filter((s) => s !== seatId)
+      : [...selectedSeats, seatId];
+    setSelectedSeats(next);
+    void requestQuote(next, promoCode);
   };
 
   const confirmBooking = async (e: React.FormEvent) => {
@@ -69,19 +195,41 @@ export const CustomerBookingPage: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          movieId: activeMovie?.id || '',
+          movieTitle: activeMovie?.title || 'Feature Film',
           screenId: selectedScreenId || 'screen-1',
+          showDate: selectedDate,
           showTime,
           seats: selectedSeats,
+          promoCode: promoCode.trim() || undefined,
+          paymentMode,
           customerName: customer.name,
           customerMobile: customer.mobile,
           customerEmail: customer.email,
-          amount: ticketTotal
+          amount: payableTotal
         })
       }
     );
     if (res.ok && res.json?.ok) {
-      setConfirmedBookingId(res.json.bookingId || 'Confirmed');
-      setBookingMsg(`Booking confirmed! ID: ${res.json.bookingId || 'Recorded'}`);
+      const bId = res.json.bookingId || `BK-${Date.now()}`;
+      setConfirmedBookingId(bId);
+      setBookingMsg(`Booking confirmed! ID: ${bId}`);
+      const nextRec: CustomerBookingRecord = {
+        bookingId: bId,
+        movieTitle: activeMovie?.title || 'Feature Film',
+        screenName: activeScreen?.screenName || activeScreen?.name || selectedScreenId || 'Screen 1',
+        showDate: selectedDate,
+        showTime,
+        seats: [...selectedSeats],
+        amount: payableTotal,
+        paymentMode,
+        status: 'CONFIRMED'
+      };
+      const updated = [nextRec, ...bookingHistory].slice(0, 20);
+      setBookingHistory(updated);
+      try {
+        localStorage.setItem('rc_customer_booking_history', JSON.stringify(updated));
+      } catch {}
       setTicketModalOpen(true);
     } else {
       setBookingMsg(res.json?.message || 'Unable to confirm booking.');
@@ -95,6 +243,7 @@ export const CustomerBookingPage: React.FC = () => {
       body: JSON.stringify({ screenId: selectedScreenId || 'screen-1', seats: selectedSeats })
     }).catch(() => {});
     setSelectedSeats([]);
+    setQuote(null);
     setBookingMsg('Selected seats released.');
   };
 
@@ -108,22 +257,79 @@ export const CustomerBookingPage: React.FC = () => {
         brandHref="/booking"
         items={NAV_ITEMS}
         actions={
-          <Button href="/food-menu" variant="primary" size="sm">
-            Order Food
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)}>
+              My Bookings ({bookingHistory.length})
+            </Button>
+            <Button href="/food-menu" variant="primary" size="sm">
+              Order Food
+            </Button>
+          </div>
         }
       />
 
-      <main className="flex-1 min-w-0 py-10 md:py-16">
+      <main className="flex-1 min-w-0 py-10 md:py-14">
         <Container>
-          <header className="mb-8">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
-              Book Movie Tickets
-            </h1>
-            <p className="mt-1.5 text-sm text-royal-ink-muted">
-              Select your cinema screen, showtime, and seats.
-            </p>
+          <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
+                Book Movie Tickets
+              </h1>
+              <p className="mt-1.5 text-sm text-royal-ink-muted">
+                Filter movies by language and date, apply promo offers, and lock seats instantly.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <select
+                className="min-h-[40px] rounded-xl border border-royal-border-strong bg-white px-3 text-sm"
+                value={languageFilter}
+                onChange={(e) => setLanguageFilter(e.target.value)}
+                aria-label="Filter by Language"
+              >
+                <option value="ALL">All Languages</option>
+                {languages.map((lang) => (
+                  <option key={lang} value={lang}>{lang}</option>
+                ))}
+              </select>
+              <input
+                type="date"
+                className="min-h-[40px] rounded-xl border border-royal-border-strong bg-white px-3 text-sm"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                aria-label="Show Date"
+              />
+            </div>
           </header>
+
+          {filteredMovies.length > 0 && (
+            <div className="mb-6 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedMovieId('ALL')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold border ${
+                  selectedMovieId === 'ALL'
+                    ? 'bg-royal-orange text-white border-royal-orange'
+                    : 'bg-white text-royal-ink border-royal-border'
+                }`}
+              >
+                All Movies ({filteredMovies.length})
+              </button>
+              {filteredMovies.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setSelectedMovieId(m.id)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border ${
+                    selectedMovieId === m.id
+                      ? 'bg-royal-orange text-white border-royal-orange'
+                      : 'bg-white text-royal-ink border-royal-border'
+                  }`}
+                >
+                  {m.title} {m.language ? `(${m.language})` : ''}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <section className="lg:col-span-8 min-w-0 rounded-2xl bg-white border border-royal-border p-5 sm:p-6 shadow-xs">
@@ -152,10 +358,23 @@ export const CustomerBookingPage: React.FC = () => {
                   onChange={(e) => setShowTime(e.target.value)}
                   aria-label="Select Showtime"
                 >
-                  <option value="11:30">11:30 AM</option>
-                  <option value="15:00">03:00 PM</option>
-                  <option value="18:30">06:30 PM</option>
-                  <option value="21:45">09:45 PM</option>
+                  {filteredShows.length > 0 ? (
+                    filteredShows.map((sh) => {
+                      const t = sh.startTime || sh.showtime || '18:30';
+                      return (
+                        <option key={sh.id} value={t}>
+                          {sh.movieTitle ? `${sh.movieTitle} · ` : ''}{t}
+                        </option>
+                      );
+                    })
+                  ) : (
+                    <>
+                      <option value="11:30">11:30 AM</option>
+                      <option value="15:00">03:00 PM</option>
+                      <option value="18:30">06:30 PM</option>
+                      <option value="21:45">09:45 PM</option>
+                    </>
+                  )}
                 </select>
               </div>
 
@@ -196,73 +415,142 @@ export const CustomerBookingPage: React.FC = () => {
               <h2 className="text-lg sm:text-xl font-bold text-royal-ink mb-3">Booking Summary</h2>
               <div className="text-sm space-y-1.5 pb-4 mb-4 border-b border-royal-border">
                 <div className="flex justify-between">
+                  <span className="text-royal-ink-muted">Movie</span>
+                  <span className="font-bold">{activeMovie?.title || 'Feature Show'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-royal-ink-muted">Date &amp; Show</span>
+                  <span className="font-bold">{selectedDate} · {showTime}</span>
+                </div>
+                <div className="flex justify-between">
                   <span className="text-royal-ink-muted">Seats</span>
                   <span className="font-bold">{selectedSeats.join(', ') || 'None'}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-royal-ink-muted">Showtime</span>
-                  <span className="font-semibold">{showTime}</span>
-                </div>
+                {quote?.discountAmount ? (
+                  <div className="flex justify-between text-emerald-700">
+                    <span>Promo Discount</span>
+                    <span>-₹{quote.discountAmount}</span>
+                  </div>
+                ) : null}
+                {quote?.taxAmount ? (
+                  <div className="flex justify-between text-royal-ink-muted">
+                    <span>GST / Taxes</span>
+                    <span>₹{quote.taxAmount}</span>
+                  </div>
+                ) : null}
                 <div className="flex justify-between text-base font-extrabold pt-1">
-                  <span>Total</span>
-                  <span className="tabular-nums">₹{ticketTotal}</span>
+                  <span>Total Payable</span>
+                  <span className="tabular-nums">₹{payableTotal}</span>
                 </div>
               </div>
+
+              <div className="flex gap-2 mb-4">
+                <input
+                  className={fieldClass}
+                  placeholder="Promo Code (optional)"
+                  value={promoCode}
+                  onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                />
+                <Button type="button" variant="outline" size="sm" onClick={() => void requestQuote(selectedSeats, promoCode)}>
+                  Apply
+                </Button>
+              </div>
+              {promoMsg && <p className="text-xs font-medium text-royal-orange mb-3">{promoMsg}</p>}
 
               <form onSubmit={confirmBooking} className="grid grid-cols-1 gap-3">
                 <input
                   className={fieldClass}
+                  placeholder="Full Name"
                   value={customer.name}
                   onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
-                  placeholder="Full Name"
                   required
                 />
                 <input
                   className={fieldClass}
+                  placeholder="Mobile Number"
                   value={customer.mobile}
                   onChange={(e) => setCustomer({ ...customer, mobile: e.target.value })}
-                  placeholder="Mobile Number"
                   required
                 />
                 <input
                   className={fieldClass}
                   type="email"
+                  placeholder="Email (for E-Ticket)"
                   value={customer.email}
                   onChange={(e) => setCustomer({ ...customer, email: e.target.value })}
-                  placeholder="Email Address"
                 />
-                <div className="flex flex-wrap gap-3 pt-2">
-                  <Button type="submit" variant="primary" fullWidthMobile className="flex-1">
-                    Confirm Booking
-                  </Button>
-                  {selectedSeats.length > 0 && (
-                    <Button variant="outline" fullWidthMobile onClick={releaseSeats}>
-                      Clear
+                <div className="flex flex-wrap gap-2">
+                  {(['UPI', 'Card', 'Pay at Counter'] as const).map((mode) => (
+                    <Button
+                      key={mode}
+                      type="button"
+                      size="sm"
+                      variant={paymentMode === mode ? 'primary' : 'outline'}
+                      onClick={() => setPaymentMode(mode)}
+                    >
+                      {mode}
                     </Button>
-                  )}
+                  ))}
                 </div>
+                <Button type="submit" variant="primary" size="lg" className="w-full">
+                  Confirm Tickets (₹{payableTotal})
+                </Button>
+                {selectedSeats.length > 0 && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => void releaseSeats()}>
+                    Release Seats
+                  </Button>
+                )}
               </form>
-              {bookingMsg && <p className="mt-3 text-sm font-semibold text-royal-orange">{bookingMsg}</p>}
+
+              {bookingMsg && (
+                <p role="status" className="mt-3 text-sm font-medium text-royal-orange">
+                  {bookingMsg}
+                </p>
+              )}
             </aside>
           </div>
         </Container>
       </main>
 
-      <Modal open={ticketModalOpen} onClose={() => setTicketModalOpen(false)} title="Booking Confirmed">
-        <p className="text-sm text-royal-ink">
-          Booking ID: <strong>{confirmedBookingId}</strong>
-        </p>
-        <p className="mt-2 text-sm text-royal-ink-muted">
-          Seats: {selectedSeats.join(', ')} · Showtime: {showTime}
-        </p>
-        <div className="mt-5 flex flex-wrap gap-3">
-          <Button href="/food-menu" variant="primary" fullWidthMobile>
-            Pre-Order Seat Food
-          </Button>
-          <Button variant="outline" fullWidthMobile onClick={() => setTicketModalOpen(false)}>
-            Done
-          </Button>
+      <Modal open={ticketModalOpen} onClose={() => setTicketModalOpen(false)} title="Digital E-Ticket Confirmed">
+        <div className="space-y-3 text-sm">
+          <p>
+            <strong>Booking ID:</strong> {confirmedBookingId}
+          </p>
+          <p>
+            <strong>Movie:</strong> {activeMovie?.title || 'Feature Film'} ({selectedDate} · {showTime})
+          </p>
+          <p>
+            <strong>Seats:</strong> {selectedSeats.join(', ')}
+          </p>
+          <p>
+            <strong>Payment:</strong> {paymentMode} · <strong>Total Paid:</strong> ₹{payableTotal}
+          </p>
+          <div className="pt-2 flex flex-wrap gap-2">
+            <Button href="/food-menu" variant="primary" size="sm">
+              Pre-order Snacks to Seat
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => window.print()}>
+              Print E-Ticket
+            </Button>
+          </div>
         </div>
+      </Modal>
+
+      <Modal open={historyOpen} onClose={() => setHistoryOpen(false)} title="My Booking History">
+        {bookingHistory.length === 0 ? (
+          <p className="text-sm text-royal-ink-muted">No bookings recorded in this browser yet.</p>
+        ) : (
+          <div className="space-y-2.5 text-xs">
+            {bookingHistory.map((b) => (
+              <div key={b.bookingId} className="p-3 rounded-xl border border-royal-border bg-royal-subtle/40">
+                <div className="font-bold text-sm">{b.movieTitle} · {b.bookingId}</div>
+                <div>{b.screenName} · {b.showDate} {b.showTime}</div>
+                <div>Seats: <strong>{b.seats.join(', ')}</strong> · ₹{b.amount} ({b.paymentMode})</div>
+              </div>
+            ))}
+          </div>
+        )}
       </Modal>
     </div>
   );

@@ -6,29 +6,33 @@ import { Button } from '../../components/ui';
 type ReportType = 'dcr' | 'tax' | 'mis' | 'food';
 
 interface ReportState {
-  loading: boolean;
-  error: string | null;
-  payload: Record<string, unknown> | null;
+    loading: boolean;
+    error: string | null;
+    payload: Record<string, unknown> | null;
 }
 
 const ENDPOINTS: Record<ReportType, string> = {
-  dcr: '/api/reports/distributor-collection',
-  tax: '/api/reports/tax-summary',
-  mis: '/api/reports/performance-mis',
-  food: '/api/reports/food-sales'
+    dcr: '/api/reports/distributor-collection',
+    tax: '/api/reports/tax-summary',
+    mis: '/api/reports/performance-mis',
+    food: '/api/reports/food-sales'
 };
 
 const TITLES: Record<ReportType, string> = {
-  dcr: 'Distributor Collection Report (DCR)',
-  tax: 'Tax Summary Report (CA / GST)',
-  mis: 'Performance Report (MIS)',
-  food: 'Food & F&B Financial Report'
+    dcr: 'Distributor Collection Report (DCR)',
+    tax: 'Tax Summary Report (CA / GST)',
+    mis: 'Performance Report (MIS)',
+    food: 'Food & F&B Financial Report'
 };
 
 export const DcrReportPage: React.FC = () => {
   const session = useSession();
   const [reportType, setReportType] = useState<ReportType>('dcr');
-  const [reportDate, setReportDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dateFrom, setDateFrom] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dateTo, setDateTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [screenFilter, setScreenFilter] = useState('ALL');
+  const [movieFilter, setMovieFilter] = useState('');
+  const [paymentFilter, setPaymentFilter] = useState('ALL');
   const [branchId, setBranchId] = useState('');
   const [state, setState] = useState<ReportState>({ loading: false, error: null, payload: null });
 
@@ -36,12 +40,26 @@ export const DcrReportPage: React.FC = () => {
     setState({ loading: true, error: null, payload: null });
     try {
       const qs = new URLSearchParams();
-      if (reportDate) {
-        qs.set('date', reportDate);
-        qs.set('from', reportDate);
-        qs.set('to', reportDate);
+      if (dateFrom) {
+        qs.set('date', dateFrom);
+        qs.set('dateFrom', dateFrom);
+        qs.set('fromDate', dateFrom);
       }
-      if (branchId) qs.set('branchId', branchId);
+      if (dateTo) {
+        qs.set('dateTo', dateTo);
+        qs.set('toDate', dateTo);
+      }
+      if (screenFilter && screenFilter !== 'ALL') qs.set('screen', screenFilter);
+      if (movieFilter.trim()) {
+        qs.set('movie', movieFilter.trim());
+        qs.set('search', movieFilter.trim());
+      }
+      if (paymentFilter && paymentFilter !== 'ALL') {
+        qs.set('payment', paymentFilter);
+        qs.set('paymentMode', paymentFilter);
+      }
+      if (branchId.trim()) qs.set('branchId', branchId.trim());
+
       const res = await royalFetch<Record<string, unknown>>(`${ENDPOINTS[type]}?${qs.toString()}`);
       if (!res.ok || !res.json) {
         setState({ loading: false, error: (res.json?.message as string) || `Failed to load report (HTTP ${res.status})`, payload: null });
@@ -53,26 +71,48 @@ export const DcrReportPage: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    if (!session.isLoading && session.authenticated) {
-      void loadReport(reportType);
-    }
-  }, [session.isLoading, session.authenticated, reportType]);
+    useEffect(() => {
+        if (!session.isLoading && session.authenticated) {
+            void loadReport(reportType);
+        }
+    }, [session.isLoading, session.authenticated, reportType]);
 
-  const exportCsv = () => {
+    const exportCsv = () => {
     const p = state.payload || {};
+    const shows = Array.isArray(p.shows) ? (p.shows as Record<string, unknown>[]) : [];
     const rows: string[][] = [
       ['ARTEYSSA IT SOLUTIONS', TITLES[reportType]],
+      ['Period', `${dateFrom} to ${dateTo}`],
       ['Generated On', new Date().toLocaleString('en-IN')],
-      ['Payload Summary', JSON.stringify(p.grandTotal || p.totals || p.summary || {})],
-      ['Powered by Arteyssa IT Solutions']
+      []
     ];
+    if (shows.length > 0) {
+      rows.push(['Screen', 'Show Time', 'Movie', 'Admits', 'Nett', 'CGST', 'SGST', 'Gross', 'Service Charge (12%)']);
+      shows.forEach((sh) => {
+        const tot = (sh.totals || {}) as Record<string, unknown>;
+        rows.push([
+          String(sh.screenName || '-'),
+          String(sh.showTime || '-'),
+          String(sh.movieName || '-'),
+          String(tot.totalSold ?? 0),
+          String(Number(tot.nett || 0).toFixed(2)),
+          String(Number(tot.cgst || 0).toFixed(2)),
+          String(Number(tot.sgst || 0).toFixed(2)),
+          String(Number(tot.grossReceipts || 0).toFixed(2)),
+          String(Number(tot.serviceCharge || 0).toFixed(2))
+        ]);
+      });
+    }
+    rows.push([]);
+    rows.push(['Summary', JSON.stringify(p.grandTotal || p.totals || p.summary || {})]);
+    rows.push(['Powered by Arteyssa IT Solutions']);
+
     const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `arteyssa_${reportType}_${reportDate}.csv`;
+    a.download = `arteyssa_${reportType}_${dateFrom}_to_${dateTo}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -85,10 +125,18 @@ export const DcrReportPage: React.FC = () => {
     'Cinema Property'
   );
   const shows = Array.isArray(p.shows) ? (p.shows as Record<string, unknown>[]) : [];
+  const movieBreakdown = Array.isArray(p.movieSummary)
+    ? (p.movieSummary as Record<string, unknown>[])
+    : (Array.isArray(p.movieBreakdown) ? (p.movieBreakdown as Record<string, unknown>[]) : []);
+  const screenBreakdown = Array.isArray(p.screenSummary)
+    ? (p.screenSummary as Record<string, unknown>[])
+    : (Array.isArray(p.screenBreakdown) ? (p.screenBreakdown as Record<string, unknown>[]) : []);
+  const paymentBreakdown = (p.paymentBreakdown || p.payments || null) as Record<string, unknown> | Record<string, unknown>[] | null;
   const grand = (p.grandTotal || p.totals || p.summary || {}) as Record<string, unknown>;
 
   return (
     <div className="max-w-6xl mx-auto w-full px-4 py-6">
+
       <div className="bg-white border border-royal-border rounded-2xl p-4 mb-5 flex flex-wrap items-end gap-3 print:hidden">
         <div>
           <label className="block text-xs font-semibold text-royal-muted mb-1">Report Type</label>
@@ -104,26 +152,58 @@ export const DcrReportPage: React.FC = () => {
           </select>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-royal-muted mb-1">Report Date</label>
+          <label className="block text-xs font-semibold text-royal-muted mb-1">From Date</label>
           <input
             type="date"
-            value={reportDate}
-            onChange={(e) => setReportDate(e.target.value)}
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
             className="h-9 px-3 rounded-lg border border-royal-border bg-white text-sm"
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-royal-muted mb-1">Branch ID (optional)</label>
+          <label className="block text-xs font-semibold text-royal-muted mb-1">To Date</label>
           <input
-            type="text"
-            value={branchId}
-            onChange={(e) => setBranchId(e.target.value)}
-            placeholder="All Branches"
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
             className="h-9 px-3 rounded-lg border border-royal-border bg-white text-sm"
           />
         </div>
+        <div>
+          <label className="block text-xs font-semibold text-royal-muted mb-1">Movie / Search</label>
+          <input
+            type="text"
+            value={movieFilter}
+            onChange={(e) => setMovieFilter(e.target.value)}
+            placeholder="All Movies"
+            className="h-9 px-3 rounded-lg border border-royal-border bg-white text-sm w-36"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-royal-muted mb-1">Payment Mode</label>
+          <select
+            value={paymentFilter}
+            onChange={(e) => setPaymentFilter(e.target.value)}
+            className="h-9 px-3 rounded-lg border border-royal-border bg-white text-sm"
+          >
+            <option value="ALL">All Modes</option>
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI</option>
+            <option value="Card">Card</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-royal-muted mb-1">Screen / Branch</label>
+          <input
+            type="text"
+            value={branchId}
+            onChange={(e) => { setBranchId(e.target.value); setScreenFilter(e.target.value || 'ALL'); }}
+            placeholder="All"
+            className="h-9 px-3 rounded-lg border border-royal-border bg-white text-sm w-28"
+          />
+        </div>
         <Button onClick={() => void loadReport(reportType)}>Generate Report</Button>
-        <Button variant="secondary" onClick={() => window.print()}>Print / PDF</Button>
+        <Button variant="secondary" onClick={() => window.print()}>Print / Multi-Page PDF</Button>
         <Button variant="secondary" onClick={exportCsv} disabled={!state.payload}>Export CSV</Button>
       </div>
 
@@ -156,57 +236,136 @@ export const DcrReportPage: React.FC = () => {
               </div>
             </div>
             <div className="text-xs text-royal-muted text-right">
-              <div>Date: <strong>{reportDate}</strong></div>
+              <div>Period: <strong>{dateFrom}</strong> to <strong>{dateTo}</strong></div>
               <div>Generated: {new Date().toLocaleString('en-IN')}</div>
             </div>
           </div>
 
-          <div className="p-6 overflow-x-auto">
-            {shows.length > 0 ? (
-              <table className="w-full text-xs border-collapse">
-                <thead>
-                  <tr className="bg-[#fff7ed] border-b border-royal-border text-left">
-                    <th className="p-2">Screen / Show</th>
-                    <th className="p-2">Movie</th>
-                    <th className="p-2 text-right">Admits</th>
-                    <th className="p-2 text-right">Nett</th>
-                    <th className="p-2 text-right">CGST</th>
-                    <th className="p-2 text-right">SGST</th>
-                    <th className="p-2 text-right">Gross</th>
-                    <th className="p-2 text-right">Service Charge (12%)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shows.map((sh, i) => {
-                    const tot = (sh.totals || {}) as Record<string, unknown>;
-                    return (
+          <div className="p-6 space-y-6 overflow-x-auto">
+            {Object.keys(grand).length > 0 && (
+              <div className="print-break-avoid">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-royal-muted mb-2">Financial Summary &amp; Tax / Discount / Refund Totals</h2>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {Object.entries(grand).slice(0, 12).map(([k, v]) => (
+                    <div key={k} className="p-3 rounded-xl border border-royal-border bg-[#fffaf3]">
+                      <div className="text-[11px] uppercase tracking-wide text-royal-muted">{k}</div>
+                      <div className="text-base font-bold text-royal-ink mt-1">
+                        {typeof v === 'number' ? v.toLocaleString('en-IN') : String(v ?? '-')}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {shows.length > 0 && (
+              <div className="print-break-avoid">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-royal-muted mb-2">Show-wise Collection</h2>
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-[#fff7ed] border-b border-royal-border text-left">
+                      <th className="p-2">Screen / Show</th>
+                      <th className="p-2">Movie</th>
+                      <th className="p-2 text-right">Admits</th>
+                      <th className="p-2 text-right">Nett</th>
+                      <th className="p-2 text-right">CGST</th>
+                      <th className="p-2 text-right">SGST</th>
+                      <th className="p-2 text-right">Gross</th>
+                      <th className="p-2 text-right">Service Charge (12%)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shows.map((sh, i) => {
+                      const tot = (sh.totals || {}) as Record<string, unknown>;
+                      return (
+                        <tr key={i} className="border-b border-royal-border/60">
+                          <td className="p-2 font-medium">{String(sh.screenName || '-')} · {String(sh.showTime || '-')}</td>
+                          <td className="p-2">{String(sh.movieName || '-')}</td>
+                          <td className="p-2 text-right">{Number(tot.totalSold || 0)}</td>
+                          <td className="p-2 text-right">₹{Number(tot.nett || 0).toFixed(2)}</td>
+                          <td className="p-2 text-right">₹{Number(tot.cgst || 0).toFixed(2)}</td>
+                          <td className="p-2 text-right">₹{Number(tot.sgst || 0).toFixed(2)}</td>
+                          <td className="p-2 text-right font-semibold">₹{Number(tot.grossReceipts || 0).toFixed(2)}</td>
+                          <td className="p-2 text-right">₹{Number(tot.serviceCharge || 0).toFixed(2)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {movieBreakdown.length > 0 && (
+              <div className="print-break-avoid">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-royal-muted mb-2">Movie-wise Collection</h2>
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-[#fff7ed] border-b border-royal-border text-left">
+                      <th className="p-2">Movie</th>
+                      <th className="p-2 text-right">Admits</th>
+                      <th className="p-2 text-right">Nett</th>
+                      <th className="p-2 text-right">Gross</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {movieBreakdown.map((m, i) => (
                       <tr key={i} className="border-b border-royal-border/60">
-                        <td className="p-2 font-medium">{String(sh.screenName || '-')} · {String(sh.showTime || '-')}</td>
-                        <td className="p-2">{String(sh.movieName || '-')}</td>
-                        <td className="p-2 text-right">{Number(tot.totalSold || 0)}</td>
-                        <td className="p-2 text-right">₹{Number(tot.nett || 0).toFixed(2)}</td>
-                        <td className="p-2 text-right">₹{Number(tot.cgst || 0).toFixed(2)}</td>
-                        <td className="p-2 text-right">₹{Number(tot.sgst || 0).toFixed(2)}</td>
-                        <td className="p-2 text-right font-semibold">₹{Number(tot.grossReceipts || 0).toFixed(2)}</td>
-                        <td className="p-2 text-right">₹{Number(tot.serviceCharge || 0).toFixed(2)}</td>
+                        <td className="p-2 font-medium">{String(m.movieName || m.title || m.movie || '-')}</td>
+                        <td className="p-2 text-right">{Number(m.admits ?? m.totalSold ?? 0)}</td>
+                        <td className="p-2 text-right">₹{Number(m.nett || 0).toFixed(2)}</td>
+                        <td className="p-2 text-right font-semibold">₹{Number(m.gross ?? m.grossReceipts ?? m.revenue ?? 0).toFixed(2)}</td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {Object.entries(grand).slice(0, 8).map(([k, v]) => (
-                  <div key={k} className="p-3 rounded-xl border border-royal-border bg-[#fffaf3]">
-                    <div className="text-[11px] uppercase tracking-wide text-royal-muted">{k}</div>
-                    <div className="text-base font-bold text-royal-ink mt-1">{typeof v === 'number' ? v.toLocaleString('en-IN') : String(v ?? '-')}</div>
-                  </div>
-                ))}
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {screenBreakdown.length > 0 && (
+              <div className="print-break-avoid">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-royal-muted mb-2">Screen-wise Collection</h2>
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-[#fff7ed] border-b border-royal-border text-left">
+                      <th className="p-2">Screen</th>
+                      <th className="p-2 text-right">Admits</th>
+                      <th className="p-2 text-right">Gross</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {screenBreakdown.map((sc, i) => (
+                      <tr key={i} className="border-b border-royal-border/60">
+                        <td className="p-2 font-medium">{String(sc.screenName || sc.screen || '-')}</td>
+                        <td className="p-2 text-right">{Number(sc.admits ?? sc.totalSold ?? 0)}</td>
+                        <td className="p-2 text-right font-semibold">₹{Number(sc.gross ?? sc.grossReceipts ?? sc.revenue ?? 0).toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {paymentBreakdown && (
+              <div className="print-break-avoid">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-royal-muted mb-2">Payment-Method Reconciliation</h2>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {(Array.isArray(paymentBreakdown)
+                    ? paymentBreakdown.map((row) => [String(row.mode || row.method || 'Mode'), row.amount ?? row.total ?? 0] as [string, unknown])
+                    : Object.entries(paymentBreakdown)
+                  ).map(([mode, val]) => (
+                    <div key={mode} className="p-3 rounded-xl border border-royal-border bg-[#fffaf3]">
+                      <div className="text-[11px] uppercase tracking-wide text-royal-muted">{mode}</div>
+                      <div className="text-sm font-bold text-royal-ink mt-1">
+                        {typeof val === 'number' ? `₹${val.toLocaleString('en-IN')}` : String(val ?? '-')}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
 
-          <div className="px-6 py-3 border-t border-royal-border bg-white flex flex-wrap items-center justify-between gap-3 text-xs text-royal-muted">
+          <div className="print-footer px-6 py-3 border-t border-royal-border bg-white flex flex-wrap items-center justify-between gap-3 text-xs text-royal-muted">
             <span className="inline-flex items-center gap-2">
               <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" className="w-4 h-4 object-contain" />
               <strong>Powered by Arteyssa IT Solutions</strong>
