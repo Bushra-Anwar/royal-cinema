@@ -2,10 +2,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
-process.env.MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/royalcinema_dev';
-process.env.MONGODB_DB_NAME = 'royalcinema_dev';
+const isolatedDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rc-saas-workflow-'));
+process.env.RC_DATA_DIR = isolatedDataDir;
+process.env.MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/royalcinema_test_saas_workflow';
+process.env.MONGODB_DB_NAME = `royalcinema_test_saas_${process.pid}`;
 process.env.SUPER_ADMIN_EMAIL = 'owner.test@royalcinema.in';
 process.env.SUPER_ADMIN_PASSWORD = 'OwnerTestPassword!2026';
 process.env.APP_SECRET_KEY = 'test-app-secret-key-for-saas-workflow';
@@ -322,5 +325,8 @@ test('Centralized SaaS pricing, pending registration, UPI/Bank/Cash payments, Ow
     assert.equal(trialRevoke.status, 200);
   } finally {
     server.close();
+    try {
+      fs.rmSync(isolatedDataDir, { recursive: true, force: true });
+    } catch (_) {}
   }
 });
