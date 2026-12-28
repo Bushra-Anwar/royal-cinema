@@ -6624,13 +6624,18 @@
       document.querySelectorAll('.km-offer-wd').forEach(cb => { cb.checked = wds.includes(Number(cb.value)); });
       toggleKioskOfferBogo();
     }
+    async function readKioskJsonSafe(res) {
+      const text = await res.text();
+      try { return text ? JSON.parse(text) : {}; }
+      catch (_) { return { ok: false, error: `Server returned HTTP ${res.status}${text ? ': ' + text.slice(0, 140) : ''}` }; }
+    }
     async function persistKioskPlan(nextPlan) {
       const res = await fetch('/api/movies-erp/pricing', {
         method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(nextPlan)
       });
-      const data = await res.json();
-      if (!res.ok || !data.ok) throw Error(data.error || 'Could not save pricing/offers.');
+      const data = await readKioskJsonSafe(res);
+      if (!res.ok || !data.ok) throw Error(data.error || `Could not save pricing/offers (HTTP ${res.status}).`);
       const saved = data.pricingPlan;
       const idx = kioskPlans.findIndex(p => p.id === saved.id);
       if (idx >= 0) kioskPlans[idx] = saved; else kioskPlans.unshift(saved);
@@ -6697,7 +6702,7 @@
       km('kioskMovieHeading').textContent=id?'Edit Movie':'Add New Movie';
       km('kmTmdbResults').style.display = 'none';
       for(const [field,value] of Object.entries({kmTitle:movie.title||'',kmOriginal:movie.originalTitle||'',
-        kmDistributor:movie.distributorName||'',kmLanguage:movie.language||'Hindi',kmGenre:movie.genre||'Drama',
+        kmDistributor:movie.distributorName||'',kmDistributorMirror:movie.distributorName||'',kmLanguage:movie.language||'Hindi',kmGenre:movie.genre||'Drama',
         kmDuration:movie.durationMinutes||140,kmRelease:movie.releaseDate||'',kmCertificate:movie.certification||'UA',
         kmTrailer:movie.trailerUrl||'',kmPoster:movie.posterUrl||'',kmSynopsis:movie.synopsis||'',
         kmBackdrop:movie.backdropUrl||'',kmExtras:(movie.additionalImages||[]).join('\n'),
@@ -6836,10 +6841,18 @@
       }
       return { ok: true };
     }
-    document.getElementById('kioskMovieForm').addEventListener('invalid',e=>{const panel=e.target.closest('.km-panel');if(panel)showKioskMovieTab(panel.id.replace('kmPanel','').toLowerCase());},true);
+    document.getElementById('kioskMovieForm').addEventListener('invalid',e=>{
+      const panel=e.target.closest('.km-panel');
+      if(panel)showKioskMovieTab(panel.id.replace('kmPanel','').toLowerCase());
+      kioskMessage('Please check required/valid fields: ' + (e.target.validationMessage || 'Invalid input.'));
+    },true);
     async function saveKioskMovie(event) {
       event.preventDefault();
       if(kioskPreviewOnly){kioskMessage('Preview only. Start the ERP server to save movies.');return;}
+      const submitBtn = document.querySelector('#kioskMovieForm button[type="submit"]');
+      const prevBtnText = submitBtn ? submitBtn.textContent : 'Save Movie';
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Saving...'; }
+      kioskMessage('Saving movie and ticket pricing...');
       try {
         const priceCheck = validateKioskPricingFields();
         if (!priceCheck.ok) {
@@ -6887,8 +6900,8 @@
           language: km('kmLanguage').value, genre: km('kmGenre').value, durationMinutes: Number(km('kmDuration').value),
           trailerUrl: km('kmTrailer').value.trim(), posterUrl: poster, synopsis: km('kmSynopsis').value };
         const res = await fetch('/api/movies-erp/movies', { method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
-        const data = await res.json();
-        if (!res.ok || !data.ok) throw Error(data.error || 'Could not save movie.');
+        const data = await readKioskJsonSafe(res);
+        if (!res.ok || !data.ok) throw Error(data.error || `Could not save movie (HTTP ${res.status}).`);
         const savedMovieId = data.movie?.id || kioskEditId;
         if (savedMovieId) {
           kioskEditId = savedMovieId;
@@ -6938,9 +6951,14 @@
         }
         hideKioskMovieForm();
         await loadKioskMovies();
-        if (typeof syncPublishedPublicMovies === 'function') await syncPublishedPublicMovies();
+        if (typeof syncPublishedPublicMovies === 'function') {
+          try { await syncPublishedPublicMovies(); } catch (_) {}
+        }
         kioskMessage('Movie, pricing, and offers saved.');
       } catch (error) { kioskMessage(error.message || 'Could not save movie.'); }
+      finally {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = prevBtnText; }
+      }
     }
     async function toggleKioskMovie(movieId, restore) {
       if(kioskPreviewOnly){kioskMessage('Preview only. Start the ERP server to update listings.');return;}
