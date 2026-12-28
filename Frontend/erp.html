@@ -1776,6 +1776,9 @@ body {
     width: 248px;
     box-shadow: 12px 0 32px rgba(24, 20, 18, 0.12);
   }
+  .erp-sidebar:not(.sb-expanded) {
+    overflow-x: hidden;
+  }
   .erp-sidebar:not(.sb-expanded) .sb-hide {
     display: none !important;
   }
@@ -1789,6 +1792,8 @@ body {
   .erp-sidebar:not(.sb-expanded) .tab-btn,
   .erp-sidebar:not(.sb-expanded) .sb-link {
     justify-content: center;
+    align-items: center;
+    gap: 0 !important;
     padding: 10px 0 !important;
   }
   .erp-main-col {
@@ -4614,7 +4619,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
       const btn = document.createElement('button');
       btn.className = 'tab-btn';
       btn.dataset.tab = t.id;
-      btn.innerHTML = '<i data-lucide="' + t.icon + '" class="tab-icon-lucide"></i> <span>' + t.label + '</span>';
+      btn.title = t.label;
+      btn.setAttribute('aria-label', t.label);
+      btn.innerHTML = '<i data-lucide="' + t.icon + '" class="tab-icon-lucide"></i> <span class="sb-hide">' + t.label + '</span>';
       btn.addEventListener('click', () => selectTab(t.id));
       nav.appendChild(btn);
     });
@@ -4639,7 +4646,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
       const btn = document.createElement('button');
       btn.className = 'tab-btn';
       btn.dataset.tab = t.id;
-      btn.innerHTML = '<i data-lucide="' + t.icon + '" class="tab-icon-lucide"></i> <span>' + t.label + '</span>';
+      btn.title = t.label;
+      btn.setAttribute('aria-label', t.label);
+      btn.innerHTML = '<i data-lucide="' + t.icon + '" class="tab-icon-lucide"></i> <span class="sb-hide">' + t.label + '</span>';
       btn.addEventListener('click', () => selectTab(t.id));
       nav.appendChild(btn);
     });
