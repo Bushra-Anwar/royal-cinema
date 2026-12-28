@@ -56,7 +56,14 @@ function getScreenEntitlement({ companyId, branchId = null }) {
 }
 
 function listScreens({ companyId, branchId = null, publishedOnly = false }) {
-  let screens = db.getCinemaScreens();
+  const raw = db.getCinemaScreens();
+  const seen = new Set();
+  let screens = [];
+  for (const s of raw) {
+    if (!s || !s.id || seen.has(s.id)) continue;
+    seen.add(s.id);
+    screens.push(s);
+  }
   if (companyId) screens = screens.filter(s => s.companyId === companyId);
   if (branchId) screens = screens.filter(s => s.branchId === branchId);
   if (publishedOnly) screens = screens.filter(s => s.status === 'PUBLISHED');

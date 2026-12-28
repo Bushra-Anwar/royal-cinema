@@ -85,7 +85,8 @@ export const DcrReportPage: React.FC = () => {
     }, [session.isLoading, session.authenticated, reportType]);
 
     const exportCsv = () => {
-    const p = state.payload || {};
+    const raw = state.payload || {};
+    const p = ((raw.report && typeof raw.report === 'object') ? raw.report : raw) as Record<string, unknown>;
     const shows = Array.isArray(p.shows) ? (p.shows as Record<string, unknown>[]) : [];
     const rows: string[][] = [
       ['ARTEYSSA IT SOLUTIONS', TITLES[reportType]],
@@ -124,7 +125,8 @@ export const DcrReportPage: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const p = state.payload || {};
+  const rawPayload = state.payload || {};
+  const p = ((rawPayload.report && typeof rawPayload.report === 'object') ? rawPayload.report : rawPayload) as Record<string, unknown>;
   const cinemaName = String(
     (p.cinema as Record<string, unknown>)?.name ||
     (p.header as Record<string, unknown>)?.cinemaName ||
@@ -250,7 +252,7 @@ export const DcrReportPage: React.FC = () => {
           </div>
 
           <div className="p-6 space-y-6 overflow-x-auto">
-            {Object.keys(grand).length === 0 && shows.length === 0 && movieBreakdown.length === 0 && screenBreakdown.length === 0 && (
+            {!shows.some((s) => Number((s.totals as Record<string, unknown>)?.totalSold || 0) > 0) && Number(((p.todaysTotal as Record<string, unknown>)?.totalSold) ?? grand.totalTickets ?? grand.totalRevenue ?? grand.orders ?? 0) === 0 && (
               <div className="p-6 rounded-xl border border-royal-border bg-[#fffaf3] text-center text-sm text-royal-ink-muted">
                 No financial records found for the selected branch and reporting period ({dateFrom} to {dateTo}).
               </div>
