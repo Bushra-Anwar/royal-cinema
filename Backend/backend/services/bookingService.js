@@ -120,14 +120,28 @@ async function confirmBooking(bookingData = {}) {
       }
     }
 
-    if (String(bookingData.paymentStatus || '').toLowerCase() === 'failed') {
+    const payStat = String(bookingData.paymentStatus || '').trim().toLowerCase();
+    if (payStat === 'failed' || payStat === 'pending' || payStat === 'unpaid') {
       return {
         ok: false,
         success: false,
         released: true,
         statusCode: 402,
-        error: 'Payment failed; temporary seat reservation released.'
+        error: payStat === 'failed'
+          ? 'Payment failed; temporary seat reservation released.'
+          : 'Payment has not been verified; ticket cannot be issued.'
       };
+    }
+
+    const payMethodUpper = String(bookingData.paymentMethod || '').trim().toUpperCase();
+    if (payMethodUpper === 'CASH') {
+      if (bookingData.cashierVerified === false) {
+        return { ok: false, success: false, statusCode: 400, error: 'Cash collection must be confirmed before issuing the ticket.' };
+      }
+      const totalDue = Number(bookingData.totalAmount || 0);
+      if (bookingData.cashTendered !== undefined && totalDue > 0 && Number(bookingData.cashTendered) + 0.001 < totalDue) {
+        return { ok: false, success: false, statusCode: 400, error: 'Cash tendered is less than the payable amount.' };
+      }
     }
 
     const ref = String(bookingData.bookingReference || '').trim() || ('RC' + Date.now().toString().slice(-8) + Math.floor(10 + Math.random() * 90));
@@ -205,9 +219,42 @@ async function confirmBooking(bookingData = {}) {
       }
     }
 
+    let resolvedCompanyMeta = null;
+    let resolvedBranchMeta = null;
+    try {
+      const companies = (typeof db.getCompanies === 'function' ? db.getCompanies() : []) || [];
+      if (resolvedCompanyId) {
+        resolvedCompanyMeta = companies.find(c => c && c.id === resolvedCompanyId) || null;
+      }
+      if (!resolvedCompanyMeta && bookingData.branchId) {
+        resolvedCompanyMeta = companies.find(c => c && Array.isArray(c.branches) && c.branches.some(b => b && b.id === bookingData.branchId)) || null;
+        if (resolvedCompanyMeta && !resolvedCompanyId) resolvedCompanyId = resolvedCompanyMeta.id;
+      }
+      if (resolvedCompanyMeta && bookingData.branchId && Array.isArray(resolvedCompanyMeta.branches)) {
+        resolvedBranchMeta = resolvedCompanyMeta.branches.find(b => b && b.id === bookingData.branchId) || null;
+      }
+    } catch (_) {}
+
+    const ticketNumber = String(bookingData.ticketNumber || '').trim() || ('TKT-' + ref.replace(/^RC/i, '').slice(0, 10));
+    const qrPayload = JSON.stringify({
+      ref,
+      ticketNumber,
+      companyId: resolvedCompanyId || bookingData.companyId || null,
+      branchId: bookingData.branchId || null,
+      showDate: bookingData.showDate || null,
+      seats: requestedSeats.length ? requestedSeats : bookingData.seats
+    });
+
     const newBooking = {
       ...bookingData,
       id: 'booking_' + randomUUID(),
+      ticketNumber,
+      qrCode: bookingData.qrCode || qrPayload,
+      companyName: (resolvedCompanyMeta && (resolvedCompanyMeta.name || resolvedCompanyMeta.companyName)) || bookingData.companyName || '',
+      branchName: (resolvedBranchMeta && (resolvedBranchMeta.name || resolvedBranchMeta.branchName)) || bookingData.branchName || '',
+      branchAddress: (resolvedBranchMeta && resolvedBranchMeta.address) || bookingData.branchAddress || '',
+      gstin: (resolvedBranchMeta && resolvedBranchMeta.gstin) || (resolvedCompanyMeta && resolvedCompanyMeta.gstin) || bookingData.gstin || '',
+      legalEntityName: (resolvedBranchMeta && resolvedBranchMeta.legalEntityName) || (resolvedCompanyMeta && (resolvedCompanyMeta.legalEntityName || resolvedCompanyMeta.name)) || bookingData.legalEntityName || '',
       pricingSnapshot,
       ...(pricingSnapshot ? {
         ticketSubtotal: pricingSnapshot.ticketTotal,

@@ -3590,6 +3590,8 @@ async function handleApiRequestInner(req, res) {
         branches.push({
           id: b.id,
           companyId: c.id,
+          companyName: c.name || c.companyName || '',
+          legalEntityName: b.legalEntityName || c.legalEntityName || c.name || c.companyName || '',
           code: b.code || String(b.name || b.id).slice(0, 3).toUpperCase(),
           name: b.name || c.name || b.id,
           city: b.city || b.name || c.city || '',
