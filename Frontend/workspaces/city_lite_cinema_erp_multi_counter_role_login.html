@@ -6,7 +6,7 @@
 
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CITY LITE • Cinema Palanpur ERP — Owner Command Center</title>
+  <title>Box Office &amp; Command Center — Cinema Operations</title>
   <script src="/report-footer.js"></script>
   <script>
     window.addEventListener('DOMContentLoaded', function () {
@@ -1202,6 +1202,69 @@
       display: none;
     }
 
+    @media (min-width: 1025px) {
+      #sidebar {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        bottom: 0 !important;
+        width: 64px !important;
+        z-index: 60 !important;
+        overflow-x: hidden !important;
+        transition: width 0.2s ease, transform 0.24s ease, box-shadow 0.2s ease !important;
+      }
+
+      #sidebar.bo-expanded {
+        width: 248px !important;
+        box-shadow: 12px 0 32px rgba(24, 20, 18, 0.12) !important;
+      }
+
+      #sidebar:not(.bo-expanded) .bo-hide {
+        display: none !important;
+      }
+
+      #sidebar:not(.bo-expanded) .bo-top-pad {
+        padding: 14px 10px !important;
+      }
+
+      #sidebar:not(.bo-expanded) .bo-brand-row {
+        justify-content: center !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+      }
+
+      #sidebar:not(.bo-expanded) .bo-nav-btn {
+        justify-content: center !important;
+        align-items: center !important;
+        padding: 0 !important;
+        gap: 0 !important;
+        height: 40px !important;
+      }
+
+      #sidebar:not(.bo-expanded) .bo-nav-btn-inner {
+        justify-content: center !important;
+        gap: 0 !important;
+      }
+
+      #sidebar:not(.bo-expanded) .bo-submenu {
+        display: none !important;
+      }
+
+      .bo-main-wrap {
+        margin-left: 64px !important;
+        width: calc(100% - 64px) !important;
+      }
+    }
+
+    #sidebar .bo-nav-btn svg,
+    #sidebar .bo-nav-btn i[data-lucide] {
+      width: 17px !important;
+      height: 17px !important;
+      flex-shrink: 0 !important;
+      display: block !important;
+      margin: 0 !important;
+    }
+
     @media (max-width: 1024px) {
       #boMobileMenuBtn {
         display: inline-flex !important;
@@ -1295,26 +1358,30 @@
     <aside id="sidebar"
       class="w-[248px] shrink-0 bg-white/95 backdrop-blur-md border-r border-[#ebe4e4] shadow-sidebar flex flex-col justify-between sticky top-0 h-screen z-30 select-none transition-all duration-300">
       <!-- Top Brand & Navigation -->
-      <div class="p-4 overflow-y-auto">
+      <div class="p-4 overflow-y-auto bo-top-pad">
         <!-- Brand Logo Header -->
-        <div class="flex items-center gap-3 pb-4 mb-3 border-b border-[#f0eaea]">
-          <div id="sidebarBrandShort"
-            class="w-9 h-9 rounded-lg bg-crimson-600 flex items-center justify-center text-white font-serif font-bold text-sm shadow-sm tracking-tighter shrink-0">
-            <span class="border border-white/40 px-1 py-0.5 rounded text-[11px] leading-none">RC</span>
+        <div class="flex items-center justify-between gap-2 pb-4 mb-3 border-b border-[#f0eaea] bo-brand-row">
+          <div class="flex items-center gap-3 min-w-0">
+            <div id="sidebarBrandShort"
+              class="w-9 h-9 rounded-lg bg-crimson-600 flex items-center justify-center text-white font-serif font-bold text-sm shadow-sm tracking-tighter shrink-0">
+              <span class="border border-white/40 px-1 py-0.5 rounded text-[11px] leading-none">BO</span>
+            </div>
+            <div class="leading-tight min-w-0 bo-hide">
+              <h1 id="sidebarBrandName"
+                class="font-serif font-bold text-[15px] tracking-wide text-ink-900 truncate cinema-brand-title">Box Office</h1>
+              <p id="sidebarBrandSub"
+                class="text-[8.5px] font-mono uppercase tracking-[0.12em] text-ink-400 mt-0.5 truncate">MULTI-COUNTER</p>
+            </div>
           </div>
-          <div class="leading-tight min-w-0">
-            <h1 id="sidebarBrandName"
-              class="font-serif font-bold text-[15px] tracking-wide text-ink-900 truncate cinema-brand-title">ROYAL
-              CINEMA</h1>
-            <p id="sidebarBrandSub"
-              class="text-[8.5px] font-mono uppercase tracking-[0.12em] text-ink-400 mt-0.5 truncate">MULTI-COUNTER •
-              ERP</p>
-          </div>
+          <button id="boCollapseBtn" type="button" onclick="toggleBoCollapse()" title="Pin Sidebar Open" aria-pressed="false"
+            class="bo-hide w-7 h-7 rounded-lg border border-[#EDE4DC] bg-[#F8F6F3] text-ink-500 hover:text-crimson-600 hover:border-[#FED7AA] inline-flex items-center justify-center shrink-0 cursor-pointer">
+            <i data-lucide="panel-left-close" class="w-3.5 h-3.5"></i>
+          </button>
         </div>
 
         <!-- Section 1: OPERATIONAL TERMINALS -->
         <div class="mb-5">
-          <div class="px-2.5 mb-2 flex items-center justify-between">
+          <div class="px-2.5 mb-2 flex items-center justify-between bo-hide">
             <span class="text-[9px] font-mono font-semibold uppercase tracking-[0.14em] text-ink-400">OPERATIONAL
               TERMINALS</span>
           </div>
@@ -1323,7 +1390,7 @@
 
         <!-- Section 2: EXECUTIVE MANAGEMENT -->
         <div id="sidebarExecutiveSection" class="hidden">
-          <div class="px-2.5 mb-2 flex items-center justify-between">
+          <div class="px-2.5 mb-2 flex items-center justify-between bo-hide">
             <span class="text-[9px] font-mono font-semibold uppercase tracking-[0.14em] text-ink-400">EXECUTIVE
               MANAGEMENT</span>
           </div>
@@ -1332,7 +1399,7 @@
       </div>
 
       <!-- Bottom Live KDM Vault Widget (Matches Screenshot) -->
-      <div class="p-3.5 m-3 rounded-xl bg-[#faf7f7] border border-[#ece4e4]">
+      <div class="p-3.5 m-3 rounded-xl bg-[#faf7f7] border border-[#ece4e4] bo-hide">
         <div class="flex items-center justify-between text-[9px] font-mono uppercase tracking-wider text-ink-500 mb-1">
           <span class="flex items-center gap-1.5 font-semibold text-ink-700">
             <span class="w-2 h-2 rounded-full bg-crimson-600 live-dot"></span>
@@ -1348,7 +1415,7 @@
     </aside>
 
     <!-- ================= MAIN RIGHT CONTENT AREA ================= -->
-    <div class="flex-1 flex flex-col min-w-0">
+    <div class="flex-1 flex flex-col min-w-0 bo-main-wrap">
 
       <!-- TOP STATUS BAR (Exact Match to Screenshot) -->
       <header
@@ -2170,17 +2237,18 @@
               <div class="flex items-center">
                 <button
                   onclick="openModule('${item.id}')"
-                  class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[12px] transition-all duration-150 ${isActive
+                  title="${item.label}"
+                  class="bo-nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[12px] transition-all duration-150 ${isActive
               ? 'bg-[#FFF4E8] text-[#EA580C] font-semibold border border-[#FED7AA] border-l-[3.5px] border-l-[#EA580C] shadow-sm'
               : 'text-ink-700 font-medium border border-transparent hover:bg-[#FFF8F1] hover:text-[#EA580C] hover:border-[#FED7AA]'
             }"
                 >
-                  <span class="flex items-center gap-2.5 truncate">
-                    <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${isActive ? 'text-[#EA580C]' : 'text-ink-500'}"></i>
-                    <span class="truncate">${item.label}</span>
+                  <span class="bo-nav-btn-inner flex items-center gap-2.5 truncate">
+                    <i data-lucide="${item.icon}" class="w-[17px] h-[17px] shrink-0 ${isActive ? 'text-[#EA580C]' : 'text-ink-500'}"></i>
+                    <span class="bo-hide truncate">${item.label}</span>
                   </span>
 
-                  <span class="flex items-center gap-1 shrink-0">
+                  <span class="bo-hide flex items-center gap-1 shrink-0">
                     ${item.badge ? `<span class="px-1.5 py-0.5 rounded text-[8.5px] font-mono font-bold ${isActive ? 'bg-white text-[#EA580C] border border-[#FED7AA]' : 'bg-[#FFF4E8] text-[#EA580C]'}">${item.badge}</span>` : ''}
                     ${hasSub ? `
                       <span role="button" aria-label="Toggle ${item.label}" onclick="event.stopPropagation(); toggleSidebarSub('${item.id}')" class="px-2 py-1 -mr-1 rounded-lg hover:bg-[#EA580C]/15 cursor-pointer inline-flex items-center justify-center">
@@ -2192,7 +2260,7 @@
               </div>
 
               ${hasSub && isExpanded ? `
-                <div class="ml-6 mt-1 pl-2.5 border-l border-[#e8dfdf] space-y-1 py-1">
+                <div class="bo-submenu bo-hide ml-6 mt-1 pl-2.5 border-l border-[#e8dfdf] space-y-1 py-1">
                   ${item.subItems.map(sub => {
               const isSubActive = isActive && state.activeSubFilter === sub;
               return `
@@ -2229,6 +2297,35 @@
       state.expandedSidebarGroup = state.expandedSidebarGroup === id ? null : id;
       renderSidebar();
     }
+
+    let boHovered = false;
+    let boPinned = false;
+    function syncBoSidebarState() {
+      const sb = document.getElementById('sidebar');
+      if (!sb) return;
+      const expanded = boPinned || boHovered;
+      sb.classList.toggle('bo-expanded', expanded);
+      const btn = document.getElementById('boCollapseBtn');
+      if (btn) {
+        btn.setAttribute('aria-pressed', boPinned ? 'true' : 'false');
+        btn.title = boPinned ? 'Unpin Sidebar' : 'Pin Sidebar Open';
+      }
+    }
+    function toggleBoCollapse() {
+      boPinned = !boPinned;
+      syncBoSidebarState();
+    }
+    (function initBoSidebarHover() {
+      const sb = document.getElementById('sidebar');
+      if (!sb) return;
+      sb.addEventListener('mouseenter', () => { boHovered = true; syncBoSidebarState(); });
+      sb.addEventListener('mouseleave', () => { boHovered = false; syncBoSidebarState(); });
+      sb.addEventListener('focusin', () => { boHovered = true; syncBoSidebarState(); });
+      sb.addEventListener('focusout', (e) => {
+        if (!sb.contains(e.relatedTarget)) { boHovered = false; syncBoSidebarState(); }
+      });
+      syncBoSidebarState();
+    })();
 
     // ---------------------------------------------------------------------------
     // 4. OWNER ERP DASHBOARD RENDERERS (SYNCHRONIZED WITH ALL MODULES)
@@ -4426,7 +4523,7 @@
         <div class="rc-card p-3.5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">ROYAL CINEMA • BOX OFFICE DESK POS</div>
+              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">${(window.__getBoxOfficeBrand?.().companyName || 'CINEMA').toUpperCase()} • BOX OFFICE DESK POS</div>
               <div class="text-xs text-[#786F6A]">Active Shift: <strong>${d.openShift ? boEsc(d.openShift.payload?.counterName + ' (' + d.openShift.payload?.cashier + ')') : 'No Open Shift'}</strong></div>
             </div>
             <div class="flex items-center gap-2">
@@ -4899,11 +4996,14 @@
         document.body.appendChild(printFrame);
       }
 
+      const boBrand = window.__getBoxOfficeBrand ? window.__getBoxOfficeBrand() : { companyName: '', branchName: '' };
+      const slipCo = (boBrand.companyName || 'Cinema Box Office').toUpperCase();
+      const slipBr = boBrand.branchName ? `${boBrand.branchName} • Multi-Screen` : 'Multi-Screen Box Office';
       const pDoc = printFrame.contentWindow.document;
       pDoc.open();
       pDoc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Admission Ticket - ' + t.ref + '</title><style>@page{size:80mm auto;margin:0}*{box-sizing:border-box;margin:0;padding:0}body{font-family:"Courier New",Courier,monospace,Arial,sans-serif;font-size:11px;line-height:1.35;color:#000;background:#fff;width:74mm;max-width:74mm;padding:4mm 2mm;margin:0 auto}.text-center{text-align:center}.text-right{text-align:right}.font-bold{font-weight:bold}.border-b{border-bottom:1px dashed #000}.py-2{padding-top:4px;padding-bottom:4px}.my-2{margin-top:4px;margin-bottom:4px}</style></head><body>' +
-        '<div class="text-center font-bold" style="font-size:13px">ROYAL CINEMA</div>' +
-        '<div class="text-center" style="font-size:9.5px">Palanpur Flagship • Multi-Screen ERP</div>' +
+        '<div class="text-center font-bold" style="font-size:13px">' + slipCo + '</div>' +
+        '<div class="text-center" style="font-size:9.5px">' + slipBr + '</div>' +
         '<div class="border-b my-2"></div>' +
         '<div class="font-bold text-center" style="font-size:14px">' + t.movie + '</div>' +
         '<div class="text-center" style="font-size:10px">' + t.screenBadge + ' • ' + t.screenTech + '</div>' +
@@ -4916,7 +5016,7 @@
         '<div class="border-b my-2"></div>' +
         '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:bold"><span>TOTAL AMOUNT:</span><span>₹' + t.amount + '</span></div>' +
         '<div class="border-b my-2"></div>' +
-        '<div class="text-center" style="font-size:9px">Please retain ticket for auditorium entry.<br>Enjoy your show at Royal Cinema!</div>' +
+        '<div class="text-center" style="font-size:9px">Please retain ticket for auditorium entry.<br>Enjoy your show at ' + (boBrand.companyName || 'our cinema') + '!</div>' +
         (window.ArteyssaReportFooter ? window.ArteyssaReportFooter.buildFooterHtml({ attributionOnly: true, compact: true }) : '') +
         '</body></html>'
       );
@@ -4954,9 +5054,11 @@
       ctx.fillStyle = '#b31218';
       ctx.fillRect(15, 15, canvas.width - 30, 75);
 
+      const pngBrand = window.__getBoxOfficeBrand ? window.__getBoxOfficeBrand() : { companyName: '', branchName: '' };
+      const pngTitle = (pngBrand.companyName || 'CINEMA ADMISSION') + (pngBrand.branchName ? ' — ' + pngBrand.branchName : '');
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 26px "Times New Roman", serif';
-      ctx.fillText('ROYAL CINEMA — PALANPUR FLAGSHIP', 40, 52);
+      ctx.fillText(pngTitle.toUpperCase(), 40, 52);
 
       ctx.fillStyle = '#fde2e2';
       ctx.font = 'bold 12px Arial, sans-serif';
@@ -5677,7 +5779,7 @@
         <div class="rc-card p-3.5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">ROYAL CINEMA • CONCESSION F&amp;B POS</div>
+              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">${(window.__getBoxOfficeBrand?.().companyName || 'CINEMA').toUpperCase()} • CONCESSION F&amp;B POS</div>
               <div class="text-xs text-[#786F6A]">Active Shift: <strong>${d.openShift ? fnbEsc(d.openShift.payload?.counterName + ' (' + d.openShift.payload?.cashier + ')') : 'No Open Shift'}</strong> &bull; Cart: <strong>${state.fnbCart.reduce((s, i) => s + i.qty, 0)} items</strong></div>
             </div>
             <div class="flex items-center gap-2">
@@ -6551,7 +6653,7 @@
         <div class="rc-card p-3.5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">ROYAL CINEMA • MOVIES &amp; SCHEDULES ERP</div>
+              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">${(window.__getBoxOfficeBrand?.().companyName || 'CINEMA').toUpperCase()} • MOVIES &amp; SCHEDULES</div>
               <div class="text-xs text-[#786F6A]">${movies.length} Movies &bull; ${schedules.length} Shows &bull; ${conflicts.length} Conflicts</div>
             </div>
             <div class="flex flex-wrap gap-2">
@@ -7452,17 +7554,14 @@
 
         if (meRes && meRes.ok && meRes.user) {
           const u = meRes.user;
-          const comp = u.companyName || 'Royal Cinema';
-          const shortCode = comp.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'RC';
-          const shortEl = document.querySelector('#sidebarBrandShort span');
-          const nameEl = document.getElementById('sidebarBrandName');
-          const subEl = document.getElementById('sidebarBrandSub');
+          const comp = u.companyName || (window.__getBoxOfficeBrand?.().companyName) || '';
+          const br = (window.__getBoxOfficeBrand?.().branchName) || u.branchName || '';
+          if (window.__applyBoxOfficeBrand) {
+            window.__applyBoxOfficeBrand({ companyName: comp, companyId: u.companyId, branchName: br, role: u.role });
+          }
           const heroSubEl = document.getElementById('heroBranchSubtitle');
           const footerLblEl = document.getElementById('footerArchLabel');
           const c1El = document.getElementById('cashier1Name');
-          if (shortEl) shortEl.textContent = shortCode;
-          if (nameEl) nameEl.textContent = comp.toUpperCase();
-          if (subEl) subEl.textContent = `${u.role || 'ERP'} • LIVE CLOUD`;
           if (heroSubEl) heroSubEl.textContent = `${comp} • Multi-Screen Theatrical ERP • Dual GST & Live Distributor Collection Ledger`;
           if (footerLblEl) footerLblEl.textContent = `${comp.toUpperCase()} • BRANCH OPERATIONS`;
           if (c1El) c1El.textContent = `Operator: ${u.name || u.username || 'Active Shift'}`;
@@ -7628,6 +7727,63 @@
       let session = {};
       try { if (location.hash.startsWith('#cl-session=')) { session = JSON.parse(decodeURIComponent(location.hash.slice(12))); history.replaceState(null, '', location.pathname + location.search) } } catch (_) { }
       window.cityLiteSession = session;
+      const qp = new URLSearchParams(location.search);
+      const boBrandState = {
+        companyId: String(session.companyId || qp.get('companyId') || '').trim(),
+        companyName: String(session.companyName || session.company || qp.get('company') || '').trim(),
+        branchId: String(session.branchId || qp.get('branchId') || '').trim(),
+        branchName: String(session.branchName || qp.get('branchName') || '').trim(),
+        role: String(session.role || '').trim()
+      };
+      window.__getBoxOfficeBrand = () => ({ ...boBrandState });
+      window.__applyBoxOfficeBrand = function (patch = {}) {
+        if (patch.companyId !== undefined && patch.companyId !== null) boBrandState.companyId = String(patch.companyId).trim();
+        if (patch.companyName !== undefined && patch.companyName !== null) boBrandState.companyName = String(patch.companyName).trim();
+        if (patch.branchId !== undefined && patch.branchId !== null) boBrandState.branchId = String(patch.branchId).trim();
+        if (patch.branchName !== undefined && patch.branchName !== null) boBrandState.branchName = String(patch.branchName).trim();
+        if (patch.role !== undefined && patch.role !== null) boBrandState.role = String(patch.role).trim();
+
+        const comp = boBrandState.companyName;
+        const br = boBrandState.branchName;
+        const shortCode = (comp || 'BO').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'BO';
+        const shortEl = document.querySelector('#sidebarBrandShort span');
+        const nameEl = document.getElementById('sidebarBrandName');
+        const subEl = document.getElementById('sidebarBrandSub');
+        const tktHdrEl = document.getElementById('tktModalBrandHeader');
+        if (shortEl) shortEl.textContent = shortCode;
+        if (nameEl) nameEl.textContent = comp || 'Box Office';
+        if (subEl) subEl.textContent = br ? `${br} • BOX OFFICE` : `${boBrandState.role || 'MULTI-COUNTER'} • LIVE`;
+        if (tktHdrEl) tktHdrEl.textContent = `${(comp || 'CINEMA').toUpperCase()}${br ? ' • ' + br.toUpperCase() : ''}`;
+        if (comp) document.title = `${comp}${br ? ' — ' + br : ''} — Box Office`;
+      };
+      window.__applyBoxOfficeBrand(boBrandState);
+      (async function hydrateBoxOfficeBranches() {
+        try {
+          const brRes = await fetch('/api/client/branches', { credentials: 'include', cache: 'no-store' }).then(r => r.json()).catch(() => null);
+          if (brRes && brRes.ok) {
+            const patch = {};
+            if (brRes.company?.name || brRes.companyName) patch.companyName = brRes.company?.name || brRes.companyName;
+            const branches = Array.isArray(brRes.branches) ? brRes.branches : [];
+            const matched = branches.find(b => (b.branchId || b.id) === boBrandState.branchId) || branches[0];
+            if (matched) {
+              patch.branchId = matched.branchId || matched.id || boBrandState.branchId;
+              patch.branchName = matched.branchName || matched.name || matched.city || boBrandState.branchName;
+            }
+            window.__applyBoxOfficeBrand(patch);
+          }
+        } catch (_) {}
+      })();
+      window.addEventListener('message', (ev) => {
+        if (ev.origin !== window.location.origin) return;
+        if (ev.data && ev.data.type === 'rc-branch-changed') {
+          window.__applyBoxOfficeBrand({
+            companyId: ev.data.companyId ?? boBrandState.companyId,
+            companyName: ev.data.companyName || boBrandState.companyName,
+            branchId: ev.data.branchId || '',
+            branchName: ev.data.branchName || ''
+          });
+        }
+      });
       window.cityLiteLogout = function () {
         try {
           localStorage.removeItem('cl_session');
@@ -7707,8 +7863,7 @@
           class="w-full max-w-[480px] bg-white rounded-2xl border border-[#ded5d5] p-5 shadow-md font-sans text-ink-900 space-y-4">
           <div class="flex items-center justify-between border-b border-dashed border-[#d5cccc] pb-3">
             <div>
-              <div class="font-mono text-[10px] font-bold text-crimson-600 uppercase tracking-wider">ROYAL CINEMA •
-                PALANPUR FLAGSHIP</div>
+              <div id="tktModalBrandHeader" class="font-mono text-[10px] font-bold text-crimson-600 uppercase tracking-wider">ADMISSION TICKET</div>
               <h2 class="font-serif font-bold text-xl text-ink-900" id="tktMovieName">DEADPOOL &amp; WOLVERINE</h2>
               <div class="text-xs text-ink-500" id="tktScreenInfo">Audi 1 · Dolby Atmos 7.1 + 4K Laser</div>
             </div>

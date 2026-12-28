@@ -118,7 +118,7 @@ export const LegalCentrePage: React.FC = () => {
   return (
     <div className="min-h-dvh flex flex-col bg-royal-cream text-royal-ink">
       <Navbar
-        brandTitle="ROYAL CINEMA LEGAL"
+        brandTitle="ARTEYSSA LEGAL"
         brandHref="/legal-centre"
         items={NAV_ITEMS}
         actions={
@@ -132,7 +132,7 @@ export const LegalCentrePage: React.FC = () => {
         <Container>
           <header className="mb-8">
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
-              Royal Cinema ERP — Legal &amp; Compliance Centre
+              Arteyssa IT Solutions — Legal &amp; Compliance Centre
             </h1>
             <p className="mt-2 text-sm text-royal-ink-muted max-w-3xl">
               DPDP Act 2023, IT Act 2000, Consumer Protection &amp; GST Compliance

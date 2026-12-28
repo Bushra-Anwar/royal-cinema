@@ -2511,7 +2511,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
           <button type="button" class="tab-btn" data-tab="settings" onclick="selectTab('settings')" title="Account Settings">
             <i data-lucide="settings" class="tab-icon-lucide"></i> <span class="sb-hide">Settings</span>
           </button>
-          <button type="button" class="tab-btn" data-tab="about" onclick="selectTab('about')" title="About Royal Cinema ERP">
+          <button type="button" class="tab-btn" data-tab="about" onclick="selectTab('about')" title="About Arteyssa IT Solutions">
             <i data-lucide="info" class="tab-icon-lucide"></i> <span class="sb-hide">About</span>
           </button>
           <button type="button" id="sidebarSupportBtn" class="tab-btn" data-tab="support" onclick="openSupportModal()" title="Cinema Help &amp; Support">
@@ -2656,7 +2656,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
               <span class="sub-plan-badge hidden" id="subPromoBadge" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;">2 MONTHS FREE ACTIVE</span>
             </div>
             <p style="font-size:12px;color:#64748b;margin-top:4px">
-              Client: <strong id="subCompanyName" style="color:#161212">Royal Cinema &mdash; Palanpur Flagship</strong> &bull; Live Cloud Multi-Station License
+              Client: <strong id="subCompanyName" style="color:#161212">Loading client...</strong> &bull; Live Cloud Multi-Station License
             </p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -2757,7 +2757,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
         <div class="erp-settings-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;">
           <div>
             <label for="erpSetCinemaName" style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">Cinema Display Name</label>
-            <input id="erpSetCinemaName" type="text" placeholder="Royal Cinema" style="width:100%;min-height:42px;border:1px solid #d6d0cc;border-radius:10px;padding:0 12px;font-size:13.5px;box-sizing:border-box;">
+            <input id="erpSetCinemaName" type="text" placeholder="Cinema / Company Name" style="width:100%;min-height:42px;border:1px solid #d6d0cc;border-radius:10px;padding:0 12px;font-size:13.5px;box-sizing:border-box;">
           </div>
           <div>
             <label for="erpSetBranchName" style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">Default Active Branch</label>
@@ -2966,8 +2966,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
 (() => {
   
   // --- Multi-Branch & Help/Support Client Logic ---
-  let activeBranchId = 'br_ahm_01';
-  let activeBranchName = 'Royal Cinema - Ahmedabad Main';
+  let activeBranchId = '';
+  let activeBranchName = '';
   let companyBranchesCache = [
     { branchId: 'br_ahm_01', branchName: 'Royal Cinema - Ahmedabad Main', city: 'Ahmedabad', screens: 4, subscription: { status: 'active', planName: 'Enterprise', validTill: '14 Nov 2027', daysRemaining: 362 } },
     { branchId: 'br_gn_02', branchName: 'Royal Cinema - Gandhinagar Twin', city: 'Gandhinagar', screens: 2, subscription: { status: 'active', planName: 'Professional', validTill: '14 Nov 2027', daysRemaining: 362 } },
@@ -3066,7 +3066,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
     const frame = document.getElementById('activeWorkspaceFrame');
     if (frame && frame.contentWindow) {
       try {
-        frame.contentWindow.postMessage({ type: 'rc-branch-changed', companyId: currentUser?.companyId || '', branchId }, window.location.origin);
+        frame.contentWindow.postMessage({ type: 'rc-branch-changed', companyId: currentUser?.companyId || '', companyName: compName, branchId, branchName: tName }, window.location.origin);
       } catch (_) {}
     }
     if (window.__activeWorkspaceKey) {
@@ -3101,7 +3101,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
         }
       } else {
         const disp = document.getElementById('currentBranchDisplay');
-        if (disp) disp.textContent = currentUser?.branchName || currentUser?.companyName || 'Main Branch';
+        if (disp) disp.textContent = currentUser?.branchName || 'Main Branch';
       }
     } catch (_) {}
   };
@@ -3834,7 +3834,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
         const url = cid ? ('/api/subscription/get?companyId=' + encodeURIComponent(cid)) : '/api/subscription/get';
         return fetch(url).then(r => r.json()).then(sub => ({
           ok: true,
-          companyName: (currentUser && currentUser.companyName) || 'Royal Cinema',
+          companyName: (currentUser && currentUser.companyName) || '',
           subscription: sub
         }));
       },
@@ -4473,7 +4473,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
 
     const displayName = (currentUser.isSuperAdmin || currentUser.role === 'superadmin') ? 'Super Admin' : currentUser.name;
     $('headerUserName').textContent = displayName;
-    const displayComp = (currentUser.isSuperAdmin || currentUser.role === 'superadmin') ? 'Cloud HQ' : (currentUser.companyName || 'Arteyssa IT Solutions');
+    const displayComp = (currentUser.isSuperAdmin || currentUser.role === 'superadmin') ? 'Cloud HQ' : (currentUser.companyName || '');
     $('headerCompanyName').textContent = displayComp;
     const sbBrandEl = document.getElementById('sbBrandTitle') || document.querySelector('.sb-brand-title');
     if (sbBrandEl) {
@@ -5072,7 +5072,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
     if ($('erpSettingsView')) $('erpSettingsView').classList.add('hidden');
     if ($('erpAboutView')) $('erpAboutView').classList.add('hidden');
 
-    const titleMap = { overview: 'Subscription & Billing', food: 'Food Counter POS', foodMenu: 'Food Menu (QR)', ticket: 'Box Office Ticketing', clientPortal: 'E-Bill & Client Portal', booking: 'Ticket Booking', settings: 'Settings', about: 'About Royal Cinema ERP' };
+    const titleMap = { overview: 'Subscription & Billing', food: 'Food Counter POS', foodMenu: 'Food Menu (QR)', ticket: 'Box Office Ticketing', clientPortal: 'E-Bill & Client Portal', booking: 'Ticket Booking', settings: 'Settings', about: 'About Arteyssa IT Solutions' };
     const tt = document.getElementById('topbarWorkspaceTitle');
     if (tt) tt.textContent = titleMap[tabKey] || 'Workspace';
     if (typeof window.toggleMobileSidebar === 'function') window.toggleMobileSidebar(false);
@@ -5105,7 +5105,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
       } catch (_) {}
       if (!cloud && (legacy.cinemaName || legacy.currency || legacy.gstMode)) {
         cloud = {
-          cinemaName: legacy.cinemaName || currentUser?.companyName || 'Royal Cinema',
+          cinemaName: legacy.cinemaName || currentUser?.companyName || '',
           branchName: legacy.branchName || ($('currentBranchDisplay')?.textContent || 'Ahmedabad'),
           currency: legacy.currency || 'INR',
           gstMode: legacy.gstMode || 'inclusive',
@@ -5119,7 +5119,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
         }).catch(() => {});
       }
       const eff = cloud || legacy || {};
-      if ($('erpSetCinemaName')) $('erpSetCinemaName').value = eff.cinemaName || currentUser?.companyName || 'Royal Cinema';
+      if ($('erpSetCinemaName')) $('erpSetCinemaName').value = eff.cinemaName || currentUser?.companyName || '';
       if ($('erpSetBranchName')) $('erpSetBranchName').value = eff.branchName || ($('currentBranchDisplay')?.textContent || 'Ahmedabad');
       if ($('erpSetCurrency')) $('erpSetCurrency').value = eff.currency || 'INR';
       if ($('erpSetGstMode')) $('erpSetGstMode').value = eff.gstMode || 'inclusive';
@@ -5131,7 +5131,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
 
   window.saveErpSettings = async function() {
     const cloudPayload = {
-      cinemaName: $('erpSetCinemaName')?.value?.trim() || 'Royal Cinema',
+      cinemaName: $('erpSetCinemaName')?.value?.trim() || currentUser?.companyName || '',
       branchName: $('erpSetBranchName')?.value?.trim() || 'Ahmedabad',
       currency: $('erpSetCurrency')?.value || 'INR',
       gstMode: $('erpSetGstMode')?.value || 'inclusive',
@@ -5181,16 +5181,21 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
 
     const rUpper = String(currentUser?.role || '').trim().toUpperCase();
     const isOwner = rUpper === 'SERVICE_PROVIDER' || rUpper === 'SAAS_OWNER' || rUpper === 'PROVIDER';
-    const company = isOwner ? 'Arteyssa IT Solutions' : (currentUser?.companyName || 'Arteyssa IT Solutions');
+    const company = isOwner ? 'Arteyssa IT Solutions' : (currentUser?.companyName || '');
     const companyId = currentUser?.companyId || currentUser?.tenantId || '';
+    const branchId = (typeof activeBranchId !== 'undefined' && activeBranchId) ? activeBranchId : (currentUser?.branchId || '');
+    const branchName = (typeof activeBranchName !== 'undefined' && activeBranchName) ? activeBranchName : (currentUser?.branchName || '');
     const cleanPlan = currentSubscription?.planName || currentUser?.subscription?.planName || '4 Screen Multiplex Pro';
     const session = {
       name: currentUser?.name || 'Admin',
-      email: currentUser?.email || 'admin@royalcinema.in',
+      email: currentUser?.email || '',
       role: ws.role,
       company: company,
+      companyName: company,
       companyId: companyId,
       tenantId: companyId,
+      branchId: branchId,
+      branchName: branchName,
       screens: screenCount,
       plan: cleanPlan
     };
@@ -5202,7 +5207,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
       company: company
     });
     if (companyId) params.set('companyId', companyId);
-    if (typeof activeBranchId !== 'undefined' && activeBranchId) params.set('branchId', activeBranchId);
+    if (branchId) params.set('branchId', branchId);
+    if (branchName) params.set('branchName', branchName);
     if (document.body.classList.contains('rc-desktop-app')) params.set('desktop', '1');
     const prefix = ws.rootLevel ? '' : 'workspaces/';
     const frame = $('activeWorkspaceFrame');
@@ -5350,7 +5356,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
       if (!res.ok) return;
 
       currentSubscription = res.subscription;
-      $('subCompanyName').textContent = res.companyName || 'Royal Cinema — Palanpur Flagship';
+      $('subCompanyName').textContent = res.companyName || currentUser?.companyName || '';
       $('subPlanBadge').textContent = (currentSubscription.planName || 'ENTERPRISE CINEMA ERP & POS CLOUD SERVICE').toUpperCase();
 
       $('subAmountPaid').textContent = currentSubscription.amountPaid || '₹25,000';
