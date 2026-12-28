@@ -377,6 +377,8 @@ async function saveMovie({ companyId, branchId, body = {}, actor }) {
     screenId: body.screenId || null,
     distributorId,
     distributorName,
+    distributorSharePct: Math.max(0, Math.min(100, Number(body.distributorSharePct ?? 50))),
+    basePrice: body.basePrice != null && body.basePrice !== '' ? Math.max(0, Number(body.basePrice)) : undefined,
     availabilityStatus,
     status: availabilityStatus === 'ARCHIVED' ? 'ARCHIVED' : 'PUBLISHED',
     archivedAt: availabilityStatus === 'ARCHIVED' ? new Date().toISOString() : null
@@ -690,7 +692,7 @@ async function savePricingPlan({ companyId, branchId, body = {}, actor }) {
   };
   let saved;
   if (body.id) {
-    const idx = erp.findIndex(r => r.id === body.id && r.type === 'pricing_plans');
+    const idx = erp.findIndex(r => r.id === body.id && r.type === 'pricing_plans' && belongsToTenant(r, companyId, null));
     if (idx === -1) return { ok: false, statusCode: 404, error: 'Pricing plan not found.' };
     erp[idx].payload = { ...erp[idx].payload, ...payload };
     saved = erp[idx];

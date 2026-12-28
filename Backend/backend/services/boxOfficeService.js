@@ -277,7 +277,7 @@ function releaseTempSeatLock({ companyId, branchId, showId, screenId, movieTitle
   return { ok: true, released };
 }
 
-function calculateSummary({ companyId, branchId, screenId, seats = [], bookingType = 'Regular', discountPct = 0, promoCode = '', role = 'MANAGER' }) {
+function calculateSummary({ companyId, branchId, screenId, showId = '', movieId = '', movieTitle = '', showDate = '', showtime = '', seats = [], bookingType = 'Regular', discountPct = 0, promoCode = '', role = 'MANAGER' }) {
   const screens = cinemaScreenService.listScreens({ companyId, branchId }) || [];
   const screen = screens.find(s => s.id === screenId || String(s.screenNumber) === String(screenId)) || screens[0] || null;
   const layout = buildDefaultSeatLayout(screen);
@@ -290,12 +290,69 @@ function calculateSummary({ companyId, branchId, screenId, seats = [], bookingTy
 
   const normalized = normalizeSeatList(seats);
   const taxCfg = getTenantTaxConfig(companyId);
+  const effectiveDate = /^\d{4}-\d{2}-\d{2}$/.test(String(showDate || '')) ? String(showDate) : new Date().toISOString().slice(0, 10);
+  const { quoteForShow } = require('./ticketPricingService');
 
   let baseTotal = 0;
-  const itemBreakdown = normalized.map(code => {
+  let planDiscount = 0;
+  let appliedOfferName = null;
+  let appliedOfferId = null;
+
+  // Group seats by category for engine quote when a pricing plan exists
+  const groups = {};
+  const seatMetaByCode = {};
+  for (const code of normalized) {
     const meta = seatMetaMap.get(code);
+    const cat = String(meta?.category || 'Silver');
+    seatMetaByCode[code] = meta;
+    groups[cat] = (groups[cat] || 0) + 1;
+  }
+
+  let usedPricingEngine = false;
+  if (normalized.length > 0 && (movieId || movieTitle || showId || screen?.id)) {
+    try {
+      const catQuotes = {};
+      let allMatched = true;
+      for (const [cat, qty] of Object.entries(groups)) {
+        const q = quoteForShow({
+          companyId,
+          branchId,
+          screenId: screen?.id || screenId,
+          showId,
+          movieId,
+          movieTitle,
+          date: effectiveDate,
+          time: showtime || '18:30',
+          categoryId: cat,
+          quantity: qty,
+          coupon: promoCode || ''
+        });
+        if (!q) { allMatched = false; break; }
+        catQuotes[cat] = q;
+      }
+      if (allMatched && Object.keys(catQuotes).length > 0) {
+        usedPricingEngine = true;
+        const seenFlatOffers = new Set();
+        for (const q of Object.values(catQuotes)) {
+          baseTotal += Number(q.originalTotal || 0);
+          if (q.offerId && seenFlatOffers.has(q.offerId)) continue;
+          planDiscount += Number(q.discount || 0);
+          if (q.offerId) seenFlatOffers.add(q.offerId);
+          if (q.offerName && !appliedOfferName) {
+            appliedOfferName = q.offerName;
+            appliedOfferId = q.offerId || null;
+          }
+        }
+      }
+    } catch (_) {
+      usedPricingEngine = false;
+    }
+  }
+
+  const itemBreakdown = normalized.map(code => {
+    const meta = seatMetaByCode[code];
     const price = Number(meta?.price || screen?.ticketPrice || 150);
-    baseTotal += price;
+    if (!usedPricingEngine) baseTotal += price;
     return {
       seat: code,
       category: meta?.category || 'Standard',
@@ -306,13 +363,14 @@ function calculateSummary({ companyId, branchId, screenId, seats = [], bookingTy
   // Enforce discount cap for cashiers vs managers
   const maxCashierDiscount = 10;
   let requestedDisc = Math.max(0, Math.min(100, Number(discountPct || 0)));
-  if (bookingType === 'Promotional' && promoCode && String(promoCode).trim().toUpperCase() === 'ROYAL10' && requestedDisc === 0) {
+  if (!usedPricingEngine && bookingType === 'Promotional' && promoCode && String(promoCode).trim().toUpperCase() === 'ROYAL10' && requestedDisc === 0) {
     requestedDisc = 10;
   }
   const isCashierOnly = String(role || '').toUpperCase() === 'CASHIER';
   const appliedDiscountPct = isCashierOnly ? Math.min(requestedDisc, maxCashierDiscount) : requestedDisc;
 
-  const discountAmount = round2((baseTotal * appliedDiscountPct) / 100);
+  const manualDiscount = round2((Math.max(0, baseTotal - planDiscount) * appliedDiscountPct) / 100);
+  const discountAmount = round2(Math.min(baseTotal, planDiscount + manualDiscount));
   const discountedBase = Math.max(0, round2(baseTotal - discountAmount));
   const avgPrice = normalized.length ? discountedBase / normalized.length : 0;
   const gstPct = avgPrice > taxCfg.threshold ? taxCfg.highRate : taxCfg.lowRate;
@@ -332,6 +390,9 @@ function calculateSummary({ companyId, branchId, screenId, seats = [], bookingTy
     baseTotal: round2(baseTotal),
     discountPct: appliedDiscountPct,
     discountAmount,
+    offerId: appliedOfferId,
+    offerName: appliedOfferName,
+    usedPricingEngine,
     feesTotal,
     gstPct,
     cgst,
@@ -374,6 +435,11 @@ async function processPosBooking({ body = {}, authSession }) {
     companyId,
     branchId,
     screenId: body.screenId,
+    showId: body.showId || '',
+    movieId: body.movieId || '',
+    movieTitle: body.movieTitle || '',
+    showDate: body.showDate || body.date || '',
+    showtime: body.showtime || body.showTime || '',
     seats,
     bookingType: body.bookingType || 'Regular',
     discountPct: body.discountPct || 0,

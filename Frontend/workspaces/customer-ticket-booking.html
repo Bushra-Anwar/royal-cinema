@@ -5981,17 +5981,84 @@
           <button type="button" onclick="showKioskMovieTab('basic')">Edit poster &amp; trailer</button>
         </div></div>
         <div id="kmPanelDist" class="km-panel"><div class="km-box"><h3>Distributor &amp; Pricing</h3>
-          <label>Distributor name * <input id="kmDistributorMirror" list="kmDistributors" oninput="document.getElementById('kmDistributor').value=this.value"></label>
-          <p>Pricing plans are configured in Client Portal under Pricing &amp; Offers.</p>
+          <div class="km-fields">
+            <label>Distributor name * <input id="kmDistributorMirror" list="kmDistributors" oninput="document.getElementById('kmDistributor').value=this.value"></label>
+            <label>Distributor share (%) <input id="kmDistShare" type="number" min="0" max="100" step="0.5" value="50"></label>
+            <label>Base ticket price (₹) <input id="kmBasePrice" type="number" min="0" step="1" placeholder="e.g. 200"></label>
+            <label>Default cinema price (₹) <input id="kmDefaultPrice" type="number" min="0" step="1" placeholder="e.g. 150"></label>
+          </div>
+          <p style="font-size:12px;color:#786F6A;margin:10px 0 8px;">Pricing hierarchy: <strong>Show-specific price &rarr; Movie-specific price &rarr; Default cinema price</strong></p>
+          <div style="overflow-x:auto;margin-bottom:10px;">
+            <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+              <thead>
+                <tr style="background:#FFF7ED;border-bottom:1px solid #EDE4DC;text-align:left;">
+                  <th style="padding:7px 8px;">Seat Class</th>
+                  <th style="padding:7px 8px;">Weekday (₹)</th>
+                  <th style="padding:7px 8px;">Weekend (₹)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr style="border-bottom:1px solid #EDE4DC;"><td style="padding:6px 8px;font-weight:700;">Silver</td><td style="padding:6px 8px;"><input id="kmPriceSilverWd" type="number" min="0" placeholder="150"></td><td style="padding:6px 8px;"><input id="kmPriceSilverWe" type="number" min="0" placeholder="180"></td></tr>
+                <tr style="border-bottom:1px solid #EDE4DC;"><td style="padding:6px 8px;font-weight:700;">Gold</td><td style="padding:6px 8px;"><input id="kmPriceGoldWd" type="number" min="0" placeholder="200"></td><td style="padding:6px 8px;"><input id="kmPriceGoldWe" type="number" min="0" placeholder="250"></td></tr>
+                <tr style="border-bottom:1px solid #EDE4DC;"><td style="padding:6px 8px;font-weight:700;">Platinum</td><td style="padding:6px 8px;"><input id="kmPricePlatWd" type="number" min="0" placeholder="300"></td><td style="padding:6px 8px;"><input id="kmPricePlatWe" type="number" min="0" placeholder="350"></td></tr>
+                <tr><td style="padding:6px 8px;font-weight:700;">VIP</td><td style="padding:6px 8px;"><input id="kmPriceVipWd" type="number" min="0" placeholder="400"></td><td style="padding:6px 8px;"><input id="kmPriceVipWe" type="number" min="0" placeholder="500"></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="km-fields">
+            <label>Show-specific override (Show) <select id="kmShowOverrideId"><option value="">-- Select Scheduled Show --</option></select></label>
+            <label>Show override price (₹) <input id="kmShowOverridePrice" type="number" min="0" placeholder="Optional override ₹"></label>
+          </div>
         </div></div>
-        <div id="kmPanelOffers" class="km-panel"><div class="km-box"><h3>Offers</h3><div id="kmOfferSummary"></div>
-          <p>Manage offer rules in Client Portal under Pricing &amp; Offers.</p></div></div>
+        <div id="kmPanelOffers" class="km-panel"><div class="km-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <h3 style="margin:0;">Movie &amp; Cinema Offers</h3>
+            <button type="button" class="km-primary" style="padding:6px 12px;border-radius:8px;font-size:12px;" onclick="resetKioskOfferForm()">+ Add New Offer</button>
+          </div>
+          <div id="kmOfferSummary" style="margin-bottom:12px;"></div>
+          <div id="kmOfferEditor" style="border-top:1px solid #EDE4DC;padding-top:12px;">
+            <h4 id="kmOfferFormTitle" style="margin:0 0 8px;font-size:13px;font-weight:700;">Add / Edit Offer</h4>
+            <div class="km-fields">
+              <label>Offer name <input id="kmOfferName" placeholder="e.g. Flat ₹50 Off / First Visit ₹99"></label>
+              <label>Description <input id="kmOfferDesc" placeholder="Eligibility details"></label>
+              <label>Discount type <select id="kmOfferType" onchange="toggleKioskOfferBogo()">
+                <option value="percent">Percentage (%)</option>
+                <option value="fixed_amount">Fixed Discount (₹)</option>
+                <option value="fixed_price">Fixed Ticket Price (₹)</option>
+                <option value="buy_x_get_y">Buy X Get Y Free</option>
+              </select></label>
+              <label>Value (% or ₹) <input id="kmOfferValue" type="number" min="0" step="1" placeholder="20"></label>
+              <label id="kmOfferBuyWrap" style="display:none;">Buy Qty (X) <input id="kmOfferBuy" type="number" min="1" value="1"></label>
+              <label id="kmOfferGetWrap" style="display:none;">Get Free Qty (Y) <input id="kmOfferGet" type="number" min="1" value="1"></label>
+              <label>Promo code (optional) <input id="kmOfferCode" placeholder="e.g. KING20"></label>
+              <label>Scope <select id="kmOfferScope"><option value="movie">This Movie Only</option><option value="all">All Cinema Movies</option></select></label>
+              <label>Start date <input id="kmOfferStart" type="date"></label>
+              <label>End date <input id="kmOfferEnd" type="date"></label>
+              <label>Min tickets <input id="kmOfferMinTickets" type="number" min="1" value="1"></label>
+              <label>Max discount (₹) <input id="kmOfferMaxDiscount" type="number" min="0" placeholder="Optional cap"></label>
+            </div>
+            <div style="margin:8px 0;font-size:12px;">
+              <strong>Weekdays:</strong>
+              <label style="display:inline-flex;align-items:center;gap:4px;margin-right:8px;"><input type="checkbox" class="km-offer-wd" value="0" checked>Sun</label>
+              <label style="display:inline-flex;align-items:center;gap:4px;margin-right:8px;"><input type="checkbox" class="km-offer-wd" value="1" checked>Mon</label>
+              <label style="display:inline-flex;align-items:center;gap:4px;margin-right:8px;"><input type="checkbox" class="km-offer-wd" value="2" checked>Tue</label>
+              <label style="display:inline-flex;align-items:center;gap:4px;margin-right:8px;"><input type="checkbox" class="km-offer-wd" value="3" checked>Wed</label>
+              <label style="display:inline-flex;align-items:center;gap:4px;margin-right:8px;"><input type="checkbox" class="km-offer-wd" value="4" checked>Thu</label>
+              <label style="display:inline-flex;align-items:center;gap:4px;margin-right:8px;"><input type="checkbox" class="km-offer-wd" value="5" checked>Fri</label>
+              <label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" class="km-offer-wd" value="6" checked>Sat</label>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:8px;">
+              <button type="button" class="km-primary" style="padding:7px 14px;border-radius:8px;font-size:12.5px;" onclick="saveKioskOffer()">Save Offer</button>
+              <button type="button" style="padding:7px 14px;border-radius:8px;font-size:12.5px;" onclick="resetKioskOfferForm()">Clear</button>
+            </div>
+          </div>
+        </div></div>
       </div>
       <div class="km-footer"><button type="button" onclick="hideKioskMovieForm()">Cancel</button><button type="submit" class="km-primary">Save Movie</button></div>
     </form>
   </dialog>
   <script>
-    let kioskMovies = [], kioskEditId = '', kioskDistributors = [], kioskPlans = [], kioskPreviewOnly = false, posterVersion = 0;
+    let kioskMovies = [], kioskEditId = '', kioskDistributors = [], kioskPlans = [], kioskShows = [], kioskEditOfferId = '', kioskPreviewOnly = false, posterVersion = 0;
     const km = id => document.getElementById(id);
     function kioskMessage(text) { km('kioskMovieMessage').textContent = text; }
     function hideKioskMovieForm() {
@@ -6044,7 +6111,7 @@
         if(location.protocol==='file:') throw Error('File preview');
         const res=await fetch('/api/movies-erp/bootstrap',{credentials:'include',cache:'no-store'});
         const data=await res.json(); if(!res.ok||!data.ok)throw Error(data.error||'Could not load movies.');
-        kioskMovies=data.movies||[]; kioskDistributors=data.distributors||[]; kioskPlans=data.pricingPlans||[]; kioskPreviewOnly=false;
+        kioskMovies=data.movies||[]; kioskDistributors=data.distributors||[]; kioskPlans=data.pricingPlans||[]; kioskShows=data.schedules||data.shows||[]; kioskPreviewOnly=false;
         kioskMessage('');
       } catch (_) {
         kioskPreviewOnly=true;
@@ -6056,6 +6123,154 @@
       for(const d of kioskDistributors){const o=document.createElement('option');o.value=d.companyName;dl.append(o);}
       renderKioskMovieCards();
     }
+    function getActiveKioskPlan() {
+      return kioskPlans.find(p => p.defaultPrice != null) || kioskPlans[0] || {
+        name: 'Cinema Standard Pricing',
+        defaultPrice: 150,
+        weekdayPrice: 150,
+        weekendPrice: 200,
+        categoryPrices: { Silver: 150, Gold: 200, Platinum: 300, VIP: 400 },
+        moviePrices: {},
+        showPrices: {},
+        offers: []
+      };
+    }
+    function toggleKioskOfferBogo() {
+      const isBogo = km('kmOfferType').value === 'buy_x_get_y';
+      km('kmOfferBuyWrap').style.display = isBogo ? '' : 'none';
+      km('kmOfferGetWrap').style.display = isBogo ? '' : 'none';
+    }
+    function resetKioskOfferForm() {
+      kioskEditOfferId = '';
+      km('kmOfferFormTitle').textContent = 'Add New Offer';
+      km('kmOfferName').value = ''; km('kmOfferDesc').value = '';
+      km('kmOfferType').value = 'percent'; km('kmOfferValue').value = '';
+      km('kmOfferBuy').value = '1'; km('kmOfferGet').value = '1';
+      km('kmOfferCode').value = ''; km('kmOfferScope').value = 'movie';
+      km('kmOfferStart').value = ''; km('kmOfferEnd').value = '';
+      km('kmOfferMinTickets').value = '1'; km('kmOfferMaxDiscount').value = '';
+      document.querySelectorAll('.km-offer-wd').forEach(cb => { cb.checked = true; });
+      toggleKioskOfferBogo();
+    }
+    function renderKioskOffersList() {
+      const root = km('kmOfferSummary'); root.replaceChildren();
+      const plan = getActiveKioskPlan();
+      const offers = Array.isArray(plan.offers) ? plan.offers : [];
+      const visible = offers.filter(o => !o.movieIds?.length || !kioskEditId || o.movieIds.includes(kioskEditId));
+      if (!visible.length) {
+        const empty = document.createElement('p');
+        empty.textContent = 'No offers configured for this movie yet. Use "+ Add New Offer" below.';
+        root.append(empty);
+        return;
+      }
+      for (const offer of visible) {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #EDE4DC;border-radius:10px;margin-bottom:6px;background:#FFFAF5;';
+        const left = document.createElement('div');
+        const label = offer.type === 'buy_x_get_y'
+          ? `Buy ${offer.buy || 1} Get ${offer.get || 1} Free`
+          : offer.type === 'percent' ? `${offer.value}% Off`
+          : offer.type === 'fixed_price' ? `Flat ₹${offer.value}`
+          : `₹${offer.value} Off`;
+        const disabled = offer.paused || offer.active === false;
+        left.innerHTML = `<strong>${offer.name || 'Offer'}</strong> · ${label}${offer.code ? ' · Code: <code>' + offer.code + '</code>' : ''}<div style="font-size:11px;color:#786F6A;">${disabled ? 'Disabled' : 'Active'}${offer.endDate ? ' · Until ' + offer.endDate : ''}</div>`;
+        const acts = document.createElement('div');
+        acts.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+        const tog = document.createElement('button'); tog.type = 'button'; tog.textContent = disabled ? 'Enable' : 'Disable';
+        tog.onclick = () => toggleKioskOffer(offer.id);
+        const ed = document.createElement('button'); ed.type = 'button'; ed.textContent = 'Edit';
+        ed.onclick = () => loadKioskOfferToForm(offer);
+        const del = document.createElement('button'); del.type = 'button'; del.textContent = 'Delete';
+        del.onclick = () => deleteKioskOffer(offer.id);
+        acts.append(tog, ed, del); row.append(left, acts); root.append(row);
+      }
+    }
+    function loadKioskOfferToForm(offer) {
+      kioskEditOfferId = offer.id;
+      km('kmOfferFormTitle').textContent = 'Edit Offer: ' + (offer.name || '');
+      km('kmOfferName').value = offer.name || '';
+      km('kmOfferDesc').value = offer.description || '';
+      km('kmOfferType').value = offer.type || 'percent';
+      km('kmOfferValue').value = offer.value ?? '';
+      km('kmOfferBuy').value = offer.buy ?? 1;
+      km('kmOfferGet').value = offer.get ?? 1;
+      km('kmOfferCode').value = offer.code || '';
+      km('kmOfferScope').value = (Array.isArray(offer.movieIds) && offer.movieIds.length) ? 'movie' : 'all';
+      km('kmOfferStart').value = offer.startDate || '';
+      km('kmOfferEnd').value = offer.endDate || '';
+      km('kmOfferMinTickets').value = offer.minTickets ?? 1;
+      km('kmOfferMaxDiscount').value = offer.maxDiscount ?? '';
+      const wds = Array.isArray(offer.weekdays) && offer.weekdays.length ? offer.weekdays.map(Number) : [0,1,2,3,4,5,6];
+      document.querySelectorAll('.km-offer-wd').forEach(cb => { cb.checked = wds.includes(Number(cb.value)); });
+      toggleKioskOfferBogo();
+    }
+    async function persistKioskPlan(nextPlan) {
+      const res = await fetch('/api/movies-erp/pricing', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextPlan)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw Error(data.error || 'Could not save pricing/offers.');
+      const saved = data.pricingPlan;
+      const idx = kioskPlans.findIndex(p => p.id === saved.id);
+      if (idx >= 0) kioskPlans[idx] = saved; else kioskPlans.unshift(saved);
+      return saved;
+    }
+    async function saveKioskOffer() {
+      if (kioskPreviewOnly) { kioskMessage('Preview only. Connect ERP server to save offers.'); return; }
+      const name = km('kmOfferName').value.trim();
+      if (!name) { kioskMessage('Offer name is required.'); return; }
+      try {
+        const plan = { ...getActiveKioskPlan() };
+        const offers = Array.isArray(plan.offers) ? [...plan.offers] : [];
+        const wds = Array.from(document.querySelectorAll('.km-offer-wd')).filter(cb => cb.checked).map(cb => Number(cb.value));
+        const offerObj = {
+          id: kioskEditOfferId || ('ofr_' + Date.now().toString(36)),
+          name,
+          description: km('kmOfferDesc').value.trim(),
+          type: km('kmOfferType').value,
+          value: km('kmOfferType').value === 'buy_x_get_y' ? 1 : Math.max(0, Number(km('kmOfferValue').value || 0)),
+          buy: Math.max(1, Number(km('kmOfferBuy').value || 1)),
+          get: Math.max(1, Number(km('kmOfferGet').value || 1)),
+          code: km('kmOfferCode').value.trim().toUpperCase(),
+          movieIds: (km('kmOfferScope').value === 'movie' && kioskEditId) ? [kioskEditId] : [],
+          startDate: km('kmOfferStart').value,
+          endDate: km('kmOfferEnd').value,
+          weekdays: wds.length < 7 ? wds : [],
+          minTickets: Math.max(1, Number(km('kmOfferMinTickets').value || 1)),
+          maxDiscount: km('kmOfferMaxDiscount').value !== '' ? Math.max(0, Number(km('kmOfferMaxDiscount').value)) : undefined,
+          paused: false,
+          active: true
+        };
+        const idx = offers.findIndex(o => o.id === offerObj.id);
+        if (idx >= 0) offers[idx] = { ...offers[idx], ...offerObj }; else offers.unshift(offerObj);
+        plan.offers = offers;
+        await persistKioskPlan(plan);
+        resetKioskOfferForm();
+        renderKioskOffersList();
+        kioskMessage('Offer saved and synced with Client Portal.');
+      } catch (err) { kioskMessage(err.message || 'Could not save offer.'); }
+    }
+    async function toggleKioskOffer(offerId) {
+      if (kioskPreviewOnly) return;
+      try {
+        const plan = { ...getActiveKioskPlan() };
+        plan.offers = (plan.offers || []).map(o => o.id === offerId ? { ...o, paused: !(o.paused || o.active === false), active: (o.paused || o.active === false) } : o);
+        await persistKioskPlan(plan);
+        renderKioskOffersList();
+        kioskMessage('Offer status updated.');
+      } catch (err) { kioskMessage(err.message || 'Could not update offer.'); }
+    }
+    async function deleteKioskOffer(offerId) {
+      if (kioskPreviewOnly || !confirm('Delete this offer?')) return;
+      try {
+        const plan = { ...getActiveKioskPlan() };
+        plan.offers = (plan.offers || []).filter(o => o.id !== offerId);
+        await persistKioskPlan(plan);
+        renderKioskOffersList();
+        kioskMessage('Offer deleted.');
+      } catch (err) { kioskMessage(err.message || 'Could not delete offer.'); }
+    }
     function editKioskMovie(id='') {
       kioskEditId=id; const movie=kioskMovies.find(m=>m.id===id)||{};
       km('kioskMovieHeading').textContent=id?'Edit Movie':'Add New Movie';
@@ -6064,14 +6279,32 @@
         kmDuration:movie.durationMinutes||140,kmRelease:movie.releaseDate||'',kmCertificate:movie.certification||'UA',
         kmTrailer:movie.trailerUrl||'',kmPoster:movie.posterUrl||'',kmSynopsis:movie.synopsis||'',
         kmBackdrop:movie.backdropUrl||'',kmExtras:(movie.additionalImages||[]).join('\n')})) km(field).value=value;
+      const plan = getActiveKioskPlan();
+      const mp = (plan.moviePrices && id && plan.moviePrices[id]) ? plan.moviePrices[id] : {};
+      km('kmDistShare').value = movie.distributorSharePct ?? 50;
+      km('kmBasePrice').value = movie.basePrice ?? mp.default ?? '';
+      km('kmDefaultPrice').value = plan.defaultPrice ?? 150;
+      km('kmPriceSilverWd').value = mp.weekday?.Silver ?? mp.Silver ?? plan.categoryPrices?.Silver ?? 150;
+      km('kmPriceSilverWe').value = mp.weekend?.Silver ?? mp.Silver ?? 180;
+      km('kmPriceGoldWd').value = mp.weekday?.Gold ?? mp.Gold ?? plan.categoryPrices?.Gold ?? 200;
+      km('kmPriceGoldWe').value = mp.weekend?.Gold ?? mp.Gold ?? 250;
+      km('kmPricePlatWd').value = mp.weekday?.Platinum ?? mp.Platinum ?? plan.categoryPrices?.Platinum ?? 300;
+      km('kmPricePlatWe').value = mp.weekend?.Platinum ?? mp.Platinum ?? 350;
+      km('kmPriceVipWd').value = mp.weekday?.VIP ?? mp.VIP ?? plan.categoryPrices?.VIP ?? 400;
+      km('kmPriceVipWe').value = mp.weekend?.VIP ?? mp.VIP ?? 500;
+      const showSel = km('kmShowOverrideId'); showSel.replaceChildren(new Option('-- Select Scheduled Show --', ''));
+      for (const sh of kioskShows.filter(s => !id || s.movieId === id || String(s.movieTitle || '').toLowerCase() === String(movie.title || '').toLowerCase())) {
+        showSel.append(new Option(`${sh.showDate || ''} ${sh.showTime || sh.startTime || ''}`, sh.id));
+      }
+      km('kmShowOverridePrice').value = '';
+      showSel.onchange = () => {
+        const sid = showSel.value;
+        km('kmShowOverridePrice').value = (sid && plan.showPrices?.[sid]?.default != null) ? plan.showPrices[sid].default : '';
+      };
       km('kmFile').value='';km('kmTrailerPreview').replaceChildren();previewKioskPoster();
       km('kioskMovieListWrap').hidden=true;km('kioskMovieForm').hidden=false;showKioskMovieTab('basic');
-      const offers=km('kmOfferSummary');offers.replaceChildren();
-      for(const plan of kioskPlans) for(const offer of (plan.offers||[])) {
-        if(offer.movieIds?.length && !offer.movieIds.includes(id))continue;
-        const line=document.createElement('p');line.textContent=offer.name+' · '+offer.type;offers.append(line);
-      }
-      if(!offers.children.length)offers.textContent='No offers configured for this movie.';
+      resetKioskOfferForm();
+      renderKioskOffersList();
     }
     document.getElementById('kioskMovieForm').addEventListener('invalid',e=>{const panel=e.target.closest('.km-panel');if(panel)showKioskMovieTab(panel.id.replace('kmPanel','').toLowerCase());},true);
     async function saveKioskMovie(event) {
@@ -6091,6 +6324,8 @@
         const payload = { ...original, id: kioskEditId || undefined, title: km('kmTitle').value.trim(),
           distributorName: km('kmDistributor').value.trim(),
           distributorId: km('kmDistributor').value.trim() === original.distributorName ? original.distributorId : undefined,
+          distributorSharePct: Number(km('kmDistShare').value || 50),
+          basePrice: km('kmBasePrice').value !== '' ? Number(km('kmBasePrice').value) : undefined,
           originalTitle:km('kmOriginal').value, releaseDate:km('kmRelease').value, certification:km('kmCertificate').value,
           backdropUrl:km('kmBackdrop').value, additionalImages:km('kmExtras').value.split('\n').map(x=>x.trim()).filter(Boolean),
           language: km('kmLanguage').value, genre: km('kmGenre').value, durationMinutes: Number(km('kmDuration').value),
@@ -6098,7 +6333,47 @@
         const res = await fetch('/api/movies-erp/movies', { method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
         const data = await res.json();
         if (!res.ok || !data.ok) throw Error(data.error || 'Could not save movie.');
-        hideKioskMovieForm(); await loadKioskMovies(); kioskMessage('Movie saved. Reload the kiosk to update listings.');
+        const savedMovieId = data.movie?.id || kioskEditId;
+        if (savedMovieId) {
+          const plan = { ...getActiveKioskPlan() };
+          if (km('kmDefaultPrice').value !== '') plan.defaultPrice = Number(km('kmDefaultPrice').value);
+          plan.categoryPrices = {
+            ...(plan.categoryPrices || {}),
+            Silver: Number(km('kmPriceSilverWd').value || plan.categoryPrices?.Silver || 150),
+            Gold: Number(km('kmPriceGoldWd').value || plan.categoryPrices?.Gold || 200),
+            Platinum: Number(km('kmPricePlatWd').value || plan.categoryPrices?.Platinum || 300),
+            VIP: Number(km('kmPriceVipWd').value || plan.categoryPrices?.VIP || 400)
+          };
+          plan.moviePrices = {
+            ...(plan.moviePrices || {}),
+            [savedMovieId]: {
+              ...(plan.moviePrices?.[savedMovieId] || {}),
+              ...(km('kmBasePrice').value !== '' ? { default: Number(km('kmBasePrice').value) } : {}),
+              weekday: {
+                Silver: Number(km('kmPriceSilverWd').value || 150),
+                Gold: Number(km('kmPriceGoldWd').value || 200),
+                Platinum: Number(km('kmPricePlatWd').value || 300),
+                VIP: Number(km('kmPriceVipWd').value || 400)
+              },
+              weekend: {
+                Silver: Number(km('kmPriceSilverWe').value || 180),
+                Gold: Number(km('kmPriceGoldWe').value || 250),
+                Platinum: Number(km('kmPricePlatWe').value || 350),
+                VIP: Number(km('kmPriceVipWe').value || 500)
+              }
+            }
+          };
+          const sid = km('kmShowOverrideId').value;
+          const sPrice = km('kmShowOverridePrice').value;
+          if (sid && sPrice !== '') {
+            plan.showPrices = { ...(plan.showPrices || {}), [sid]: { ...(plan.showPrices?.[sid] || {}), default: Number(sPrice) } };
+          }
+          await persistKioskPlan(plan);
+        }
+        hideKioskMovieForm();
+        await loadKioskMovies();
+        if (typeof syncPublishedPublicMovies === 'function') await syncPublishedPublicMovies();
+        kioskMessage('Movie, pricing, and offers saved.');
       } catch (error) { kioskMessage(error.message || 'Could not save movie.'); }
     }
     async function toggleKioskMovie(movieId, restore) {

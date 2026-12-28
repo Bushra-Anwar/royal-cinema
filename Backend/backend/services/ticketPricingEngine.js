@@ -50,8 +50,12 @@ function calculateTicketPrice(plan = {}, context = {}, offers = []) {
   apply((day === 0 || day === 6) ? plan.weekendPrice : plan.weekdayPrice, 'Day type');
   apply(plan.dayPrices?.[day], 'Weekday');
   apply(plan.holidayPrices?.[context.date], 'Holiday');
+  const movieRule = plan.moviePrices?.[context.movieId];
+  const dayKey = (day === 0 || day === 6) ? 'weekend' : 'weekday';
+  apply(movieRule?.default, 'Movie');
+  apply(movieRule?.[context.categoryId], 'Movie');
+  apply(movieRule?.[dayKey]?.[context.categoryId] ?? movieRule?.[dayKey]?.default, 'Movie');
   apply(plan.showPrices?.[context.showId]?.[context.categoryId] ?? plan.showPrices?.[context.showId]?.default, 'Show');
-  apply(plan.moviePrices?.[context.movieId]?.[context.categoryId] ?? plan.moviePrices?.[context.movieId]?.default, 'Movie');
   if (price === undefined) throw new Error('No ticket price configured.');
   const original = price * quantity;
   let selected = null, discount = 0;
@@ -71,6 +75,9 @@ function calculateTicketPrice(plan = {}, context = {}, offers = []) {
       if (!Number.isInteger(x) || !Number.isInteger(y) || x < 1 || y < 1) continue;
       amount = Math.floor(quantity / (x + y)) * y * price;
     } else continue;
+    if (has(offer.maxDiscount) && Number(offer.maxDiscount) > 0) {
+      amount = Math.min(amount, paise(offer.maxDiscount));
+    }
     discount = Math.max(0, Math.min(original, amount));
     if (discount > 0) { selected = offer; break; }
   }
