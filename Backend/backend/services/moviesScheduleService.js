@@ -315,6 +315,9 @@ async function saveMovie({ companyId, branchId, body = {}, actor }) {
   } else if (String(body.id).startsWith('mv_auto_')) {
     const existingByTitle = erp.find(r => r.type === 'movies_catalog' && belongsToTenant(r, companyId, null) && String(r.payload?.title || '').toLowerCase() === title.toLowerCase());
     if (existingByTitle) body.id = existingByTitle.id;
+  } else {
+    const dupOther = erp.find(r => r.type === 'movies_catalog' && r.id !== body.id && belongsToTenant(r, companyId, null) && String(r.payload?.title || '').toLowerCase() === title.toLowerCase());
+    if (dupOther) return { ok: false, statusCode: 409, error: `Movie "${title}" already exists in the library.` };
   }
 
   // Resolve or auto-create distributor if distributorName is supplied
@@ -413,7 +416,7 @@ async function saveMovie({ companyId, branchId, body = {}, actor }) {
     distributorId,
     distributorName,
     distributorSharePct: Math.max(0, Math.min(100, Number(body.distributorSharePct ?? 50))),
-    basePrice: body.basePrice != null && body.basePrice !== '' ? Math.max(0, Number(body.basePrice)) : undefined,
+    basePrice: body.basePrice != null && body.basePrice !== '' ? Math.max(0, Number(body.basePrice)) : null,
     availabilityStatus,
     status: availabilityStatus === 'ARCHIVED' ? 'ARCHIVED' : 'PUBLISHED',
     archivedAt: availabilityStatus === 'ARCHIVED' ? new Date().toISOString() : null
