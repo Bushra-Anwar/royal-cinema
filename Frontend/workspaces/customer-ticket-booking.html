@@ -6128,7 +6128,13 @@
       for (const [key,id] of Object.entries({basic:'kmPanelBasic',cast:'kmPanelCast',media:'kmPanelMedia',dist:'kmPanelDist',offers:'kmPanelOffers'}))
         km(id).classList.toggle('active',key===tab);
       document.querySelectorAll('[data-km-tab]').forEach(b=>b.classList.toggle('active',b.dataset.kmTab===tab));
-      if (tab==='dist') km('kmDistributorMirror').value=km('kmDistributor').value;
+      if (tab==='dist') {
+        km('kmDistributorMirror').value=km('kmDistributor').value;
+        const pmSel = km('kmPricingMovieId');
+        if (pmSel && !kioskEditId && pmSel.options.length) {
+          pmSel.options[0].textContent = km('kmTitle').value.trim() || 'New Movie';
+        }
+      }
     }
     function previewKioskDirector() {
       const src = km('kmDirectorImg').value.trim();
