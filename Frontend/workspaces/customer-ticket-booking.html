@@ -1305,13 +1305,21 @@
     }
 
     .ticket-stub-left {
-      padding: 16px;
+      width: 196px;
+      min-width: 196px;
+      padding: 14px 14px;
       border-right: 2px dashed #d1d5db;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      gap: 6px;
       font-family: 'JetBrains Mono', monospace;
       background: #fafafa;
+      box-sizing: border-box;
+    }
+    @media (max-width: 560px) {
+      .ticket-pass-card { flex-direction: column !important; }
+      .ticket-stub-left { width: 100% !important; min-width: 0 !important; border-right: none !important; border-bottom: 2px dashed #d1d5db; }
     }
 
     .barcode-svg {
@@ -4565,7 +4573,15 @@
       const foodPaidWithBooking = hasFood && booking.foodPayment !== 'PAY AT COUNTER';
       const ticketAmount = foodPaidWithBooking ? Math.max(0, bookingTotal - foodTotal) : bookingTotal;
       const ticketIdInfo = resolveTicketIdentity(booking);
-      document.getElementById('confirmedTicketsContainer').innerHTML = seats.map(seat => `<div class="ticket-pass-card"><div class="ticket-stub-left"><div><b>${escapeHtml(ticketIdInfo.companyName.toUpperCase())}</b><div>SEAT ${seat}</div></div><div class="barcode-svg"></div><small>${booking.bookingReference}</small></div><div class="ticket-body-right"><small>${booking.screenType || 'CINEMA'} · ${booking.paymentMethod || 'BOOKED'}</small><h2>${movie.title.toUpperCase()}</h2><p>${escapeHtml(ticketIdInfo.branchName)} · ${booking.screenName || activeScreen.name}</p><div class="ticket-chips-row"><div><span>DATE</span><strong>${booking.showDate || '—'}</strong></div><div><span>TIME</span><strong>${booking.showtime || '—'}</strong></div><div><span>SEAT</span><strong>${seat}</strong></div><div><span>BOOKING ID</span><strong>${booking.bookingReference}</strong></div></div></div></div>`).join('');
+      document.getElementById('confirmedTicketsContainer').innerHTML = seats.map(seat => {
+        const sStr = String(seat || '');
+        const rowLbl = sStr.slice(0, 1) || '-';
+        const numLbl = sStr.slice(1) || sStr;
+        const mvTitle = String(movie?.title || booking.movieTitle || 'Movie').toUpperCase();
+        const dtLbl = booking.showDate ? displayShowDate(booking.showDate, { day: '2-digit', month: 'short' }) : '—';
+        const tmLbl = booking.showtime || booking.showTime || '—';
+        return `<div class="ticket-pass-card"><div class="ticket-stub-left"><div style="display:flex;flex-direction:column;gap:3px;"><div style="font-size:10px;font-weight:800;color:var(--red);">${escapeHtml(ticketIdInfo.companyName.toUpperCase())}</div><div class="stub-movie-title" style="font-size:11px;font-weight:800;color:#181412;line-height:1.25;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(mvTitle)}</div><div style="font-size:9px;font-weight:700;color:#4b5563;">${escapeHtml(dtLbl)} · ${escapeHtml(tmLbl)}</div><div style="font-size:9.5px;font-weight:800;color:#111;">ROW: ${escapeHtml(rowLbl)} · SEAT: ${escapeHtml(numLbl)}</div></div><div class="barcode-svg"></div><div style="font-size:8px;color:#666;text-align:center;">${escapeHtml(booking.bookingReference)}</div></div><div class="ticket-body-right"><small>${escapeHtml(booking.screenType || 'CINEMA')} · ${escapeHtml(booking.paymentMethod || 'BOOKED')}</small><h2>${escapeHtml(mvTitle)}</h2><p>${escapeHtml(ticketIdInfo.branchName)} · ${escapeHtml(booking.screenName || activeScreen.name)}</p><div class="ticket-chips-row"><div><span>DATE</span><strong>${escapeHtml(dtLbl)}</strong></div><div><span>TIME</span><strong>${escapeHtml(tmLbl)}</strong></div><div><span>SEAT</span><strong>${escapeHtml(sStr)}</strong></div><div><span>BOOKING ID</span><strong>${escapeHtml(booking.bookingReference)}</strong></div></div></div></div>`;
+      }).join('');
       const food = document.getElementById('confirmedFoodOrder');
       food.hidden = false;
       food.innerHTML = hasFood
@@ -4878,15 +4894,19 @@
         const displayPayLabel = demoMode ? `DEMO · ${payModeLabel}` : payModeLabel;
         const confirmedIdInfo = resolveTicketIdentity(bkg);
         const container = document.getElementById('confirmedTicketsContainer');
+        const stubDateLbl = displayShowDate(selectedDate, { day: '2-digit', month: 'short' });
+        const stubMovieTitle = String(selectedMovie?.title || bkg.movieTitle || 'MOVIE').toUpperCase();
         container.innerHTML = confirmedSeatArr.map(seat => `
           <div class="ticket-pass-card">
             <div class="ticket-stub-left">
-              <div>
+              <div style="display:flex; flex-direction:column; gap:3px;">
                 <div style="font-size:10px; font-weight:800; color:var(--red);">${escapeHtml(confirmedIdInfo.companyName.toUpperCase())}</div>
-                <div style="font-size:9px; color:#555;">ROW: ${seat[0]} &nbsp;·&nbsp; SEAT: ${seat.slice(1)}</div>
+                <div class="stub-movie-title" style="font-size:11px; font-weight:800; color:#181412; line-height:1.25; word-break:break-word; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${escapeHtml(stubMovieTitle)}</div>
+                <div style="font-size:9px; font-weight:700; color:#4b5563;">${escapeHtml(stubDateLbl)} · ${escapeHtml(selectedShowtime)}</div>
+                <div style="font-size:9.5px; font-weight:800; color:#111;">ROW: ${escapeHtml(seat[0])} &nbsp;·&nbsp; SEAT: ${escapeHtml(seat.slice(1))}</div>
               </div>
               <div class="barcode-svg"></div>
-              <div style="font-size:8px; color:#666; text-align:center;">${bkg.bookingReference}</div>
+              <div style="font-size:8px; color:#666; text-align:center;">${escapeHtml(bkg.bookingReference)}</div>
             </div>
             <div class="ticket-body-right">
               <div style="display:flex; justify-content:space-between; align-items:flex-start;">
@@ -5538,7 +5558,7 @@
       if (!ticketContainer || !ticketContainer.children.length) return '';
       const foodMarkup = document.getElementById('confirmedFoodOrder');
       const ticketMarkup = ticketContainer.innerHTML;
-      const ticketStyles = `@page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;background:#fff;color:#211b27;padding:24px}.tickets{max-width:760px;margin:auto;display:grid;gap:14px}.ticket-pass-card{display:flex;overflow:hidden;border:1px solid #ddd;border-radius:16px;background:#f6f2fa;break-inside:avoid}.ticket-stub-left{width:150px;padding:18px;background:#eee8f3;display:flex;flex-direction:column;justify-content:space-between}.ticket-body-right{flex:1;padding:18px}.ticket-body-right h2{margin:6px 0}.ticket-chips-row{display:flex;justify-content:space-between;gap:12px;margin:18px 0}.ticket-chips-row div{display:grid;gap:5px}.barcode-svg{height:28px;background:repeating-linear-gradient(90deg,#111 0 2px,#fff 2px 4px,#111 4px 5px,#fff 5px 8px)}.rc-ticket-food{max-width:none;margin:0;padding:16px;border:1px solid #ddd;border-radius:12px;background:#faf8fc;break-inside:avoid}.rc-ticket-food .rc-food-bill-row{margin-top:7px}@media print{body{padding:0}.tickets>h1{font-size:18px}}@media(max-width:560px){body{padding:12px}.ticket-pass-card{flex-direction:column}.ticket-stub-left{width:auto;gap:12px}.ticket-chips-row{flex-wrap:wrap}}`;
+      const ticketStyles = `@page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;background:#fff;color:#211b27;padding:24px}.tickets{max-width:760px;margin:auto;display:grid;gap:14px}.ticket-pass-card{display:flex;overflow:hidden;border:1px solid #ddd;border-radius:16px;background:#f6f2fa;break-inside:avoid}.ticket-stub-left{width:196px;min-width:196px;padding:14px;background:#eee8f3;border-right:2px dashed #d1d5db;display:flex;flex-direction:column;justify-content:space-between;gap:6px;box-sizing:border-box}.ticket-body-right{flex:1;padding:18px}.ticket-body-right h2{margin:6px 0}.ticket-chips-row{display:flex;justify-content:space-between;gap:12px;margin:18px 0}.ticket-chips-row div{display:grid;gap:5px}.barcode-svg{height:28px;background:repeating-linear-gradient(90deg,#111 0 2px,#fff 2px 4px,#111 4px 5px,#fff 5px 8px)}.rc-ticket-food{max-width:none;margin:0;padding:16px;border:1px solid #ddd;border-radius:12px;background:#faf8fc;break-inside:avoid}.rc-ticket-food .rc-food-bill-row{margin-top:7px}@media print{body{padding:0}.tickets>h1{font-size:18px}}@media(max-width:560px){body{padding:12px}.ticket-pass-card{flex-direction:column}.ticket-stub-left{width:auto;min-width:0;border-right:none;border-bottom:2px dashed #d1d5db;gap:10px}.ticket-chips-row{flex-wrap:wrap}}`;
       return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Royal Cinema Movie Tickets</title><style>${ticketStyles}</style>
 </head><body><main class="tickets"><h1>Royal Cinema · Movie tickets</h1>${ticketMarkup}</main>
 <!-- ==================== CUSTOMER SUPPORT TICKET MODAL ==================== -->
@@ -5637,88 +5657,121 @@
         };
         const pngIdInfo = resolveTicketIdentity(bkg);
 
+        const seatArr = Array.isArray(bkg.seats) && bkg.seats.length ? bkg.seats : (Array.isArray(bkg.seatCodes) && bkg.seatCodes.length ? bkg.seatCodes : ['A1']);
+        const mvTitle = String(bkg.movieTitle || 'CINEMA ADMISSION').toUpperCase();
+        const showDateLbl = bkg.showDate ? displayShowDate(bkg.showDate, { day: '2-digit', month: 'short', year: 'numeric' }) : displayShowDate(selectedDate, { day: '2-digit', month: 'short', year: 'numeric' });
+        const showTimeLbl = String(bkg.showtime || bkg.showTime || '09:30 PM');
+        const bookingRef = String(bkg.bookingReference || 'RC-TKT');
+        const cardH = 260;
+        const gapH = 20;
         const canvas = document.createElement('canvas');
-        canvas.width = 900;
-        canvas.height = 480;
+        canvas.width = 920;
+        canvas.height = 24 + seatArr.length * (cardH + gapH) + 20;
         const ctx = canvas.getContext('2d');
 
-        // Background
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        // Border
-        ctx.strokeStyle = '#ded5d5';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(15, 15, canvas.width - 30, canvas.height - 30);
-
-        // Header
-        ctx.fillStyle = '#b31218';
-        ctx.fillRect(15, 15, canvas.width - 30, 75);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 24px "Times New Roman", serif';
-        ctx.fillText(pngIdInfo.companyName.toUpperCase() + ' — ADMISSION PASS', 40, 52);
-
-        ctx.fillStyle = '#fde2e2';
-        ctx.font = 'bold 12px Arial, sans-serif';
-        ctx.fillText('CONFIRMED THEATRE TICKET • TAX INVOICE', 40, 74);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 16px "Courier New", monospace';
-        ctx.textAlign = 'right';
-        ctx.fillText(bkg.bookingReference || 'RC-TKT', canvas.width - 40, 60);
-        ctx.textAlign = 'left';
-
-        // Movie Title
-        ctx.fillStyle = '#1a1616';
-        ctx.font = 'bold 30px "Times New Roman", serif';
-        ctx.fillText(String(bkg.movieTitle || 'CINEMA ADMISSION').toUpperCase(), 40, 145);
-
-        ctx.fillStyle = '#b31218';
-        ctx.font = 'bold 15px Arial, sans-serif';
-        ctx.fillText(pngIdInfo.branchName + ' — ' + (bkg.screenName || 'Audi 1'), 40, 175);
-
-        // Info Box
-        ctx.fillStyle = '#f8f4f4';
-        ctx.fillRect(40, 205, canvas.width - 80, 120);
-        ctx.strokeStyle = '#e5dede';
-        ctx.strokeRect(40, 205, canvas.width - 80, 120);
-
-        ctx.fillStyle = '#6e6363';
-        ctx.font = 'bold 12px Arial, sans-serif';
-        ctx.fillText('SHOW TIME', 65, 235);
-        ctx.fillStyle = '#1a1616';
-        ctx.font = 'bold 18px Arial, sans-serif';
-        ctx.fillText(String(bkg.showtime || bkg.showTime || '09:30 PM'), 65, 275);
-
-        ctx.fillStyle = '#6e6363';
-        ctx.font = 'bold 12px Arial, sans-serif';
-        const seatArr = Array.isArray(bkg.seats) ? bkg.seats : (bkg.seatCodes || ['A1']);
-        ctx.fillText('CONFIRMED SEATS (' + seatArr.length + ' TIX)', 340, 235);
-        ctx.fillStyle = '#b31218';
-        ctx.font = 'bold 22px Arial, sans-serif';
-        ctx.fillText(seatArr.join(', '), 340, 275);
-
-        ctx.fillStyle = '#6e6363';
-        ctx.font = 'bold 12px Arial, sans-serif';
-        ctx.fillText('AMOUNT PAID', 660, 235);
-        ctx.fillStyle = '#059669';
-        ctx.font = 'bold 22px Arial, sans-serif';
-        ctx.fillText('₹' + (bkg.totalAmount || 442.50), 660, 275);
-
-        // Footer
-        ctx.fillStyle = '#6e6363';
-        ctx.font = '12px Arial, sans-serif';
-        ctx.fillText('Please show this digital PNG pass at the theater gate for entry.', 40, 375);
-        ctx.fillText(pngIdInfo.companyName + ' (' + pngIdInfo.branchName + ') • Powered by Arteyssa IT Solutions', 40, 395);
-
-        // Barcode
-        ctx.fillStyle = '#000000';
-        for (let x = 40; x < canvas.width - 40; x += 6) {
-          if ((x * 17) % 11 > 3) {
-            ctx.fillRect(x, 420, 3, 25);
+        const wrapCanvasText = (text, maxW) => {
+          const words = String(text || '').split(/\s+/);
+          const lines = [];
+          let cur = '';
+          for (const w of words) {
+            const test = cur ? cur + ' ' + w : w;
+            if (ctx.measureText(test).width > maxW && cur) {
+              lines.push(cur);
+              cur = w;
+            } else {
+              cur = test;
+            }
           }
-        }
+          if (cur) lines.push(cur);
+          return lines.slice(0, 2);
+        };
+
+        seatArr.forEach((seat, idx) => {
+          const y0 = 20 + idx * (cardH + gapH);
+          // Card container
+          ctx.fillStyle = '#faf8fc';
+          ctx.fillRect(20, y0, canvas.width - 40, cardH);
+          ctx.strokeStyle = '#e5dede';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(20, y0, canvas.width - 40, cardH);
+
+          // Left stub background
+          ctx.fillStyle = '#f1ecf6';
+          ctx.fillRect(21, y0 + 1, 240, cardH - 2);
+
+          // Dashed stub divider
+          ctx.save();
+          ctx.setLineDash([6, 6]);
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.beginPath();
+          ctx.moveTo(261, y0 + 8);
+          ctx.lineTo(261, y0 + cardH - 8);
+          ctx.stroke();
+          ctx.restore();
+
+          // Left stub details: Cinema, Movie, Date & Time, Seat, Barcode, Booking ID
+          ctx.fillStyle = '#ea580c';
+          ctx.font = 'bold 13px Arial, sans-serif';
+          ctx.fillText(pngIdInfo.companyName.toUpperCase().slice(0, 26), 36, y0 + 30);
+
+          ctx.fillStyle = '#181412';
+          ctx.font = 'bold 14px Arial, sans-serif';
+          const mvLines = wrapCanvasText(mvTitle, 210);
+          mvLines.forEach((ln, li) => ctx.fillText(ln, 36, y0 + 54 + li * 17));
+
+          ctx.fillStyle = '#4b5563';
+          ctx.font = 'bold 12px Arial, sans-serif';
+          ctx.fillText(showDateLbl + ' · ' + showTimeLbl, 36, y0 + 96);
+
+          ctx.fillStyle = '#111827';
+          ctx.font = 'bold 13px Arial, sans-serif';
+          ctx.fillText('SEAT: ' + seat, 36, y0 + 120);
+
+          // Left stub barcode
+          ctx.fillStyle = '#111111';
+          for (let bx = 36; bx < 242; bx += 5) {
+            if ((bx * 13 + idx) % 11 > 3) ctx.fillRect(bx, y0 + 145, 2.5, 44);
+          }
+
+          ctx.fillStyle = '#4b5563';
+          ctx.font = '11px "Courier New", monospace';
+          ctx.fillText(bookingRef, 36, y0 + 216);
+
+          // Right side ticket details
+          ctx.fillStyle = '#6b7280';
+          ctx.font = 'bold 12px Arial, sans-serif';
+          ctx.fillText((bkg.screenType || 'CINEMA') + ' · ' + (bkg.paymentMethod || 'CONFIRMED'), 290, y0 + 34);
+
+          ctx.fillStyle = '#111827';
+          ctx.font = 'bold 24px Arial, sans-serif';
+          ctx.fillText(mvTitle.slice(0, 34), 290, y0 + 68);
+
+          ctx.fillStyle = '#4b5563';
+          ctx.font = '15px Arial, sans-serif';
+          ctx.fillText(pngIdInfo.branchName + ' · ' + (bkg.screenName || 'Screen 1'), 290, y0 + 96);
+
+          const cols = [
+            { k: 'DATE', v: showDateLbl, x: 290 },
+            { k: 'TIME', v: showTimeLbl, x: 430 },
+            { k: 'SEAT', v: String(seat), x: 560 },
+            { k: 'BOOKING ID', v: bookingRef, x: 660 }
+          ];
+          cols.forEach(c => {
+            ctx.fillStyle = '#6b7280';
+            ctx.font = 'bold 11px Arial, sans-serif';
+            ctx.fillText(c.k, c.x, y0 + 146);
+            ctx.fillStyle = '#ea580c';
+            ctx.font = 'bold 15px Arial, sans-serif';
+            ctx.fillText(c.v, c.x, y0 + 168);
+          });
+
+          ctx.fillStyle = '#6b7280';
+          ctx.font = '12px Arial, sans-serif';
+          ctx.fillText('SAC: 999632 · Total Paid: ₹' + (bkg.totalAmount || 0) + ' · Powered by Arteyssa IT Solutions', 290, y0 + 218);
+        });
 
         canvas.toBlob(function(blob) {
           if (!blob) { toast('Error generating PNG image.'); return; }
