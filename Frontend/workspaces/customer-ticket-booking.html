@@ -2899,9 +2899,9 @@
 <div class="modal-backdrop" id="thermalReceiptModal">
     <div class="thermal-paper">
       <div style="text-align:center;">
-        <div style="font-size:15px; font-weight:800; letter-spacing:1px; color:#000;">ROYAL CINEMA</div>
-        <div style="font-weight:700;" id="thBranchName">PALANPUR (SCREEN 1)</div>
-        <div style="font-size:9px;">Station Road, Palanpur, Banaskantha, Gujarat</div>
+        <div id="thCompanyName" style="font-size:15px; font-weight:800; letter-spacing:1px; color:#000;">CINEMA TICKET</div>
+        <div style="font-weight:700;" id="thBranchName">Branch (Screen)</div>
+        <div id="thAddress" style="font-size:9px;">Admit One · Tax Invoice</div>
         <div style="font-size:9px;">GSTIN: 24AABCC1234F1Z5 | SAC: 999632</div>
       </div>
       <hr class="thermal-hr">
@@ -4538,7 +4538,8 @@
       const bookingTotal = Number(booking.totalAmount || 0);
       const foodPaidWithBooking = hasFood && booking.foodPayment !== 'PAY AT COUNTER';
       const ticketAmount = foodPaidWithBooking ? Math.max(0, bookingTotal - foodTotal) : bookingTotal;
-      document.getElementById('confirmedTicketsContainer').innerHTML = seats.map(seat => `<div class="ticket-pass-card"><div class="ticket-stub-left"><div><b>ROYAL CINEMA</b><div>SEAT ${seat}</div></div><div class="barcode-svg"></div><small>${booking.bookingReference}</small></div><div class="ticket-body-right"><small>${booking.screenType || 'CINEMA'} · ${booking.paymentMethod || 'BOOKED'}</small><h2>${movie.title.toUpperCase()}</h2><p>${booking.branchName || activeBranch.name} · ${booking.screenName || activeScreen.name}</p><div class="ticket-chips-row"><div><span>DATE</span><strong>${booking.showDate || '—'}</strong></div><div><span>TIME</span><strong>${booking.showtime || '—'}</strong></div><div><span>SEAT</span><strong>${seat}</strong></div><div><span>BOOKING ID</span><strong>${booking.bookingReference}</strong></div></div></div></div>`).join('');
+      const ticketIdInfo = resolveTicketIdentity(booking);
+      document.getElementById('confirmedTicketsContainer').innerHTML = seats.map(seat => `<div class="ticket-pass-card"><div class="ticket-stub-left"><div><b>${escapeHtml(ticketIdInfo.companyName.toUpperCase())}</b><div>SEAT ${seat}</div></div><div class="barcode-svg"></div><small>${booking.bookingReference}</small></div><div class="ticket-body-right"><small>${booking.screenType || 'CINEMA'} · ${booking.paymentMethod || 'BOOKED'}</small><h2>${movie.title.toUpperCase()}</h2><p>${escapeHtml(ticketIdInfo.branchName)} · ${booking.screenName || activeScreen.name}</p><div class="ticket-chips-row"><div><span>DATE</span><strong>${booking.showDate || '—'}</strong></div><div><span>TIME</span><strong>${booking.showtime || '—'}</strong></div><div><span>SEAT</span><strong>${seat}</strong></div><div><span>BOOKING ID</span><strong>${booking.bookingReference}</strong></div></div></div></div>`).join('');
       const food = document.getElementById('confirmedFoodOrder');
       food.hidden = false;
       food.innerHTML = hasFood
@@ -4732,12 +4733,27 @@
     }
 
     let bookingConfirmationPending = false;
+    function resolveTicketIdentity(bkg) {
+      const b = bkg || {};
+      const cName = String(b.companyName || (typeof currentUser !== 'undefined' && currentUser?.companyName) || (typeof activeBranch !== 'undefined' && activeBranch?.companyName) || '').trim();
+      const bName = String(b.branchName || (typeof activeBranch !== 'undefined' && activeBranch?.name) || '').trim();
+      return {
+        companyName: cName || 'Cinema',
+        branchName: bName || 'Main Branch',
+        hasValidIdentity: Boolean(cName && bName)
+      };
+    }
     let checkoutReference = '', checkoutKey = '', cashCheckoutKey = '';
     function finalizeBookingConfirmation(payModeLabel) {
       if (bookingConfirmationPending) return;
       if (selectedSeats.size === 0) {
         toast('Select at least one seat before confirming payment.');
         showScreen('screen-seats');
+        return;
+      }
+      const ticketIdentity = resolveTicketIdentity({ companyName: currentUser?.companyName || activeBranch?.companyName, branchName: activeBranch?.name });
+      if (!ticketIdentity.hasValidIdentity) {
+        toast('Cinema company or branch information is missing. Please select an active branch before confirming.');
         return;
       }
 
@@ -4752,9 +4768,10 @@
       const clientBookingRef = checkoutReference;
       const bookingPayload = {
         bookingReference: clientBookingRef,
-        companyId: activeBranch.companyId || activeScreen.companyId || '',
+        companyId: activeBranch.companyId || activeScreen.companyId || currentUser?.companyId || '',
+        companyName: ticketIdentity.companyName,
         branchId: activeBranch.id,
-        branchName: activeBranch.name,
+        branchName: ticketIdentity.branchName,
         screenId: activeScreen.id,
         screenName: activeScreen.name,
         movieId: selectedMovie.id,
@@ -4810,12 +4827,13 @@
         } catch (e) { /* Continue to show the issued ticket even if storage is unavailable. */ }
 
         const displayPayLabel = demoMode ? `DEMO · ${payModeLabel}` : payModeLabel;
+        const confirmedIdInfo = resolveTicketIdentity(bkg);
         const container = document.getElementById('confirmedTicketsContainer');
         container.innerHTML = confirmedSeatArr.map(seat => `
           <div class="ticket-pass-card">
             <div class="ticket-stub-left">
               <div>
-                <div style="font-size:10px; font-weight:800; color:var(--red);">ROYAL CINEMA</div>
+                <div style="font-size:10px; font-weight:800; color:var(--red);">${escapeHtml(confirmedIdInfo.companyName.toUpperCase())}</div>
                 <div style="font-size:9px; color:#555;">ROW: ${seat[0]} &nbsp;·&nbsp; SEAT: ${seat.slice(1)}</div>
               </div>
               <div class="barcode-svg"></div>
@@ -4826,7 +4844,7 @@
                 <div>
                   <span style="font-size:9px; font-weight:800; color:var(--red); letter-spacing:1px;">${activeScreen.type.toUpperCase()}</span>
                   <h2>${selectedMovie.title.toUpperCase()}</h2>
-                  <small style="color:#555;">${activeBranch.name} — ${activeScreen.name}</small>
+                  <small style="color:#555;">${escapeHtml(confirmedIdInfo.branchName)} — ${activeScreen.name}</small>
                 </div>
                 <div style="text-align:right;">
                   <div style="font-size:9px; font-weight:800; color:#000;">REF: ${bkg.bookingReference}</div>
@@ -5445,7 +5463,10 @@
       document.getElementById('thDate').textContent = new Date(booking.createdAt || Date.now()).toLocaleDateString();
       document.getElementById('thPayModeBadge').textContent = `PAY: ${booking.paymentMethod || '—'}${booking.demoMode ? ' · DEMO' : ''}`;
       document.getElementById('thMovie').textContent = `${movie ? movie.title : (booking.movieTitle || 'Movie')} (${movie ? movie.lang : 'Cinema'})`.toUpperCase();
-      document.getElementById('thBranchName').textContent = `${booking.branchName || activeBranch.name} (${booking.screenName || activeScreen.name})`;
+      const thIdInfo = resolveTicketIdentity(booking);
+      if (document.getElementById('thCompanyName')) document.getElementById('thCompanyName').textContent = thIdInfo.companyName.toUpperCase();
+      document.getElementById('thBranchName').textContent = `${thIdInfo.branchName} (${booking.screenName || activeScreen.name})`;
+      if (document.getElementById('thAddress')) document.getElementById('thAddress').textContent = `${thIdInfo.branchName} · Tax Invoice`;
       document.getElementById('thScreenTime').textContent = `${booking.screenName || activeScreen.name} · ${booking.showDate || displayShowDate(selectedDate)} · ${booking.showtime || selectedShowtime}`;
       document.getElementById('thSeats').textContent = `SEATS: ${(booking.seatCodes || []).join(', ') || '—'}`;
       document.getElementById('thSubtotal').textContent = `₹${base.toFixed(2)}`;
@@ -5558,11 +5579,13 @@
           bookingReference: 'RC' + Date.now().toString().slice(-8),
           movieTitle: (typeof selectedMovie !== 'undefined' && selectedMovie.title) || 'Movie Ticket',
           screenName: (typeof activeScreen !== 'undefined' && activeScreen.name) || 'Audi 1',
-          branchName: 'Royal Cinema — Palanpur Flagship',
+          companyName: (typeof currentUser !== 'undefined' && currentUser?.companyName) || '',
+          branchName: (typeof activeBranch !== 'undefined' && activeBranch?.name) || '',
           seats: Array.from(selectedSeats || []).length ? Array.from(selectedSeats) : ['Seat A1'],
           totalAmount: 442.50,
           showtime: (typeof selectedShowtime !== 'undefined' && selectedShowtime) || '09:30 PM'
         };
+        const pngIdInfo = resolveTicketIdentity(bkg);
 
         const canvas = document.createElement('canvas');
         canvas.width = 900;
@@ -5584,7 +5607,7 @@
 
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 24px "Times New Roman", serif';
-        ctx.fillText('ROYAL CINEMA — THEATRICAL ADMISSION PASS', 40, 52);
+        ctx.fillText(pngIdInfo.companyName.toUpperCase() + ' — ADMISSION PASS', 40, 52);
 
         ctx.fillStyle = '#fde2e2';
         ctx.font = 'bold 12px Arial, sans-serif';
@@ -5603,7 +5626,7 @@
 
         ctx.fillStyle = '#b31218';
         ctx.font = 'bold 15px Arial, sans-serif';
-        ctx.fillText((bkg.branchName || 'Royal Cinema Palanpur') + ' — ' + (bkg.screenName || 'Audi 1'), 40, 175);
+        ctx.fillText(pngIdInfo.branchName + ' — ' + (bkg.screenName || 'Audi 1'), 40, 175);
 
         // Info Box
         ctx.fillStyle = '#f8f4f4';
@@ -5637,7 +5660,7 @@
         ctx.fillStyle = '#6e6363';
         ctx.font = '12px Arial, sans-serif';
         ctx.fillText('Please show this digital PNG pass at the theater gate for entry.', 40, 375);
-        ctx.fillText('Royal Cinema Palanpur • Powered by City Lite Cloud ERP • GSTIN: 24AABCC1234F1Z5', 40, 395);
+        ctx.fillText(pngIdInfo.companyName + ' (' + pngIdInfo.branchName + ') • Powered by Arteyssa IT Solutions', 40, 395);
 
         // Barcode
         ctx.fillStyle = '#000000';

@@ -52,13 +52,31 @@ export const ERPShellPage: React.FC = () => {
   const [demoMsg, setDemoMsg] = useState('');
   const [authMsg, setAuthMsg] = useState<string>('');
   const [settings, setSettings] = useState({
-    cinemaName: 'Royal Cinema Palanpur',
-    branchName: 'Ahmedabad',
+    cinemaName: '',
+    branchName: '',
     currency: 'INR',
     gstMode: 'inclusive',
     orderAlerts: true
   });
   const [settingsSavedMsg, setSettingsSavedMsg] = useState<string>('');
+  const [branchModalOpen, setBranchModalOpen] = useState(false);
+  const [branches, setBranches] = useState<Array<{
+    id?: string;
+    branchId?: string;
+    name?: string;
+    branchName?: string;
+    city?: string;
+    screens?: number;
+    screensCount?: number;
+    status?: string;
+    effectiveStatus?: string;
+    isExpired?: boolean;
+    subscription?: { status?: string; planName?: string; validTill?: string };
+  }>>([]);
+  const [branchError, setBranchError] = useState('');
+  const [selectedBranchId, setSelectedBranchId] = useState(() => {
+    try { return localStorage.getItem('rc_active_branch_selected') || ''; } catch { return ''; }
+  });
 
   const isSaasOwner = session.role === 'SERVICE_PROVIDER';
 
@@ -250,7 +268,7 @@ export const ERPShellPage: React.FC = () => {
               <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" className="w-9 h-9 object-contain" />
               <div>
                 <div className="text-[11px] font-extrabold tracking-wider text-royal-orange">ARTEYSSA IT SOLUTIONS</div>
-                <div className="text-xs text-royal-ink-muted">Royal Cinema ERP</div>
+                <div className="text-xs text-royal-ink-muted">Cloud Cinema Platform</div>
               </div>
             </div>
             <button
@@ -406,10 +424,21 @@ export const ERPShellPage: React.FC = () => {
     );
   }
 
+  const openBranchModal = async () => {
+    setBranchError('');
+    setBranchModalOpen(true);
+    const res = await royalFetch<{ ok?: boolean; branches?: typeof branches; message?: string }>('/api/client/branches');
+    if (res.ok && Array.isArray(res.json?.branches)) {
+      setBranches(res.json.branches);
+    } else {
+      setBranchError(res.json?.message || 'Unable to load cinema branches.');
+    }
+  };
+
   return (
     <SidebarShell
-      title="ROYAL CINEMA"
-      subtitle={isSaasOwner ? 'SAAS OWNER ERP' : 'WORKSPACES'}
+      title={settings.cinemaName || String(session.user?.companyName || '') || 'ARTEYSSA IT SOLUTIONS'}
+      subtitle={isSaasOwner ? 'SAAS OWNER' : 'WORKSPACES'}
       items={sidebarItems}
       activeId={activeId}
       onSelect={handleSelect}
@@ -433,6 +462,9 @@ export const ERPShellPage: React.FC = () => {
           </div>
           {activeId !== 'settings' && (
             <div className="flex flex-wrap items-center gap-3">
+              <Button type="button" variant="outline" size="sm" onClick={() => void openBranchModal()}>
+                Switch Branch
+              </Button>
               <Button href="/counter" variant="primary" size="sm">
                 Open Box Office
               </Button>
@@ -551,6 +583,91 @@ export const ERPShellPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      <Modal open={branchModalOpen} onClose={() => setBranchModalOpen(false)} title="Select Cinema Branch to Launch">
+        <div className="space-y-3">
+          {branchError && <p className="text-xs font-medium text-red-600">{branchError}</p>}
+          {branches.length === 0 && !branchError ? (
+            <p className="text-sm text-royal-ink-muted">No branches found for this cinema account.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {branches.map((b) => {
+                const brId = b.branchId || b.id || '';
+                const brName = b.branchName || b.name || b.city || 'Main Branch';
+                const rawStatus = String(b.subscription?.status || b.effectiveStatus || b.status || 'Active').trim().toLowerCase();
+                const isAct = !b.isExpired && rawStatus === 'active';
+                const isCurrent = brId === selectedBranchId;
+                return (
+                  <div
+                    key={brId || brName}
+                    className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${
+                      isAct ? 'bg-white border-royal-border' : 'bg-red-50 border-red-200'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <strong className="text-sm text-royal-ink">{brName}</strong>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                            isAct ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                          }`}
+                        >
+                          {isAct ? 'ACTIVE' : 'EXPIRED'}
+                        </span>
+                      </div>
+                      <div className="text-xs text-royal-ink-muted mt-0.5">
+                        {b.city || 'India'} · {b.screens || b.screensCount || 1} Screens · Valid till: {b.subscription?.validTill || 'N/A'}
+                      </div>
+                    </div>
+                    {isAct ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={isCurrent ? 'primary' : 'outline'}
+                        onClick={() => {
+                          setSelectedBranchId(brId);
+                          try { localStorage.setItem('rc_active_branch_selected', brId); } catch {}
+                          setBranchModalOpen(false);
+                        }}
+                      >
+                        {isCurrent ? 'Selected' : 'Switch Branch'}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setBranchModalOpen(false);
+                          navigate('/portal');
+                        }}
+                      >
+                        Renew Branch &rarr;
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <div className="pt-3 border-t border-royal-border flex items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setBranchModalOpen(false);
+                navigate('/portal');
+              }}
+            >
+              Open Client Portal for Branch Licenses &rarr;
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setBranchModalOpen(false)}>
+              Close
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </SidebarShell>
   );
 };

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { royalFetch } from '../../api/royalApiClient';
 import { Button, Modal, ResponsiveTable, SidebarShell, SidebarItem } from '../../components/ui';
 
@@ -45,6 +46,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
 ];
 
 export const ClientPortalPage: React.FC = () => {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<string>('overview');
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
@@ -189,30 +191,71 @@ export const ClientPortalPage: React.FC = () => {
         )}
 
         {activeTab === 'subscriptions' && (
-          <ResponsiveTable>
-            <table className="w-full min-w-[600px] text-left text-sm">
-              <thead className="bg-royal-subtle text-xs uppercase text-royal-ink-muted">
-                <tr>
-                  <th className="px-4 py-3">Invoice</th>
-                  <th className="px-4 py-3">Plan</th>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3 text-right">Total</th>
-                  <th className="px-4 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoices.map((inv, idx) => (
-                  <tr key={inv.invoiceNumber || idx} className="border-t border-royal-border">
-                    <td className="px-4 py-3 font-mono text-xs">{inv.invoiceNumber || '—'}</td>
-                    <td className="px-4 py-3 font-semibold">{inv.plan || '—'}</td>
-                    <td className="px-4 py-3">{inv.date || '—'}</td>
-                    <td className="px-4 py-3 text-right font-bold tabular-nums">₹{inv.total ?? 0}</td>
-                    <td className="px-4 py-3">{inv.status || 'Paid'}</td>
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-royal-ink">Billing &amp; GST Invoices</h2>
+                <p className="text-xs text-royal-ink-muted">Tax invoice ledger and direct CA/GST financial reports.</p>
+              </div>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setActiveTab('ebill');
+                  void loadPortalData();
+                }}
+              >
+                Open E-Bill Management &rarr;
+              </Button>
+            </div>
+
+            <div className="rounded-2xl bg-white border border-royal-border p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-royal-orange">CA &amp; GST Financial Reports</div>
+                <div className="text-sm font-bold text-royal-ink">Direct Accounting &amp; Tax Reports</div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="primary" size="sm" onClick={() => navigate('/dcr-report?report=tax')}>
+                  Tax Summary Report (CA)
+                </Button>
+                <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/dcr-report?report=mis')}>
+                  Performance Report (MIS)
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => navigate('/dcr-report?report=dcr')}>
+                  Ticket DCR
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => navigate('/dcr-report?report=food')}>
+                  Food &amp; F&amp;B
+                </Button>
+              </div>
+            </div>
+
+            <ResponsiveTable>
+              <table className="w-full min-w-[600px] text-left text-sm">
+                <thead className="bg-royal-subtle text-xs uppercase text-royal-ink-muted">
+                  <tr>
+                    <th className="px-4 py-3">Invoice</th>
+                    <th className="px-4 py-3">Plan</th>
+                    <th className="px-4 py-3">Date</th>
+                    <th className="px-4 py-3 text-right">Total</th>
+                    <th className="px-4 py-3">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </ResponsiveTable>
+                </thead>
+                <tbody>
+                  {invoices.map((inv, idx) => (
+                    <tr key={inv.invoiceNumber || idx} className="border-t border-royal-border">
+                      <td className="px-4 py-3 font-mono text-xs">{inv.invoiceNumber || '—'}</td>
+                      <td className="px-4 py-3 font-semibold">{inv.plan || '—'}</td>
+                      <td className="px-4 py-3">{inv.date || '—'}</td>
+                      <td className="px-4 py-3 text-right font-bold tabular-nums">₹{inv.total ?? 0}</td>
+                      <td className="px-4 py-3">{inv.status || 'Paid'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ResponsiveTable>
+          </div>
         )}
 
         {activeTab === 'ebill' && (

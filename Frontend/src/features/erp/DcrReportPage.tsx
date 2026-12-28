@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { royalFetch } from '../../api/royalApiClient';
 import { useSession } from '../../hooks/useSession';
 import { Button } from '../../components/ui';
@@ -26,14 +27,20 @@ const TITLES: Record<ReportType, string> = {
 };
 
 export const DcrReportPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const initialReport = ((): ReportType => {
+    const q = (searchParams.get('report') || '').toLowerCase();
+    if (q === 'tax' || q === 'mis' || q === 'food' || q === 'dcr') return q;
+    return 'dcr';
+  })();
   const session = useSession();
-  const [reportType, setReportType] = useState<ReportType>('dcr');
+  const [reportType, setReportType] = useState<ReportType>(initialReport);
   const [dateFrom, setDateFrom] = useState(() => new Date().toISOString().slice(0, 10));
   const [dateTo, setDateTo] = useState(() => new Date().toISOString().slice(0, 10));
   const [screenFilter, setScreenFilter] = useState('ALL');
   const [movieFilter, setMovieFilter] = useState('');
   const [paymentFilter, setPaymentFilter] = useState('ALL');
-  const [branchId, setBranchId] = useState('');
+  const [branchId, setBranchId] = useState(() => searchParams.get('branchId') || '');
   const [state, setState] = useState<ReportState>({ loading: false, error: null, payload: null });
 
   const loadReport = async (type: ReportType = reportType) => {
@@ -236,12 +243,18 @@ export const DcrReportPage: React.FC = () => {
               </div>
             </div>
             <div className="text-xs text-royal-muted text-right">
+              <div>Branch: <strong>{branchId || String(session.user?.branchId || '') || 'All Branches'}</strong></div>
               <div>Period: <strong>{dateFrom}</strong> to <strong>{dateTo}</strong></div>
               <div>Generated: {new Date().toLocaleString('en-IN')}</div>
             </div>
           </div>
 
           <div className="p-6 space-y-6 overflow-x-auto">
+            {Object.keys(grand).length === 0 && shows.length === 0 && movieBreakdown.length === 0 && screenBreakdown.length === 0 && (
+              <div className="p-6 rounded-xl border border-royal-border bg-[#fffaf3] text-center text-sm text-royal-ink-muted">
+                No financial records found for the selected branch and reporting period ({dateFrom} to {dateTo}).
+              </div>
+            )}
             {Object.keys(grand).length > 0 && (
               <div className="print-break-avoid">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-royal-muted mb-2">Financial Summary &amp; Tax / Discount / Refund Totals</h2>

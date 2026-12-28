@@ -1,9 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { royalFetch } from '../../api/royalApiClient';
+import { useSession } from '../../hooks/useSession';
 import { Button, Container, Modal, Navbar, ResponsiveTable } from '../../components/ui';
+
+interface BranchItem {
+  id: string;
+  companyId?: string;
+  companyName?: string;
+  name?: string;
+  city?: string;
+}
 
 interface ScreenItem {
   id: string;
+  companyId?: string;
+  branchId?: string;
   name?: string;
   screenName?: string;
   branchName?: string;
@@ -44,6 +55,10 @@ interface QuoteData {
 
 interface CustomerBookingRecord {
   bookingId: string;
+  companyId?: string;
+  companyName?: string;
+  branchId?: string;
+  branchName?: string;
   movieTitle: string;
   screenName: string;
   showDate: string;
@@ -62,9 +77,14 @@ const NAV_ITEMS = [
 ];
 
 export const CustomerBookingPage: React.FC = () => {
+  const session = useSession();
   const [movies, setMovies] = useState<MovieItem[]>([]);
   const [shows, setShows] = useState<ShowItem[]>([]);
   const [screens, setScreens] = useState<ScreenItem[]>([]);
+  const [branches, setBranches] = useState<BranchItem[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('');
+  const [companyName, setCompanyName] = useState<string>('');
+  const [confirmedRecord, setConfirmedRecord] = useState<CustomerBookingRecord | null>(null);
   const [selectedMovieId, setSelectedMovieId] = useState<string>('ALL');
   const [languageFilter, setLanguageFilter] = useState<string>('ALL');
   const [selectedDate, setSelectedDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
@@ -100,12 +120,24 @@ export const CustomerBookingPage: React.FC = () => {
       })
       .catch(() => {});
 
-    royalFetch<{ ok?: boolean; screens?: ScreenItem[] }>('/api/public/cinema-screens')
+    royalFetch<{ ok?: boolean; screens?: ScreenItem[]; branches?: BranchItem[] }>('/api/public/cinema-screens')
       .then((res) => {
-        if (res.ok && Array.isArray(res.json?.screens) && res.json!.screens.length > 0) {
-          setScreens(res.json!.screens);
-          setSelectedScreenId(res.json!.screens[0].id);
+        if (res.ok && res.json) {
+          if (Array.isArray(res.json.branches) && res.json.branches.length > 0) {
+            setBranches(res.json.branches);
+            setSelectedBranchId((prev) => prev || res.json!.branches![0].id);
+          }
+          if (Array.isArray(res.json.screens) && res.json.screens.length > 0) {
+            setScreens(res.json.screens);
+            setSelectedScreenId(res.json.screens[0].id);
+          }
         }
+      })
+      .catch(() => {});
+
+    royalFetch<{ ok?: boolean; companyName?: string }>('/api/client/portal-summary')
+      .then((res) => {
+        if (res.ok && res.json?.companyName) setCompanyName(res.json.companyName);
       })
       .catch(() => {});
 
@@ -138,6 +170,15 @@ export const CustomerBookingPage: React.FC = () => {
     () => screens.find((s) => s.id === selectedScreenId) || screens[0],
     [screens, selectedScreenId]
   );
+
+  const activeBranch = useMemo(
+    () => branches.find((b) => b.id === (activeScreen?.branchId || selectedBranchId)) || branches[0] || null,
+    [branches, activeScreen, selectedBranchId]
+  );
+  const resolvedCompanyId = String(session.user?.companyId || activeBranch?.companyId || activeScreen?.companyId || '');
+  const resolvedCompanyName = String(session.user?.companyName || companyName || activeBranch?.companyName || '').trim();
+  const resolvedBranchId = String(activeBranch?.id || activeScreen?.branchId || selectedBranchId || '');
+  const resolvedBranchName = String(activeBranch?.name || activeScreen?.branchName || '').trim();
 
   const rows = activeScreen?.rows && activeScreen.rows.length > 0 ? activeScreen.rows : DEFAULT_ROWS;
   const cols = activeScreen?.seatsPerRow || 8;
@@ -188,6 +229,10 @@ export const CustomerBookingPage: React.FC = () => {
       setBookingMsg('Please select at least one seat.');
       return;
     }
+    if (!resolvedCompanyName || !resolvedBranchName) {
+      setBookingMsg('Cinema company or branch information is missing. Please select an active branch before confirming.');
+      return;
+    }
     setBookingMsg('Confirming booking...');
     const res = await royalFetch<{ ok?: boolean; bookingId?: string; message?: string }>(
       '/api/bookings/confirm',
@@ -195,6 +240,10 @@ export const CustomerBookingPage: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          companyId: resolvedCompanyId,
+          companyName: resolvedCompanyName,
+          branchId: resolvedBranchId,
+          branchName: resolvedBranchName,
           movieId: activeMovie?.id || '',
           movieTitle: activeMovie?.title || 'Feature Film',
           screenId: selectedScreenId || 'screen-1',
@@ -216,6 +265,10 @@ export const CustomerBookingPage: React.FC = () => {
       setBookingMsg(`Booking confirmed! ID: ${bId}`);
       const nextRec: CustomerBookingRecord = {
         bookingId: bId,
+        companyId: resolvedCompanyId,
+        companyName: resolvedCompanyName,
+        branchId: resolvedBranchId,
+        branchName: resolvedBranchName,
         movieTitle: activeMovie?.title || 'Feature Film',
         screenName: activeScreen?.screenName || activeScreen?.name || selectedScreenId || 'Screen 1',
         showDate: selectedDate,
@@ -225,6 +278,7 @@ export const CustomerBookingPage: React.FC = () => {
         paymentMode,
         status: 'CONFIRMED'
       };
+      setConfirmedRecord(nextRec);
       const updated = [nextRec, ...bookingHistory].slice(0, 20);
       setBookingHistory(updated);
       try {
@@ -253,7 +307,7 @@ export const CustomerBookingPage: React.FC = () => {
   return (
     <div className="min-h-dvh flex flex-col bg-royal-cream text-royal-ink">
       <Navbar
-        brandTitle="ROYAL CINEMA TICKETS"
+        brandTitle={resolvedCompanyName ? `${resolvedCompanyName} Tickets` : 'Cinema Tickets'}
         brandHref="/booking"
         items={NAV_ITEMS}
         actions={
@@ -514,17 +568,20 @@ export const CustomerBookingPage: React.FC = () => {
 
       <Modal open={ticketModalOpen} onClose={() => setTicketModalOpen(false)} title="Digital E-Ticket Confirmed">
         <div className="space-y-3 text-sm">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-royal-orange">
+            {confirmedRecord?.companyName || resolvedCompanyName} &middot; {confirmedRecord?.branchName || resolvedBranchName}
+          </p>
           <p>
             <strong>Booking ID:</strong> {confirmedBookingId}
           </p>
           <p>
-            <strong>Movie:</strong> {activeMovie?.title || 'Feature Film'} ({selectedDate} · {showTime})
+            <strong>Movie:</strong> {confirmedRecord?.movieTitle || activeMovie?.title || 'Feature Film'} ({confirmedRecord?.showDate || selectedDate} · {confirmedRecord?.showTime || showTime})
           </p>
           <p>
-            <strong>Seats:</strong> {selectedSeats.join(', ')}
+            <strong>Seats:</strong> {(confirmedRecord?.seats || selectedSeats).join(', ')}
           </p>
           <p>
-            <strong>Payment:</strong> {paymentMode} · <strong>Total Paid:</strong> ₹{payableTotal}
+            <strong>Payment:</strong> {confirmedRecord?.paymentMode || paymentMode} · <strong>Total Paid:</strong> ₹{confirmedRecord?.amount ?? payableTotal}
           </p>
           <div className="pt-2 flex flex-wrap gap-2">
             <Button href="/food-menu" variant="primary" size="sm">
@@ -545,6 +602,7 @@ export const CustomerBookingPage: React.FC = () => {
             {bookingHistory.map((b) => (
               <div key={b.bookingId} className="p-3 rounded-xl border border-royal-border bg-royal-subtle/40">
                 <div className="font-bold text-sm">{b.movieTitle} · {b.bookingId}</div>
+                {b.companyName && <div className="text-[11px] font-semibold text-royal-orange">{b.companyName}{b.branchName ? ` · ${b.branchName}` : ''}</div>}
                 <div>{b.screenName} · {b.showDate} {b.showTime}</div>
                 <div>Seats: <strong>{b.seats.join(', ')}</strong> · ₹{b.amount} ({b.paymentMode})</div>
               </div>
