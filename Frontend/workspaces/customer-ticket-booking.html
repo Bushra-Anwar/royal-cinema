@@ -3130,7 +3130,7 @@
               tbody.innerHTML = list.map(b => `
             <tr>
               <td><b style="font-family:'JetBrains Mono', monospace; color:var(--gold);">${b.bookingReference}</b></td>
-              <td>${b.branchId === 'branch_pal' ? 'Palanpur (GJ-PAL-01)' : 'Ahmedabad'}</td>
+              <td>${b.branchName || b.branchId || 'Main Branch'}</td>
               <td><b>${b.movieTitle}</b><br><small style="color:var(--text-muted);">${b.screenName}</small></td>
               <td>${b.showDate} ${b.showTime}</td>
               <td><b>${b.customerName}</b><br><small style="color:var(--text-muted);">${b.customerMobile}</small></td>
@@ -3492,6 +3492,7 @@
 
     function applyTenantCinemaBranding(companyMeta) {
       if (!companyMeta) return;
+      window.__activeCompanyMeta = companyMeta;
       const cname = String(companyMeta.name || '').trim();
       if (cname) {
         const brandTitle = document.getElementById('kioskBrandTitle');
@@ -3505,6 +3506,23 @@
       if (logoEl && logoUrl) {
         logoEl.src = logoUrl;
       }
+    }
+    function syncBookingInvoiceEntityUi() {
+      const wrap = document.getElementById('bookingInvoiceEntityWrap');
+      if (!wrap) return;
+      const br = (typeof activeBranch !== 'undefined' && activeBranch) ? activeBranch : {};
+      const co = window.__activeCompanyMeta || {};
+      const entityName = String(br.legalEntityName || br.companyName || co.name || '').trim();
+      const branchLabel = String(br.name || br.city || '').trim();
+      const gstin = String(br.gstin || co.gstin || '').trim();
+      if (!entityName || !branchLabel) {
+        wrap.innerHTML = `<span style="color:#dc2626;font-weight:700;">Branch legal/tax configuration missing. Select an active branch.</span>`;
+        return;
+      }
+      wrap.innerHTML = `
+        Entity: ${entityName}${branchLabel ? ' (' + branchLabel + ')' : ''}<br>
+        ${gstin ? 'GSTIN: ' + gstin + ' | ' : ''}SAC Code: 999632
+      `;
     }
 
     async function syncPublishedClientScreens(overrideBranchId, overrideCompanyId) {
@@ -3538,16 +3556,20 @@
           const previousBranchId = qBranchId || activeBranch.id;
           const previousScreenId = activeScreen.id;
           const groups = new Map();
+          const metaCompanyName = String((data.company && data.company.name) || '').trim();
+          const metaCompanyGstin = String((data.company && data.company.gstin) || '').trim();
           for (const br of apiBranches) {
             if (!br || !br.id) continue;
             groups.set(br.id, {
               id: br.id,
-              companyId: br.companyId,
+              companyId: br.companyId || (data.company && data.company.id) || '',
+              companyName: br.companyName || metaCompanyName || '',
+              legalEntityName: br.legalEntityName || br.companyName || metaCompanyName || '',
               code: br.code || String(br.name || br.id).slice(0, 3).toUpperCase(),
               name: br.name || br.id,
               city: br.city || br.name || br.id,
               address: br.address || '',
-              gstin: br.gstin || '',
+              gstin: br.gstin || metaCompanyGstin || '',
               screensCount: Number(br.screensCount || 1),
               screens: [],
               published: true
@@ -3560,10 +3582,13 @@
               groups.set(screen.branchId, {
                 ...(existing || {}),
                 id: screen.branchId,
-                companyId: screen.companyId,
+                companyId: screen.companyId || (data.company && data.company.id) || '',
+                companyName: metaCompanyName || existing?.companyName || '',
+                legalEntityName: existing?.legalEntityName || metaCompanyName || '',
                 name: screen.branchName || existing?.name || screen.branchId,
                 code: existing?.code || String(screen.branchName || screen.branchId).slice(0, 3).toUpperCase(),
                 city: existing?.city || screen.branchName || screen.branchId,
+                gstin: existing?.gstin || metaCompanyGstin || '',
                 screens: [],
                 published: true
               });
@@ -3605,9 +3630,11 @@
           const canvasLblEl = document.getElementById('canvasScreenName');
           if (canvasLblEl) canvasLblEl.textContent = `${activeScreen.name} (${cityLabel})`;
           syncScheduledShowTime();
+          syncBookingInvoiceEntityUi();
           if (typeof renderScreenPicker === 'function') renderScreenPicker();
           renderSeatScreenPicker();
           renderBranchesList();
+      syncBookingInvoiceEntityUi();
           refreshOccupiedSeatsForShow();
           render2DSeatMatrix('seatMap2DContainer');
           render2DSeatMatrix('counterSeatMap');
@@ -4732,14 +4759,30 @@
     }
 
     let bookingConfirmationPending = false;
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
     function resolveTicketIdentity(bkg) {
       const b = bkg || {};
-      const cName = String(b.companyName || (typeof currentUser !== 'undefined' && currentUser?.companyName) || (typeof activeBranch !== 'undefined' && activeBranch?.companyName) || '').trim();
+      const co = window.__activeCompanyMeta || {};
+      const cName = String(
+        b.companyName ||
+        (typeof activeBranch !== 'undefined' && activeBranch?.companyName) ||
+        co.name ||
+        (typeof currentUser !== 'undefined' && currentUser?.companyName) ||
+        ''
+      ).trim();
       const bName = String(b.branchName || (typeof activeBranch !== 'undefined' && activeBranch?.name) || '').trim();
+      const bId = String(b.branchId || (typeof activeBranch !== 'undefined' && activeBranch?.id) || '').trim();
       return {
         companyName: cName || 'Cinema',
         branchName: bName || 'Main Branch',
-        hasValidIdentity: Boolean(cName && bName)
+        hasValidIdentity: Boolean(cName && bName && bId)
       };
     }
     let checkoutReference = '', checkoutKey = '', cashCheckoutKey = '';
@@ -4750,7 +4793,11 @@
         showScreen('screen-seats');
         return;
       }
-      const ticketIdentity = resolveTicketIdentity({ companyName: currentUser?.companyName || activeBranch?.companyName, branchName: activeBranch?.name });
+      const ticketIdentity = resolveTicketIdentity({
+        companyName: activeBranch?.companyName || window.__activeCompanyMeta?.name || currentUser?.companyName,
+        branchId: activeBranch?.id,
+        branchName: activeBranch?.name
+      });
       if (!ticketIdentity.hasValidIdentity) {
         toast('Cinema company or branch information is missing. Please select an active branch before confirming.');
         return;
@@ -4767,10 +4814,13 @@
       const clientBookingRef = checkoutReference;
       const bookingPayload = {
         bookingReference: clientBookingRef,
-        companyId: activeBranch.companyId || activeScreen.companyId || currentUser?.companyId || '',
+        companyId: activeBranch.companyId || activeScreen.companyId || window.__activeCompanyMeta?.id || currentUser?.companyId || '',
         companyName: ticketIdentity.companyName,
         branchId: activeBranch.id,
         branchName: ticketIdentity.branchName,
+        branchAddress: activeBranch.address || '',
+        gstin: activeBranch.gstin || window.__activeCompanyMeta?.gstin || '',
+        legalEntityName: activeBranch.legalEntityName || ticketIdentity.companyName,
         screenId: activeScreen.id,
         screenName: activeScreen.name,
         movieId: selectedMovie.id,
@@ -4841,9 +4891,9 @@
             <div class="ticket-body-right">
               <div style="display:flex; justify-content:space-between; align-items:flex-start;">
                 <div>
-                  <span style="font-size:9px; font-weight:800; color:var(--red); letter-spacing:1px;">${activeScreen.type.toUpperCase()}</span>
-                  <h2>${selectedMovie.title.toUpperCase()}</h2>
-                  <small style="color:#555;">${escapeHtml(confirmedIdInfo.branchName)} — ${activeScreen.name}</small>
+                  <span style="font-size:9px; font-weight:800; color:var(--red); letter-spacing:1px;">${escapeHtml(String(activeScreen?.type || '4K LASER').toUpperCase())}</span>
+                  <h2>${escapeHtml(String(selectedMovie?.title || bkg.movieTitle || 'MOVIE').toUpperCase())}</h2>
+                  <small style="color:#555;">${escapeHtml(confirmedIdInfo.branchName)} — ${escapeHtml(activeScreen?.name || bkg.screenName || 'Screen 1')}</small>
                 </div>
                 <div style="text-align:right;">
                   <div style="font-size:9px; font-weight:800; color:#000;">REF: ${bkg.bookingReference}</div>
@@ -5441,6 +5491,7 @@
       if (typeof scene !== 'undefined' && scene) { buildAuditoriumGeometry(); build3DSeats(); refresh3DColors(); }
       if (typeof syncPublishedPublicMovies === 'function') syncPublishedPublicMovies(activeBranch.id, activeBranch.companyId);
       renderBranchesList();
+      syncBookingInvoiceEntityUi();
       showScreen('screen-movies');
       toast(`Cinema Branch: ${activeBranch.name}`);
     }
@@ -5753,6 +5804,7 @@
       updateCustomerHeaderProfile();
       renderMoviesCatalog();
       renderBranchesList();
+      syncBookingInvoiceEntityUi();
       init3DAuditorium();
       render2DSeatMatrix('seatMap2DContainer');
       render2DSeatMatrix('counterSeatMap');
