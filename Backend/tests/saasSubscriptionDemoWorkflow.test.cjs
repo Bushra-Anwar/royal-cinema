@@ -65,7 +65,7 @@ test('Centralized SaaS pricing, pending registration, UPI/Bank/Cash payments, Ow
       token: ownerToken,
       body: {
         plans: [
-          { id: 'single_screen', annualPrice: 9999 },
+          { id: 'single_screen', annualPrice: 35000 },
           { id: 'two_screens', annualPrice: 60000 },
           { id: 'four_screens', annualPrice: null }
         ],
@@ -73,13 +73,13 @@ test('Centralized SaaS pricing, pending registration, UPI/Bank/Cash payments, Ow
       }
     });
 
-    // 2. Verify default centralized pricing: Single Screen 9999, Twin Multiplex 60000, Four Screens Contact for Pricing
+    // 2. Verify default centralized pricing: Single Screen 35000, Twin Multiplex 60000, Four Screens Contact for Pricing
     const pubPricing = await reqJson(baseUrl, '/api/saas/pricing');
     assert.equal(pubPricing.status, 200);
     const p1 = pubPricing.data.plans.find((p) => p.id === 'single_screen');
     const p2 = pubPricing.data.plans.find((p) => p.id === 'two_screens');
     const p4 = pubPricing.data.plans.find((p) => p.id === 'four_screens');
-    assert.equal(p1.annualPrice, 9999);
+    assert.equal(p1.annualPrice, 35000);
     assert.equal(p2.annualPrice, 60000);
     assert.equal(p4.annualPrice, null);
     assert.equal(p4.contactForPricing, true);
@@ -132,7 +132,7 @@ test('Centralized SaaS pricing, pending registration, UPI/Bank/Cash payments, Ow
     });
     assert.equal(payCfg.status, 200);
 
-    // 5. Register pending Single Screen (₹9,999/yr) -> ERP must NOT activate automatically
+    // 5. Register pending Single Screen (₹35,000/yr) -> ERP must NOT activate automatically
     const reg1 = await reqJson(baseUrl, '/api/saas/register-application', {
       method: 'POST',
       body: {
@@ -146,7 +146,7 @@ test('Centralized SaaS pricing, pending registration, UPI/Bank/Cash payments, Ow
       }
     });
     assert.equal(reg1.status, 200);
-    assert.equal(reg1.data.quote.finalPayableAmount, 9999);
+    assert.equal(reg1.data.quote.finalPayableAmount, 35000);
     const payId1 = reg1.data.paymentId;
 
     // Tampered amount rejected
@@ -225,6 +225,33 @@ test('Centralized SaaS pricing, pending registration, UPI/Bank/Cash payments, Ow
     });
     assert.equal(clientOwnApprove.status, 403);
 
+    // 1-screen plan enforcement: max 1 screen total, 2nd screen & 2nd branch blocked (403)
+    const scList1 = await reqJson(baseUrl, '/api/client/screens', { token: clientLogin.data.token });
+    assert.equal(scList1.status, 200);
+    assert.equal(scList1.data.entitlement.maxScreens, 1);
+    if ((scList1.data.screens || []).length === 0) {
+      const scr1 = await reqJson(baseUrl, '/api/client/screens', {
+        method: 'POST',
+        token: clientLogin.data.token,
+        body: { name: 'Screen 1', screenNumber: 1, totalCapacity: 100 }
+      });
+      assert.equal(scr1.status, 200);
+    }
+    const scr2Blocked = await reqJson(baseUrl, '/api/client/screens', {
+      method: 'POST',
+      token: clientLogin.data.token,
+      body: { name: 'Screen 2', screenNumber: 2, totalCapacity: 100 }
+    });
+    assert.equal(scr2Blocked.status, 403);
+    assert.equal(scr2Blocked.data.code, 'SCREEN_LIMIT_EXCEEDED');
+    const br2Blocked = await reqJson(baseUrl, '/api/client/branch/add', {
+      method: 'POST',
+      token: clientLogin.data.token,
+      body: { name: 'Second Branch', city: 'Surat', screensCount: 1 }
+    });
+    assert.equal(br2Blocked.status, 403);
+    assert.equal(br2Blocked.data.code, 'SCREEN_LIMIT_EXCEEDED');
+
     // 7. Two-screen ₹60,000 + Cash Pending Collection + Confirm Cash
     const reg2 = await reqJson(baseUrl, '/api/saas/register-application', {
       method: 'POST',
@@ -254,6 +281,33 @@ test('Centralized SaaS pricing, pending registration, UPI/Bank/Cash payments, Ow
       body: { paymentId: reg2.data.paymentId }
     });
     assert.equal(cashConfirm.status, 200);
+
+    // 2-screen plan enforcement: allows 2 screens, blocks 3rd screen (403)
+    const twinLogin = await reqJson(baseUrl, '/api/auth/login', {
+      method: 'POST',
+      body: { identifier: `twin_${uniq}@test.in`, password: 'Password@123' }
+    });
+    assert.equal(twinLogin.status, 200);
+    const scList2 = await reqJson(baseUrl, '/api/client/screens', { token: twinLogin.data.token });
+    assert.equal(scList2.status, 200);
+    assert.equal(scList2.data.entitlement.maxScreens, 2);
+    let curCount = (scList2.data.screens || []).length;
+    while (curCount < 2) {
+      const addS = await reqJson(baseUrl, '/api/client/screens', {
+        method: 'POST',
+        token: twinLogin.data.token,
+        body: { name: `Screen ${curCount + 1}`, screenNumber: curCount + 1, totalCapacity: 100 }
+      });
+      assert.equal(addS.status, 200);
+      curCount += 1;
+    }
+    const scr3Blocked = await reqJson(baseUrl, '/api/client/screens', {
+      method: 'POST',
+      token: twinLogin.data.token,
+      body: { name: 'Screen 3', screenNumber: 3, totalCapacity: 100 }
+    });
+    assert.equal(scr3Blocked.status, 403);
+    assert.equal(scr3Blocked.data.code, 'SCREEN_LIMIT_EXCEEDED');
 
     // 8. Unified Demo Requests (Website + Login Modal) + Rep Conflict Prevention
     const webDemo = await reqJson(baseUrl, '/api/saas/demo-requests', {

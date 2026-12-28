@@ -97,7 +97,7 @@ export const SuperAdminPortalPage: React.FC = () => {
   const [adminNotes, setAdminNotes] = useState<string>('');
 
   // Pricing Config
-  const [p1Price, setP1Price] = useState('9999');
+  const [p1Price, setP1Price] = useState('35000');
   const [p2Price, setP2Price] = useState('60000');
   const [p4Price, setP4Price] = useState('');
   const [gstEnabled, setGstEnabled] = useState(false);
@@ -203,7 +203,7 @@ export const SuperAdminPortalPage: React.FC = () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         plans: [
-          { id: 'single_screen', annualPrice: Number(p1Price || 9999) },
+          { id: 'single_screen', annualPrice: Number(p1Price || 35000) },
           { id: 'two_screens', annualPrice: Number(p2Price || 60000) },
           { id: 'four_screens', annualPrice: p4Price.trim() ? Number(p4Price) : null }
         ],

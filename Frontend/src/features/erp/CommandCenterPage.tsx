@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { royalFetch } from '../../api/royalApiClient';
 import { useSession } from '../../hooks/useSession';
-import { Button, ResponsiveTable, SidebarShell, type SidebarItem } from '../../components/ui';
+import { Button, Modal, ResponsiveTable, SidebarShell, type SidebarItem } from '../../components/ui';
 
 interface AnalyticsData {
   totalRevenue?: number;
@@ -80,8 +80,10 @@ const fieldClass =
   'w-full min-h-[42px] rounded-xl border border-royal-border-strong bg-white px-3.5 py-2 text-sm text-royal-ink placeholder:text-royal-ink-muted focus:outline-2 focus:outline-royal-orange';
 
 export const CommandCenterPage: React.FC = () => {
+  const navigate = useNavigate();
   const session = useSession();
   const [activeTab, setActiveTab] = useState<string>('overview');
+  const [upgradeModal, setUpgradeModal] = useState<{ open: boolean; limit: number; message: string }>({ open: false, limit: 1, message: '' });
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [movies, setMovies] = useState<MovieRow[]>([]);
   const [shows, setShows] = useState<ShowRow[]>([]);
@@ -229,7 +231,7 @@ export const CommandCenterPage: React.FC = () => {
   const handleCreateScreen = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatusMsg('Creating screen...');
-    const res = await royalFetch<{ ok?: boolean; message?: string; error?: string }>('/api/client/screens', {
+    const res = await royalFetch<{ ok?: boolean; code?: string; limit?: number; message?: string; error?: string }>('/api/client/screens', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -244,6 +246,11 @@ export const CommandCenterPage: React.FC = () => {
       setStatusMsg('Screen created.');
       setScreenForm({ name: '', screenNumber: String(screens.length + 2), auditoriumType: 'Standard', technology: '2K Laser', totalCapacity: '120' });
       await loadAll();
+    } else if (res.status === 403 || res.json?.code === 'SCREEN_LIMIT_EXCEEDED' || res.json?.code === 'SCREEN_LIMIT_REACHED') {
+      const lim = Number(res.json?.limit || entitlement.maxScreens || 1);
+      const msg = res.json?.error || res.json?.message || `Your current subscription allows only ${lim} screen(s). Upgrade your plan to add more screens and continue.`;
+      setStatusMsg(msg);
+      setUpgradeModal({ open: true, limit: lim, message: msg });
     } else {
       setStatusMsg(res.json?.error || res.json?.message || 'Failed to create screen.');
     }
@@ -330,7 +337,7 @@ export const CommandCenterPage: React.FC = () => {
   const handleAddBranch = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatusMsg('Adding branch...');
-    const res = await royalFetch<{ ok?: boolean; message?: string; error?: string }>('/api/client/branch/add', {
+    const res = await royalFetch<{ ok?: boolean; code?: string; limit?: number; message?: string; error?: string }>('/api/client/branch/add', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(branchForm)
@@ -339,6 +346,11 @@ export const CommandCenterPage: React.FC = () => {
       setStatusMsg('Branch added.');
       setBranchForm({ branchName: '', city: '', address: '', phone: '' });
       await loadAll();
+    } else if (res.status === 403 || res.json?.code === 'SCREEN_LIMIT_EXCEEDED' || res.json?.code === 'SCREEN_LIMIT_REACHED') {
+      const lim = Number(res.json?.limit || entitlement.maxScreens || 1);
+      const msg = res.json?.error || res.json?.message || `Your current subscription allows only ${lim} screen(s). Upgrade your plan to add more screens and continue.`;
+      setStatusMsg(msg);
+      setUpgradeModal({ open: true, limit: lim, message: msg });
     } else {
       setStatusMsg(res.json?.error || res.json?.message || 'Failed to add branch.');
     }
@@ -689,6 +701,34 @@ export const CommandCenterPage: React.FC = () => {
           <span>Multi-Tenant Cinema Operations</span>
         </div>
       </div>
+
+      <Modal
+        open={upgradeModal.open}
+        onClose={() => setUpgradeModal((prev) => ({ ...prev, open: false }))}
+        title="Upgrade Required"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-royal-ink">
+            {upgradeModal.message || `Your current subscription allows only ${upgradeModal.limit} screen(s). Upgrade your plan to add more screens and continue.`}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setUpgradeModal((prev) => ({ ...prev, open: false }))}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setUpgradeModal((prev) => ({ ...prev, open: false }));
+                navigate('/subscription-plans');
+              }}
+            >
+              Upgrade Plan
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </SidebarShell>
   );
 };
