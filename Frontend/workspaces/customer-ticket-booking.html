@@ -6109,13 +6109,16 @@
           </div>
         </div></div>
       </div>
-      <div class="km-footer"><button type="button" onclick="hideKioskMovieForm()">Cancel</button><button type="submit" class="km-primary">Save Movie</button></div>
+      <div class="km-footer"><span id="kioskMovieFooterMsg" style="margin-right:auto;font-size:12.5px;font-weight:700;color:#C2410C;"></span><button type="button" onclick="hideKioskMovieForm()">Cancel</button><button type="submit" class="km-primary">Save Movie</button></div>
     </form>
   </dialog>
   <script>
     let kioskMovies = [], kioskEditId = '', kioskTmdbId = null, kioskCastMembers = [], kioskDistributors = [], kioskPlans = [], kioskShows = [], kioskEditOfferId = '', kioskPreviewOnly = false, posterVersion = 0;
     const km = id => document.getElementById(id);
-    function kioskMessage(text) { km('kioskMovieMessage').textContent = text; }
+    function kioskMessage(text) {
+      km('kioskMovieMessage').textContent = text;
+      if (km('kioskMovieFooterMsg')) km('kioskMovieFooterMsg').textContent = text;
+    }
     function hideKioskMovieForm() {
       km('kioskMovieForm').hidden = true; km('kioskMovieListWrap').hidden = false;
       km('kioskMovieHeading').textContent = 'Movie Management';
@@ -6516,6 +6519,13 @@
             const reader = new FileReader(); reader.onload = () => resolve(reader.result);
             reader.onerror = reject; reader.readAsDataURL(file);
           });
+        }
+        const titleTrimmed = km('kmTitle').value.trim();
+        if (!kioskEditId && titleTrimmed) {
+          const existingMatch = kioskMovies.find(m => String(m.title || '').trim().toLowerCase() === titleTrimmed.toLowerCase());
+          if (existingMatch && confirm(`Movie "${titleTrimmed}" already exists. Update the existing movie and pricing?`)) {
+            kioskEditId = existingMatch.id;
+          }
         }
         const original = kioskMovies.find(m => m.id === kioskEditId) || {};
         const cleanCast = kioskCastMembers.filter(c => String(c.name || '').trim()).map(c => ({
