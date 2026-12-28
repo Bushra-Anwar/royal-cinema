@@ -107,7 +107,7 @@ export const DesktopDownloadPage: React.FC = () => {
             <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" className="w-4 h-4 object-contain" />
             <strong>Powered by Arteyssa IT Solutions</strong>
           </span>
-          <span>Royal Cinema ERP</span>
+          <span>Arteyssa IT Solutions</span>
         </div>
       </div>
     </div>

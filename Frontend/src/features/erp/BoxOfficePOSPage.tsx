@@ -452,7 +452,7 @@ export const BoxOfficePOSPage: React.FC = () => {
         {receiptBooking && (
           <div className="space-y-3 font-mono text-xs">
             <div className="text-center border-b border-dashed border-royal-border pb-2">
-              <div className="font-bold text-sm">{String(session.user?.companyName || 'Royal Cinema')}</div>
+              <div className="font-bold text-sm">{String(session.user?.companyName || '') || 'Cinema Box Office'}</div>
               <div>{counterName} &middot; Box Office Ticket</div>
             </div>
             <div className="space-y-1">

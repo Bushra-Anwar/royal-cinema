@@ -5,7 +5,7 @@
 
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>City Lite • F&B Counter Station #02 — Concessions POS & Data ERP</title>
+  <title>F&amp;B Counter POS — Concessions &amp; Kitchen Terminal</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons -->
@@ -618,13 +618,13 @@ table tbody td {
     <div class="p-4 overflow-y-auto space-y-5">
       <!-- Brand Header -->
       <div class="flex items-center justify-between pb-3.5 border-b border-[#f0e8e8]">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-crimson-600 flex items-center justify-center text-white font-serif font-bold text-xs shadow-sm">
-            CL
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="foodSidebarInitials" class="w-8 h-8 rounded-lg bg-crimson-600 flex items-center justify-center text-white font-serif font-bold text-xs shadow-sm shrink-0">
+            FB
           </div>
-          <div>
-            <div class="font-serif font-bold text-base text-ink-900 leading-none">City Lite</div>
-            <div class="text-[9px] font-mono uppercase tracking-widest text-crimson-600 mt-0.5">F&amp;B COUNTER • ERP</div>
+          <div class="min-w-0">
+            <div id="foodSidebarBrandName" class="font-serif font-bold text-base text-ink-900 leading-none truncate">F&amp;B Counter</div>
+            <div id="foodSidebarBrandSub" class="text-[9px] font-mono uppercase tracking-widest text-crimson-600 mt-0.5 truncate">CONCESSIONS POS</div>
           </div>
         </div>
         <button onclick="toggleSidebar(false)" class="p-1.5 rounded-lg hover:bg-[#f6f0f0] text-ink-500">
@@ -683,9 +683,9 @@ table tbody td {
           <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-crimson-600 flex items-center justify-center text-white shadow-xs shrink-0">
             <i data-lucide="popcorn" class="w-4 h-4"></i>
           </div>
-          <div class="flex items-baseline gap-1 min-w-0">
-            <span class="font-serif font-bold text-base sm:text-lg text-ink-900 tracking-tight whitespace-nowrap">City Lite</span>
-            <span class="text-[9px] font-bold uppercase tracking-wider text-crimson-600 whitespace-nowrap">F&amp;B COUNTER</span>
+          <div class="flex items-baseline gap-1.5 min-w-0">
+            <span id="foodNavbarBrandName" class="font-serif font-bold text-base sm:text-lg text-ink-900 tracking-tight whitespace-nowrap truncate max-w-[380px]">F&amp;B Counter</span>
+            <span id="foodNavbarBranchBadge" class="text-[10px] font-bold uppercase tracking-wider text-crimson-600 whitespace-nowrap">F&amp;B COUNTER</span>
           </div>
         </div>
 
@@ -1451,7 +1451,7 @@ table tbody td {
     <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2">
         <span class="w-2 h-2 rounded-full bg-crimson-600 live-dot"></span>
-        <span>CityLite Palanpur · Cashier Terminal 02 [Online]</span>
+        <span id="foodTerminalStatusLine">Cashier Terminal [Online]</span>
       </div>
       <div>
         Thermal Printer: Connected · Cash Drawer: Locked
@@ -2777,14 +2777,18 @@ table tbody td {
         }
       }).catch(() => {});
 
+      const fbBrand = window.__getFoodPosBrand ? window.__getFoodPosBrand() : { companyName: '', branchName: '', gstin: '' };
+      const slipCompany = fbBrand.companyName || 'Cinema Concessions';
+      const slipBranch = fbBrand.branchName ? `${fbBrand.branchName} · Concessions Foyer` : 'Concessions Foyer';
+      const slipGstin = fbBrand.gstin || 'Configured in Client Portal';
+
       // Populate 80mm Thermal Print Slip
       document.getElementById('thermalPrintArea').innerHTML = `
         <div class="text-center border-b border-dashed border-black pb-2.5">
-          <div class="font-bold text-sm tracking-tight">CITY LITE CINEMA &amp; F&amp;B</div>
-          <div class="text-[10px]">Concessions Foyer · Station #02</div>
-          <div class="text-[9.5px]">Highway Crossroad, Palanpur, GJ 385001</div>
-          <div class="text-[9.5px] font-bold mt-0.5">GSTIN: 24AAAPC1234H1ZV</div>
-          <div class="text-[9px]">FSSAI Lic: 10724000012345 · SAC: 996331</div>
+          <div class="font-bold text-sm tracking-tight uppercase">${slipCompany} — F&amp;B</div>
+          <div class="text-[10px]">${slipBranch}</div>
+          <div class="text-[9.5px] font-bold mt-0.5">GSTIN: ${slipGstin}</div>
+          <div class="text-[9px]">SAC: 996331 · Powered by Arteyssa IT Solutions</div>
         </div>
 
         <div class="py-2 border-b border-dashed border-black text-[10px] space-y-0.5">
@@ -2834,7 +2838,7 @@ table tbody td {
           <div class="text-[9.5px] font-bold uppercase">SCAN QR TO VIEW &amp; DOWNLOAD E-INVOICE</div>
           <img id="thermalQrImg" src="${qrUrl}" alt="Invoice QR Code" class="w-44 h-44 mx-auto border border-black p-1.5 rounded bg-white" style="image-rendering:pixelated;" />
           <div><a id="thermalQrDirectLink" href="${invoiceMobileUrl}" target="_blank" class="hidden no-print text-[10px] font-bold text-[#ea580c] underline">Open Digital E-Invoice &rarr;</a></div>
-          <div class="text-[8.5px]">Thank You for Visiting Royal Cinema!</div>
+          <div class="text-[8.5px]">Thank You for Visiting ${slipCompany}!</div>
         </div>
       `;
 
@@ -2854,8 +2858,8 @@ table tbody td {
       // Populate Customer Digital Invoice Phone Preview
       document.getElementById('customerDigitalInvoiceContent').innerHTML = `
         <div class="p-3 rounded-xl bg-[#faf7f7] border border-[#ece2e2] space-y-1.5 font-mono text-[11px]">
-          <div class="flex justify-between"><span>Merchant:</span><strong>City Lite Cinema Palanpur</strong></div>
-          <div class="flex justify-between"><span>GSTIN:</span><span>24AAAPC1234H1ZV</span></div>
+          <div class="flex justify-between"><span>Merchant:</span><strong>${slipCompany}${fbBrand.branchName ? ' — ' + fbBrand.branchName : ''}</strong></div>
+          <div class="flex justify-between"><span>GSTIN:</span><span>${slipGstin}</span></div>
           <div class="flex justify-between"><span>Invoice / Token:</span><strong class="text-crimson-600">#${order.orderId} (${order.kotId})</strong></div>
           <div class="flex justify-between"><span>Customer:</span><span>${order.customerName} (${order.seatOrLocation})</span></div>
           <div class="flex justify-between"><span>Subtotal + 5% GST:</span><span>₹${order.subtotal.toFixed(2)} + ₹${(order.cgst + order.sgst).toFixed(2)} GST</span></div>
@@ -3078,11 +3082,16 @@ table tbody td {
       const order = state.lastPrintedOrder || state.orderHistory[0];
       if (!order) return;
 
+      const fbBrand = window.__getFoodPosBrand ? window.__getFoodPosBrand() : { companyName: '', branchName: '', gstin: '' };
+      const invCompany = fbBrand.companyName || 'Cinema Concessions';
+      const invBranch = fbBrand.branchName ? `${fbBrand.branchName} · Concessions Foyer` : 'Concessions Foyer';
+      const invGstin = fbBrand.gstin || 'Configured in Client Portal';
+
       const htmlDoc = `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="UTF-8" />
-  <title>City Lite GST Invoice #${order.orderId}</title>
+  <title>${invCompany} GST Invoice #${order.orderId}</title>
   <style>
     body { font-family: monospace; background: #f4f1f1; padding: 30px; }
     .card { max-width: 420px; margin: 0 auto; background: #fff; padding: 24px; border: 1px solid #ddd; border-radius: 12px; }
@@ -3095,9 +3104,9 @@ table tbody td {
 </style></head>
 <body>
   <div class="card">
-    <h2>CITY LITE CINEMA & CONCESSIONS</h2>
-    <div>Station #02 Concessions Foyer · Palanpur</div>
-    <div><strong>GSTIN:</strong> 24AAAPC1234H1ZV | <strong>FSSAI:</strong> 10724000012345</div>
+    <h2>${invCompany.toUpperCase()} — F&amp;B</h2>
+    <div>${invBranch}</div>
+    <div><strong>GSTIN:</strong> ${invGstin}</div>
     <hr/>
     <div class="row"><span>Invoice No:</span><strong>#${order.orderId} (${order.kotId})</strong></div>
     <div class="row"><span>Date & Time:</span><span>${order.date} ${order.time}</span></div>
@@ -3112,7 +3121,7 @@ table tbody td {
     <div class="row"><span>SGST (2.5%):</span><span>INR ${order.sgst.toFixed(2)}</span></div>
     <div class="row" style="font-size:16px;font-weight:bold;color:#d31920;"><span>NET TOTAL (Incl. GST):</span><span>INR ${order.totalWithGst.toFixed(2)}</span></div>
     <hr/>
-    <div style="text-align:center;margin-top:12px;">Verified Digital Customer Tax Invoice · City Lite ERP</div>
+    <div style="text-align:center;margin-top:12px;">Verified Digital Customer Tax Invoice · Powered by Arteyssa IT Solutions</div>
   </div>
 </body>
 </html>`;
@@ -3121,7 +3130,7 @@ table tbody td {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `CityLite_Invoice_${order.orderId}.html`;
+      a.download = `${invCompany.replace(/[^a-zA-Z0-9_-]+/g, '_')}_Invoice_${order.orderId}.html`;
       a.click();
       pushToast('Customer Invoice Downloaded', `CityLite_Invoice_${order.orderId}.html saved to device.`, 'emerald');
     }
@@ -4238,6 +4247,83 @@ table tbody td {
   let session={};
   try{if(location.hash.startsWith('#cl-session=')){session=JSON.parse(decodeURIComponent(location.hash.slice(12)));history.replaceState(null,'',location.pathname+location.search)}}catch(_){}
   window.cityLiteSession=session;
+  const qp = new URLSearchParams(location.search);
+  const brandState = {
+    companyId: String(session.companyId || qp.get('companyId') || '').trim(),
+    companyName: String(session.companyName || session.company || qp.get('company') || '').trim(),
+    branchId: String(session.branchId || qp.get('branchId') || '').trim(),
+    branchName: String(session.branchName || qp.get('branchName') || '').trim(),
+    gstin: String(session.gstin || '').trim()
+  };
+  window.__getFoodPosBrand = () => ({ ...brandState });
+  window.__applyFoodPosBrand = function (patch = {}) {
+    if (patch.companyId !== undefined && patch.companyId !== null) brandState.companyId = String(patch.companyId).trim();
+    if (patch.companyName !== undefined && patch.companyName !== null) brandState.companyName = String(patch.companyName).trim();
+    if (patch.branchId !== undefined && patch.branchId !== null) brandState.branchId = String(patch.branchId).trim();
+    if (patch.branchName !== undefined && patch.branchName !== null) brandState.branchName = String(patch.branchName).trim();
+    if (patch.gstin !== undefined && patch.gstin !== null) brandState.gstin = String(patch.gstin).trim();
+
+    const comp = brandState.companyName;
+    const br = brandState.branchName;
+    const displayHeader = comp && br ? `${comp} — ${br}` : (comp || br || 'F&B Counter');
+    const initials = (comp || 'FB').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'FB';
+
+    const navNameEl = document.getElementById('foodNavbarBrandName');
+    const navBadgeEl = document.getElementById('foodNavbarBranchBadge');
+    const sbNameEl = document.getElementById('foodSidebarBrandName');
+    const sbSubEl = document.getElementById('foodSidebarBrandSub');
+    const sbInitEl = document.getElementById('foodSidebarInitials');
+    const termEl = document.getElementById('foodTerminalStatusLine');
+
+    if (navNameEl) navNameEl.textContent = displayHeader;
+    if (navBadgeEl) navBadgeEl.textContent = 'F&B COUNTER';
+    if (sbNameEl) sbNameEl.textContent = comp || 'F&B Counter';
+    if (sbSubEl) sbSubEl.textContent = br ? `${br} · F&B COUNTER` : 'F&B COUNTER';
+    if (sbInitEl) sbInitEl.textContent = initials;
+    if (termEl) termEl.textContent = `${displayHeader} · Cashier Terminal [Online]`;
+    if (comp) document.title = `${displayHeader} — Food Counter POS`;
+  };
+  window.__applyFoodPosBrand(brandState);
+
+  (async function hydrateFoodPosTenant() {
+    try {
+      const [sessRes, brRes] = await Promise.all([
+        fetch('/api/auth/session', { credentials: 'include', cache: 'no-store' }).then(r => r.json()).catch(() => null),
+        fetch('/api/client/branches', { credentials: 'include', cache: 'no-store' }).then(r => r.json()).catch(() => null)
+      ]);
+      const patch = {};
+      if (sessRes && sessRes.ok && sessRes.user) {
+        if (sessRes.user.companyName) patch.companyName = sessRes.user.companyName;
+        if (sessRes.user.companyId) patch.companyId = sessRes.user.companyId;
+        if (sessRes.user.branchId && !brandState.branchId) patch.branchId = sessRes.user.branchId;
+        if (sessRes.user.branchName && !brandState.branchName) patch.branchName = sessRes.user.branchName;
+      }
+      if (brRes && brRes.ok) {
+        if (brRes.company?.name || brRes.companyName) patch.companyName = brRes.company?.name || brRes.companyName;
+        if (brRes.company?.gstin) patch.gstin = brRes.company.gstin;
+        const branches = Array.isArray(brRes.branches) ? brRes.branches : [];
+        const targetId = patch.branchId || brandState.branchId;
+        const matched = branches.find(b => (b.branchId || b.id) === targetId) || branches[0];
+        if (matched) {
+          patch.branchId = matched.branchId || matched.id || patch.branchId;
+          patch.branchName = matched.branchName || matched.name || matched.city || patch.branchName;
+        }
+      }
+      window.__applyFoodPosBrand(patch);
+    } catch (_) {}
+  })();
+
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== window.location.origin) return;
+    if (ev.data && ev.data.type === 'rc-branch-changed') {
+      window.__applyFoodPosBrand({
+        companyId: ev.data.companyId ?? brandState.companyId,
+        companyName: ev.data.companyName || brandState.companyName,
+        branchId: ev.data.branchId || '',
+        branchName: ev.data.branchName || ''
+      });
+    }
+  });
   window.cityLiteLogout = function () {
     try {
       localStorage.removeItem('cl_session');
@@ -4687,7 +4773,7 @@ table tbody td {
     wrap.innerHTML = existingSeats.slice(0, 60).map(s => `
       <div class="p-3 rounded-xl border border-[#e8dede] bg-white flex flex-col items-center text-center gap-1.5">
         <canvas id="qrcanvas_${s.id}" width="110" height="110" class="rounded"></canvas>
-        <div class="text-[10px] font-bold uppercase tracking-wider text-crimson-700">ROYAL CINEMA · ${s.branchName}</div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-crimson-700">${(window.__getFoodPosBrand?.().companyName || s.companyName || 'CINEMA').toUpperCase()} · ${s.branchName}</div>
         <div class="text-[10px] font-semibold text-ink-800">${s.screenName}</div>
         <div class="text-[10px] font-mono text-ink-600">${(s.section || '').toUpperCase()} · ROW ${s.row || ''} · SEAT ${s.seatLabel}</div>
         <div class="text-[9.5px] font-mono text-ink-400">Scans: ${s.scanCount || 0} · ${s.active ? 'ACTIVE' : 'REVOKED'}</div>

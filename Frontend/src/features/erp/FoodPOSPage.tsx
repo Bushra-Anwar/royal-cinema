@@ -481,7 +481,7 @@ export const FoodPOSPage: React.FC = () => {
         {receiptOrder && (
           <div className="space-y-3 font-mono text-xs">
             <div className="text-center border-b border-dashed border-royal-border pb-2">
-              <div className="font-bold text-sm">{String(session.user?.companyName || 'Royal Cinema')}</div>
+              <div className="font-bold text-sm">{String(session.user?.companyName || '') || 'Cinema Concessions'}</div>
               <div>Concessions POS &middot; KOT {receiptOrder.kotNumber || receiptOrder.id}</div>
             </div>
             <div className="space-y-1">
