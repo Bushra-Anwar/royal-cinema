@@ -9,7 +9,7 @@ function quoteForShow(context) {
     (!r.companyId || r.companyId === context.companyId) &&
     (!r.branchId || r.branchId === context.branchId));
   const schedules = db.getMovieSchedules ? db.getMovieSchedules() || [] : [];
-  const schedule = schedules.find(s => s.screenId === context.screenId &&
+  const schedule = (context.showId ? schedules.find(s => s.id === context.showId) : null) || schedules.find(s => s.screenId === context.screenId &&
     s.showDate === context.date && String(s.movieTitle || '').toLowerCase() === String(context.movieTitle || '').toLowerCase() &&
     String(s.showTime || '').replace(/\s/g, '').toLowerCase() === String(context.time || '').replace(/\s/g, '').toLowerCase());
   const record = schedule?.pricingPlanId
@@ -18,7 +18,10 @@ function quoteForShow(context) {
       (!p.payload.validityFrom || p.payload.validityFrom <= context.date) &&
       (!p.payload.validityTo || p.payload.validityTo >= context.date));
   if (!record) return null;
-  const plan = record.payload || {};
+  const plan = { ...(record.payload || {}) };
+  if (schedule?.id && schedule.overridePrice != null && schedule.overridePrice !== '') {
+    plan.showPrices = { ...(plan.showPrices || {}), [schedule.id]: { ...(plan.showPrices?.[schedule.id] || {}), default: Number(schedule.overridePrice) } };
+  }
   if (plan.validityFrom && context.date < plan.validityFrom || plan.validityTo && context.date > plan.validityTo) return null;
   const movies = records.filter(r => r.type === 'movies_catalog');
   const movie = movies.find(r => r.id === context.movieId ||

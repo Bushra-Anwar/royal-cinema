@@ -5979,6 +5979,7 @@
         <button type="button" data-km-tab="cast" onclick="showKioskMovieTab('cast')">Cast &amp; Crew</button>
         <button type="button" data-km-tab="media" onclick="showKioskMovieTab('media')">Trailer &amp; Images</button>
         <button type="button" data-km-tab="dist" onclick="showKioskMovieTab('dist')">Distributor &amp; Pricing</button>
+        <button type="button" data-km-tab="shows" onclick="showKioskMovieTab('shows')">Show Schedule</button>
         <button type="button" data-km-tab="offers" onclick="showKioskMovieTab('offers')">Offers</button>
       </div>
       <div class="km-body">
@@ -6066,6 +6067,33 @@
             <label>Show override price (₹) <input id="kmShowOverridePrice" type="number" min="0" placeholder="Optional override ₹"></label>
           </div>
         </div></div>
+        <div id="kmPanelShows" class="km-panel"><div class="km-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <h3 style="margin:0;">Show Scheduling</h3>
+            <button type="button" class="km-primary" style="padding:6px 12px;border-radius:8px;font-size:12px;" onclick="resetKioskShowForm()">+ New Show</button>
+          </div>
+          <div id="kmShowsList" style="margin-bottom:12px;max-height:190px;overflow-y:auto;"></div>
+          <div style="border-top:1px solid #EDE4DC;padding-top:12px;">
+            <h4 id="kmShowFormTitle" style="margin:0 0 8px;font-size:13px;font-weight:700;">Schedule Show</h4>
+            <div class="km-fields">
+              <label>Movie * <select id="kmShowMovie" onchange="syncShowDurationAndEnd()"></select></label>
+              <label>Screen / Auditorium * <select id="kmShowScreen"></select></label>
+              <label>Show Date * <input id="kmShowDate" type="date"></label>
+              <label>Start Time * <input id="kmShowStart" type="time" value="18:30" oninput="recalcShowEndTime()"></label>
+              <label>Duration (min) <input id="kmShowDuration" type="number" min="30" value="140" oninput="recalcShowEndTime()"></label>
+              <label>Buffer / Interval (min) <input id="kmShowBuffer" type="number" min="0" value="20"></label>
+              <label>End Time <input id="kmShowEnd" type="time" value="20:50"></label>
+              <label>Language <input id="kmShowLang" value="Hindi"></label>
+              <label>Format <select id="kmShowFormat"><option value="2D">2D</option><option value="3D">3D</option><option value="IMAX">IMAX</option></select></label>
+              <label>Show Ticket Price (₹) <input id="kmShowPrice" type="number" min="0" placeholder="Optional override ₹"></label>
+              <label>Status <select id="kmShowStatus"><option value="SCHEDULED">Scheduled</option><option value="CANCELLED">Cancelled</option><option value="COMPLETED">Completed</option></select></label>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px;">
+              <button type="button" class="km-primary" style="padding:7px 14px;border-radius:8px;font-size:12.5px;" onclick="saveKioskShow()">Save Show</button>
+              <button type="button" style="padding:7px 14px;border-radius:8px;font-size:12.5px;" onclick="resetKioskShowForm()">Clear</button>
+            </div>
+          </div>
+        </div></div>
         <div id="kmPanelOffers" class="km-panel"><div class="km-box">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
             <h3 style="margin:0;">Movie &amp; Cinema Offers</h3>
@@ -6114,7 +6142,7 @@
     </form>
   </dialog>
   <script>
-    let kioskMovies = [], kioskEditId = '', kioskTmdbId = null, kioskCastMembers = [], kioskDistributors = [], kioskPlans = [], kioskShows = [], kioskEditOfferId = '', kioskPreviewOnly = false, posterVersion = 0;
+    let kioskMovies = [], kioskEditId = '', kioskTmdbId = null, kioskCastMembers = [], kioskDistributors = [], kioskPlans = [], kioskShows = [], kioskScreens = [], kioskEditShowId = '', kioskEditOfferId = '', kioskPreviewOnly = false, posterVersion = 0;
     const km = id => document.getElementById(id);
     function kioskMessage(text) {
       km('kioskMovieMessage').textContent = text;
@@ -6125,7 +6153,7 @@
       km('kioskMovieHeading').textContent = 'Movie Management';
     }
     function showKioskMovieTab(tab) {
-      for (const [key,id] of Object.entries({basic:'kmPanelBasic',cast:'kmPanelCast',media:'kmPanelMedia',dist:'kmPanelDist',offers:'kmPanelOffers'}))
+      for (const [key,id] of Object.entries({basic:'kmPanelBasic',cast:'kmPanelCast',media:'kmPanelMedia',dist:'kmPanelDist',shows:'kmPanelShows',offers:'kmPanelOffers'}))
         km(id).classList.toggle('active',key===tab);
       document.querySelectorAll('[data-km-tab]').forEach(b=>b.classList.toggle('active',b.dataset.kmTab===tab));
       if (tab==='dist') {
@@ -6134,6 +6162,10 @@
         if (pmSel && !kioskEditId && pmSel.options.length) {
           pmSel.options[0].textContent = km('kmTitle').value.trim() || 'New Movie';
         }
+      }
+      if (tab==='shows') {
+        populateShowFormOptions();
+        renderKioskShowsList();
       }
     }
     function previewKioskDirector() {
@@ -6309,19 +6341,166 @@
       kioskMessage('Loading movies...');
       try {
         if(location.protocol==='file:') throw Error('File preview');
-        const res=await fetch('/api/movies-erp/bootstrap',{credentials:'include',cache:'no-store'});
+        const qs = new URLSearchParams();
+        const urlCid = new URLSearchParams(window.location.search).get('companyId') || '';
+        const brId = (typeof activeBranch !== 'undefined' && activeBranch?.id) ? activeBranch.id : '';
+        if (brId) qs.set('branchId', brId);
+        if (urlCid) qs.set('companyId', urlCid);
+        const res=await fetch('/api/movies-erp/bootstrap' + (qs.toString() ? '?' + qs.toString() : ''),{credentials:'include',cache:'no-store'});
         const data=await res.json(); if(!res.ok||!data.ok)throw Error(data.error||'Could not load movies.');
-        kioskMovies=data.movies||[]; kioskDistributors=data.distributors||[]; kioskPlans=data.pricingPlans||[]; kioskShows=data.schedules||data.shows||[]; kioskPreviewOnly=false;
+        kioskMovies=data.movies||[]; kioskDistributors=data.distributors||[]; kioskPlans=data.pricingPlans||[]; kioskShows=data.schedules||data.shows||[]; kioskScreens=data.screens||[]; kioskPreviewOnly=false;
         kioskMessage('');
       } catch (_) {
         kioskPreviewOnly=true;
         kioskMovies=MOVIES.map(m=>({...m,language:m.lang,durationMinutes:140,posterUrl:m.poster||'',trailerUrl:m.trailer||''}));
-        kioskDistributors=[]; kioskPlans=[];
+        kioskDistributors=[]; kioskPlans=[]; kioskScreens=[];
         kioskMessage('Preview mode. Connect the ERP server to save changes.');
       }
       const dl=km('kmDistributors');dl.replaceChildren();
       for(const d of kioskDistributors){const o=document.createElement('option');o.value=d.companyName;dl.append(o);}
       renderKioskMovieCards();
+    }
+    function populateShowFormOptions() {
+      const mSel = km('kmShowMovie');
+      const sSel = km('kmShowScreen');
+      if (mSel) {
+        const prev = mSel.value || kioskEditId || '';
+        mSel.replaceChildren();
+        for (const m of kioskMovies) mSel.append(new Option(m.title, m.id));
+        if (prev && kioskMovies.some(m => m.id === prev)) mSel.value = prev;
+      }
+      if (sSel) {
+        const prevS = sSel.value || '';
+        sSel.replaceChildren();
+        const scrList = kioskScreens.length ? kioskScreens : (typeof activeBranch !== 'undefined' && Array.isArray(activeBranch.screens) ? activeBranch.screens : []);
+        for (const sc of scrList) sSel.append(new Option(sc.name || sc.screenName || sc.id, sc.id));
+        if (prevS && scrList.some(sc => sc.id === prevS)) sSel.value = prevS;
+      }
+      if (!km('kmShowDate').value) km('kmShowDate').value = new Date().toISOString().slice(0, 10);
+      syncShowDurationAndEnd();
+    }
+    function syncShowDurationAndEnd() {
+      const mid = km('kmShowMovie')?.value;
+      const mv = kioskMovies.find(m => m.id === mid);
+      if (mv) {
+        km('kmShowDuration').value = mv.durationMinutes || 140;
+        km('kmShowLang').value = mv.language || 'Hindi';
+      }
+      recalcShowEndTime();
+    }
+    function recalcShowEndTime() {
+      const start = String(km('kmShowStart')?.value || '18:30');
+      const dur = Math.max(30, Number(km('kmShowDuration')?.value || 140));
+      const parts = start.split(':').map(Number);
+      if (parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])) {
+        const total = (parts[0] * 60 + parts[1] + dur) % (24 * 60);
+        km('kmShowEnd').value = `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+      }
+    }
+    function resetKioskShowForm() {
+      kioskEditShowId = '';
+      km('kmShowFormTitle').textContent = 'Schedule Show';
+      km('kmShowDate').value = new Date().toISOString().slice(0, 10);
+      km('kmShowStart').value = '18:30';
+      km('kmShowBuffer').value = '20';
+      km('kmShowFormat').value = '2D';
+      km('kmShowPrice').value = '';
+      km('kmShowStatus').value = 'SCHEDULED';
+      populateShowFormOptions();
+    }
+    function renderKioskShowsList() {
+      const root = km('kmShowsList');
+      if (!root) return;
+      root.replaceChildren();
+      if (!kioskShows.length) {
+        const p = document.createElement('p');
+        p.style.cssText = 'font-size:12px;color:#786F6A;margin:0;';
+        p.textContent = 'No shows scheduled yet. Create one below.';
+        root.append(p);
+        return;
+      }
+      for (const sh of kioskShows) {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #EDE4DC;border-radius:10px;margin-bottom:6px;background:#FFFAF5;font-size:12px;';
+        const left = document.createElement('div');
+        left.innerHTML = `<strong>${sh.movieTitle || 'Show'}</strong> | ${sh.showDate || '-'} | ${sh.showTime || ''}${sh.expectedEndTime ? '–' + sh.expectedEndTime : ''} | ${sh.screenName || sh.screenId || 'Screen'} <span style="color:#C2410C;font-weight:700;">(${sh.status || 'SCHEDULED'})</span>${sh.overridePrice != null ? ' · ₹' + sh.overridePrice : ''}`;
+        const acts = document.createElement('div');
+        acts.style.cssText = 'display:flex;gap:6px;';
+        const ed = document.createElement('button'); ed.type = 'button'; ed.textContent = 'Edit';
+        ed.onclick = () => {
+          kioskEditShowId = sh.id;
+          km('kmShowFormTitle').textContent = 'Edit / Reschedule Show';
+          populateShowFormOptions();
+          if (sh.movieId) km('kmShowMovie').value = sh.movieId;
+          if (sh.screenId) km('kmShowScreen').value = sh.screenId;
+          km('kmShowDate').value = sh.showDate || '';
+          km('kmShowStart').value = String(sh.showTime || '18:30').slice(0, 5);
+          km('kmShowDuration').value = sh.durationMinutes || 140;
+          km('kmShowBuffer').value = sh.bufferMinutes ?? 20;
+          km('kmShowEnd').value = String(sh.expectedEndTime || '').slice(0, 5);
+          km('kmShowLang').value = sh.language || 'Hindi';
+          km('kmShowFormat').value = sh.format || '2D';
+          km('kmShowPrice').value = sh.overridePrice ?? '';
+          km('kmShowStatus').value = sh.status || 'SCHEDULED';
+        };
+        const cancelBtn = document.createElement('button'); cancelBtn.type = 'button';
+        cancelBtn.textContent = sh.status === 'CANCELLED' ? 'Re-open' : 'Cancel';
+        cancelBtn.onclick = async () => {
+          const nextSt = sh.status === 'CANCELLED' ? 'SCHEDULED' : 'CANCELLED';
+          const r = await fetch('/api/movies-erp/shows/status', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scheduleId: sh.id, status: nextSt }) });
+          const d = await r.json();
+          if (!r.ok || !d.ok) { kioskMessage(d.error || 'Failed to update show status.'); return; }
+          await loadKioskMovies();
+          editKioskMovie(kioskEditId, 'shows');
+          kioskMessage(`Show marked ${nextSt}.`);
+        };
+        acts.append(ed, cancelBtn);
+        row.append(left, acts);
+        root.append(row);
+      }
+    }
+    async function saveKioskShow() {
+      if (kioskPreviewOnly) { kioskMessage('Preview only. Connect ERP server.'); return; }
+      const mid = km('kmShowMovie').value;
+      const mv = kioskMovies.find(m => m.id === mid);
+      const movieTitle = mv?.title || km('kmTitle').value.trim();
+      const screenId = km('kmShowScreen').value;
+      const showDate = km('kmShowDate').value;
+      const showTime = km('kmShowStart').value;
+      if (!movieTitle || !screenId || !showDate || !showTime) {
+        kioskMessage('Movie, screen, date, and start time are required.');
+        return;
+      }
+      try {
+        const res = await fetch('/api/movies-erp/shows', {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: kioskEditShowId || undefined,
+            movieId: mid || undefined,
+            movieTitle,
+            screenId,
+            showDate,
+            showTime,
+            endTime: km('kmShowEnd').value,
+            durationMinutes: Number(km('kmShowDuration').value || 140),
+            bufferMinutes: Number(km('kmShowBuffer').value || 20),
+            language: km('kmShowLang').value.trim(),
+            format: km('kmShowFormat').value,
+            overridePrice: km('kmShowPrice').value !== '' ? Number(km('kmShowPrice').value) : null,
+            status: km('kmShowStatus').value,
+            forceReschedule: Boolean(kioskEditShowId)
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw Error(data.error || 'Could not save show schedule.');
+        resetKioskShowForm();
+        await loadKioskMovies();
+        editKioskMovie(kioskEditId || mid, 'shows');
+        if (typeof syncPublishedPublicMovies === 'function') await syncPublishedPublicMovies();
+        kioskMessage('Show scheduled and synced.');
+      } catch (err) {
+        kioskMessage(err.message || 'Could not save show schedule.');
+      }
     }
     function getActiveKioskPlan() {
       return kioskPlans.find(p => p.defaultPrice != null) || kioskPlans[0] || {
@@ -6513,13 +6692,14 @@
       const listedShows = movieShows.length ? movieShows : kioskShows;
       showSel.replaceChildren(new Option(listedShows.length ? '-- Select Scheduled Show --' : '-- No scheduled shows yet --', ''));
       for (const sh of listedShows) {
-        const label = `${sh.movieTitle || movie.title || 'Show'} · ${sh.screenName || sh.screenId || 'Screen'} · ${sh.showDate || ''} ${sh.showTime || sh.startTime || ''}`.trim();
+        const label = `${sh.movieTitle || movie.title || 'Show'} | ${sh.showDate || '-'} | ${sh.showTime || sh.startTime || ''} | ${sh.screenName || sh.screenId || 'Screen'}`.trim();
         showSel.append(new Option(label, sh.id));
       }
       km('kmShowOverridePrice').value = '';
       showSel.onchange = () => {
         const sid = showSel.value;
-        km('kmShowOverridePrice').value = (sid && plan.showPrices?.[sid]?.default != null) ? plan.showPrices[sid].default : '';
+        const matched = kioskShows.find(s => s.id === sid);
+        km('kmShowOverridePrice').value = (sid && plan.showPrices?.[sid]?.default != null) ? plan.showPrices[sid].default : (matched?.overridePrice ?? '');
       };
       km('kmFile').value='';km('kmTrailerPreview').replaceChildren();previewKioskPoster();
       km('kioskMovieListWrap').hidden=true;km('kioskMovieForm').hidden=false;showKioskMovieTab(initialTab || 'basic');
