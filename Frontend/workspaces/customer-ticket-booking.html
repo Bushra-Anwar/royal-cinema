@@ -3662,6 +3662,11 @@
           availabilityStatus: m.availabilityStatus || 'NOW_PLAYING',
           distributorName: m.distributorName || '',
           distributor: m.distributor || null,
+          director: m.director || '',
+          directorImage: m.directorImage || '',
+          cast: m.cast || '',
+          castMembers: Array.isArray(m.castMembers) ? m.castMembers : [],
+          tmdbId: m.tmdbId || null,
           desc: m.synopsis || 'Now showing with premium projection and sound.'
         }));
         const previousMovieId = selectedMovie.id;
@@ -4997,7 +5002,33 @@
       document.getElementById('detailRuntime').textContent = selectedMovie.duration;
       document.getElementById('detailLanguage').textContent = selectedMovie.lang;
       document.getElementById('detailAudienceRating').textContent = `${selectedMovie.cert} · ★ ${selectedMovie.rating}`;
-      document.getElementById('detailCastGrid').innerHTML = `<div class="rc-credit-list">${(selectedMovie.cast || []).map(person => `<div class="rc-credit-person" style="background-image:linear-gradient(0deg,var(--bg-surface),transparent 80%),url('${selectedMovie.poster}')"><b>${person[0]}</b><small>${person[1]}</small></div>`).join('')}<div class="rc-credit-person"><b>${selectedMovie.director || 'Cinema Team'}</b><small>Director</small></div></div>`;
+      const castSection = document.querySelector('.rc-detail-credits');
+      const normalizedCast = Array.isArray(selectedMovie.castMembers) && selectedMovie.castMembers.length
+        ? selectedMovie.castMembers
+        : (Array.isArray(selectedMovie.cast)
+          ? selectedMovie.cast.map(p => ({ name: Array.isArray(p) ? p[0] : (p?.name || String(p || '')), character: Array.isArray(p) ? p[1] : (p?.character || 'Cast'), profileUrl: p?.profileUrl || '' }))
+          : String(selectedMovie.cast || '').split(',').map(x => x.trim()).filter(Boolean).map(name => ({ name, character: 'Cast', profileUrl: '' })));
+      const hasDirector = Boolean(String(selectedMovie.director || '').trim());
+      if (!hasDirector && normalizedCast.length === 0) {
+        if (castSection) castSection.hidden = true;
+        document.getElementById('detailCastGrid').replaceChildren();
+      } else {
+        if (castSection) castSection.hidden = false;
+        const makeInitialsAvatar = (name) => {
+          const initials = String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || '?';
+          return `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><rect width="240" height="240" fill="#2B1410"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#FDE68A" font-family="sans-serif" font-size="76" font-weight="700">${initials}</text></svg>`)}`;
+        };
+        const cards = [];
+        if (hasDirector) {
+          const dirImg = selectedMovie.directorImage || makeInitialsAvatar(selectedMovie.director);
+          cards.push(`<div class="rc-credit-person" style="background-image:linear-gradient(0deg,var(--bg-surface) 8%,transparent 75%),url('${dirImg}')"><b>${selectedMovie.director}</b><small>Director</small></div>`);
+        }
+        for (const person of normalizedCast) {
+          const pImg = person.profileUrl || makeInitialsAvatar(person.name);
+          cards.push(`<div class="rc-credit-person" style="background-image:linear-gradient(0deg,var(--bg-surface) 8%,transparent 75%),url('${pImg}')"><b>${person.name}</b><small>${person.character || 'Cast'}</small></div>`);
+        }
+        document.getElementById('detailCastGrid').innerHTML = `<div class="rc-credit-list">${cards.join('')}</div>`;
+      }
       document.getElementById('detailBranchLabel').textContent = activeBranch.city;
       document.getElementById('detailAudioTracks').textContent = `${selectedMovie.lang} · ${selectedMovie.soundFormat || 'Dolby Atmos'} · ${(selectedMovie.formats || ['2D']).join(', ')}`;
       const distInfo = selectedMovie.distributor?.name || selectedMovie.distributorName || '';
@@ -5945,6 +5976,7 @@
     <form id="kioskMovieForm" hidden onsubmit="saveKioskMovie(event)">
       <div class="km-tabs">
         <button type="button" data-km-tab="basic" onclick="showKioskMovieTab('basic')">Basic Details</button>
+        <button type="button" data-km-tab="cast" onclick="showKioskMovieTab('cast')">Cast &amp; Crew</button>
         <button type="button" data-km-tab="media" onclick="showKioskMovieTab('media')">Trailer &amp; Images</button>
         <button type="button" data-km-tab="dist" onclick="showKioskMovieTab('dist')">Distributor &amp; Pricing</button>
         <button type="button" data-km-tab="offers" onclick="showKioskMovieTab('offers')">Offers</button>
@@ -5952,7 +5984,13 @@
       <div class="km-body">
         <div id="kmPanelBasic" class="km-panel km-basic">
           <div class="km-box"><h3>Movie Information</h3>
-            <label>Movie name * <input id="kmTitle" required></label>
+            <label>Movie name *
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input id="kmTitle" required style="flex:1;min-width:0;">
+                <button type="button" id="kmFetchTmdbBtn" class="km-primary" style="padding:8px 12px;border-radius:8px;font-size:12px;white-space:nowrap;" onclick="searchTmdbMovies()">Fetch Movie Details</button>
+              </div>
+            </label>
+            <div id="kmTmdbResults" style="display:none;margin:8px 0;padding:10px;border:1px solid #FED7AA;border-radius:10px;background:#FFF7ED;"></div>
             <label>Original name <input id="kmOriginal"></label>
             <div class="km-fields">
               <label>Language <input id="kmLanguage" value="Hindi"></label>
@@ -5975,6 +6013,23 @@
             <label>Distributor * <input id="kmDistributor" required list="kmDistributors"></label><datalist id="kmDistributors"></datalist>
           </div>
         </div>
+        <div id="kmPanelCast" class="km-panel"><div class="km-box">
+          <h3>Director &amp; Creative Team</h3>
+          <div class="km-fields" style="align-items:end;">
+            <label>Director name <input id="kmDirectorName" placeholder="e.g. Siddharth Anand"></label>
+            <label>Director photo URL <input id="kmDirectorImg" placeholder="https://... or upload" oninput="previewKioskDirector()"></label>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;margin:8px 0 14px;">
+            <img id="kmDirectorPreview" alt="Director preview" style="width:56px;height:56px;border-radius:10px;object-fit:cover;border:1px solid #EDE4DC;display:none;">
+            <label class="km-upload" style="padding:8px 12px;">↑ Upload Director Photo <input id="kmDirectorFile" type="file" accept="image/*" onchange="uploadKioskDirectorPhoto()"></label>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;border-top:1px solid #EDE4DC;padding-top:12px;">
+            <h3 style="margin:0;">Cast Members</h3>
+            <button type="button" class="km-primary" style="padding:6px 12px;border-radius:8px;font-size:12px;" onclick="addKioskCastMember()">+ Add Cast Member</button>
+          </div>
+          <div id="kmCastList" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;"></div>
+          <p style="font-size:11px;color:#786F6A;margin-top:10px;">Movie metadata &amp; cast images powered by TMDB when imported via Fetch Movie Details.</p>
+        </div></div>
         <div id="kmPanelMedia" class="km-panel"><div class="km-box"><h3>Additional Images</h3>
           <label>Backdrop URL <input id="kmBackdrop"></label>
           <label>Additional image URLs, one per line <textarea id="kmExtras" rows="4"></textarea></label>
@@ -6058,7 +6113,7 @@
     </form>
   </dialog>
   <script>
-    let kioskMovies = [], kioskEditId = '', kioskDistributors = [], kioskPlans = [], kioskShows = [], kioskEditOfferId = '', kioskPreviewOnly = false, posterVersion = 0;
+    let kioskMovies = [], kioskEditId = '', kioskTmdbId = null, kioskCastMembers = [], kioskDistributors = [], kioskPlans = [], kioskShows = [], kioskEditOfferId = '', kioskPreviewOnly = false, posterVersion = 0;
     const km = id => document.getElementById(id);
     function kioskMessage(text) { km('kioskMovieMessage').textContent = text; }
     function hideKioskMovieForm() {
@@ -6066,10 +6121,145 @@
       km('kioskMovieHeading').textContent = 'Movie Management';
     }
     function showKioskMovieTab(tab) {
-      for (const [key,id] of Object.entries({basic:'kmPanelBasic',media:'kmPanelMedia',dist:'kmPanelDist',offers:'kmPanelOffers'}))
+      for (const [key,id] of Object.entries({basic:'kmPanelBasic',cast:'kmPanelCast',media:'kmPanelMedia',dist:'kmPanelDist',offers:'kmPanelOffers'}))
         km(id).classList.toggle('active',key===tab);
       document.querySelectorAll('[data-km-tab]').forEach(b=>b.classList.toggle('active',b.dataset.kmTab===tab));
       if (tab==='dist') km('kmDistributorMirror').value=km('kmDistributor').value;
+    }
+    function previewKioskDirector() {
+      const src = km('kmDirectorImg').value.trim();
+      const img = km('kmDirectorPreview');
+      img.src = src;
+      img.style.display = src ? 'block' : 'none';
+    }
+    function uploadKioskDirectorPhoto() {
+      const file = km('kmDirectorFile').files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/') || file.size > 2 * 1024 * 1024) { kioskMessage('Director photo must be under 2 MB.'); return; }
+      const reader = new FileReader();
+      reader.onload = () => { km('kmDirectorImg').value = String(reader.result); previewKioskDirector(); };
+      reader.readAsDataURL(file);
+    }
+    function renderKioskCastEditor() {
+      const root = km('kmCastList'); root.replaceChildren();
+      if (!kioskCastMembers.length) {
+        const p = document.createElement('p');
+        p.style.cssText = 'font-size:12px;color:#786F6A;margin:0;';
+        p.textContent = 'No cast members added yet. Use "Fetch Movie Details" or "+ Add Cast Member".';
+        root.append(p);
+        return;
+      }
+      kioskCastMembers.forEach((member, idx) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:grid;grid-template-columns:44px 1fr 1fr auto;gap:8px;align-items:center;padding:8px;border:1px solid #EDE4DC;border-radius:10px;background:#FFFAF5;';
+        const img = document.createElement('img');
+        img.src = member.profileUrl || '';
+        img.alt = member.name || 'Actor';
+        img.style.cssText = 'width:44px;height:44px;border-radius:8px;object-fit:cover;background:#EDE4DC;' + (member.profileUrl ? '' : 'opacity:0.4;');
+        const nameInput = document.createElement('input');
+        nameInput.placeholder = 'Actor name *'; nameInput.value = member.name || '';
+        nameInput.oninput = () => { kioskCastMembers[idx].name = nameInput.value; };
+        const charInput = document.createElement('input');
+        charInput.placeholder = 'Character name'; charInput.value = member.character || '';
+        charInput.oninput = () => { kioskCastMembers[idx].character = charInput.value; };
+        const acts = document.createElement('div');
+        acts.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;';
+        const upBtn = document.createElement('button'); upBtn.type = 'button'; upBtn.textContent = '↑';
+        upBtn.disabled = idx === 0;
+        upBtn.onclick = () => { const t = kioskCastMembers[idx-1]; kioskCastMembers[idx-1] = kioskCastMembers[idx]; kioskCastMembers[idx] = t; renderKioskCastEditor(); };
+        const dnBtn = document.createElement('button'); dnBtn.type = 'button'; dnBtn.textContent = '↓';
+        dnBtn.disabled = idx === kioskCastMembers.length - 1;
+        dnBtn.onclick = () => { const t = kioskCastMembers[idx+1]; kioskCastMembers[idx+1] = kioskCastMembers[idx]; kioskCastMembers[idx] = t; renderKioskCastEditor(); };
+        const fileLbl = document.createElement('label'); fileLbl.textContent = 'Photo';
+        fileLbl.style.cssText = 'padding:4px 8px;border:1px solid #DFD3C8;border-radius:6px;font-size:11px;cursor:pointer;background:#fff;';
+        const fileIn = document.createElement('input'); fileIn.type = 'file'; fileIn.accept = 'image/*'; fileIn.hidden = true;
+        fileIn.onchange = () => {
+          const f = fileIn.files[0]; if (!f) return;
+          if (!f.type.startsWith('image/') || f.size > 2 * 1024 * 1024) { kioskMessage('Actor photo must be under 2 MB.'); return; }
+          const r = new FileReader(); r.onload = () => { kioskCastMembers[idx].profileUrl = String(r.result); renderKioskCastEditor(); }; r.readAsDataURL(f);
+        };
+        fileLbl.append(fileIn);
+        const rmBtn = document.createElement('button'); rmBtn.type = 'button'; rmBtn.textContent = '✕';
+        rmBtn.onclick = () => { kioskCastMembers.splice(idx, 1); renderKioskCastEditor(); };
+        acts.append(upBtn, dnBtn, fileLbl, rmBtn);
+        row.append(img, nameInput, charInput, acts);
+        root.append(row);
+      });
+    }
+    function addKioskCastMember() {
+      kioskCastMembers.push({ name: '', character: '', profileUrl: '' });
+      renderKioskCastEditor();
+    }
+    async function searchTmdbMovies() {
+      const q = km('kmTitle').value.trim();
+      if (!q) { kioskMessage('Enter a movie name first to fetch details.'); return; }
+      const btn = km('kmFetchTmdbBtn');
+      const box = km('kmTmdbResults');
+      btn.disabled = true; btn.textContent = 'Fetching...';
+      kioskMessage('Searching TMDB...');
+      try {
+        const res = await fetch('/api/movies-erp/tmdb/search?q=' + encodeURIComponent(q), { credentials: 'include' });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw Error(data.error || 'TMDB search failed.');
+        const list = data.results || [];
+        if (!list.length) { box.style.display = 'none'; kioskMessage('No matching movies found on TMDB.'); return; }
+        if (list.length === 1) {
+          box.style.display = 'none';
+          await applyTmdbMovieDetails(list[0].tmdbId);
+          return;
+        }
+        box.replaceChildren();
+        const hdr = document.createElement('div');
+        hdr.style.cssText = 'font-size:12px;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;';
+        hdr.innerHTML = '<span>Select matching TMDB movie:</span>';
+        const closeBtn = document.createElement('button'); closeBtn.type = 'button'; closeBtn.textContent = 'Close';
+        closeBtn.onclick = () => { box.style.display = 'none'; };
+        hdr.append(closeBtn); box.append(hdr);
+        for (const item of list.slice(0, 6)) {
+          const row = document.createElement('button'); row.type = 'button';
+          row.style.cssText = 'width:100%;text-align:left;padding:6px 8px;margin-bottom:4px;border:1px solid #EDE4DC;border-radius:8px;background:#fff;display:flex;justify-content:space-between;align-items:center;font-size:12px;cursor:pointer;';
+          row.innerHTML = `<span><strong>${item.title}</strong> (${item.releaseDate ? item.releaseDate.slice(0,4) : 'N/A'}) · ${item.language}</span><span style="color:#EA580C;font-weight:700;">Select &rarr;</span>`;
+          row.onclick = async () => { box.style.display = 'none'; await applyTmdbMovieDetails(item.tmdbId); };
+          box.append(row);
+        }
+        box.style.display = 'block';
+        kioskMessage('Select the matching movie from the list.');
+      } catch (err) {
+        box.style.display = 'none';
+        kioskMessage(err.message || 'Could not fetch movie details.');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Fetch Movie Details';
+      }
+    }
+    async function applyTmdbMovieDetails(tmdbId) {
+      const hasCustom = Boolean(kioskEditId && (km('kmSynopsis').value.trim() || km('kmDirectorName').value.trim() || kioskCastMembers.length));
+      if (hasCustom && !confirm('Replace existing movie metadata, director, and cast with TMDB data?')) return;
+      kioskMessage('Importing metadata & cast...');
+      try {
+        const res = await fetch('/api/movies-erp/tmdb/details?tmdbId=' + encodeURIComponent(tmdbId), { credentials: 'include' });
+        const data = await res.json();
+        if (!res.ok || !data.ok || !data.movie) throw Error(data.error || 'Could not load TMDB movie details.');
+        const m = data.movie;
+        kioskTmdbId = m.tmdbId || null;
+        if (m.title) km('kmTitle').value = m.title;
+        if (m.originalTitle) km('kmOriginal').value = m.originalTitle;
+        if (m.language) km('kmLanguage').value = m.language;
+        if (m.genre) km('kmGenre').value = m.genre;
+        if (m.durationMinutes) km('kmDuration').value = m.durationMinutes;
+        if (m.releaseDate) km('kmRelease').value = m.releaseDate;
+        if (m.synopsis) km('kmSynopsis').value = m.synopsis;
+        if (m.posterUrl) { km('kmPoster').value = m.posterUrl; previewKioskPoster(); }
+        if (m.backdropUrl) km('kmBackdrop').value = m.backdropUrl;
+        if (m.trailerUrl) km('kmTrailer').value = m.trailerUrl;
+        km('kmDirectorName').value = m.director || '';
+        km('kmDirectorImg').value = m.directorImage || '';
+        previewKioskDirector();
+        kioskCastMembers = Array.isArray(m.castMembers) ? m.castMembers.map(c => ({ ...c })) : [];
+        renderKioskCastEditor();
+        kioskMessage('TMDB metadata & cast imported. Review and click Save Movie.');
+      } catch (err) {
+        kioskMessage(err.message || 'Could not import TMDB details.');
+      }
     }
     function previewKioskPoster() {
       const version=++posterVersion, file=km('kmFile').files[0], img=km('kmPreview');
@@ -6273,12 +6463,19 @@
     }
     function editKioskMovie(id='') {
       kioskEditId=id; const movie=kioskMovies.find(m=>m.id===id)||{};
+      kioskTmdbId = movie.tmdbId || null;
       km('kioskMovieHeading').textContent=id?'Edit Movie':'Add New Movie';
+      km('kmTmdbResults').style.display = 'none';
       for(const [field,value] of Object.entries({kmTitle:movie.title||'',kmOriginal:movie.originalTitle||'',
         kmDistributor:movie.distributorName||'',kmLanguage:movie.language||'Hindi',kmGenre:movie.genre||'Drama',
         kmDuration:movie.durationMinutes||140,kmRelease:movie.releaseDate||'',kmCertificate:movie.certification||'UA',
         kmTrailer:movie.trailerUrl||'',kmPoster:movie.posterUrl||'',kmSynopsis:movie.synopsis||'',
-        kmBackdrop:movie.backdropUrl||'',kmExtras:(movie.additionalImages||[]).join('\n')})) km(field).value=value;
+        kmBackdrop:movie.backdropUrl||'',kmExtras:(movie.additionalImages||[]).join('\n'),
+        kmDirectorName:movie.director||'',kmDirectorImg:movie.directorImage||''})) km(field).value=value;
+      km('kmDirectorFile').value = '';
+      previewKioskDirector();
+      kioskCastMembers = Array.isArray(movie.castMembers) ? movie.castMembers.map(c => ({ ...c })) : [];
+      renderKioskCastEditor();
       const plan = getActiveKioskPlan();
       const mp = (plan.moviePrices && id && plan.moviePrices[id]) ? plan.moviePrices[id] : {};
       km('kmDistShare').value = movie.distributorSharePct ?? 50;
@@ -6321,7 +6518,17 @@
           });
         }
         const original = kioskMovies.find(m => m.id === kioskEditId) || {};
+        const cleanCast = kioskCastMembers.filter(c => String(c.name || '').trim()).map(c => ({
+          name: String(c.name).trim(),
+          character: String(c.character || '').trim(),
+          profileUrl: String(c.profileUrl || '').trim()
+        }));
         const payload = { ...original, id: kioskEditId || undefined, title: km('kmTitle').value.trim(),
+          tmdbId: kioskTmdbId || original.tmdbId || undefined,
+          director: km('kmDirectorName').value.trim(),
+          directorImage: km('kmDirectorImg').value.trim(),
+          castMembers: cleanCast,
+          cast: cleanCast.map(c => c.name).join(', '),
           distributorName: km('kmDistributor').value.trim(),
           distributorId: km('kmDistributor').value.trim() === original.distributorName ? original.distributorId : undefined,
           distributorSharePct: Number(km('kmDistShare').value || 50),

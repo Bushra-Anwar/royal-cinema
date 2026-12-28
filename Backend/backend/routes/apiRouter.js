@@ -4272,6 +4272,20 @@ async function handleApiRequestInner(req, res) {
   }
 
   // ===== MOVIES & SCHEDULES ERP ENDPOINTS =====
+  if (pathname === '/api/movies-erp/tmdb/search' && method === 'GET') {
+    const tmdbService = require('../services/tmdbService');
+    const out = await tmdbService.searchMovies(parsedUrl.query.q || parsedUrl.query.query || '');
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
+  if (pathname === '/api/movies-erp/tmdb/details' && method === 'GET') {
+    const tmdbService = require('../services/tmdbService');
+    const out = await tmdbService.getMovieDetails(parsedUrl.query.tmdbId || parsedUrl.query.id || '');
+    sendJson(res, out.statusCode || (out.ok ? 200 : 400), out);
+    return true;
+  }
+
   if (pathname === '/api/movies-erp/bootstrap' && method === 'GET') {
     const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
     const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
