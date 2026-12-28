@@ -1791,10 +1791,10 @@ body {
   }
   .erp-sidebar:not(.sb-expanded) .tab-btn,
   .erp-sidebar:not(.sb-expanded) .sb-link {
-    justify-content: center;
-    align-items: center;
+    justify-content: center !important;
+    align-items: center !important;
     gap: 0 !important;
-    padding: 10px 0 !important;
+    padding: 0 !important;
   }
   .erp-main-col {
     margin-left: 64px;
@@ -1908,7 +1908,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
   font-weight: 700 !important;
   box-shadow: inset 3px 0 0 var(--brand-orange) !important;
 }
-.erp-sidebar .tab-icon-lucide { width: 17px !important; height: 17px !important; margin-right: 0 !important; flex-shrink: 0; }
+.erp-sidebar .tab-icon-lucide,
+.erp-sidebar .tab-btn svg,
+.erp-sidebar .sb-link svg { width: 17px !important; height: 17px !important; margin: 0 !important; flex-shrink: 0; display: block; }
 
 .sb-footer {
   padding: 12px;
