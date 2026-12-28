@@ -148,6 +148,15 @@ async function confirmBooking(bookingData = {}) {
     const screen = bookingData.screenId
       ? cinemaScreenService.listScreens({ companyId: resolvedCompanyId }).find(s => s.id === bookingData.screenId)
       : null;
+    let allSchedules = [];
+    try { allSchedules = db.getMovieSchedules ? (db.getMovieSchedules() || []) : []; } catch (_) { allSchedules = []; }
+    const matchedShow = (bookingData.showId ? allSchedules.find(s => s.id === bookingData.showId) : null) ||
+      allSchedules.find(s => s.screenId === bookingData.screenId && s.showDate === bookingData.showDate &&
+        String(s.showTime || '').replace(/\s/g, '').toLowerCase() === String(bookingData.showTime || bookingData.showtime || '').replace(/\s/g, '').toLowerCase() &&
+        String(s.movieTitle || '').toLowerCase() === String(bookingData.movieTitle || bookingData.movie || '').toLowerCase());
+    if (matchedShow && String(matchedShow.status || '').toUpperCase() === 'CANCELLED') {
+      return { ok: false, success: false, statusCode: 409, error: 'This show has been cancelled and is not accepting bookings.' };
+    }
     const rows = Array.isArray(screen?.layout?.rows) ? screen.layout.rows : [];
     if (bookingData.screenId && !screen && !['S1', 'S2'].includes(bookingData.screenId)) {
       return { ok: false, success: false, statusCode: 404, error: 'Selected screen was not found.' };

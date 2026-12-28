@@ -199,13 +199,25 @@ function getMoviesBootstrap({ companyId, branchId }) {
   const screens = (db.getCinemaScreens ? (db.getCinemaScreens() || []) : []).filter(s => belongsToTenant(s, companyId, branchId));
   const schedules = (db.getMovieSchedules ? (db.getMovieSchedules() || []) : []).filter(s => belongsToTenant(s, companyId, branchId));
   const bookings = (db.getBookings ? (db.getBookings() || []) : []).filter(b => belongsToTenant(b, companyId, branchId));
-  const erp = getErpRecords().filter(r => belongsToTenant(r, companyId, branchId));
+  const erpTenant = getErpRecords().filter(r => belongsToTenant(r, companyId, null));
+  const erp = erpTenant.filter(r => belongsToTenant(r, companyId, branchId));
 
-  let movies = erp.filter(r => r.type === 'movies_catalog').map(r => displayMovieMedia({
-    id: r.id, ...r.payload, companyId: r.companyId, branchId: r.branchId,
-    createdAt: r.createdAt, createdBy: r.createdBy, updatedAt: r.updatedAt, updatedBy: r.updatedBy,
-    activity: movieActivity(r)
-  }));
+  let movies = erpTenant
+    .filter(r => r.type === 'movies_catalog')
+    .filter(r => {
+      if (!branchId) return true;
+      const p = r.payload || {};
+      const bIds = Array.isArray(p.branchIds) ? p.branchIds : [];
+      if (p.applyToAllBranches === true) return true;
+      if (bIds.length > 0) return bIds.includes(branchId);
+      if (r.branchId && r.branchId !== branchId) return false;
+      return true;
+    })
+    .map(r => displayMovieMedia({
+      id: r.id, ...r.payload, companyId: r.companyId, branchId: r.branchId,
+      createdAt: r.createdAt, createdBy: r.createdBy, updatedAt: r.updatedAt, updatedBy: r.updatedBy,
+      activity: movieActivity(r)
+    }));
   // Auto-include any movie titles from existing schedules that aren't in movies_catalog yet
   const titleSet = new Set(movies.map(m => String(m.title || '').toLowerCase()));
   for (const sc of schedules) {
@@ -225,12 +237,12 @@ function getMoviesBootstrap({ companyId, branchId }) {
     });
   }
 
-  const distributors = erp.filter(r => r.type === 'distributors').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
+  const distributors = erpTenant.filter(r => r.type === 'distributors').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
   const distributorNames = new Map(distributors.map(d => [d.id, d.companyName]));
   for (const movie of movies) if (movie.distributorId && distributorNames.has(movie.distributorId))
     movie.distributorName = distributorNames.get(movie.distributorId);
-  const agreements = erp.filter(r => r.type === 'movie_agreements').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
-  const pricingPlans = erp.filter(r => r.type === 'pricing_plans').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
+  const agreements = erpTenant.filter(r => r.type === 'movie_agreements').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
+  const pricingPlans = erpTenant.filter(r => r.type === 'pricing_plans').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
   const allocations = erp.filter(r => r.type === 'screen_allocations').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
   const settlements = erp.filter(r => r.type === 'distributor_settlements').map(r => ({ id: r.id, ...r.payload, createdAt: r.createdAt }));
 
@@ -786,15 +798,19 @@ async function saveShowSchedule({ companyId, branchId, body = {}, actor }) {
     return { ok: false, statusCode: 409, error: `Screen "${screen.name}" is currently under MAINTENANCE.` };
   }
 
-  const erp = getErpRecords().filter(r => belongsToTenant(r, companyId, branchId));
-  const movies = erp.filter(r => r.type === 'movies_catalog').map(r => r.payload);
-  const mvMeta = movies.find(m => String(m.title || '').toLowerCase() === movieTitle.toLowerCase());
+  const erp = getErpRecords().filter(r => belongsToTenant(r, companyId, null));
+  const movies = erp.filter(r => r.type === 'movies_catalog').map(r => ({ id: r.id, ...r.payload }));
+  const mvMeta = movies.find(m => (body.movieId && m.id === body.movieId) || String(m.title || '').toLowerCase() === movieTitle.toLowerCase());
   if (String(mvMeta?.availabilityStatus || mvMeta?.status || '').toUpperCase() === 'ARCHIVED') {
     return { ok: false, statusCode: 409, error: 'Archived movies cannot be scheduled. Restore the movie first.' };
   }
+  const todayIso = new Date().toISOString().slice(0, 10);
+  if (!body.allowPast && showDate < todayIso) {
+    return { ok: false, statusCode: 400, error: `Cannot schedule show in the past (${showDate}).` };
+  }
   const durationMinutes = Number(body.durationMinutes || mvMeta?.durationMinutes || 140);
   const bufferMinutes = Number(body.bufferMinutes ?? 20);
-  const status = String(body.status || 'PUBLISHED').toUpperCase();
+  const status = String(body.status || 'SCHEDULED').toUpperCase();
 
   // Check screening rights validity if publishing
   const agreements = erp.filter(r => r.type === 'movie_agreements').map(r => r.payload);
@@ -838,15 +854,19 @@ async function saveShowSchedule({ companyId, branchId, body = {}, actor }) {
     }
   }
 
-  const expectedEndTime = formatMinutesToTime(newStart + durationMinutes);
+  const expectedEndTime = String(body.endTime || '').trim() || formatMinutesToTime(newStart + durationMinutes);
+  const overridePrice = body.overridePrice != null && body.overridePrice !== '' ? Math.max(0, Number(body.overridePrice)) : null;
+  const movieId = body.movieId || mvMeta?.id || null;
   const actorName = actor?.name || actor?.username || 'Manager';
   let saved;
   if (body.id) {
-    const idx = schedules.findIndex(s => s.id === body.id);
+    const idx = schedules.findIndex(s => s.id === body.id && belongsToTenant(s, companyId, null));
+    if (idx === -1) return { ok: false, statusCode: 404, error: 'Show schedule not found.' };
     schedules[idx] = {
       ...schedules[idx],
       screenId,
       screenName: screen.name,
+      movieId: movieId || schedules[idx].movieId || null,
       movieTitle,
       language: String(body.language || schedules[idx].language || 'Hindi').trim(),
       format: String(body.format || schedules[idx].format || '2D').trim(),
@@ -855,6 +875,7 @@ async function saveShowSchedule({ companyId, branchId, body = {}, actor }) {
       expectedEndTime,
       durationMinutes,
       bufferMinutes,
+      overridePrice: overridePrice !== null ? overridePrice : (schedules[idx].overridePrice ?? null),
       pricingPlanId: body.pricingPlanId || schedules[idx].pricingPlanId || null,
       status,
       updatedAt: new Date().toISOString()
@@ -867,6 +888,7 @@ async function saveShowSchedule({ companyId, branchId, body = {}, actor }) {
       branchId: screen.branchId,
       screenId,
       screenName: screen.name,
+      movieId,
       movieTitle,
       language: String(body.language || 'Hindi').trim(),
       format: String(body.format || '2D').trim(),
@@ -875,6 +897,7 @@ async function saveShowSchedule({ companyId, branchId, body = {}, actor }) {
       expectedEndTime,
       durationMinutes,
       bufferMinutes,
+      overridePrice,
       pricingPlanId: body.pricingPlanId || null,
       status,
       createdBy: actorName,

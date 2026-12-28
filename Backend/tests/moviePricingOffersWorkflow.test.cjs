@@ -12,6 +12,8 @@ process.env.APP_SECRET_KEY = 'test-secret-movie-pricing-workflow';
 process.env.QR_PICKUP_SECRET = 'test-qr-movie-pricing-workflow';
 
 const db = require('../backend/database/db');
+const cinemaScreenService = require('../backend/services/cinemaScreenService');
+const bookingService = require('../backend/services/bookingService');
 const moviesScheduleService = require('../backend/services/moviesScheduleService');
 const { calculateTicketPrice } = require('../backend/services/ticketPricingEngine');
 const { quoteForShow } = require('../backend/services/ticketPricingService');
@@ -25,6 +27,18 @@ test('Movie edit, seat-class weekday/weekend/show pricing hierarchy, offer CRUD/
   await db.initStorage();
   const tenantA = 'cmp-tenant-a-' + Date.now();
   const tenantB = 'cmp-tenant-b-' + Date.now();
+  const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+  companies.push({
+    id: tenantA,
+    name: 'Cinema A',
+    status: 'active',
+    screenLimit: 4,
+    screens: 4,
+    maxScreens: 4,
+    branches: [{ id: 'br-a1', name: 'Main Branch', screensCount: 4, screenLimit: 4, maxScreens: 4, status: 'Active' }],
+    subscription: { status: 'Active', planName: '4 Screens', screenCount: 4, screenLimit: 4, maxScreens: 4 }
+  });
+  if (db.saveCompanies) db.saveCompanies(companies);
   const actorA = { id: 'usr-a', name: 'Manager A', role: 'MANAGER', companyId: tenantA };
   const actorB = { id: 'usr-b', name: 'Manager B', role: 'MANAGER', companyId: tenantB };
 
@@ -152,4 +166,64 @@ test('Movie edit, seat-class weekday/weekend/show pricing hierarchy, offer CRUD/
   });
   assert.equal(crossAttempt.ok, false);
   assert.equal(crossAttempt.statusCode, 404);
+
+  // 5. Show Scheduling: create screens, prevent past date, prevent overlap, allow different screens, cancelled show blocks booking
+  const scr1 = cinemaScreenService.createScreen({ companyId: tenantA, branchId: 'br-a1', name: 'Audi 1', screenNumber: 1, totalCapacity: 150, actor: actorA });
+  const scr2 = cinemaScreenService.createScreen({ companyId: tenantA, branchId: 'br-a1', name: 'Audi 2', screenNumber: 2, totalCapacity: 280, actor: actorA });
+  assert.equal(scr1.ok, true);
+  assert.equal(scr2.ok, true);
+
+  // Branch-filtered bootstrap still returns tenant movie with applyToAllBranches
+  const bootBr = moviesScheduleService.getMoviesBootstrap({ companyId: tenantA, branchId: 'br-a1' });
+  assert.ok(bootBr.movies.some(m => m.id === movieId));
+
+  // Past date rejected
+  const pastShow = await moviesScheduleService.saveShowSchedule({
+    companyId: tenantA, branchId: 'br-a1',
+    body: { movieId, movieTitle: 'King (Director Cut)', screenId: scr1.screen.id, showDate: '2020-01-01', showTime: '18:30' },
+    actor: actorA
+  });
+  assert.equal(pastShow.ok, false);
+  assert.equal(pastShow.statusCode, 400);
+
+  // Future show on Audi 1 with show-level overridePrice
+  const futureDate = '2027-01-15';
+  const show1 = await moviesScheduleService.saveShowSchedule({
+    companyId: tenantA, branchId: 'br-a1',
+    body: { movieId, movieTitle: 'King (Director Cut)', screenId: scr1.screen.id, showDate: futureDate, showTime: '18:30', durationMinutes: 180, bufferMinutes: 20, overridePrice: 450, status: 'SCHEDULED' },
+    actor: actorA
+  });
+  assert.equal(show1.ok, true);
+  assert.equal(show1.schedule.overridePrice, 450);
+
+  // Overlapping show on Audi 1 rejected (409)
+  const overlap = await moviesScheduleService.saveShowSchedule({
+    companyId: tenantA, branchId: 'br-a1',
+    body: { movieId, movieTitle: 'King (Director Cut)', screenId: scr1.screen.id, showDate: futureDate, showTime: '19:30', durationMinutes: 180 },
+    actor: actorA
+  });
+  assert.equal(overlap.ok, false);
+  assert.equal(overlap.statusCode, 409);
+
+  // Simultaneous show on Audi 2 allowed (200)
+  const show2 = await moviesScheduleService.saveShowSchedule({
+    companyId: tenantA, branchId: 'br-a1',
+    body: { movieId, movieTitle: 'King (Director Cut)', screenId: scr2.screen.id, showDate: futureDate, showTime: '18:30', durationMinutes: 180 },
+    actor: actorA
+  });
+  assert.equal(show2.ok, true);
+
+  // Show override price applied via quoteForShow
+  const qOverride = quoteForShow({ companyId: tenantA, branchId: 'br-a1', showId: show1.schedule.id, date: futureDate, movieId, categoryId: 'Silver', quantity: 1 });
+  assert.equal(qOverride.unitPrice, 450);
+
+  // Cancel show1 and verify new booking is rejected (409)
+  const cancelledShow = await moviesScheduleService.updateShowStatus({ companyId: tenantA, scheduleId: show1.schedule.id, nextStatus: 'CANCELLED', actor: actorA });
+  assert.equal(cancelledShow.ok, true);
+  const blockedBooking = await bookingService.confirmBooking({
+    companyId: tenantA, branchId: 'br-a1', showId: show1.schedule.id, screenId: scr1.screen.id,
+    movieTitle: 'King (Director Cut)', showDate: futureDate, showTime: '18:30', seats: ['A1']
+  });
+  assert.equal(blockedBooking.ok, false);
+  assert.equal(blockedBooking.statusCode, 409);
 });
