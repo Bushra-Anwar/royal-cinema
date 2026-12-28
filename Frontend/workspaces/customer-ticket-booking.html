@@ -6037,6 +6037,7 @@
         </div></div>
         <div id="kmPanelDist" class="km-panel"><div class="km-box"><h3>Distributor &amp; Pricing</h3>
           <div class="km-fields">
+            <label>Movie (for pricing) <select id="kmPricingMovieId" onchange="if(this.value) editKioskMovie(this.value, 'dist')"></select></label>
             <label>Distributor name * <input id="kmDistributorMirror" list="kmDistributors" oninput="document.getElementById('kmDistributor').value=this.value"></label>
             <label>Distributor share (%) <input id="kmDistShare" type="number" min="0" max="100" step="0.5" value="50"></label>
             <label>Base ticket price (₹) <input id="kmBasePrice" type="number" min="0" step="1" placeholder="e.g. 200"></label>
@@ -6464,7 +6465,7 @@
         kioskMessage('Offer deleted.');
       } catch (err) { kioskMessage(err.message || 'Could not delete offer.'); }
     }
-    function editKioskMovie(id='') {
+    function editKioskMovie(id='', initialTab='basic') {
       kioskEditId=id; const movie=kioskMovies.find(m=>m.id===id)||{};
       kioskTmdbId = movie.tmdbId || null;
       km('kioskMovieHeading').textContent=id?'Edit Movie':'Add New Movie';
@@ -6492,9 +6493,22 @@
       km('kmPricePlatWe').value = mp.weekend?.Platinum ?? mp.Platinum ?? 350;
       km('kmPriceVipWd').value = mp.weekday?.VIP ?? mp.VIP ?? plan.categoryPrices?.VIP ?? 400;
       km('kmPriceVipWe').value = mp.weekend?.VIP ?? mp.VIP ?? 500;
-      const showSel = km('kmShowOverrideId'); showSel.replaceChildren(new Option('-- Select Scheduled Show --', ''));
-      for (const sh of kioskShows.filter(s => !id || s.movieId === id || String(s.movieTitle || '').toLowerCase() === String(movie.title || '').toLowerCase())) {
-        showSel.append(new Option(`${sh.showDate || ''} ${sh.showTime || sh.startTime || ''}`, sh.id));
+      const pmSel = km('kmPricingMovieId');
+      if (pmSel) {
+        pmSel.replaceChildren();
+        if (!id) pmSel.append(new Option(km('kmTitle').value.trim() || 'New Movie', ''));
+        for (const m of kioskMovies) {
+          pmSel.append(new Option(m.title || m.id, m.id));
+        }
+        if (id) pmSel.value = id;
+      }
+      const showSel = km('kmShowOverrideId');
+      const movieShows = kioskShows.filter(s => !id || s.movieId === id || String(s.movieTitle || '').toLowerCase() === String(movie.title || '').toLowerCase());
+      const listedShows = movieShows.length ? movieShows : kioskShows;
+      showSel.replaceChildren(new Option(listedShows.length ? '-- Select Scheduled Show --' : '-- No scheduled shows yet --', ''));
+      for (const sh of listedShows) {
+        const label = `${sh.movieTitle || movie.title || 'Show'} · ${sh.screenName || sh.screenId || 'Screen'} · ${sh.showDate || ''} ${sh.showTime || sh.startTime || ''}`.trim();
+        showSel.append(new Option(label, sh.id));
       }
       km('kmShowOverridePrice').value = '';
       showSel.onchange = () => {
@@ -6502,7 +6516,7 @@
         km('kmShowOverridePrice').value = (sid && plan.showPrices?.[sid]?.default != null) ? plan.showPrices[sid].default : '';
       };
       km('kmFile').value='';km('kmTrailerPreview').replaceChildren();previewKioskPoster();
-      km('kioskMovieListWrap').hidden=true;km('kioskMovieForm').hidden=false;showKioskMovieTab('basic');
+      km('kioskMovieListWrap').hidden=true;km('kioskMovieForm').hidden=false;showKioskMovieTab(initialTab || 'basic');
       resetKioskOfferForm();
       renderKioskOffersList();
     }
