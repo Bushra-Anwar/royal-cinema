@@ -568,20 +568,77 @@ export const CustomerBookingPage: React.FC = () => {
 
       <Modal open={ticketModalOpen} onClose={() => setTicketModalOpen(false)} title="Digital E-Ticket Confirmed">
         <div className="space-y-3 text-sm">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-royal-orange">
-            {confirmedRecord?.companyName || resolvedCompanyName} &middot; {confirmedRecord?.branchName || resolvedBranchName}
-          </p>
-          <p>
-            <strong>Booking ID:</strong> {confirmedBookingId}
-          </p>
-          <p>
-            <strong>Movie:</strong> {confirmedRecord?.movieTitle || activeMovie?.title || 'Feature Film'} ({confirmedRecord?.showDate || selectedDate} · {confirmedRecord?.showTime || showTime})
-          </p>
-          <p>
-            <strong>Seats:</strong> {(confirmedRecord?.seats || selectedSeats).join(', ')}
-          </p>
-          <p>
-            <strong>Payment:</strong> {confirmedRecord?.paymentMode || paymentMode} · <strong>Total Paid:</strong> ₹{confirmedRecord?.amount ?? payableTotal}
+          {(confirmedRecord?.seats || selectedSeats).map((seat) => {
+            const coName = confirmedRecord?.companyName || resolvedCompanyName || 'Cinema';
+            const brName = confirmedRecord?.branchName || resolvedBranchName || '';
+            const mvName = confirmedRecord?.movieTitle || activeMovie?.title || 'Feature Film';
+            const dtVal = confirmedRecord?.showDate || selectedDate;
+            const tmVal = confirmedRecord?.showTime || showTime;
+            return (
+              <div
+                key={seat}
+                className="flex flex-col sm:flex-row rounded-2xl border border-royal-border bg-royal-subtle/40 overflow-hidden"
+              >
+                <div className="sm:w-48 shrink-0 p-3.5 bg-royal-subtle border-b sm:border-b-0 sm:border-r border-dashed border-royal-border-strong flex flex-col justify-between gap-2 font-mono">
+                  <div className="space-y-1">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-royal-orange truncate">
+                      {coName}
+                    </div>
+                    <div className="text-xs font-extrabold text-royal-ink leading-snug line-clamp-2 break-words">
+                      {mvName.toUpperCase()}
+                    </div>
+                    <div className="text-[10px] font-bold text-royal-ink-muted">
+                      {dtVal} &middot; {tmVal}
+                    </div>
+                    <div className="text-[11px] font-extrabold text-royal-ink">
+                      SEAT: {seat}
+                    </div>
+                  </div>
+                  <div
+                    className="h-7 w-full"
+                    style={{
+                      background:
+                        'repeating-linear-gradient(90deg, #111 0 2px, #fff 2px 4px, #111 4px 5px, #fff 5px 8px)'
+                    }}
+                    aria-label="Ticket Barcode"
+                  />
+                  <div className="text-[9px] text-center text-royal-ink-muted">{confirmedBookingId}</div>
+                </div>
+                <div className="flex-1 p-3.5 flex flex-col justify-between gap-2">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-royal-ink-muted">
+                      {confirmedRecord?.paymentMode || paymentMode} &middot; CONFIRMED
+                    </div>
+                    <div className="font-bold text-base text-royal-ink">{mvName.toUpperCase()}</div>
+                    <div className="text-xs text-royal-ink-muted">
+                      {brName}{confirmedRecord?.screenName ? ` · ${confirmedRecord.screenName}` : ''}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-2 border-t border-royal-border/60">
+                    <div>
+                      <div className="text-[9px] text-royal-ink-muted">DATE</div>
+                      <strong className="text-royal-orange">{dtVal}</strong>
+                    </div>
+                    <div>
+                      <div className="text-[9px] text-royal-ink-muted">TIME</div>
+                      <strong className="text-royal-orange">{tmVal}</strong>
+                    </div>
+                    <div>
+                      <div className="text-[9px] text-royal-ink-muted">SEAT</div>
+                      <strong className="text-royal-orange">{seat}</strong>
+                    </div>
+                    <div>
+                      <div className="text-[9px] text-royal-ink-muted">BOOKING ID</div>
+                      <strong className="text-royal-orange break-all">{confirmedBookingId}</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          <p className="text-xs text-royal-ink-muted">
+            <strong>Payment:</strong> {confirmedRecord?.paymentMode || paymentMode} &middot;{' '}
+            <strong>Total Paid:</strong> ₹{confirmedRecord?.amount ?? payableTotal}
           </p>
           <div className="pt-2 flex flex-wrap gap-2">
             <Button href="/food-menu" variant="primary" size="sm">
