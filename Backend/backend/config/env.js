@@ -100,6 +100,8 @@ module.exports = {
   GMAIL_USER: process.env.GMAIL_USER || ENV.GMAIL_USER || '',
   GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD || ENV.GMAIL_APP_PASSWORD || '',
   MAIL_FROM: process.env.MAIL_FROM || ENV.MAIL_FROM || process.env.GMAIL_USER || ENV.GMAIL_USER || '',
+  TMDB_API_KEY: String(process.env.TMDB_API_KEY || ENV.TMDB_API_KEY || '').trim(),
+  TMDB_READ_ACCESS_TOKEN: String(process.env.TMDB_READ_ACCESS_TOKEN || ENV.TMDB_READ_ACCESS_TOKEN || '').trim(),
   ROOT_DIR,
   FRONTEND_DIR,
   reloadEnv: loadEnv

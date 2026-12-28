@@ -53,6 +53,10 @@ function displayMovieMedia(movie) {
     backdropStorageRef: String(movie.backdropUrl || '').startsWith('movie-media:') ? movie.backdropUrl : '',
     additionalImageRefs: Array.isArray(movie.additionalImages) ? movie.additionalImages : [],
     backdropUrl: displayMovieImage(movie.backdropUrl), bannerUrl: displayMovieImage(movie.bannerUrl),
+    directorImage: displayMovieImage(movie.directorImage),
+    castMembers: Array.isArray(movie.castMembers)
+      ? movie.castMembers.map(cm => ({ ...cm, profileUrl: displayMovieImage(cm.profileUrl) }))
+      : [],
     additionalImages: (Array.isArray(movie.additionalImages) ? movie.additionalImages : []).map(displayMovieImage) };
 }
 
@@ -341,11 +345,25 @@ async function saveMovie({ companyId, branchId, body = {}, actor }) {
 
   const posterUrl = await persistMovieImage(body.posterUrl, companyId);
   const backdropUrl = await persistMovieImage(body.backdropUrl || body.bannerUrl, companyId);
+  const directorImage = await persistMovieImage(body.directorImage, companyId);
+  const rawCastMembers = Array.isArray(body.castMembers) ? body.castMembers : [];
+  const seenCastNames = new Set();
+  const castMembers = [];
+  for (const cm of rawCastMembers) {
+    const name = String(cm?.name || '').trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seenCastNames.has(key)) continue;
+    seenCastNames.add(key);
+    const profileUrl = await persistMovieImage(cm?.profileUrl || '', companyId);
+    castMembers.push({ name, character: String(cm?.character || '').trim(), profileUrl });
+  }
   const additionalImages = await Promise.all((Array.isArray(body.additionalImages) ? body.additionalImages : [])
     .map(image => persistMovieImage(image, companyId)));
   const payload = {
     title,
     originalTitle: String(body.originalTitle || '').trim(),
+    tmdbId: body.tmdbId ? Number(body.tmdbId) : undefined,
     additionalImages: additionalImages.filter(Boolean),
     synopsis: String(body.synopsis || '').trim(),
     durationMinutes: Math.max(30, Number(body.durationMinutes || 140)),
@@ -359,7 +377,9 @@ async function saveMovie({ companyId, branchId, body = {}, actor }) {
     country: String(body.country || 'India').trim(),
     productionCompany: String(body.productionCompany || '').trim(),
     director: String(body.director || '').trim(),
-    cast: String(body.cast || '').trim(),
+    directorImage,
+    castMembers,
+    cast: castMembers.length ? castMembers.map(c => c.name).join(', ') : String(body.cast || '').trim(),
     subtitles: Boolean(body.subtitles),
     formats: formatsArr.length ? formatsArr : ['2D'],
     format: formatsArr[0] || '2D',
@@ -570,6 +590,11 @@ function getPublicMovies({ companyId, branchId, strictTenant = false } = {}) {
         soundFormat: p.soundFormat || 'Dolby Atmos',
         posterUrl: p.posterUrl || '',
         backdropUrl: p.backdropUrl || p.bannerUrl || '',
+        director: p.director || '',
+        directorImage: p.directorImage || '',
+        cast: p.cast || '',
+        castMembers: Array.isArray(p.castMembers) ? p.castMembers : [],
+        tmdbId: p.tmdbId || null,
         availabilityStatus: String(p.availabilityStatus || 'NOW_PLAYING').toUpperCase(),
         distributorName: dist?.companyName || p.distributorName || '',
         distributor: dist ? {
