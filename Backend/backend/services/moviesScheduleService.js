@@ -300,6 +300,9 @@ async function saveMovie({ companyId, branchId, body = {}, actor }) {
   if (!body.id) {
     const dup = erp.find(r => r.type === 'movies_catalog' && belongsToTenant(r, companyId, null) && String(r.payload?.title || '').toLowerCase() === title.toLowerCase());
     if (dup) return { ok: false, statusCode: 409, error: `Movie "${title}" already exists in the library.` };
+  } else if (String(body.id).startsWith('mv_auto_')) {
+    const existingByTitle = erp.find(r => r.type === 'movies_catalog' && belongsToTenant(r, companyId, null) && String(r.payload?.title || '').toLowerCase() === title.toLowerCase());
+    if (existingByTitle) body.id = existingByTitle.id;
   }
 
   // Resolve or auto-create distributor if distributorName is supplied
