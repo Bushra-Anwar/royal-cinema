@@ -10,7 +10,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Arteyssa IT Solutions ERP — Cloud Service & Multi-Station POS</title>
+<title>Arteyssa IT Solutions — Cloud Service & Multi-Station POS</title>
 <style>
 :root {
   --primary-navy: #0e2942;
@@ -1761,20 +1761,48 @@ body {
   border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  z-index: 40;
-  transition: width 0.2s ease, transform 0.24s ease;
+  z-index: 60;
+  transition: width 0.2s ease, transform 0.24s ease, box-shadow 0.2s ease;
+}
+@media (min-width: 981px) {
+  .erp-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 64px;
+  }
+  .erp-sidebar.sb-expanded {
+    width: 248px;
+    box-shadow: 12px 0 32px rgba(24, 20, 18, 0.12);
+  }
+  .erp-sidebar:not(.sb-expanded) .sb-hide {
+    display: none !important;
+  }
+  .erp-sidebar:not(.sb-expanded) .sb-header {
+    padding: 0 12px;
+    justify-content: center;
+  }
+  .erp-sidebar:not(.sb-expanded) .sb-collapse-btn {
+    display: none !important;
+  }
+  .erp-sidebar:not(.sb-expanded) .tab-btn,
+  .erp-sidebar:not(.sb-expanded) .sb-link {
+    justify-content: center;
+    padding: 10px 0 !important;
+  }
+  .erp-main-col {
+    margin-left: 64px;
+  }
+  body.rc-sidebar-push .erp-sidebar.sb-expanded ~ .erp-main-col {
+    margin-left: 248px;
+  }
 }
 .erp-sidebar.collapsed {
-  width: 0 !important;
-  min-width: 0 !important;
-  overflow: hidden !important;
-  border-right: none !important;
-  padding: 0 !important;
-  opacity: 0;
-  pointer-events: none;
+  width: 64px;
 }
 #sidebarExpandBtn { display: none; }
-body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
+body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
 
 .sb-header {
   height: 64px;
@@ -2134,7 +2162,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 <!-- ====================================================== -->
 <div id="welcomeSplash" class="hidden">
   <div class="splash-icon" id="splashIcon">👑</div>
-  <h1 class="splash-title" id="splashTitle">Welcome to Arteyssa IT Solutions ERP</h1>
+  <h1 class="splash-title" id="splashTitle">Welcome to Arteyssa IT Solutions</h1>
   <p class="splash-sub" id="splashSub">Initializing your cloud workstation and services...</p>
   <div class="splash-bar"><div class="splash-bar-fill"></div></div>
 </div>
@@ -2247,7 +2275,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         <!-- VIEW 1: SIGN IN VIEW -->
         <div id="loginFormContainer">
           <h2 class="form-welcome-title">Welcome Back!</h2>
-          <p class="form-welcome-sub">Sign in to access your Arteyssa IT Solutions ERP account</p>
+          <p class="form-welcome-sub">Sign in to access your Arteyssa IT Solutions account</p>
 
           <form id="loginForm" novalidate>
             <!-- Input 1: Email or Username -->
@@ -2488,7 +2516,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
     <div class="sb-footer sb-hide">
       <div style="font-size:11px;color:var(--ink-500);">Cloud POS &amp; Multi-Station</div>
-      <div id="erpFooterVersion" style="font-size:11.5px;font-weight:700;color:var(--ink-900);margin-top:2px;">Arteyssa IT Solutions ERP v0.3.2</div>
+      <div id="erpFooterVersion" style="font-size:11.5px;font-weight:700;color:var(--ink-900);margin-top:2px;">Arteyssa IT Solutions v0.3.2</div>
       <a href="/legal-centre.html" target="_blank" style="display:inline-block;margin-top:4px;font-size:11px;color:var(--brand-orange);text-decoration:none;font-weight:600;">Legal &amp; Compliance Centre</a>
     </div>
   </aside>
@@ -2779,8 +2807,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
           <div style="display:flex;align-items:center;gap:12px;">
             <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" style="width:46px;height:46px;object-fit:contain;flex-shrink:0;">
             <div>
-              <span id="erpAboutVersion" style="display:inline-block;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;margin-bottom:4px;">ARTEYSSA IT SOLUTIONS ERP v0.3.2</span>
-              <h2 style="font-size:20px;font-weight:800;color:#181412;margin:0;">About Arteyssa <span style="color:#ea580c;">IT Solutions</span> ERP</h2>
+              <span id="erpAboutVersion" style="display:inline-block;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;margin-bottom:4px;">ARTEYSSA IT SOLUTIONS v0.3.2</span>
+              <h2 style="font-size:20px;font-weight:800;color:#181412;margin:0;">About Arteyssa <span style="color:#ea580c;">IT Solutions</span></h2>
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -2790,7 +2818,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         </div>
 
         <p style="font-size:13.5px;line-height:1.65;color:#475569;margin:0 0 16px;">
-          <strong>Arteyssa IT Solutions ERP</strong> is a unified cloud &amp; desktop cinema operations platform built for multiplexes and single-screen theatres. All ticketing, concessions, seat QR orders, and GST e-bills sync securely with your cinema tenant.
+          <strong>Arteyssa IT Solutions</strong> is a unified cloud &amp; desktop cinema operations platform built for multiplexes and single-screen theatres. All ticketing, concessions, seat QR orders, and GST e-bills sync securely with your cinema tenant.
         </p>
 
         <div id="aboutClientLicenseGrid" class="erp-settings-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px;">
@@ -2821,7 +2849,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
         </div>
 
         <div id="aboutUpdateStatusBox" style="padding:12px 14px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12.5px;color:#334155;margin-bottom:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
-          <span><strong>Application &amp; Update Status:</strong> <span id="aboutUpdateStatusText">Running Arteyssa IT Solutions ERP v0.3.2</span></span>
+          <span><strong>Application &amp; Update Status:</strong> <span id="aboutUpdateStatusText">Running Arteyssa IT Solutions v0.3.2</span></span>
           <span style="font-size:12px;color:#64748b;">License: Authorized Client Workstation</span>
         </div>
 
@@ -2962,25 +2990,29 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
 
     list.innerHTML = companyBranchesCache.map(b => {
       const sub = b.subscription || {};
-      const isAct = sub.status === 'active';
-      const isCurrent = b.branchId === activeBranchId;
+      const brId = b.branchId || b.id || '';
+      const brName = b.branchName || b.name || b.city || 'Main Branch';
+      const rawStatus = String(sub.status || b.effectiveStatus || b.status || 'Active').trim().toLowerCase();
+      const isAct = !b.isExpired && rawStatus === 'active';
+      const isCurrent = brId === activeBranchId;
+      const screensCnt = b.screens || b.screensCount || 1;
 
       return `
-        <div style="border:1.5px solid ${isCurrent ? '#ea580c' : isAct ? '#e2e8f0' : '#fecaca'};background:${isCurrent ? '#fffaf5' : isAct ? '#ffffff' : '#fef2f2'};border-radius:12px;padding:14px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="selectBranchFromModal('${b.branchId}')">
+        <div style="border:1.5px solid ${isCurrent ? '#ea580c' : isAct ? '#e2e8f0' : '#fecaca'};background:${isCurrent ? '#fffaf5' : isAct ? '#ffffff' : '#fef2f2'};border-radius:12px;padding:14px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="selectBranchFromModal('${brId}')">
           <div>
             <div style="display:flex;align-items:center;gap:8px;">
-              <strong style="font-size:13.5px;color:#0f172a;">${b.branchName}</strong>
+              <strong style="font-size:13.5px;color:#0f172a;">${brName}</strong>
               ${isCurrent ? '<span style="font-size:10px;padding:2px 6px;border-radius:4px;background:#ea580c;color:#fff;font-weight:800;">CURRENT POS</span>' : ''}
               ${isAct ? '<span style="font-size:10px;padding:2px 6px;border-radius:4px;background:#dcfce7;color:#16a34a;font-weight:700;">ACTIVE</span>' : '<span style="font-size:10px;padding:2px 6px;border-radius:4px;background:#fee2e2;color:#dc2626;font-weight:700;">EXPIRED</span>'}
             </div>
             <div style="font-size:11.5px;color:#64748b;margin-top:3px;">
-              ${b.city || 'Gujarat'} &bull; ${b.screens || 1} Screen &bull; Plan: <b>${sub.planName || 'Standard'}</b> &bull; Valid till: ${sub.validTill || 'N/A'}
+              ${b.city || 'Gujarat'} &bull; ${screensCnt} Screen${screensCnt > 1 ? 's' : ''} &bull; Plan: <b>${sub.planName || 'Standard'}</b> &bull; Valid till: ${sub.validTill || 'N/A'}
             </div>
           </div>
           <div>
             ${isAct 
               ? `<button type="button" style="padding:6px 14px;border-radius:8px;background:${isCurrent ? '#ea580c' : '#f1f5f9'};color:${isCurrent ? '#fff' : '#0f172a'};border:none;font-weight:750;font-size:11.5px;cursor:pointer;">${isCurrent ? 'Selected' : 'Switch Branch'}</button>`
-              : `<button type="button" onclick="event.stopPropagation(); window.open('client-portal.html', '_blank')" style="padding:6px 14px;border-radius:8px;background:#dc2626;color:#fff;border:none;font-weight:750;font-size:11.5px;cursor:pointer;">Renew Branch &rarr;</button>`
+              : `<button type="button" onclick="event.stopPropagation(); window.location.href='/client-portal.html'" style="padding:6px 14px;border-radius:8px;background:#dc2626;color:#fff;border:none;font-weight:750;font-size:11.5px;cursor:pointer;">Renew Branch &rarr;</button>`
             }
           </div>
         </div>
@@ -2993,14 +3025,15 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     if (!target) return;
     const tName = target.branchName || target.name || target.city || 'Main Branch';
 
-    if (target.subscription && target.subscription.status !== 'active') {
+    const targetSubStatus = String(target.subscription?.status || target.effectiveStatus || target.status || 'Active').trim().toLowerCase();
+    if (target.isExpired || targetSubStatus !== 'active') {
       const alertBox = document.getElementById('branchAlertBox');
       alertBox.classList.remove('hidden');
       alertBox.innerHTML = `
         <strong>⚠️ ${tName} Subscription Expired:</strong><br>
-        ${tName} subscription ended on ${target.subscription.validTill || 'N/A'}. Workstation access for this branch is temporarily restricted.
+        ${tName} subscription ended on ${target.subscription?.validTill || 'N/A'}. Workstation access for this branch is temporarily restricted.
         <div style="margin-top:8px;">
-          <a href="client-portal.html" target="_blank" style="color:#dc2626;font-weight:800;text-decoration:underline;">Click here to Renew Branch in Client Portal &rarr;</a>
+          <a href="/client-portal.html" style="color:#dc2626;font-weight:800;text-decoration:underline;">Click here to Renew Branch in Client Portal &rarr;</a>
         </div>
       `;
       return;
@@ -4616,11 +4649,34 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   }
 
   
-  window.toggleSidebarCollapse = function() {
+  let outerHovered = false;
+  let outerPinned = false;
+  function syncOuterSidebarState() {
     const sb = document.getElementById('erpSidebar');
     if (!sb) return;
-    const isCollapsed = sb.classList.toggle('collapsed');
-    document.body.classList.toggle('rc-sidebar-collapsed', isCollapsed);
+    const expanded = outerPinned || outerHovered;
+    sb.classList.toggle('sb-expanded', expanded);
+    sb.classList.toggle('collapsed', !expanded);
+    const btn = document.getElementById('sidebarCollapseBtn');
+    if (btn) {
+      btn.setAttribute('aria-pressed', outerPinned ? 'true' : 'false');
+      btn.title = outerPinned ? 'Unpin Sidebar' : 'Pin Sidebar Open';
+    }
+  }
+  (function initOuterSidebarHover() {
+    const sb = document.getElementById('erpSidebar');
+    if (!sb) return;
+    sb.addEventListener('mouseenter', () => { outerHovered = true; syncOuterSidebarState(); });
+    sb.addEventListener('mouseleave', () => { outerHovered = false; syncOuterSidebarState(); });
+    sb.addEventListener('focusin', () => { outerHovered = true; syncOuterSidebarState(); });
+    sb.addEventListener('focusout', (e) => {
+      if (!sb.contains(e.relatedTarget)) { outerHovered = false; syncOuterSidebarState(); }
+    });
+    syncOuterSidebarState();
+  })();
+  window.toggleSidebarCollapse = function() {
+    outerPinned = !outerPinned;
+    syncOuterSidebarState();
   };
   window.toggleMobileSidebar = function(force) {
     const sb = document.getElementById('erpSidebar');
@@ -6043,7 +6099,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
     </div>
 
     <div style="display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid #e2e8f0;">
-      <a href="client-portal.html" target="_blank" style="font-size:12px;color:#ea580c;font-weight:750;text-decoration:none">
+      <a href="/client-portal.html" style="font-size:12px;color:#ea580c;font-weight:750;text-decoration:none">
         🏢 Open Client Portal for Branch Licenses &rarr;
       </a>
       <button type="button" class="modal-cancel" onclick="closeBranchModal()">Close</button>
@@ -6718,9 +6774,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
               if (!v) return;
               const cleanV = String(v).replace(/^v/i, '');
               const fv = document.getElementById('erpFooterVersion');
-              if (fv) fv.textContent = 'Arteyssa IT Solutions ERP v' + cleanV;
+              if (fv) fv.textContent = 'Arteyssa IT Solutions v' + cleanV;
               const av = document.getElementById('erpAboutVersion');
-              if (av) av.textContent = 'ARTEYSSA IT SOLUTIONS ERP v' + cleanV;
+              if (av) av.textContent = 'ARTEYSSA IT SOLUTIONS v' + cleanV;
             })
             .catch(() => {});
         } catch (_) {}
