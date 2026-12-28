@@ -3809,8 +3809,8 @@
       if (cap > 0) return buildProportionalSeatLayout(cap);
       const nameNumber = String(activeScreen?.name || '').match(/(?:screen|audi(?:torium)?)\s*[-#:]?\s*(\d+)/i);
       const scrNum = Number(activeScreen?.screenNumber || nameNumber?.[1] || String(activeScreen?.id || '').match(/^S(\d+)$/i)?.[1] || 0);
-      if (activeScreen?.id === 'S1' && scrNum === 1) return SEAT_LAYOUTS.S2;
-      if (activeScreen?.id === 'S2' && scrNum === 2) return SEAT_LAYOUTS.S1;
+      if (scrNum === 2) return SEAT_LAYOUTS.S1;
+      if (scrNum === 1) return SEAT_LAYOUTS.S2;
       return SEAT_LAYOUTS.S2;
     }
     function getSeatRow(row) { return getActiveSeatLayout().find(item => item.row === row); }
