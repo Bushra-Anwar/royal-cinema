@@ -2573,8 +2573,10 @@ async function handleApiRequestInner(req, res) {
     const planName = ['Starter', 'Professional', 'Enterprise'].includes(body.planName) ? body.planName : 'Professional';
     const billingCycle = body.billingCycle === 'Monthly' ? 'Monthly' : 'Yearly';
     const priceMap = {
-      'Starter': { Monthly: 999, Yearly: 9999 },
-      'Professional': { Monthly: 1699, Yearly: 16999 },
+      'Starter': { Monthly: 2999, Yearly: 35000 },
+      'Single Screen': { Monthly: 2999, Yearly: 35000 },
+      'Professional': { Monthly: 5000, Yearly: 60000 },
+      'Twin Multiplex': { Monthly: 5000, Yearly: 60000 },
       'Enterprise': { Monthly: 2499, Yearly: 24999 }
     };
     const amount = priceMap[planName][billingCycle];
@@ -2673,8 +2675,10 @@ async function handleApiRequestInner(req, res) {
     const cycle = billingCycle || 'Yearly';
 
     const priceMap = {
-      'Starter': { Monthly: '₹999', Yearly: '₹9,999', screens: 1, devices: 2 },
-      'Professional': { Monthly: '₹1,699', Yearly: '₹16,999', screens: 2, devices: 4 },
+      'Starter': { Monthly: '₹2,999', Yearly: '₹35,000', screens: 1, devices: 2 },
+      'Single Screen': { Monthly: '₹2,999', Yearly: '₹35,000', screens: 1, devices: 2 },
+      'Professional': { Monthly: '₹5,000', Yearly: '₹60,000', screens: 2, devices: 4 },
+      'Twin Multiplex': { Monthly: '₹5,000', Yearly: '₹60,000', screens: 2, devices: 4 },
       'Enterprise': { Monthly: '₹2,499', Yearly: '₹24,999', screens: 4, devices: 8 }
     };
     const pInfo = priceMap[selectedPlan] || priceMap['Professional'];

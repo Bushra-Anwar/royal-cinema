@@ -18,19 +18,32 @@ function getCompanyAndBranch(companyId, branchId) {
   return { company: null, branch: null };
 }
 
+function resolvePurchasedScreenLimit(company) {
+  if (!company) return 1;
+  const explicit = Number(
+    company.screenLimit ??
+    company.maxScreens ??
+    company.subscription?.screenLimit ??
+    company.subscription?.maxScreens ??
+    company.subscription?.screenCount ??
+    company.screens
+  );
+  if (Number.isFinite(explicit) && explicit > 0) return explicit;
+  const pn = String(company.subscription?.planName || company.planName || '').toLowerCase();
+  if (pn.includes('single') || pn.includes('starter') || pn.includes('1 screen')) return 1;
+  if (pn.includes('twin') || pn.includes('2 screen') || pn.includes('professional')) return 2;
+  if (pn.includes('4 screen') || pn.includes('four')) return 4;
+  return 1;
+}
+
 function getScreenEntitlement({ companyId, branchId = null }) {
   const { company, branch } = getCompanyAndBranch(companyId, branchId);
   if (!company) {
     return { ok: false, maxScreens: 0, usedScreens: 0, remainingScreens: 0 };
   }
-  const branches = Array.isArray(company.branches) ? company.branches : [];
-  const branchTotal = branches.reduce((s, b) => s + Number(b.screensCount || 0), 0);
-  const maxScreens = branchId && branch
-    ? Math.max(1, Number(branch.screensCount || company.screens || 1))
-    : Math.max(1, branchTotal || Number(company.screens || 1));
-
-  const allScreens = db.getCinemaScreens().filter(s => s.companyId === company.id && (!branchId || s.branchId === branchId));
-  const usedScreens = allScreens.length;
+  const maxScreens = resolvePurchasedScreenLimit(company);
+  const allCompanyScreens = db.getCinemaScreens().filter(s => s.companyId === company.id);
+  const usedScreens = allCompanyScreens.length;
   return {
     ok: true,
     companyId: company.id,
@@ -43,7 +56,14 @@ function getScreenEntitlement({ companyId, branchId = null }) {
 }
 
 function listScreens({ companyId, branchId = null, publishedOnly = false }) {
-  let screens = db.getCinemaScreens();
+  const raw = db.getCinemaScreens();
+  const seen = new Set();
+  let screens = [];
+  for (const s of raw) {
+    if (!s || !s.id || seen.has(s.id)) continue;
+    seen.add(s.id);
+    screens.push(s);
+  }
   if (companyId) screens = screens.filter(s => s.companyId === companyId);
   if (branchId) screens = screens.filter(s => s.branchId === branchId);
   if (publishedOnly) screens = screens.filter(s => s.status === 'PUBLISHED');
@@ -60,8 +80,10 @@ function createScreen({ companyId, branchId, name, screenNumber, auditoriumType 
     return {
       ok: false,
       statusCode: 403,
-      code: 'SCREEN_LIMIT_REACHED',
-      error: `Screen limit reached (${ent.usedScreens}/${ent.maxScreens} screens permitted by your ${ent.planName} subscription). Upgrade your plan to add more screens.`
+      code: 'SCREEN_LIMIT_EXCEEDED',
+      limit: ent.maxScreens,
+      usedScreens: ent.usedScreens,
+      error: `Your current subscription allows only ${ent.maxScreens} screen(s). Upgrade your plan to add more screens and continue.`
     };
   }
 

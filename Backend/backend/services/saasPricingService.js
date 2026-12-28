@@ -19,7 +19,7 @@ const DEFAULT_PRICING_CONFIG = {
       id: 'single_screen',
       planName: 'Single Screen',
       screenLimit: 1,
-      annualPrice: 9999,
+      annualPrice: 35000,
       monthlyPrice: null,
       contactForPricing: false,
       badge: '1 Screen',

@@ -31,6 +31,24 @@ function getCompanyBranches(companyId) {
   };
 }
 
+function resolveCompanyScreenLimit(c) {
+  if (!c) return 1;
+  const explicit = Number(
+    c.screenLimit ??
+    c.maxScreens ??
+    c.subscription?.screenLimit ??
+    c.subscription?.maxScreens ??
+    c.subscription?.screenCount ??
+    c.screens
+  );
+  if (Number.isFinite(explicit) && explicit > 0) return explicit;
+  const pn = String(c.subscription?.planName || c.planName || '').toLowerCase();
+  if (pn.includes('single') || pn.includes('starter') || pn.includes('1 screen')) return 1;
+  if (pn.includes('twin') || pn.includes('2 screen') || pn.includes('professional')) return 2;
+  if (pn.includes('4 screen') || pn.includes('four')) return 4;
+  return 1;
+}
+
 function addBranch(companyId, branchData) {
   const name = String(branchData.name || branchData.branchName || '').trim();
   const { city, state, screensCount, planName, billingCycle } = branchData;
@@ -49,16 +67,30 @@ function addBranch(companyId, branchData) {
   }
 
   const branchId = 'br-' + Date.now().toString().slice(-6);
-  const selectedPlan = planName || 'Professional';
+  const selectedPlan = planName || 'Single Screen';
   const cycle = billingCycle || 'Yearly';
 
   const priceMap = {
-    'Starter': { Monthly: '₹999', Yearly: '₹9,999', screens: 1, devices: 2 },
-    'Professional': { Monthly: '₹1,699', Yearly: '₹16,999', screens: 2, devices: 4 },
-    'Enterprise': { Monthly: '₹2,499', Yearly: '₹24,999', screens: 4, devices: 8 }
+    'Starter': { Monthly: '₹2,999', Yearly: '₹35,000', screens: 1, devices: 2 },
+    'Single Screen': { Monthly: '₹2,999', Yearly: '₹35,000', screens: 1, devices: 2 },
+    'Professional': { Monthly: '₹5,000', Yearly: '₹60,000', screens: 2, devices: 4 },
+    'Twin Multiplex': { Monthly: '₹5,000', Yearly: '₹60,000', screens: 2, devices: 4 },
+    'Enterprise': { Monthly: 'Custom', Yearly: 'Custom', screens: 4, devices: 8 }
   };
 
-  const numScreens = Math.max(1, Math.min(30, parseInt(screensCount, 10) || (priceMap[selectedPlan]?.screens || 2)));
+  const numScreens = Math.max(1, Math.min(30, parseInt(screensCount, 10) || (priceMap[selectedPlan]?.screens || 1)));
+  const purchasedLimit = resolveCompanyScreenLimit(c);
+  const currentScreens = c.branches.reduce((sum, b) => sum + Number(b.screensCount || b.screens || 1), 0);
+  if (currentScreens + numScreens > purchasedLimit) {
+    return {
+      ok: false,
+      statusCode: 403,
+      code: 'SCREEN_LIMIT_EXCEEDED',
+      limit: purchasedLimit,
+      currentScreens,
+      message: `Your current subscription allows only ${purchasedLimit} screen(s). Upgrade your plan to add more screens and continue.`
+    };
+  }
   const planInfo = priceMap[selectedPlan] || {
     Monthly: `₹${(numScreens * 850).toLocaleString('en-IN')}`,
     Yearly: `₹${(numScreens * 8500).toLocaleString('en-IN')}`,
