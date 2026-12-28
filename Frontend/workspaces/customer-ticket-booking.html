@@ -6011,7 +6011,45 @@
             <div id="kmTrailerPreview"></div>
           </div>
           <div class="km-box km-wide"><h3>Distributor Information</h3>
-            <label>Distributor * <input id="kmDistributor" required list="kmDistributors"></label><datalist id="kmDistributors"></datalist>
+            <label>Distributor * <input id="kmDistributor" required list="kmDistributors" oninput="if(document.getElementById('kmDistributorMirror'))document.getElementById('kmDistributorMirror').value=this.value"></label><datalist id="kmDistributors"></datalist>
+          </div>
+          <div class="km-box km-wide" id="kmBasicPricingBox">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+              <div>
+                <h3 style="margin:0;">Ticket Pricing (₹)</h3>
+                <p style="margin:2px 0 0;font-size:11.5px;color:#786F6A;">Synced with Distributor &amp; Pricing. Choose default cinema pricing or custom movie pricing.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;" role="group" aria-label="Ticket pricing mode">
+                <label style="display:inline-flex;grid-template-columns:none;align-items:center;gap:6px;padding:6px 11px;border:1px solid #EDE4DC;border-radius:8px;background:#FFFAF5;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap;">
+                  <input type="radio" name="kmPricingMode" id="kmPricingModeDefault" value="default" style="width:auto;margin:0;flex-shrink:0;accent-color:#D97706;" onchange="setKioskPricingMode('default')"> Use default cinema pricing
+                </label>
+                <label style="display:inline-flex;grid-template-columns:none;align-items:center;gap:6px;padding:6px 11px;border:1px solid #EDE4DC;border-radius:8px;background:#FFF7ED;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap;">
+                  <input type="radio" name="kmPricingMode" id="kmPricingModeCustom" value="custom" style="width:auto;margin:0;flex-shrink:0;accent-color:#D97706;" checked onchange="setKioskPricingMode('custom')"> Configure custom movie pricing
+                </label>
+              </div>
+            </div>
+            <div class="km-fields" style="margin-bottom:10px;">
+              <label>Base ticket price (₹) <input id="kmBasicBasePrice" type="number" min="1" step="1" placeholder="e.g. 200" oninput="syncKioskPricingField('kmBasicBasePrice','kmBasePrice')"></label>
+              <label>Default cinema price (₹) <input id="kmBasicDefaultPrice" type="number" min="1" step="1" placeholder="e.g. 150" oninput="syncKioskPricingField('kmBasicDefaultPrice','kmDefaultPrice')"></label>
+            </div>
+            <p id="kmBasicPricingHint" style="display:none;margin:0 0 8px;padding:7px 10px;border-radius:8px;background:#FFF7ED;border:1px solid #FED7AA;font-size:12px;color:#9A3412;">Using default cinema pricing. Select "Configure custom movie pricing" above to set movie-specific ₹ rates.</p>
+            <div style="overflow-x:auto;">
+              <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+                <thead>
+                  <tr style="background:#FFF7ED;border-bottom:1px solid #EDE4DC;text-align:left;">
+                    <th style="padding:7px 8px;">Seat Class</th>
+                    <th style="padding:7px 8px;">Weekday (₹)</th>
+                    <th style="padding:7px 8px;">Weekend (₹)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style="border-bottom:1px solid #EDE4DC;"><td style="padding:6px 8px;font-weight:700;">Silver</td><td style="padding:6px 8px;"><input id="kmBasicPriceSilverWd" type="number" min="1" step="1" placeholder="150" oninput="syncKioskPricingField('kmBasicPriceSilverWd','kmPriceSilverWd')"></td><td style="padding:6px 8px;"><input id="kmBasicPriceSilverWe" type="number" min="1" step="1" placeholder="180" oninput="syncKioskPricingField('kmBasicPriceSilverWe','kmPriceSilverWe')"></td></tr>
+                  <tr style="border-bottom:1px solid #EDE4DC;"><td style="padding:6px 8px;font-weight:700;">Gold</td><td style="padding:6px 8px;"><input id="kmBasicPriceGoldWd" type="number" min="1" step="1" placeholder="200" oninput="syncKioskPricingField('kmBasicPriceGoldWd','kmPriceGoldWd')"></td><td style="padding:6px 8px;"><input id="kmBasicPriceGoldWe" type="number" min="1" step="1" placeholder="250" oninput="syncKioskPricingField('kmBasicPriceGoldWe','kmPriceGoldWe')"></td></tr>
+                  <tr style="border-bottom:1px solid #EDE4DC;"><td style="padding:6px 8px;font-weight:700;">Platinum</td><td style="padding:6px 8px;"><input id="kmBasicPricePlatWd" type="number" min="1" step="1" placeholder="300" oninput="syncKioskPricingField('kmBasicPricePlatWd','kmPricePlatWd')"></td><td style="padding:6px 8px;"><input id="kmBasicPricePlatWe" type="number" min="1" step="1" placeholder="350" oninput="syncKioskPricingField('kmBasicPricePlatWe','kmPricePlatWe')"></td></tr>
+                  <tr><td style="padding:6px 8px;font-weight:700;">VIP</td><td style="padding:6px 8px;"><input id="kmBasicPriceVipWd" type="number" min="1" step="1" placeholder="400" oninput="syncKioskPricingField('kmBasicPriceVipWd','kmPriceVipWd')"></td><td style="padding:6px 8px;"><input id="kmBasicPriceVipWe" type="number" min="1" step="1" placeholder="500" oninput="syncKioskPricingField('kmBasicPriceVipWe','kmPriceVipWe')"></td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
         <div id="kmPanelCast" class="km-panel"><div class="km-box">
@@ -6041,10 +6079,13 @@
             <label>Movie (for pricing) <select id="kmPricingMovieId" onchange="if(this.value) editKioskMovie(this.value, 'dist')"></select></label>
             <label>Distributor name * <input id="kmDistributorMirror" list="kmDistributors" oninput="document.getElementById('kmDistributor').value=this.value"></label>
             <label>Distributor share (%) <input id="kmDistShare" type="number" min="0" max="100" step="0.5" value="50"></label>
-            <label>Base ticket price (₹) <input id="kmBasePrice" type="number" min="0" step="1" placeholder="e.g. 200"></label>
-            <label>Default cinema price (₹) <input id="kmDefaultPrice" type="number" min="0" step="1" placeholder="e.g. 150"></label>
+            <label>Base ticket price (₹) <input id="kmBasePrice" type="number" min="1" step="1" placeholder="e.g. 200" oninput="syncKioskPricingField('kmBasePrice','kmBasicBasePrice')"></label>
+            <label>Default cinema price (₹) <input id="kmDefaultPrice" type="number" min="1" step="1" placeholder="e.g. 150" oninput="syncKioskPricingField('kmDefaultPrice','kmBasicDefaultPrice')"></label>
           </div>
-          <p style="font-size:12px;color:#786F6A;margin:10px 0 8px;">Pricing hierarchy: <strong>Show-specific price &rarr; Movie-specific price &rarr; Default cinema price</strong></p>
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 6px;">
+            <p style="font-size:12px;color:#786F6A;margin:0;">Pricing hierarchy: <strong>Show-specific price &rarr; Movie-specific price &rarr; Default cinema price</strong></p>
+            <span id="kmDistPricingModeBadge" style="font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#FFF7ED;border:1px solid #FED7AA;color:#9A3412;">Custom movie pricing</span>
+          </div>
           <div style="overflow-x:auto;margin-bottom:10px;">
             <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
               <thead>
@@ -6055,10 +6096,10 @@
                 </tr>
               </thead>
               <tbody>
-                <tr style="border-bottom:1px solid #EDE4DC;"><td style="padding:6px 8px;font-weight:700;">Silver</td><td style="padding:6px 8px;"><input id="kmPriceSilverWd" type="number" min="0" placeholder="150"></td><td style="padding:6px 8px;"><input id="kmPriceSilverWe" type="number" min="0" placeholder="180"></td></tr>
-                <tr style="border-bottom:1px solid #EDE4DC;"><td style="padding:6px 8px;font-weight:700;">Gold</td><td style="padding:6px 8px;"><input id="kmPriceGoldWd" type="number" min="0" placeholder="200"></td><td style="padding:6px 8px;"><input id="kmPriceGoldWe" type="number" min="0" placeholder="250"></td></tr>
-                <tr style="border-bottom:1px solid #EDE4DC;"><td style="padding:6px 8px;font-weight:700;">Platinum</td><td style="padding:6px 8px;"><input id="kmPricePlatWd" type="number" min="0" placeholder="300"></td><td style="padding:6px 8px;"><input id="kmPricePlatWe" type="number" min="0" placeholder="350"></td></tr>
-                <tr><td style="padding:6px 8px;font-weight:700;">VIP</td><td style="padding:6px 8px;"><input id="kmPriceVipWd" type="number" min="0" placeholder="400"></td><td style="padding:6px 8px;"><input id="kmPriceVipWe" type="number" min="0" placeholder="500"></td></tr>
+                <tr style="border-bottom:1px solid #EDE4DC;"><td style="padding:6px 8px;font-weight:700;">Silver</td><td style="padding:6px 8px;"><input id="kmPriceSilverWd" type="number" min="1" step="1" placeholder="150" oninput="syncKioskPricingField('kmPriceSilverWd','kmBasicPriceSilverWd')"></td><td style="padding:6px 8px;"><input id="kmPriceSilverWe" type="number" min="1" step="1" placeholder="180" oninput="syncKioskPricingField('kmPriceSilverWe','kmBasicPriceSilverWe')"></td></tr>
+                <tr style="border-bottom:1px solid #EDE4DC;"><td style="padding:6px 8px;font-weight:700;">Gold</td><td style="padding:6px 8px;"><input id="kmPriceGoldWd" type="number" min="1" step="1" placeholder="200" oninput="syncKioskPricingField('kmPriceGoldWd','kmBasicPriceGoldWd')"></td><td style="padding:6px 8px;"><input id="kmPriceGoldWe" type="number" min="1" step="1" placeholder="250" oninput="syncKioskPricingField('kmPriceGoldWe','kmBasicPriceGoldWe')"></td></tr>
+                <tr style="border-bottom:1px solid #EDE4DC;"><td style="padding:6px 8px;font-weight:700;">Platinum</td><td style="padding:6px 8px;"><input id="kmPricePlatWd" type="number" min="1" step="1" placeholder="300" oninput="syncKioskPricingField('kmPricePlatWd','kmBasicPricePlatWd')"></td><td style="padding:6px 8px;"><input id="kmPricePlatWe" type="number" min="1" step="1" placeholder="350" oninput="syncKioskPricingField('kmPricePlatWe','kmBasicPricePlatWe')"></td></tr>
+                <tr><td style="padding:6px 8px;font-weight:700;">VIP</td><td style="padding:6px 8px;"><input id="kmPriceVipWd" type="number" min="1" step="1" placeholder="400" oninput="syncKioskPricingField('kmPriceVipWd','kmBasicPriceVipWd')"></td><td style="padding:6px 8px;"><input id="kmPriceVipWe" type="number" min="1" step="1" placeholder="500" oninput="syncKioskPricingField('kmPriceVipWe','kmBasicPriceVipWe')"></td></tr>
               </tbody>
             </table>
           </div>
@@ -6667,17 +6708,31 @@
       renderKioskCastEditor();
       const plan = getActiveKioskPlan();
       const mp = (plan.moviePrices && id && plan.moviePrices[id]) ? plan.moviePrices[id] : {};
+      const hasCustomMoviePricing = !id || Boolean(
+        movie.basePrice != null ||
+        mp.default != null ||
+        mp.weekday ||
+        mp.weekend ||
+        mp.Silver != null || mp.Gold != null || mp.Platinum != null || mp.VIP != null
+      );
       km('kmDistShare').value = movie.distributorSharePct ?? 50;
-      km('kmBasePrice').value = movie.basePrice ?? mp.default ?? '';
-      km('kmDefaultPrice').value = plan.defaultPrice ?? 150;
-      km('kmPriceSilverWd').value = mp.weekday?.Silver ?? mp.Silver ?? plan.categoryPrices?.Silver ?? 150;
-      km('kmPriceSilverWe').value = mp.weekend?.Silver ?? mp.Silver ?? 180;
-      km('kmPriceGoldWd').value = mp.weekday?.Gold ?? mp.Gold ?? plan.categoryPrices?.Gold ?? 200;
-      km('kmPriceGoldWe').value = mp.weekend?.Gold ?? mp.Gold ?? 250;
-      km('kmPricePlatWd').value = mp.weekday?.Platinum ?? mp.Platinum ?? plan.categoryPrices?.Platinum ?? 300;
-      km('kmPricePlatWe').value = mp.weekend?.Platinum ?? mp.Platinum ?? 350;
-      km('kmPriceVipWd').value = mp.weekday?.VIP ?? mp.VIP ?? plan.categoryPrices?.VIP ?? 400;
-      km('kmPriceVipWe').value = mp.weekend?.VIP ?? mp.VIP ?? 500;
+      const pricingPairs = {
+        kmBasePrice: ['kmBasicBasePrice', movie.basePrice ?? mp.default ?? ''],
+        kmDefaultPrice: ['kmBasicDefaultPrice', plan.defaultPrice ?? 150],
+        kmPriceSilverWd: ['kmBasicPriceSilverWd', mp.weekday?.Silver ?? mp.Silver ?? plan.categoryPrices?.Silver ?? 150],
+        kmPriceSilverWe: ['kmBasicPriceSilverWe', mp.weekend?.Silver ?? mp.Silver ?? plan.categoryPrices?.Silver ?? 180],
+        kmPriceGoldWd: ['kmBasicPriceGoldWd', mp.weekday?.Gold ?? mp.Gold ?? plan.categoryPrices?.Gold ?? 200],
+        kmPriceGoldWe: ['kmBasicPriceGoldWe', mp.weekend?.Gold ?? mp.Gold ?? plan.categoryPrices?.Gold ?? 250],
+        kmPricePlatWd: ['kmBasicPricePlatWd', mp.weekday?.Platinum ?? mp.Platinum ?? plan.categoryPrices?.Platinum ?? 300],
+        kmPricePlatWe: ['kmBasicPricePlatWe', mp.weekend?.Platinum ?? mp.Platinum ?? plan.categoryPrices?.Platinum ?? 350],
+        kmPriceVipWd: ['kmBasicPriceVipWd', mp.weekday?.VIP ?? mp.VIP ?? plan.categoryPrices?.VIP ?? 400],
+        kmPriceVipWe: ['kmBasicPriceVipWe', mp.weekend?.VIP ?? mp.VIP ?? plan.categoryPrices?.VIP ?? 500]
+      };
+      for (const [distId, [basicId, val]] of Object.entries(pricingPairs)) {
+        if (km(distId)) km(distId).value = val;
+        if (km(basicId)) km(basicId).value = val;
+      }
+      setKioskPricingMode(hasCustomMoviePricing ? 'custom' : 'default', true);
       const pmSel = km('kmPricingMovieId');
       if (pmSel) {
         pmSel.replaceChildren();
@@ -6706,11 +6761,95 @@
       resetKioskOfferForm();
       renderKioskOffersList();
     }
+    let kioskPricingMode = 'custom';
+    function syncKioskPricingField(sourceId, targetId) {
+      const src = km(sourceId), dst = km(targetId);
+      if (src && dst) dst.value = src.value;
+    }
+    function setKioskPricingMode(mode, skipReset = false) {
+      kioskPricingMode = mode === 'default' ? 'default' : 'custom';
+      const isDefault = kioskPricingMode === 'default';
+      if (km('kmPricingModeDefault')) km('kmPricingModeDefault').checked = isDefault;
+      if (km('kmPricingModeCustom')) km('kmPricingModeCustom').checked = !isDefault;
+      if (km('kmBasicPricingHint')) km('kmBasicPricingHint').style.display = isDefault ? 'block' : 'none';
+      if (km('kmDistPricingModeBadge')) km('kmDistPricingModeBadge').textContent = isDefault ? 'Using default cinema pricing' : 'Custom movie pricing';
+      const customIds = [
+        'kmBasicBasePrice', 'kmBasePrice',
+        'kmBasicPriceSilverWd', 'kmBasicPriceSilverWe', 'kmBasicPriceGoldWd', 'kmBasicPriceGoldWe',
+        'kmBasicPricePlatWd', 'kmBasicPricePlatWe', 'kmBasicPriceVipWd', 'kmBasicPriceVipWe',
+        'kmPriceSilverWd', 'kmPriceSilverWe', 'kmPriceGoldWd', 'kmPriceGoldWe',
+        'kmPricePlatWd', 'kmPricePlatWe', 'kmPriceVipWd', 'kmPriceVipWe'
+      ];
+      for (const fid of customIds) {
+        const el = km(fid);
+        if (el) el.disabled = isDefault;
+      }
+      if (isDefault && !skipReset) {
+        const plan = getActiveKioskPlan();
+        const defMap = {
+          kmBasePrice: ['kmBasicBasePrice', ''],
+          kmPriceSilverWd: ['kmBasicPriceSilverWd', plan.categoryPrices?.Silver ?? plan.defaultPrice ?? 150],
+          kmPriceSilverWe: ['kmBasicPriceSilverWe', plan.categoryPrices?.Silver ?? plan.defaultPrice ?? 180],
+          kmPriceGoldWd: ['kmBasicPriceGoldWd', plan.categoryPrices?.Gold ?? plan.defaultPrice ?? 200],
+          kmPriceGoldWe: ['kmBasicPriceGoldWe', plan.categoryPrices?.Gold ?? plan.defaultPrice ?? 250],
+          kmPricePlatWd: ['kmBasicPricePlatWd', plan.categoryPrices?.Platinum ?? plan.defaultPrice ?? 300],
+          kmPricePlatWe: ['kmBasicPricePlatWe', plan.categoryPrices?.Platinum ?? plan.defaultPrice ?? 350],
+          kmPriceVipWd: ['kmBasicPriceVipWd', plan.categoryPrices?.VIP ?? plan.defaultPrice ?? 400],
+          kmPriceVipWe: ['kmBasicPriceVipWe', plan.categoryPrices?.VIP ?? plan.defaultPrice ?? 500]
+        };
+        for (const [dId, [bId, val]] of Object.entries(defMap)) {
+          if (km(dId)) km(dId).value = val;
+          if (km(bId)) km(bId).value = val;
+        }
+      }
+    }
+    function validateKioskPricingFields() {
+      const defVal = km('kmDefaultPrice')?.value;
+      if (defVal !== '' && (!Number.isFinite(Number(defVal)) || Number(defVal) <= 0)) {
+        return { ok: false, error: 'Default cinema price must be a positive ₹ amount.', el: km('kmBasicDefaultPrice') || km('kmDefaultPrice') };
+      }
+      if (kioskPricingMode === 'custom') {
+        const requiredFields = [
+          ['kmBasicPriceSilverWd', 'Silver weekday price'],
+          ['kmBasicPriceSilverWe', 'Silver weekend price'],
+          ['kmBasicPriceGoldWd', 'Gold weekday price'],
+          ['kmBasicPriceGoldWe', 'Gold weekend price'],
+          ['kmBasicPricePlatWd', 'Platinum weekday price'],
+          ['kmBasicPricePlatWe', 'Platinum weekend price'],
+          ['kmBasicPriceVipWd', 'VIP weekday price'],
+          ['kmBasicPriceVipWe', 'VIP weekend price']
+        ];
+        for (const [fid, label] of requiredFields) {
+          const val = km(fid)?.value;
+          if (val === '' || !Number.isFinite(Number(val)) || Number(val) <= 0) {
+            return { ok: false, error: `${label} must be a positive ₹ amount.`, el: km(fid) };
+          }
+        }
+        const baseVal = km('kmBasePrice')?.value;
+        if (baseVal !== '' && (!Number.isFinite(Number(baseVal)) || Number(baseVal) <= 0)) {
+          return { ok: false, error: 'Base ticket price must be a positive ₹ amount.', el: km('kmBasicBasePrice') || km('kmBasePrice') };
+        }
+      }
+      const ovVal = km('kmShowOverridePrice')?.value;
+      if (km('kmShowOverrideId')?.value && ovVal !== '' && (!Number.isFinite(Number(ovVal)) || Number(ovVal) <= 0)) {
+        return { ok: false, error: 'Show override price must be a positive ₹ amount.', el: km('kmShowOverridePrice') };
+      }
+      return { ok: true };
+    }
     document.getElementById('kioskMovieForm').addEventListener('invalid',e=>{const panel=e.target.closest('.km-panel');if(panel)showKioskMovieTab(panel.id.replace('kmPanel','').toLowerCase());},true);
     async function saveKioskMovie(event) {
       event.preventDefault();
       if(kioskPreviewOnly){kioskMessage('Preview only. Start the ERP server to save movies.');return;}
       try {
+        const priceCheck = validateKioskPricingFields();
+        if (!priceCheck.ok) {
+          if (priceCheck.el) {
+            const panel = priceCheck.el.closest('.km-panel');
+            if (panel) showKioskMovieTab(panel.id.replace('kmPanel','').toLowerCase());
+            priceCheck.el.focus();
+          }
+          throw Error(priceCheck.error);
+        }
         const file = km('kmFile').files[0];
         let poster = km('kmPoster').value.trim();
         if (file) {
@@ -6742,7 +6881,7 @@
           distributorName: km('kmDistributor').value.trim(),
           distributorId: km('kmDistributor').value.trim() === original.distributorName ? original.distributorId : undefined,
           distributorSharePct: Number(km('kmDistShare').value || 50),
-          basePrice: km('kmBasePrice').value !== '' ? Number(km('kmBasePrice').value) : undefined,
+          basePrice: (kioskPricingMode === 'custom' && km('kmBasePrice').value !== '') ? Number(km('kmBasePrice').value) : null,
           originalTitle:km('kmOriginal').value, releaseDate:km('kmRelease').value, certification:km('kmCertificate').value,
           backdropUrl:km('kmBackdrop').value, additionalImages:km('kmExtras').value.split('\n').map(x=>x.trim()).filter(Boolean),
           language: km('kmLanguage').value, genre: km('kmGenre').value, durationMinutes: Number(km('kmDuration').value),
@@ -6752,40 +6891,50 @@
         if (!res.ok || !data.ok) throw Error(data.error || 'Could not save movie.');
         const savedMovieId = data.movie?.id || kioskEditId;
         if (savedMovieId) {
+          kioskEditId = savedMovieId;
+          if (data.movie && !kioskMovies.some(m => m.id === savedMovieId)) kioskMovies.unshift(data.movie);
           const plan = { ...getActiveKioskPlan() };
           if (km('kmDefaultPrice').value !== '') plan.defaultPrice = Number(km('kmDefaultPrice').value);
-          plan.categoryPrices = {
-            ...(plan.categoryPrices || {}),
-            Silver: Number(km('kmPriceSilverWd').value || plan.categoryPrices?.Silver || 150),
-            Gold: Number(km('kmPriceGoldWd').value || plan.categoryPrices?.Gold || 200),
-            Platinum: Number(km('kmPricePlatWd').value || plan.categoryPrices?.Platinum || 300),
-            VIP: Number(km('kmPriceVipWd').value || plan.categoryPrices?.VIP || 400)
-          };
-          plan.moviePrices = {
-            ...(plan.moviePrices || {}),
-            [savedMovieId]: {
-              ...(plan.moviePrices?.[savedMovieId] || {}),
+          const nextMoviePrices = { ...(plan.moviePrices || {}) };
+          if (kioskPricingMode === 'custom') {
+            plan.categoryPrices = {
+              ...(plan.categoryPrices || {}),
+              Silver: Number(km('kmPriceSilverWd').value || plan.categoryPrices?.Silver || 150),
+              Gold: Number(km('kmPriceGoldWd').value || plan.categoryPrices?.Gold || 200),
+              Platinum: Number(km('kmPricePlatWd').value || plan.categoryPrices?.Platinum || 300),
+              VIP: Number(km('kmPriceVipWd').value || plan.categoryPrices?.VIP || 400)
+            };
+            nextMoviePrices[savedMovieId] = {
+              ...(nextMoviePrices[savedMovieId] || {}),
               ...(km('kmBasePrice').value !== '' ? { default: Number(km('kmBasePrice').value) } : {}),
               weekday: {
-                Silver: Number(km('kmPriceSilverWd').value || 150),
-                Gold: Number(km('kmPriceGoldWd').value || 200),
-                Platinum: Number(km('kmPricePlatWd').value || 300),
-                VIP: Number(km('kmPriceVipWd').value || 400)
+                Silver: Number(km('kmPriceSilverWd').value),
+                Gold: Number(km('kmPriceGoldWd').value),
+                Platinum: Number(km('kmPricePlatWd').value),
+                VIP: Number(km('kmPriceVipWd').value)
               },
               weekend: {
-                Silver: Number(km('kmPriceSilverWe').value || 180),
-                Gold: Number(km('kmPriceGoldWe').value || 250),
-                Platinum: Number(km('kmPricePlatWe').value || 350),
-                VIP: Number(km('kmPriceVipWe').value || 500)
+                Silver: Number(km('kmPriceSilverWe').value),
+                Gold: Number(km('kmPriceGoldWe').value),
+                Platinum: Number(km('kmPricePlatWe').value),
+                VIP: Number(km('kmPriceVipWe').value)
               }
-            }
-          };
+            };
+            if (km('kmBasePrice').value === '') delete nextMoviePrices[savedMovieId].default;
+          } else {
+            delete nextMoviePrices[savedMovieId];
+          }
+          plan.moviePrices = nextMoviePrices;
           const sid = km('kmShowOverrideId').value;
           const sPrice = km('kmShowOverridePrice').value;
           if (sid && sPrice !== '') {
             plan.showPrices = { ...(plan.showPrices || {}), [sid]: { ...(plan.showPrices?.[sid] || {}), default: Number(sPrice) } };
           }
-          await persistKioskPlan(plan);
+          try {
+            await persistKioskPlan(plan);
+          } catch (planErr) {
+            throw Error(`Movie saved, but pricing save failed: ${planErr.message || 'Unknown error'}. Click Save Movie again to retry.`);
+          }
         }
         hideKioskMovieForm();
         await loadKioskMovies();
