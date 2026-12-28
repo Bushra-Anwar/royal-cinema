@@ -3825,6 +3825,7 @@ async function handleApiRequestInner(req, res) {
       if (!o) return false;
       const pStat = String(o.paymentStatus || '').toUpperCase();
       const kStat = String(o.kdsStatus || o.status || '').toUpperCase();
+      if (pStat === 'REFUNDED' || kStat === 'CANCELLED') return false;
       const isCollected = pStat === 'PAID' || pStat === 'PAID_AT_SEAT' || (pStat === 'PENDING_COLLECTION' && kStat === 'DELIVERED');
       if (!isCollected) return false;
       if (companyId && o.companyId && o.companyId !== companyId) return false;
@@ -5038,9 +5039,10 @@ async function handleApiRequestInner(req, res) {
 
   if (pathname === '/api/food-orders' && method === 'GET') {
     const companyId = authSession ? resolveTenantCompanyId(authSession, parsedUrl.query.companyId) : (parsedUrl.query.companyId || null);
-    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const branchId = parsedUrl.query.branchId || authSession?.branchId || null;
     const includeDelivered = parsedUrl.query.includeDelivered === 'true';
-    const orders = qrFoodOrderService.getKdsOrders({ companyId, branchId, includeDelivered });
+    const excludeCancelled = parsedUrl.query.excludeCancelled === 'true' || parsedUrl.query.ledger === 'true';
+    const orders = qrFoodOrderService.getKdsOrders({ companyId, branchId, includeDelivered, excludeCancelled });
     sendJson(res, 200, { ok: true, orders });
     return true;
   }

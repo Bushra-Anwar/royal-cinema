@@ -1013,7 +1013,8 @@ function sanitizeKdsOrder(order) {
   // CRITICAL: Never expose pickupCode, pickupCodeHash, or customerAccessTokenHash to KDS!
   return {
     id: order.id,
-    kotId: order.kotId,
+    orderId: order.orderId || order.id,
+    kotId: order.kotId || order.kotNumber,
     source: order.source || (order.tableOrSeat === 'Counter Pickup' ? 'COUNTER_POS' : 'SEAT_DELIVERY'),
     companyId: order.companyId,
     branchId: order.branchId,
@@ -1023,7 +1024,7 @@ function sanitizeKdsOrder(order) {
     row: order.row || '',
     seatNumber: order.seatNumber || '',
     seatLabel: order.seatLabel,
-    tableOrSeat: order.tableOrSeat,
+    tableOrSeat: order.tableOrSeat || order.seatLabel || 'Counter Pickup',
     bookingId: order.bookingId || null,
     customerName: order.customerName,
     specialInstructions: order.specialInstructions || '',
@@ -1031,8 +1032,9 @@ function sanitizeKdsOrder(order) {
     subtotal: order.subtotal,
     cgst: order.cgst,
     sgst: order.sgst,
-    taxAmount: order.taxAmount,
-    totalAmt: order.totalAmt,
+    taxAmount: order.taxAmount ?? ((order.cgst !== undefined || order.sgst !== undefined) ? Number((Number(order.cgst || 0) + Number(order.sgst || 0)).toFixed(2)) : undefined),
+    totalAmt: order.totalAmt ?? order.totalAmount,
+    totalAmount: order.totalAmount ?? order.totalAmt,
     paymentMethod: order.paymentMethod || 'online',
     paymentStatus: order.paymentStatus,
     kdsStatus: order.kdsStatus,
@@ -1229,14 +1231,21 @@ async function handleRazorpayWebhook({ rawBody, signature, payload }) {
   return { ok: true, ignoredEvent: event };
 }
 
-function getKdsOrders({ companyId, branchId, includeDelivered = false }) {
+function getKdsOrders({ companyId, branchId, includeDelivered = false, excludeCancelled = false }) {
   if (!companyId) return [];
-  const orders = db.getFoodOrders().filter(o => o.paymentStatus === 'PAID' || (o.source === 'SEAT_DELIVERY' && o.paymentStatus === 'PENDING_COLLECTION'));
+  const orders = db.getFoodOrders().filter(o => {
+    const pStat = String(o.paymentStatus || '').toUpperCase();
+    return pStat === 'PAID' || pStat === 'PAID_AT_SEAT' || (o.source === 'SEAT_DELIVERY' && pStat === 'PENDING_COLLECTION');
+  });
   return orders
     .filter(o => {
       if (o.companyId !== companyId) return false;
       if (branchId && o.branchId && o.branchId !== branchId) return false;
-      if (!includeDelivered && (o.kdsStatus === 'DELIVERED' || o.kdsStatus === 'CANCELLED')) return false;
+      const kStat = String(o.kdsStatus || '').toUpperCase();
+      const pStat = String(o.paymentStatus || '').toUpperCase();
+      if (pStat === 'REFUNDED') return false;
+      if (excludeCancelled && kStat === 'CANCELLED') return false;
+      if (!includeDelivered && (kStat === 'DELIVERED' || kStat === 'CANCELLED')) return false;
       return true;
     })
     .map(sanitizeKdsOrder);
@@ -1466,12 +1475,19 @@ async function createCounterFoodOrder({ companyId, branchId, orderId: rawOrderId
 
   const order = {
     id: orderId,
+    orderId: rawOrderId || orderId,
     companyId: companyId || actor?.companyId || null,
     branchId: branchId || actor?.branchId || null,
     customerName: String(customerName || 'Walk-in Guest').trim(),
     seatLabel: String(seatLabel || 'Counter Pickup').trim(),
+    tableOrSeat: String(seatLabel || 'Counter Pickup').trim(),
     items: normalizedItems,
+    subtotal: subVal,
+    cgst: cgstVal,
+    sgst: sgstVal,
+    taxAmount: Number((cgstVal + sgstVal).toFixed(2)),
     totalAmount: Number(finalTotal.toFixed(2)),
+    totalAmt: Number(finalTotal.toFixed(2)),
     paymentMethod: String(paymentMethod || 'Cash').trim(),
     paymentStatus: 'PAID',
     paymentMode: String(paymentMethod || 'Cash').trim(),

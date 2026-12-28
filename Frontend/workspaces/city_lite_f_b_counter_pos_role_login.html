@@ -1958,10 +1958,13 @@ table tbody td {
         renderCatalogRestockView();
       } else if (tabId === 'orders') {
         renderActiveOrdersView();
+        if (typeof window.pollLiveQrOrders === 'function') window.pollLiveQrOrders();
       } else if (tabId === 'kds') {
         renderKdsStream();
+        if (typeof window.pollLiveQrOrders === 'function') window.pollLiveQrOrders();
       } else if (tabId === 'data') {
         renderDataTab();
+        if (typeof window.pollLiveQrOrders === 'function') window.pollLiveQrOrders();
       } else if (tabId === 'offers') {
         renderOffersTab();
       }
@@ -3867,8 +3870,10 @@ table tbody td {
       let counterOrdersCount = 0;
       let seatAppOrdersCount = 0;
       const productSoldMap = new Map();
+      const productSoldByIdMap = new Map();
 
       filteredOrders.forEach(o => {
+        if (String(o.kdsStatus || '').toUpperCase() === 'CANCELLED' || String(o.paymentStatus || '').toUpperCase() === 'REFUNDED') return;
         const sub = Number(o.subtotal || 0);
         const tot = Number(o.totalWithGst || 0);
         const gst = +(Number(o.cgst || 0) + Number(o.sgst || 0) || (tot - sub)).toFixed(2);
@@ -3884,8 +3889,15 @@ table tbody td {
 
         (o.items || []).forEach(it => {
           const q = Number(it.qty || 1);
-          const pr = Number(it.price || 0);
+          const pr = Number(it.price || it.unitPrice || 0);
           totalUnitsSold += q;
+          const pid = String(it.productId || it.id || '').trim();
+          if (pid) {
+            const pcur = productSoldByIdMap.get(pid) || { qty: 0, baseRev: 0 };
+            pcur.qty += q;
+            pcur.baseRev = +(pcur.baseRev + q * pr).toFixed(2);
+            productSoldByIdMap.set(pid, pcur);
+          }
           const key = String(it.name || 'Item').trim().toLowerCase();
           const cur = productSoldMap.get(key) || { qty: 0, baseRev: 0 };
           cur.qty += q;
@@ -3926,7 +3938,7 @@ table tbody td {
 
       // 2. Category-wise Breakdown Table (Real sold counts from filteredOrders)
       const enrichedProducts = state.products.map(p => {
-        const stat = productSoldMap.get(String(p.name || '').trim().toLowerCase()) || { qty: 0, baseRev: 0 };
+        const stat = (p.id && productSoldByIdMap.get(String(p.id))) || productSoldMap.get(String(p.name || '').trim().toLowerCase()) || { qty: 0, baseRev: 0 };
         return { ...p, realSold: stat.qty, realBaseRev: stat.baseRev };
       });
 
@@ -4055,9 +4067,10 @@ table tbody td {
       const csv = 'data:text/csv;charset=utf-8,' + rows.map(r => r.join(',')).join('\n');
       const a = document.createElement('a');
       a.href = encodeURI(csv);
-      a.download = `CityLite_FnB_Data_Ledger_${document.getElementById('ledgerFilterDate')?.value || 'all'}.csv`;
+      const csvComp = (window.__getFoodPosBrand?.().companyName || 'Cinema').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      a.download = `${csvComp}_FnB_Data_Ledger_${document.getElementById('ledgerFilterDate')?.value || 'all'}.csv`;
       a.click();
-      pushToast('Data Ledger Exported', 'CityLite_FnB_Data_Ledger CSV downloaded.', 'emerald');
+      pushToast('Data Ledger Exported', `${csvComp}_FnB_Data_Ledger CSV downloaded.`, 'emerald');
     }
 
     // =========================================================================
@@ -4322,6 +4335,10 @@ table tbody td {
         branchId: ev.data.branchId || '',
         branchName: ev.data.branchName || ''
       });
+      if (typeof state !== 'undefined' && Array.isArray(state.orderHistory)) {
+        state.orderHistory = [];
+      }
+      if (typeof pollLiveQrOrders === 'function') pollLiveQrOrders();
     }
   });
   window.cityLiteLogout = function () {
@@ -4482,56 +4499,95 @@ table tbody td {
 
   async function pollLiveQrOrders() {
     try {
-      const res = await fetch("/api/food-orders", { credentials: "include" });
+      const br = window.__getFoodPosBrand ? window.__getFoodPosBrand() : {};
+      const qs = new URLSearchParams({ includeDelivered: 'true', excludeCancelled: 'true' });
+      if (br.branchId) qs.set('branchId', br.branchId);
+      const res = await fetch(`/api/food-orders?${qs.toString()}`, { credentials: "include", cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
       if (!data.ok || !Array.isArray(data.orders)) return;
       let addedNew = false;
+      let historyChanged = false;
+      const invalidIds = new Set();
+      data.orders.forEach(o => {
+        const kStat = String(o.kdsStatus || '').toUpperCase();
+        const pStat = String(o.paymentStatus || '').toUpperCase();
+        if (kStat === 'CANCELLED' || pStat === 'REFUNDED') {
+          if (o.id) invalidIds.add(o.id);
+          if (o.orderId) invalidIds.add(o.orderId);
+        }
+      });
+      if (typeof state !== "undefined" && Array.isArray(state.orderHistory) && invalidIds.size > 0) {
+        const beforeLen = state.orderHistory.length;
+        state.orderHistory = state.orderHistory.filter(h => !invalidIds.has(h.backendId) && !invalidIds.has(h.orderId));
+        if (state.orderHistory.length !== beforeLen) historyChanged = true;
+      }
       data.orders.slice().reverse().forEach(o => {
-        const isSeatDelivery = (o.source === 'SEAT_DELIVERY') || (o.tableOrSeat && o.tableOrSeat !== 'Counter Pickup');
-        const isEligiblePayment = o.paymentStatus === 'PAID' || (isSeatDelivery && o.paymentStatus === 'PENDING_COLLECTION');
+        const kStat = String(o.kdsStatus || '').toUpperCase();
+        const pStat = String(o.paymentStatus || '').toUpperCase();
+        if (kStat === 'CANCELLED' || pStat === 'REFUNDED') return;
+        const isSeatDelivery = (o.source === 'SEAT_DELIVERY') || (o.tableOrSeat && o.tableOrSeat !== 'Counter Pickup' && o.source !== 'COUNTER_POS');
+        const isEligiblePayment = pStat === 'PAID' || pStat === 'PAID_AT_SEAT' || (isSeatDelivery && pStat === 'PENDING_COLLECTION');
         if (!isEligiblePayment) return;
         if (typeof state !== "undefined" && Array.isArray(state.orderHistory)) {
-          const histMatch = state.orderHistory.some(h =>
+          const histIdx = state.orderHistory.findIndex(h =>
             h.backendId === o.id ||
             h.orderId === o.id ||
             (o.orderId && h.orderId === o.orderId) ||
             (o.kotId && h.kotId === o.kotId)
           );
-          if (!histMatch) {
-            const normItems = (o.items || []).map(it => ({ name: it.name || it.label || 'Item', qty: Number(it.qty || 1), price: Number(it.unitPrice || it.price || 0) }));
-            let sub = Number(o.subtotal || 0);
-            let tot = Number(o.totalAmt || o.totalAmount || o.grandTotal || o.total || 0);
-            if (sub <= 0 && normItems.length > 0) {
-              sub = +normItems.reduce((s, it) => s + it.qty * it.price, 0).toFixed(2);
-            }
-            if (tot <= 0 && sub > 0) {
-              tot = +(sub * 1.05).toFixed(2);
-            }
-            if (sub <= 0 && tot > 0) {
-              sub = +(tot / 1.05).toFixed(2);
-            }
-            const gst = Number(o.taxAmount || +(tot - sub).toFixed(2));
-            const dtObj = o.createdAt ? new Date(o.createdAt) : new Date();
-            state.orderHistory.unshift({
-              backendId: o.id,
-              orderId: o.orderId || o.id,
-              kotId: o.kotId || 'KOT',
-              date: dtObj.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
-              time: dtObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }),
-              customerName: o.customerName || 'Walk-in Guest',
-              seatOrLocation: o.tableOrSeat || 'Counter Pickup',
-              source: isSeatDelivery ? 'SEAT DELIVERY' : 'Counter POS',
-              paymentMode: o.paymentMethod || 'UPI',
-              items: normItems,
-              subtotal: sub,
-              cgst: Number(o.cgst || +(gst / 2).toFixed(2)),
-              sgst: Number(o.sgst || +(gst - (o.cgst || +(gst / 2).toFixed(2))).toFixed(2)),
-              totalWithGst: tot
-            });
-            dedupeOrderHistory();
+          const normItems = (o.items || []).map(it => ({
+            productId: it.productId || it.id || null,
+            name: it.name || it.label || 'Item',
+            qty: Number(it.qty || 1),
+            price: Number(it.unitPrice || it.price || 0)
+          }));
+          let sub = Number(o.subtotal || 0);
+          let tot = Number(o.totalAmt || o.totalAmount || o.grandTotal || o.total || 0);
+          if (sub <= 0 && normItems.length > 0) {
+            sub = +normItems.reduce((s, it) => s + it.qty * it.price, 0).toFixed(2);
           }
+          if (tot <= 0 && sub > 0) {
+            tot = +(sub * 1.05).toFixed(2);
+          }
+          if (sub <= 0 && tot > 0) {
+            sub = +(tot / 1.05).toFixed(2);
+          }
+          const gst = Number(o.taxAmount ?? +(tot - sub).toFixed(2));
+          const cgst = Number(o.cgst ?? +(gst / 2).toFixed(2));
+          const sgst = Number(o.sgst ?? +(gst - cgst).toFixed(2));
+          const dtObj = o.createdAt ? new Date(o.createdAt) : new Date();
+          const record = {
+            backendId: o.id,
+            orderId: o.orderId || o.id,
+            kotId: o.kotId || o.kotNumber || 'KOT',
+            date: dtObj.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
+            time: dtObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }),
+            customerName: o.customerName || 'Walk-in Guest',
+            seatOrLocation: o.tableOrSeat || o.seatLabel || 'Counter Pickup',
+            source: isSeatDelivery ? 'SEAT DELIVERY' : 'Counter POS',
+            paymentMode: o.paymentMethod || 'UPI',
+            paymentStatus: pStat,
+            kdsStatus: kStat || 'NEW',
+            items: normItems,
+            subtotal: sub,
+            cgst,
+            sgst,
+            totalWithGst: tot
+          };
+          if (histIdx === -1) {
+            state.orderHistory.unshift(record);
+            historyChanged = true;
+          } else {
+            const prev = state.orderHistory[histIdx];
+            if (prev.totalWithGst !== record.totalWithGst || prev.kdsStatus !== record.kdsStatus || prev.paymentStatus !== record.paymentStatus) {
+              state.orderHistory[histIdx] = { ...prev, ...record };
+              historyChanged = true;
+            }
+          }
+          dedupeOrderHistory();
         }
+        if (kStat === 'DELIVERED') return;
         const meta = buildKdsMeta(o.kdsStatus || 'NEW', isSeatDelivery ? 'SEAT_DELIVERY' : 'COUNTER_POS');
         const existing = typeof state !== "undefined" && Array.isArray(state.kdsOrders)
           ? state.kdsOrders.find(k => k.qrOrderId === o.id)
@@ -4583,9 +4639,15 @@ table tbody td {
         const badge = document.getElementById("navActiveOrdersBadge");
         if (badge && typeof state !== "undefined") badge.textContent = state.kdsOrders.length;
       }
+      if (historyChanged && typeof state !== "undefined") {
+        if (state.activeTab === 'data' && typeof renderDataTab === 'function') renderDataTab();
+        else if (state.activeTab === 'orders' && typeof renderActiveOrdersView === 'function') renderActiveOrdersView();
+        if (typeof renderSidebarNavigation === 'function') renderSidebarNavigation();
+      }
     } catch (_) {}
   }
-  setTimeout(pollLiveQrOrders, 1200);
+  window.pollLiveQrOrders = pollLiveQrOrders;
+  setTimeout(pollLiveQrOrders, 400);
   setInterval(() => { if (!document.hidden) pollLiveQrOrders(); }, 6000);
 })();
 </script>

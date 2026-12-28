@@ -121,7 +121,7 @@ export const BoxOfficePOSPage: React.FC = () => {
         showtime: activeShow?.startTime || activeShow?.showtime || '',
         seats: [seat.id]
       })
-    }).catch(() => {});
+    }).catch(() => { });
 
     const calc = await royalFetch<{ ok?: boolean; total?: number; grandTotal?: number }>('/api/boxoffice/calculate', {
       method: 'POST',
@@ -184,7 +184,7 @@ export const BoxOfficePOSPage: React.FC = () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ bookingId: booking.id })
-    }).catch(() => {});
+    }).catch(() => { });
     setReceiptBooking(booking);
   };
 
