@@ -1761,20 +1761,48 @@ body {
   border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  z-index: 40;
-  transition: width 0.2s ease, transform 0.24s ease;
+  z-index: 60;
+  transition: width 0.2s ease, transform 0.24s ease, box-shadow 0.2s ease;
+}
+@media (min-width: 981px) {
+  .erp-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 64px;
+  }
+  .erp-sidebar.sb-expanded {
+    width: 248px;
+    box-shadow: 12px 0 32px rgba(24, 20, 18, 0.12);
+  }
+  .erp-sidebar:not(.sb-expanded) .sb-hide {
+    display: none !important;
+  }
+  .erp-sidebar:not(.sb-expanded) .sb-header {
+    padding: 0 12px;
+    justify-content: center;
+  }
+  .erp-sidebar:not(.sb-expanded) .sb-collapse-btn {
+    display: none !important;
+  }
+  .erp-sidebar:not(.sb-expanded) .tab-btn,
+  .erp-sidebar:not(.sb-expanded) .sb-link {
+    justify-content: center;
+    padding: 10px 0 !important;
+  }
+  .erp-main-col {
+    margin-left: 64px;
+  }
+  body.rc-sidebar-push .erp-sidebar.sb-expanded ~ .erp-main-col {
+    margin-left: 248px;
+  }
 }
 .erp-sidebar.collapsed {
-  width: 0 !important;
-  min-width: 0 !important;
-  overflow: hidden !important;
-  border-right: none !important;
-  padding: 0 !important;
-  opacity: 0;
-  pointer-events: none;
+  width: 64px;
 }
 #sidebarExpandBtn { display: none; }
-body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
+body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
 
 .sb-header {
   height: 64px;
@@ -4621,11 +4649,34 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: inline-flex; }
   }
 
   
-  window.toggleSidebarCollapse = function() {
+  let outerHovered = false;
+  let outerPinned = false;
+  function syncOuterSidebarState() {
     const sb = document.getElementById('erpSidebar');
     if (!sb) return;
-    const isCollapsed = sb.classList.toggle('collapsed');
-    document.body.classList.toggle('rc-sidebar-collapsed', isCollapsed);
+    const expanded = outerPinned || outerHovered;
+    sb.classList.toggle('sb-expanded', expanded);
+    sb.classList.toggle('collapsed', !expanded);
+    const btn = document.getElementById('sidebarCollapseBtn');
+    if (btn) {
+      btn.setAttribute('aria-pressed', outerPinned ? 'true' : 'false');
+      btn.title = outerPinned ? 'Unpin Sidebar' : 'Pin Sidebar Open';
+    }
+  }
+  (function initOuterSidebarHover() {
+    const sb = document.getElementById('erpSidebar');
+    if (!sb) return;
+    sb.addEventListener('mouseenter', () => { outerHovered = true; syncOuterSidebarState(); });
+    sb.addEventListener('mouseleave', () => { outerHovered = false; syncOuterSidebarState(); });
+    sb.addEventListener('focusin', () => { outerHovered = true; syncOuterSidebarState(); });
+    sb.addEventListener('focusout', (e) => {
+      if (!sb.contains(e.relatedTarget)) { outerHovered = false; syncOuterSidebarState(); }
+    });
+    syncOuterSidebarState();
+  })();
+  window.toggleSidebarCollapse = function() {
+    outerPinned = !outerPinned;
+    syncOuterSidebarState();
   };
   window.toggleMobileSidebar = function(force) {
     const sb = document.getElementById('erpSidebar');
