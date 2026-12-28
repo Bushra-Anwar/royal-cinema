@@ -6045,6 +6045,10 @@
     <p id="kioskMovieMessage" role="status"></p>
     <div id="kioskMovieListWrap" class="km-list-wrap">
       <div class="km-list-head"><input id="kmSearch" placeholder="Search movies or distributors" oninput="renderKioskMovieCards()"><button class="km-primary" type="button" onclick="editKioskMovie()">+ Add Movie</button></div>
+      <div class="km-tabs" style="margin:10px 0 12px; display:flex; gap:8px;">
+        <button type="button" id="kmFilterActive" class="km-primary" onclick="setKioskMovieViewTab('ACTIVE')">Active Movies (0)</button>
+        <button type="button" id="kmFilterArchived" onclick="setKioskMovieViewTab('ARCHIVED')">Archived Movies (0)</button>
+      </div>
       <div id="kioskMovieList"></div>
     </div>
     <form id="kioskMovieForm" hidden onsubmit="saveKioskMovie(event)">
@@ -6431,21 +6435,55 @@
       if(!/^[\w-]{11}$/.test(id||'')){root.textContent='Enter a valid YouTube link or ID.';return;}
       const frame=document.createElement('iframe'); frame.src='https://www.youtube-nocookie.com/embed/'+id; frame.title='Trailer preview'; frame.width='100%'; frame.height='180'; frame.allowFullscreen=true; root.append(frame);
     }
+    let kioskMovieViewTab = 'ACTIVE';
+    function setKioskMovieViewTab(tab) {
+      kioskMovieViewTab = tab === 'ARCHIVED' ? 'ARCHIVED' : 'ACTIVE';
+      renderKioskMovieCards();
+    }
     function renderKioskMovieCards() {
       const list=km('kioskMovieList'), query=km('kmSearch').value.trim().toLowerCase(); list.replaceChildren();
-      for (const movie of kioskMovies.filter(m=>[m.title,m.distributorName].join(' ').toLowerCase().includes(query))) {
+      const activeMovies = kioskMovies.filter(m => String(m.availabilityStatus || m.status || '').toUpperCase() !== 'ARCHIVED');
+      const archivedMovies = kioskMovies.filter(m => String(m.availabilityStatus || m.status || '').toUpperCase() === 'ARCHIVED');
+      const activeBtn = document.getElementById('kmFilterActive');
+      const archivedBtn = document.getElementById('kmFilterArchived');
+      if (activeBtn) {
+        activeBtn.textContent = `Active Movies (${activeMovies.length})`;
+        activeBtn.classList.toggle('km-primary', kioskMovieViewTab === 'ACTIVE');
+      }
+      if (archivedBtn) {
+        archivedBtn.textContent = `Archived Movies (${archivedMovies.length})`;
+        archivedBtn.classList.toggle('km-primary', kioskMovieViewTab === 'ARCHIVED');
+      }
+      const sourcePool = kioskMovieViewTab === 'ARCHIVED' ? archivedMovies : activeMovies;
+      const filteredPool = sourcePool.filter(m=>[m.title,m.distributorName,m.language,m.lang].join(' ').toLowerCase().includes(query));
+      if (!filteredPool.length) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'padding:20px;text-align:center;color:#64748b;font-size:13px;border:1px dashed #e2e8f0;border-radius:12px;';
+        empty.textContent = kioskMovieViewTab === 'ARCHIVED' ? 'No archived movies.' : 'No active movies found.';
+        list.append(empty);
+        return;
+      }
+      for (const movie of filteredPool) {
         const card=document.createElement('article'); card.className='km-card';
         if(movie.posterUrl){const img=document.createElement('img');img.src=movie.posterUrl;img.alt=movie.title;card.append(img);}
         else {const img=document.createElement('div');img.className='km-card-placeholder';img.textContent=movie.title;card.append(img);}
         const info=document.createElement('div');info.className='km-card-info';
         const name=document.createElement('strong');name.textContent=movie.title;info.append(name);
-        for(const text of [(movie.language||movie.lang||'Hindi')+' · '+(movie.durationMinutes||140)+' min','Distributor: '+(movie.distributorName||'-'),movie.availabilityStatus==='ARCHIVED'?'Archived':'Active']){
+        const isArch = String(movie.availabilityStatus || movie.status || '').toUpperCase() === 'ARCHIVED';
+        const relDate = movie.releaseDate ? String(movie.releaseDate).slice(0, 10) : 'N/A';
+        const archDate = movie.archivedAt ? new Date(movie.archivedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+        const metaLines = [
+          (movie.language||movie.lang||'Hindi')+' · '+(movie.durationMinutes||140)+' min · Release: '+relDate,
+          'Distributor: '+(movie.distributorName||'-'),
+          isArch ? ('Status: Archived' + (archDate ? ' (' + archDate + ')' : '')) : 'Status: Active'
+        ];
+        for(const text of metaLines){
           const line=document.createElement('span');line.textContent=text;info.append(line);
         }
         const actions=document.createElement('div');actions.className='km-card-actions';
         const edit=document.createElement('button');edit.type='button';edit.textContent='Edit';edit.onclick=()=>editKioskMovie(movie.id);
-        const toggle=document.createElement('button');toggle.type='button';const archived=movie.availabilityStatus==='ARCHIVED';
-        toggle.textContent=archived?'Restore':'Archive';toggle.onclick=()=>toggleKioskMovie(movie.id,archived);
+        const toggle=document.createElement('button');toggle.type='button';
+        toggle.textContent=isArch?'Restore':'Archive';toggle.onclick=()=>toggleKioskMovie(movie.id,isArch);
         actions.append(edit,toggle);info.append(actions);card.append(info);list.append(card);
       }
     }
@@ -7036,14 +7074,28 @@
     }
     async function toggleKioskMovie(movieId, restore) {
       if(kioskPreviewOnly){kioskMessage('Preview only. Start the ERP server to update listings.');return;}
-      if (!restore && !confirm('Remove this movie from listings? You can restore it later.')) return;
+      const confirmMsg = restore
+        ? 'Restore this movie to Active Movies? Existing historical bookings will remain intact and you can schedule new shows.'
+        : 'Archive this movie? It will move to Archived Movies while preserving all bookings, shows and DCR history.';
+      if (!confirm(confirmMsg)) return;
       try {
-        const res = await fetch('/api/movies-erp/movies/' + (restore ? 'restore' : 'archive'), {
+        let res = await fetch('/api/movies-erp/movies/' + (restore ? 'restore' : 'archive'), {
           method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ movieId })
         });
-        const data = await res.json();
+        let data = await res.json();
+        if (!restore && res.status === 409 && data && data.requiresConfirmation) {
+          const override = confirm(`${data.error}\n\nProceed with archiving?`);
+          if (!override) return;
+          res = await fetch('/api/movies-erp/movies/archive', {
+            method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ movieId, forceArchive: true })
+          });
+          data = await res.json();
+        }
         if (!res.ok || !data.ok) throw Error(data.error || 'Could not update movie.');
-        await loadKioskMovies(); kioskMessage('Listing updated. Reload the kiosk to refresh movies.');
+        await loadKioskMovies();
+        if (typeof syncPublishedPublicMovies === 'function') await syncPublishedPublicMovies(activeBranch?.id || '', activeBranch?.companyId || '');
+        if (typeof syncPublishedClientScreens === 'function') await syncPublishedClientScreens(activeBranch?.id || '', activeBranch?.companyId || '');
+        kioskMessage(restore ? 'Movie restored to Active Movies.' : 'Movie moved to Archived Movies.');
       } catch (error) { kioskMessage(error.message || 'Could not update movie.'); }
     }
   </script>

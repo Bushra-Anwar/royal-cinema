@@ -467,13 +467,45 @@ async function saveMovie({ companyId, branchId, body = {}, actor }) {
   return { ok: true, movie: { id: saved.id, companyId: saved.companyId, branchId: saved.branchId, ...saved.payload } };
 }
 
-async function archiveMovie({ companyId, movieId, restore = false, availabilityStatus = 'NOW_PLAYING', reason = '', actor }) {
+async function archiveMovie({ companyId, movieId, restore = false, forceArchive = false, availabilityStatus = 'NOW_PLAYING', reason = '', actor }) {
   if (!movieId) return { ok: false, statusCode: 400, error: 'Movie ID is required.' };
   const erp = getErpRecords();
   const idx = erp.findIndex(r => r.id === movieId && r.type === 'movies_catalog' && belongsToTenant(r, companyId, null));
   if (idx === -1) return { ok: false, statusCode: 404, error: 'Movie not found for your cinema.' };
   const actorName = actor?.name || actor?.username || 'Manager';
   const now = new Date().toISOString();
+  const todayStr = now.slice(0, 10);
+  if (!restore && !forceArchive) {
+    const movieTitleLower = String(erp[idx].payload?.title || '').trim().toLowerCase();
+    const { listMovieSchedules } = require('./cinemaScreenService');
+    const activeShows = listMovieSchedules({ companyId }).filter(s => {
+      if (!s) return false;
+      const st = String(s.status || 'ACTIVE').toUpperCase();
+      if (['CANCELLED', 'CANCELED', 'INACTIVE', 'ARCHIVED', 'COMPLETED'].includes(st)) return false;
+      const sameMovie = s.movieId === movieId || (movieTitleLower && String(s.movieTitle || '').trim().toLowerCase() === movieTitleLower);
+      if (!sameMovie) return false;
+      return !s.showDate || String(s.showDate).slice(0, 10) >= todayStr;
+    });
+    const allBookings = (typeof db.getBookings === 'function' ? db.getBookings() : []) || [];
+    const unresolvedBookings = allBookings.filter(b => {
+      if (!b || (companyId && b.companyId && b.companyId !== companyId)) return false;
+      const st = String(b.status || '').toUpperCase();
+      if (['CANCELLED', 'CANCELED', 'RELEASED', 'FAILED'].includes(st)) return false;
+      const sameMovie = b.movieId === movieId || (movieTitleLower && String(b.movieTitle || b.movie || '').trim().toLowerCase() === movieTitleLower);
+      if (!sameMovie) return false;
+      return !b.showDate || String(b.showDate).slice(0, 10) >= todayStr;
+    });
+    if (activeShows.length > 0 || unresolvedBookings.length > 0) {
+      return {
+        ok: false,
+        statusCode: 409,
+        requiresConfirmation: true,
+        activeShowsCount: activeShows.length,
+        upcomingBookingsCount: unresolvedBookings.length,
+        error: `This movie has ${activeShows.length} active upcoming show(s) and ${unresolvedBookings.length} unresolved booking(s). Confirm archive override to proceed without deleting historical records.`
+      };
+    }
+  }
   if (restore) {
     erp[idx].payload.availabilityStatus = availabilityStatus || 'NOW_PLAYING';
     erp[idx].payload.status = 'PUBLISHED';

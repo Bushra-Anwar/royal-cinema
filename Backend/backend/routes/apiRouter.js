@@ -4295,6 +4295,7 @@ async function handleApiRequestInner(req, res) {
       companyId,
       movieId: body.movieId || body.id,
       restore,
+      forceArchive: Boolean(body.forceArchive),
       reason: body.reason || '',
       availabilityStatus: body.availabilityStatus || 'NOW_PLAYING',
       actor: authSession
