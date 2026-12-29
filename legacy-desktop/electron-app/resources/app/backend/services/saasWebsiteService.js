@@ -29,9 +29,9 @@ const DEFAULT_CONTENT = {
     { id: 'f4', title: 'Customer Kiosk & Web App', description: 'Self-service booking with dynamic interactive seat matrix and combo upselling.', icon: 'smartphone' }
   ],
   pricing: [
-    { id: 'plan-1', name: 'Starter Single Screen', price: '₹9,999/yr', screens: '1 Screen', features: ['Box Office POS', '1-Device License', 'Offline Sync', 'Standard Reports'] },
-    { id: 'plan-2', name: 'Twin Multiplex', price: '₹16,999/yr', screens: '2 Screens', features: ['Box Office + Food POS', '4-Device Licenses', 'Dual Screen Scheduler', 'Distributor Ledger'] },
-    { id: 'plan-3', name: 'Multiplex Pro Suite', price: '₹24,999/yr', screens: '4 Screens ★', features: ['All 4 Operational Modules', 'Unlimited Devices', 'Customer Kiosk', '15-Min SLA Support'] }
+    { id: 'plan-1', name: 'Starter Single Screen', price: '₹35,000/yr', screens: '1 Screen', features: ['Box Office POS', '1-Device License', 'Offline Sync', 'Standard Reports'] },
+    { id: 'plan-2', name: 'Twin Multiplex', price: '₹60,000/yr', screens: '2 Screens', features: ['Box Office + Food POS', '4-Device Licenses', 'Dual Screen Scheduler', 'Distributor Ledger'] },
+    { id: 'plan-3', name: 'Multiplex Pro Suite', price: 'Contact for Pricing', screens: '4 Screens ★', features: ['All 4 Operational Modules', 'Unlimited Devices', 'Customer Kiosk', '15-Min SLA Support'] }
   ],
   seo: {
     metaTitle: 'Royal Cinema ERP — Premier Cinema Management & POS Platform',
@@ -76,14 +76,17 @@ const DEFAULT_ADS = [
   }
 ];
 
+const db = require('../database/db');
+
 function getWebsiteContent() {
   const file = getWebsiteContentFile();
   try {
-    if (!fs.existsSync(file)) {
-      fs.writeFileSync(file, JSON.stringify(DEFAULT_CONTENT, null, 2), 'utf8');
+    const existing = db.readJson(file);
+    if (!existing) {
+      db.writeJson(file, DEFAULT_CONTENT);
       return DEFAULT_CONTENT;
     }
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return existing;
   } catch (err) {
     return DEFAULT_CONTENT;
   }
@@ -102,7 +105,7 @@ function updateWebsiteContent(updates, publishedBy = 'Service Provider') {
       publishedBy
     }
   };
-  fs.writeFileSync(file, JSON.stringify(updated, null, 2), 'utf8');
+  db.writeJson(file, updated);
   return updated;
 }
 
@@ -115,18 +118,19 @@ function setWebsitePublishedStatus(isPublished, publishedBy = 'Service Provider'
     publishedAt: new Date().toISOString(),
     publishedBy
   };
-  fs.writeFileSync(file, JSON.stringify(current, null, 2), 'utf8');
+  db.writeJson(file, current);
   return current.publication;
 }
 
 function getAdvertisements() {
   const file = getAdvertisementsFile();
   try {
-    if (!fs.existsSync(file)) {
-      fs.writeFileSync(file, JSON.stringify(DEFAULT_ADS, null, 2), 'utf8');
+    const existing = db.readJson(file);
+    if (!existing || (Array.isArray(existing) && existing.length === 0)) {
+      db.writeJson(file, DEFAULT_ADS);
       return DEFAULT_ADS;
     }
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return existing;
   } catch (err) {
     return DEFAULT_ADS;
   }
@@ -134,7 +138,7 @@ function getAdvertisements() {
 
 function saveAdvertisements(ads) {
   const file = getAdvertisementsFile();
-  fs.writeFileSync(file, JSON.stringify(ads, null, 2), 'utf8');
+  db.writeJson(file, ads);
   return ads;
 }
 
