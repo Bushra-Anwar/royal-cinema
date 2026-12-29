@@ -288,6 +288,15 @@ test('12-Scenario Screen-Wise Scheduling, Ticket Screen Info, and Atomic Entry V
   assert.equal(wrongScreenScan.json.status, 'WRONG_SCREEN');
   assert.match(wrongScreenScan.json.error, /Screen 1/i);
 
+  // 4b. Scan Screen 1 ticket (06:30 PM) at Screen 1 Gate enforcing 09:30 PM showtime -> DENY WRONG_SHOWTIME
+  const wrongTimeScan = await request('POST', '/api/tickets/validate-entry', {
+    cookie: cashierAlphaCookie,
+    body: { ticketCode: bk1.bookingReference, gateId: g1.json.gate.id, showTime: '09:30 PM' }
+  });
+  assert.equal(wrongTimeScan.status, 403);
+  assert.equal(wrongTimeScan.json.status, 'WRONG_SHOWTIME');
+  assert.match(wrongTimeScan.json.error, /Wrong Showtime/i);
+
   // 5. Scan Screen 1 ticket at Common Entrance -> PRECHECK_VALID (does not lock auditorium entry)
   const commonScan = await request('POST', '/api/tickets/validate-entry', {
     cookie: cashierAlphaCookie,
