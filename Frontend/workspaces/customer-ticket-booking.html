@@ -6138,6 +6138,7 @@
         <button type="button" data-km-tab="cast" onclick="showKioskMovieTab('cast')">Cast &amp; Crew</button>
         <button type="button" data-km-tab="media" onclick="showKioskMovieTab('media')">Trailer &amp; Images</button>
         <button type="button" data-km-tab="dist" onclick="showKioskMovieTab('dist')">Distributor &amp; Pricing</button>
+        <button type="button" data-km-tab="screens" onclick="showKioskMovieTab('screens')">Screen Assignment</button>
         <button type="button" data-km-tab="shows" onclick="showKioskMovieTab('shows')">Show Schedule</button>
         <button type="button" data-km-tab="offers" onclick="showKioskMovieTab('offers')">Offers</button>
       </div>
@@ -6267,6 +6268,26 @@
             <label>Show override price (₹) <input id="kmShowOverridePrice" type="number" min="0" placeholder="Optional override ₹"></label>
           </div>
         </div></div>
+        <div id="kmPanelScreens" class="km-panel"><div class="km-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+            <div>
+              <h3 style="margin:0;">Screen Assignment</h3>
+              <p style="font-size:12px;color:#786F6A;margin:2px 0 0;">Select a branch, check one or more screens, and configure separate showtimes per screen.</p>
+            </div>
+            <button type="button" class="km-primary" style="padding:7px 14px;border-radius:8px;font-size:12px;" onclick="applyKioskScreenAssignments()">Apply Screen Assignments</button>
+          </div>
+          <div class="km-fields" style="margin-bottom:10px;">
+            <label>Branch * <select id="kmAssignBranch" onchange="onKioskAssignBranchChange()"></select></label>
+            <label>Default Show Date * <input id="kmAssignDate" type="date" onchange="renderKioskAssignSummary()"></label>
+          </div>
+          <div style="margin-bottom:10px;">
+            <div style="font-size:12px;font-weight:700;color:#3D3530;margin-bottom:6px;">Available Cinema Screens (Select one or multiple)</div>
+            <div id="kmAssignScreenList" style="display:grid;gap:8px;"></div>
+          </div>
+          <div id="kmAssignSummaryBox" style="padding:10px 12px;border:1px solid #FED7AA;border-radius:10px;background:#FFF7ED;font-size:12px;color:#9A3412;">
+            No screens selected yet.
+          </div>
+        </div></div>
         <div id="kmPanelShows" class="km-panel"><div class="km-box">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
             <h3 style="margin:0;">Screen &amp; Show Assignment</h3>
@@ -6359,7 +6380,7 @@
       km('kioskMovieHeading').textContent = 'Movie Management';
     }
     function showKioskMovieTab(tab) {
-      for (const [key,id] of Object.entries({basic:'kmPanelBasic',cast:'kmPanelCast',media:'kmPanelMedia',dist:'kmPanelDist',shows:'kmPanelShows',offers:'kmPanelOffers'}))
+      for (const [key,id] of Object.entries({basic:'kmPanelBasic',cast:'kmPanelCast',media:'kmPanelMedia',dist:'kmPanelDist',screens:'kmPanelScreens',shows:'kmPanelShows',offers:'kmPanelOffers'}))
         km(id).classList.toggle('active',key===tab);
       document.querySelectorAll('[data-km-tab]').forEach(b=>b.classList.toggle('active',b.dataset.kmTab===tab));
       if (tab==='dist') {
@@ -6368,6 +6389,9 @@
         if (pmSel && !kioskEditId && pmSel.options.length) {
           pmSel.options[0].textContent = km('kmTitle').value.trim() || 'New Movie';
         }
+      }
+      if (tab==='screens') {
+        renderKioskScreenAssignmentTab();
       }
       if (tab==='shows') {
         populateShowFormOptions();
@@ -6618,6 +6642,240 @@
       const dl = km('kmDistributors'); dl.replaceChildren();
       for (const d of kioskDistributors) { const o = document.createElement('option'); o.value = d.companyName; dl.append(o); }
       renderKioskMovieCards();
+    }
+
+    let kioskAssignDraft = {}; // { [screenId]: { selected: boolean, screenName: string, branchId: string, slots: string[], price: string } }
+
+    function renderKioskScreenAssignmentTab() {
+      const bSel = km('kmAssignBranch');
+      const dInp = km('kmAssignDate');
+      if (dInp && !dInp.value) dInp.value = new Date().toISOString().slice(0, 10);
+      if (bSel) {
+        const prevB = bSel.value || (typeof activeBranch !== 'undefined' ? activeBranch?.id : '') || '';
+        bSel.replaceChildren();
+        const bList = kioskBranches.length
+          ? kioskBranches
+          : ((typeof activeBranch !== 'undefined' && activeBranch?.id) ? [{ id: activeBranch.id, name: activeBranch.name || activeBranch.branchName || 'Main Branch' }] : []);
+        for (const br of bList) bSel.append(new Option(br.name || br.id, br.id));
+        if (prevB && bList.some(b => b.id === prevB)) bSel.value = prevB;
+      }
+      // Seed draft from existing saved shows when editing
+      const mvTitle = km('kmTitle')?.value?.trim() || '';
+      const savedShows = kioskEditId
+        ? (kioskAllSchedules.length ? kioskAllSchedules : kioskShows).filter(s =>
+            s.movieId === kioskEditId || (mvTitle && String(s.movieTitle || '').toLowerCase() === mvTitle.toLowerCase())
+          )
+        : [];
+      for (const sh of savedShows) {
+        if (!sh.screenId) continue;
+        if (!kioskAssignDraft[sh.screenId]) {
+          kioskAssignDraft[sh.screenId] = {
+            selected: true,
+            screenName: sh.screenName || sh.screenId,
+            branchId: sh.branchId || bSel?.value || '',
+            slots: [],
+            price: sh.overridePrice != null ? String(sh.overridePrice) : ''
+          };
+        }
+        const t = String(sh.showTime || '').slice(0, 5);
+        if (t && !kioskAssignDraft[sh.screenId].slots.includes(t)) {
+          kioskAssignDraft[sh.screenId].slots.push(t);
+        }
+      }
+      onKioskAssignBranchChange();
+    }
+
+    function onKioskAssignBranchChange() {
+      const branchId = km('kmAssignBranch')?.value || '';
+      const root = km('kmAssignScreenList');
+      if (!root) return;
+      root.replaceChildren();
+      const pool = kioskAllScreens.length ? kioskAllScreens : kioskScreens;
+      const scrList = branchId ? pool.filter(s => !s.branchId || s.branchId === branchId) : pool;
+      if (!scrList.length) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'padding:12px;border:1px dashed #D6D0CC;border-radius:10px;font-size:12px;color:#786F6A;';
+        empty.textContent = 'No configured cinema screens found for this branch. Configure screens in Command Center first.';
+        root.append(empty);
+        renderKioskAssignSummary();
+        return;
+      }
+      for (const sc of scrList) {
+        const st = kioskAssignDraft[sc.id] || {
+          selected: false,
+          screenName: sc.name || sc.screenName || sc.id,
+          branchId: sc.branchId || branchId,
+          slots: ['18:30'],
+          price: ''
+        };
+        kioskAssignDraft[sc.id] = st;
+        const card = document.createElement('div');
+        card.style.cssText = `padding:10px 12px;border:1px solid ${st.selected ? '#EA580C' : '#EDE4DC'};border-radius:10px;background:${st.selected ? '#FFF7ED' : '#FFFFFF'};`;
+        const top = document.createElement('div');
+        top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;';
+        const lbl = document.createElement('label');
+        lbl.style.cssText = 'display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:13px;cursor:pointer;margin:0;';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = Boolean(st.selected);
+        cb.onchange = () => {
+          st.selected = cb.checked;
+          if (st.selected && !st.slots.length) st.slots = ['18:30'];
+          onKioskAssignBranchChange();
+        };
+        lbl.append(cb, document.createTextNode(`${sc.name || sc.screenName || sc.id}${sc.totalCapacity ? ` (${sc.totalCapacity} seats)` : ''}`));
+        top.append(lbl);
+        if (st.selected) {
+          const rmBtn = document.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.textContent = 'Remove';
+          rmBtn.style.cssText = 'padding:4px 9px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#B91C1C;font-size:11px;font-weight:700;cursor:pointer;';
+          rmBtn.onclick = () => {
+            st.selected = false;
+            onKioskAssignBranchChange();
+          };
+          top.append(rmBtn);
+        }
+        card.append(top);
+        if (st.selected) {
+          const body = document.createElement('div');
+          body.style.cssText = 'margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;';
+          st.slots.forEach((slotVal, idx) => {
+            const slotWrap = document.createElement('div');
+            slotWrap.style.cssText = 'display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #E5DDD5;border-radius:8px;padding:3px 6px;';
+            const tInp = document.createElement('input');
+            tInp.type = 'time';
+            tInp.value = slotVal;
+            tInp.style.cssText = 'border:0;font-size:12px;padding:2px;';
+            tInp.onchange = () => { st.slots[idx] = tInp.value; renderKioskAssignSummary(); };
+            slotWrap.append(tInp);
+            if (st.slots.length > 1) {
+              const delS = document.createElement('button');
+              delS.type = 'button';
+              delS.textContent = '×';
+              delS.style.cssText = 'border:0;background:none;color:#B91C1C;font-weight:800;cursor:pointer;';
+              delS.onclick = () => { st.slots.splice(idx, 1); onKioskAssignBranchChange(); };
+              slotWrap.append(delS);
+            }
+            body.append(slotWrap);
+          });
+          const addSlotBtn = document.createElement('button');
+          addSlotBtn.type = 'button';
+          addSlotBtn.textContent = '+ Add Showtime';
+          addSlotBtn.style.cssText = 'padding:5px 10px;border-radius:8px;border:1px solid #FED7AA;background:#fff;color:#C2410C;font-size:11.5px;font-weight:700;cursor:pointer;';
+          addSlotBtn.onclick = () => {
+            st.slots.push('21:30');
+            onKioskAssignBranchChange();
+          };
+          const priceInp = document.createElement('input');
+          priceInp.type = 'number';
+          priceInp.min = '0';
+          priceInp.placeholder = 'Screen Price ₹ (opt)';
+          priceInp.value = st.price || '';
+          priceInp.style.cssText = 'width:140px;padding:5px 8px;border-radius:8px;border:1px solid #E5DDD5;font-size:12px;';
+          priceInp.oninput = () => { st.price = priceInp.value; };
+          body.append(addSlotBtn, priceInp);
+          card.append(body);
+        }
+        root.append(card);
+      }
+      renderKioskAssignSummary();
+    }
+
+    function renderKioskAssignSummary() {
+      const box = km('kmAssignSummaryBox');
+      if (!box) return;
+      const selected = Object.entries(kioskAssignDraft).filter(([, v]) => v && v.selected && v.slots.length);
+      if (!selected.length) {
+        box.innerHTML = 'No screens selected yet. Check one or more screens above and configure showtimes.';
+        return;
+      }
+      const dt = km('kmAssignDate')?.value || new Date().toISOString().slice(0, 10);
+      box.innerHTML = `<strong>Selected Screens (${selected.length}) for ${dt}:</strong> ` +
+        selected.map(([, v]) => `<span><strong>${v.screenName}</strong> (${v.slots.join(', ')})</span>`).join(' · ');
+    }
+
+    async function applyKioskScreenAssignments() {
+      if (kioskPreviewOnly) { kioskMessage('Preview only. Connect ERP server.'); return; }
+      const branchId = km('kmAssignBranch')?.value || (typeof activeBranch !== 'undefined' ? activeBranch?.id : '') || '';
+      const showDate = km('kmAssignDate')?.value || new Date().toISOString().slice(0, 10);
+      const movieTitle = km('kmTitle')?.value?.trim() || '';
+      const selected = Object.entries(kioskAssignDraft).filter(([, v]) => v && v.selected);
+      if (!selected.length) {
+        kioskMessage('Select at least one screen to assign.');
+        return;
+      }
+      const durationMinutes = Number(km('kmDuration')?.value || 140);
+      const language = km('kmLanguage')?.value?.trim() || 'Hindi';
+
+      if (!kioskEditId) {
+        kioskPendingShows = [];
+        for (const [sid, st] of selected) {
+          for (const slot of st.slots.filter(Boolean)) {
+            kioskPendingShows.push({
+              branchId: branchId || st.branchId || undefined,
+              screenId: sid,
+              screenName: st.screenName,
+              movieTitle: movieTitle || 'New Movie',
+              showDate,
+              showTime: slot,
+              durationMinutes,
+              bufferMinutes: 20,
+              language,
+              format: '2D',
+              overridePrice: st.price !== '' ? Number(st.price) : null,
+              status: 'SCHEDULED'
+            });
+          }
+        }
+        renderKioskAssignSummary();
+        renderKioskScreenAssignmentSummary();
+        kioskMessage(`Queued ${kioskPendingShows.length} screen showtime(s). Click "Save Movie" to persist to MongoDB.`);
+        return;
+      }
+
+      try {
+        let savedCount = 0;
+        const existingForMovie = (kioskAllSchedules.length ? kioskAllSchedules : kioskShows).filter(s =>
+          s.movieId === kioskEditId || (movieTitle && String(s.movieTitle || '').toLowerCase() === movieTitle.toLowerCase())
+        );
+        for (const [sid, st] of selected) {
+          for (const slot of st.slots.filter(Boolean)) {
+            const alreadyExists = existingForMovie.some(ex =>
+              ex.screenId === sid && ex.showDate === showDate && String(ex.showTime || '').slice(0, 5) === slot
+            );
+            if (alreadyExists) continue;
+            const res = await fetch('/api/movies-erp/shows', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                branchId: branchId || st.branchId || undefined,
+                movieId: kioskEditId,
+                movieTitle,
+                screenId: sid,
+                showDate,
+                showTime: slot,
+                durationMinutes,
+                bufferMinutes: 20,
+                language,
+                format: '2D',
+                overridePrice: st.price !== '' ? Number(st.price) : null,
+                status: 'SCHEDULED'
+              })
+            });
+            const data = await readKioskJsonSafe(res);
+            if (!res.ok || !data.ok) throw Error(data.error || `Conflict on ${st.screenName} at ${slot}`);
+            savedCount += 1;
+          }
+        }
+        await loadKioskMovies();
+        renderKioskScreenAssignmentTab();
+        renderKioskScreenAssignmentSummary();
+        kioskMessage(savedCount > 0 ? `Saved ${savedCount} new screen assignment(s) to MongoDB.` : 'All selected screen showtimes are already saved.');
+      } catch (err) {
+        kioskMessage(err.message || 'Could not save screen assignments.');
+      }
     }
 
     function getScreensForShowBranch(branchId) {
@@ -7017,7 +7275,7 @@
       } catch (err) { kioskMessage(err.message || 'Could not delete offer.'); }
     }
     function editKioskMovie(id='', initialTab='basic') {
-      kioskEditId=id; if (!id) kioskPendingShows = []; const movie=kioskMovies.find(m=>m.id===id)||{};
+      kioskEditId=id; if (!id) kioskPendingShows = []; kioskAssignDraft = {}; const movie=kioskMovies.find(m=>m.id===id)||{};
       kioskTmdbId = movie.tmdbId || null;
       km('kioskMovieHeading').textContent=id?'Edit Movie':'Add New Movie';
       km('kmTmdbResults').style.display = 'none';
@@ -7267,6 +7525,29 @@
             await persistKioskPlan(plan);
           } catch (planErr) {
             throw Error(`Movie saved, but pricing save failed: ${planErr.message || 'Unknown error'}. Click Save Movie again to retry.`);
+          }
+        }
+        const selectedDraftScreens = Object.entries(kioskAssignDraft || {}).filter(([, v]) => v && v.selected && Array.isArray(v.slots) && v.slots.length);
+        if (savedMovieId && kioskPendingShows.length === 0 && selectedDraftScreens.length > 0) {
+          const assignBranch = km('kmAssignBranch')?.value || (typeof activeBranch !== 'undefined' ? activeBranch?.id : '') || undefined;
+          const assignDate = km('kmAssignDate')?.value || new Date().toISOString().slice(0, 10);
+          for (const [sid, st] of selectedDraftScreens) {
+            for (const slot of st.slots.filter(Boolean)) {
+              kioskPendingShows.push({
+                branchId: assignBranch || st.branchId || undefined,
+                screenId: sid,
+                screenName: st.screenName,
+                movieTitle: km('kmTitle').value.trim(),
+                showDate: assignDate,
+                showTime: slot,
+                durationMinutes: Number(km('kmDuration')?.value || 140),
+                bufferMinutes: 20,
+                language: km('kmLanguage')?.value?.trim() || 'Hindi',
+                format: '2D',
+                overridePrice: st.price !== '' ? Number(st.price) : null,
+                status: 'SCHEDULED'
+              });
+            }
           }
         }
         if (savedMovieId && Array.isArray(kioskPendingShows) && kioskPendingShows.length > 0) {
