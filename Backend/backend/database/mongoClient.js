@@ -48,12 +48,12 @@ function getMongoDbName() {
   const explicit = String(process.env.MONGODB_DB_NAME || '').trim();
   if (explicit) {
     if (isTestRuntime() && explicit === 'royalcinema') {
-      return `royalcinema_test_${process.pid}`;
+      return 'royalcinema_test';
     }
     return explicit;
   }
   if (isTestRuntime()) {
-    return `royalcinema_test_${process.pid}`;
+    return 'royalcinema_test';
   }
   return String(env.MONGODB_DB_NAME || 'royalcinema').trim() || 'royalcinema';
 }

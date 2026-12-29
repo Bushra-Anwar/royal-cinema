@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { Readable } = require('node:stream');
 
 process.env.NODE_ENV = 'test';
-process.env.MONGODB_DB_NAME = `royalcinema_test_auth_${process.pid}`;
+process.env.MONGODB_DB_NAME = 'royalcinema_test';
 process.env.APP_SECRET_KEY = 'test-secret-key-for-auth-regression-123456';
 process.env.QR_PICKUP_SECRET = 'test-qr-secret-key-for-auth-regression-654321';
 
@@ -69,7 +69,7 @@ test('Auth Login, Email Normalization, Client Recovery & Tenant Isolation', asyn
 
   // 1. Guardrail: never connect to live 'royalcinema' during tests
   assert.notEqual(mongoClient.getMongoDbName(), 'royalcinema');
-  assert.ok(mongoClient.getMongoDbName().startsWith('royalcinema_test_'));
+  assert.ok(mongoClient.getMongoDbName().startsWith('royalcinema_test'));
 
   const { salt: cmpSalt, hash: cmpHash } = await passwordService.hashPassword('ArtyssaPass@2026');
   const { salt: expSalt, hash: expHash } = await passwordService.hashPassword('ExpiredPass@2026');
