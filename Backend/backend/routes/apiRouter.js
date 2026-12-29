@@ -4578,6 +4578,7 @@ async function handleApiRequestInner(req, res) {
       gateName: body.gateName || 'Main Gate #1',
       screenId: body.screenId || null,
       screenName: body.screenName || null,
+      showTime: body.showTime || body.showtime || '',
       gateMode: body.gateMode || 'AUDITORIUM',
       override: body.override === true,
       overrideReason: body.overrideReason || body.reason || '',

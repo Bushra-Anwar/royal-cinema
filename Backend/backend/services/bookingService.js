@@ -587,6 +587,7 @@ async function validateTicketEntry({
   gateName,
   screenId,
   screenName,
+  showTime,
   gateMode,
   override,
   overrideReason,
@@ -771,6 +772,37 @@ async function validateTicketEntry({
           };
         }
       }
+    }
+
+    // Showtime-specific validation when gate is enforcing an active showtime
+    const cleanGateShowTime = String(showTime || '').trim();
+    const ticketShowTime = String(bk.showtime || bk.showTime || '').trim();
+    if (cleanGateShowTime && ticketShowTime && normalizedShowTime(cleanGateShowTime) !== normalizedShowTime(ticketShowTime) && !override) {
+      await appendGateScanLog({
+        companyId: bk.companyId || companyId,
+        branchId: resolvedGateBranchId || bk.branchId,
+        payload: {
+          bookingId: bk.id,
+          bookingReference: bk.bookingReference || bk.bookingRef,
+          ticketNumber: bk.ticketNumber,
+          movie: bk.movieTitle || bk.movie,
+          ticketShowTime,
+          gateShowTime: cleanGateShowTime,
+          gateName: resolvedGateName,
+          status: 'WRONG_SHOWTIME',
+          reason: `Wrong Showtime — valid for ${ticketShowTime}`,
+          staffName
+        }
+      });
+      return {
+        ok: false,
+        statusCode: 403,
+        status: 'WRONG_SHOWTIME',
+        expectedShowTime: ticketShowTime,
+        gateShowTime: cleanGateShowTime,
+        error: `Wrong Showtime — This ticket is valid for ${ticketShowTime} only.`,
+        booking: bk
+      };
     }
 
     // One-time scan lock & manager override

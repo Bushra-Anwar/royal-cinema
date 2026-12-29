@@ -286,11 +286,22 @@ function getMoviesBootstrap({ companyId, branchId }) {
 
   const conflicts = detectScheduleConflicts({ companyId, branchId, movies, agreements, screens, schedules });
 
+  const companies = (db.getCompanies ? (db.getCompanies() || []) : []);
+  const company = companyId ? companies.find(c => c && c.id === companyId) : null;
+  const branches = company && Array.isArray(company.branches)
+    ? company.branches.map(b => ({ id: b.id, name: b.name || b.branchName || b.id }))
+    : [];
+  const allCompanyScreens = (db.getCinemaScreens ? (db.getCinemaScreens() || []) : []).filter(s => belongsToTenant(s, companyId, null));
+  const allCompanySchedules = (db.getMovieSchedules ? (db.getMovieSchedules() || []) : []).filter(s => belongsToTenant(s, companyId, null));
+
   return {
     ok: true,
     movies,
+    branches,
     screens,
+    allScreens: allCompanyScreens,
     schedules,
+    allSchedules: allCompanySchedules,
     allocations,
     distributors,
     agreements,
