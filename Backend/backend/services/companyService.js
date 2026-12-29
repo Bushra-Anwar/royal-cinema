@@ -50,7 +50,7 @@ async function onboardCompany(data) {
     plainPassword: adminPassword,
     subscription: {
       planName: planName || 'Multiplex Standard Cloud Plan',
-      amountPaid: amountPaid || '₹24,999',
+      amountPaid: amountPaid || '₹60,000',
       paidDate: paidDate || new Date().toISOString().slice(0, 10),
       validTill: validTill || new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().slice(0, 10),
       nextDueDate: nextDueDate || validTill || new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().slice(0, 10),
@@ -154,7 +154,7 @@ function renewCompanySubscription(companyId, renewData) {
   c.subscription = {
     ...(c.subscription || {}),
     planName: renewData.planName || c.subscription?.planName || 'Multiplex Standard Cloud Plan',
-    amountPaid: renewData.amountPaid || c.subscription?.amountPaid || '₹24,999',
+    amountPaid: renewData.amountPaid || c.subscription?.amountPaid || '₹60,000',
     paidDate: renewData.paidDate || new Date().toISOString().slice(0, 10),
     validTill: renewData.validTill || new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().slice(0, 10),
     nextDueDate: renewData.nextDueDate || renewData.validTill || new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().slice(0, 10),
