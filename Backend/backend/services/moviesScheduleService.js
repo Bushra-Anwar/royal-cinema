@@ -751,9 +751,55 @@ async function saveAgreement({ companyId, branchId, body = {}, actor }) {
   return { ok: true, agreement: { id: saved.id, ...saved.payload } };
 }
 
+function normalizeOfferPosterUrl(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return '';
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(val) || /^https?:\/\//i.test(val) || val.startsWith('/')) {
+    return val;
+  }
+  return '';
+}
+
+function normalizeOffersList(offers = []) {
+  if (!Array.isArray(offers)) return [];
+  const nowIso = new Date().toISOString();
+  return offers.filter(Boolean).map((o) => {
+    const startDate = String(o.startDate || '').trim();
+    const endDate = String(o.endDate || '').trim();
+    if (startDate && endDate && startDate > endDate) {
+      throw new Error(`Offer "${o.name || 'Offer'}" start date cannot be after expiry date.`);
+    }
+    return {
+      ...o,
+      id: String(o.id || ('ofr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6))),
+      name: String(o.name || '').trim(),
+      description: String(o.description || '').trim(),
+      posterUrl: normalizeOfferPosterUrl(o.posterUrl || o.image || ''),
+      code: String(o.code || '').trim().toUpperCase(),
+      startDate,
+      endDate,
+      movieIds: Array.isArray(o.movieIds) ? o.movieIds.filter(Boolean) : [],
+      branchIds: Array.isArray(o.branchIds) ? o.branchIds.filter(Boolean) : [],
+      showTimes: Array.isArray(o.showTimes) ? o.showTimes.filter(Boolean) : [],
+      weekdays: Array.isArray(o.weekdays) ? o.weekdays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6) : [],
+      active: o.active !== false,
+      paused: Boolean(o.paused),
+      deleted: Boolean(o.deleted),
+      createdAt: o.createdAt || nowIso,
+      updatedAt: nowIso
+    };
+  });
+}
+
 async function savePricingPlan({ companyId, branchId, body = {}, actor }) {
   const name = String(body.name || '').trim();
   if (!name) return { ok: false, statusCode: 400, error: 'Pricing plan name is required.' };
+  let normalizedOffers = [];
+  try {
+    normalizedOffers = normalizeOffersList(body.offers);
+  } catch (err) {
+    return { ok: false, statusCode: 400, error: err.message || 'Invalid offer configuration.' };
+  }
   const erp = getErpRecords();
   const payload = {
     name,
@@ -774,7 +820,7 @@ async function savePricingPlan({ companyId, branchId, body = {}, actor }) {
     holidayPrices: body.holidayPrices || {},
     showPrices: body.showPrices || {},
     moviePrices: body.moviePrices || {},
-    offers: Array.isArray(body.offers) ? body.offers : []
+    offers: normalizedOffers
   };
   let saved;
   if (body.id) {
@@ -1067,10 +1113,44 @@ async function recordSettlementPayment({ companyId, settlementId, amountPaid, pa
   return { ok: true, settlement: { id: erp[idx].id, ...s } };
 }
 
+function getPublicOffers({ companyId, branchId, movieId = '' }) {
+  if (!companyId) return [];
+  const erp = getErpRecords();
+  const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const movies = erp.filter(r => r.type === 'movies_catalog' && belongsToTenant(r, companyId, null));
+  const movieTitleById = new Map(movies.map(m => [m.id, m.payload?.title || '']));
+  const plans = erp.filter(r => r.type === 'pricing_plans' && belongsToTenant(r, companyId, null) &&
+    (!branchId || !r.branchId || r.branchId === branchId));
+  const byId = new Map();
+  for (const plan of plans) {
+    const offers = Array.isArray(plan.payload?.offers) ? plan.payload.offers : [];
+    for (const o of offers) {
+      if (!o || o.deleted || o.paused || o.active === false) continue;
+      if (String(o.status || '').toLowerCase() === 'paused' || String(o.status || '').toLowerCase() === 'draft') continue;
+      if (o.startDate && o.startDate > todayIst) continue;
+      if (o.endDate && o.endDate < todayIst) continue;
+      if (branchId && Array.isArray(o.branchIds) && o.branchIds.length > 0 && !o.branchIds.includes(branchId)) continue;
+      if (movieId && Array.isArray(o.movieIds) && o.movieIds.length > 0 && !o.movieIds.includes(movieId)) continue;
+      const movieIds = Array.isArray(o.movieIds) ? o.movieIds : [];
+      const movieNames = movieIds.map(id => movieTitleById.get(id)).filter(Boolean);
+      const item = {
+        ...o,
+        posterUrl: normalizeOfferPosterUrl(o.posterUrl || o.image || ''),
+        movieNames,
+        planId: plan.id,
+        branchId: o.branchIds?.length ? o.branchIds[0] : (plan.branchId || branchId || null)
+      };
+      if (!byId.has(item.id)) byId.set(item.id, item);
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+}
+
 module.exports = {
   isMovieArchived,
   getMoviesBootstrap,
   getPublicMovies,
+  getPublicOffers,
   saveMovie,
   archiveMovie,
   saveDistributor,
