@@ -2133,6 +2133,31 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261227">
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261227">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261227">
+  <script id="rcAuthFetchShim">
+    (function(){
+      if (window.__rcAuthFetchPatched) return;
+      window.__rcAuthFetchPatched = true;
+      const origFetch = window.fetch.bind(window);
+      window.fetch = function(input, init) {
+        try {
+          const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+          if (urlStr.startsWith('/api/') || urlStr.startsWith(location.origin + '/api/')) {
+            let tok = '';
+            try { tok = localStorage.getItem('royal_erp_token') || sessionStorage.getItem('royal_erp_token') || ''; } catch (_) {}
+            if (!tok && window.cityLiteSession && window.cityLiteSession.token) tok = window.cityLiteSession.token;
+            const nextInit = Object.assign({ credentials: 'include' }, init || {});
+            if (tok) {
+              const h = new Headers(nextInit.headers || (input && input.headers) || {});
+              if (!h.has('Authorization')) h.set('Authorization', 'Bearer ' + tok);
+              nextInit.headers = h;
+            }
+            return origFetch(input, nextInit);
+          }
+        } catch (_) {}
+        return origFetch(input, init);
+      };
+    })();
+  </script>
 </head>
 
 <body>
@@ -5635,6 +5660,31 @@
       const ticketMarkup = ticketContainer.innerHTML;
       const ticketStyles = `@page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;background:#fff;color:#211b27;padding:24px}.tickets{max-width:760px;margin:auto;display:grid;gap:14px}.ticket-pass-card{display:flex;overflow:hidden;border:1px solid #ddd;border-radius:16px;background:#f6f2fa;break-inside:avoid}.ticket-stub-left{width:196px;min-width:196px;padding:14px;background:#eee8f3;border-right:2px dashed #d1d5db;display:flex;flex-direction:column;justify-content:space-between;gap:6px;box-sizing:border-box}.ticket-body-right{flex:1;padding:18px}.ticket-body-right h2{margin:6px 0}.ticket-chips-row{display:flex;justify-content:space-between;gap:12px;margin:18px 0}.ticket-chips-row div{display:grid;gap:5px}.barcode-svg{height:28px;background:repeating-linear-gradient(90deg,#111 0 2px,#fff 2px 4px,#111 4px 5px,#fff 5px 8px)}.rc-ticket-food{max-width:none;margin:0;padding:16px;border:1px solid #ddd;border-radius:12px;background:#faf8fc;break-inside:avoid}.rc-ticket-food .rc-food-bill-row{margin-top:7px}@media print{body{padding:0}.tickets>h1{font-size:18px}}@media(max-width:560px){body{padding:12px}.ticket-pass-card{flex-direction:column}.ticket-stub-left{width:auto;min-width:0;border-right:none;border-bottom:2px dashed #d1d5db;gap:10px}.ticket-chips-row{flex-wrap:wrap}}`;
       return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Royal Cinema Movie Tickets</title><style>${ticketStyles}</style>
+  <script id="rcAuthFetchShim">
+    (function(){
+      if (window.__rcAuthFetchPatched) return;
+      window.__rcAuthFetchPatched = true;
+      const origFetch = window.fetch.bind(window);
+      window.fetch = function(input, init) {
+        try {
+          const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+          if (urlStr.startsWith('/api/') || urlStr.startsWith(location.origin + '/api/')) {
+            let tok = '';
+            try { tok = localStorage.getItem('royal_erp_token') || sessionStorage.getItem('royal_erp_token') || ''; } catch (_) {}
+            if (!tok && window.cityLiteSession && window.cityLiteSession.token) tok = window.cityLiteSession.token;
+            const nextInit = Object.assign({ credentials: 'include' }, init || {});
+            if (tok) {
+              const h = new Headers(nextInit.headers || (input && input.headers) || {});
+              if (!h.has('Authorization')) h.set('Authorization', 'Bearer ' + tok);
+              nextInit.headers = h;
+            }
+            return origFetch(input, nextInit);
+          }
+        } catch (_) {}
+        return origFetch(input, init);
+      };
+    })();
+  </script>
 </head><body><main class="tickets"><h1>Royal Cinema · Movie tickets</h1>${ticketMarkup}</main>
 <!-- ==================== CUSTOMER SUPPORT TICKET MODAL ==================== -->
 <div id="customerSupportModal" class="modal-overlay hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);z-index:99999;display:none;align-items:center;justify-content:center;padding:16px;">

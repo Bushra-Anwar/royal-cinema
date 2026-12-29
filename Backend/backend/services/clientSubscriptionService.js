@@ -446,8 +446,30 @@ function getClientPortalProfile(companyId, authSession = null) {
     .filter(r => (client && r.clientId === client.id) || (companyId && r.companyId === companyId))
     .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 
+  const companyRec = companyId ? companies.find(c => c && c.id === companyId) : null;
+  const companyProfile = companyRec ? {
+    id: companyRec.id,
+    name: companyRec.name || companyRec.companyName || '',
+    companyName: companyRec.companyName || companyRec.name || '',
+    gstin: companyRec.gstin || '',
+    ownerName: companyRec.ownerName || client?.ownerName || companyRec.name || '',
+    adminEmail: companyRec.adminEmail || companyRec.email || client?.email || '',
+    phone: companyRec.phone || companyRec.mobile || client?.phone || '',
+    address: companyRec.address || client?.address || ''
+  } : (client ? {
+    id: client.companyId || '',
+    name: client.companyName || '',
+    companyName: client.companyName || '',
+    gstin: client.gstin || '',
+    ownerName: client.ownerName || '',
+    adminEmail: client.email || '',
+    phone: client.phone || '',
+    address: client.address || ''
+  } : null);
+
   return {
     ok: true,
+    company: companyProfile,
     client: client || null,
     currentSubscription,
     subscriptionHistory,

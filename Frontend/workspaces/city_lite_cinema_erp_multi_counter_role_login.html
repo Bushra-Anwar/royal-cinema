@@ -1342,6 +1342,31 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261227">
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261227">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261227">
+  <script id="rcAuthFetchShim">
+    (function(){
+      if (window.__rcAuthFetchPatched) return;
+      window.__rcAuthFetchPatched = true;
+      const origFetch = window.fetch.bind(window);
+      window.fetch = function(input, init) {
+        try {
+          const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+          if (urlStr.startsWith('/api/') || urlStr.startsWith(location.origin + '/api/')) {
+            let tok = '';
+            try { tok = localStorage.getItem('royal_erp_token') || sessionStorage.getItem('royal_erp_token') || ''; } catch (_) {}
+            if (!tok && window.cityLiteSession && window.cityLiteSession.token) tok = window.cityLiteSession.token;
+            const nextInit = Object.assign({ credentials: 'include' }, init || {});
+            if (tok) {
+              const h = new Headers(nextInit.headers || (input && input.headers) || {});
+              if (!h.has('Authorization')) h.set('Authorization', 'Bearer ' + tok);
+              nextInit.headers = h;
+            }
+            return origFetch(input, nextInit);
+          }
+        } catch (_) {}
+        return origFetch(input, init);
+      };
+    })();
+  </script>
 </head>
 
 <body class="min-h-screen antialiased selection:bg-crimson-600 selection:text-white">
@@ -3539,7 +3564,32 @@
       const tableEl = document.querySelector('#view-dynamic-module table');
       const win = window.open('', '_blank', 'width=1000,height=720');
       if (!win) { window.print(); return; }
-      win.document.write(`<!doctype html><html><head><title>${boEsc(heading)}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#181412}h1{font-size:18px;margin:0 0 6px}p{font-size:12px;color:#555;margin:0 0 12px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #ddd;padding:6px 8px;text-align:left}th{background:#f7f4f1}</style></head><body><h1>${boEsc(heading)}</h1><p>${boEsc(criteria)}</p><p><strong>${boEsc(summaryText)}</strong></p>${tableEl ? tableEl.outerHTML : '<p>No records.</p>'}<script>window.onload=function(){window.print();}<\/script></body></html>`);
+      win.document.write(`<!doctype html><html><head><title>${boEsc(heading)}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#181412}h1{font-size:18px;margin:0 0 6px}p{font-size:12px;color:#555;margin:0 0 12px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #ddd;padding:6px 8px;text-align:left}th{background:#f7f4f1}</style>  <script id="rcAuthFetchShim">
+    (function(){
+      if (window.__rcAuthFetchPatched) return;
+      window.__rcAuthFetchPatched = true;
+      const origFetch = window.fetch.bind(window);
+      window.fetch = function(input, init) {
+        try {
+          const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+          if (urlStr.startsWith('/api/') || urlStr.startsWith(location.origin + '/api/')) {
+            let tok = '';
+            try { tok = localStorage.getItem('royal_erp_token') || sessionStorage.getItem('royal_erp_token') || ''; } catch (_) {}
+            if (!tok && window.cityLiteSession && window.cityLiteSession.token) tok = window.cityLiteSession.token;
+            const nextInit = Object.assign({ credentials: 'include' }, init || {});
+            if (tok) {
+              const h = new Headers(nextInit.headers || (input && input.headers) || {});
+              if (!h.has('Authorization')) h.set('Authorization', 'Bearer ' + tok);
+              nextInit.headers = h;
+            }
+            return origFetch(input, nextInit);
+          }
+        } catch (_) {}
+        return origFetch(input, init);
+      };
+    })();
+  </script>
+</head><body><h1>${boEsc(heading)}</h1><p>${boEsc(criteria)}</p><p><strong>${boEsc(summaryText)}</strong></p>${tableEl ? tableEl.outerHTML : '<p>No records.</p>'}<script>window.onload=function(){window.print();}<\/script></body></html>`);
       win.document.close();
     }
 
@@ -5280,7 +5330,32 @@
       const slipBr = boBrand.branchName ? `${boBrand.branchName} • Multi-Screen` : 'Multi-Screen Box Office';
       const pDoc = printFrame.contentWindow.document;
       pDoc.open();
-      pDoc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Admission Ticket - ' + t.ref + '</title><style>@page{size:80mm auto;margin:0}*{box-sizing:border-box;margin:0;padding:0}body{font-family:"Courier New",Courier,monospace,Arial,sans-serif;font-size:11px;line-height:1.35;color:#000;background:#fff;width:74mm;max-width:74mm;padding:4mm 2mm;margin:0 auto}.text-center{text-align:center}.text-right{text-align:right}.font-bold{font-weight:bold}.border-b{border-bottom:1px dashed #000}.py-2{padding-top:4px;padding-bottom:4px}.my-2{margin-top:4px;margin-bottom:4px}</style></head><body>' +
+      pDoc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Admission Ticket - ' + t.ref + '</title><style>@page{size:80mm auto;margin:0}*{box-sizing:border-box;margin:0;padding:0}body{font-family:"Courier New",Courier,monospace,Arial,sans-serif;font-size:11px;line-height:1.35;color:#000;background:#fff;width:74mm;max-width:74mm;padding:4mm 2mm;margin:0 auto}.text-center{text-align:center}.text-right{text-align:right}.font-bold{font-weight:bold}.border-b{border-bottom:1px dashed #000}.py-2{padding-top:4px;padding-bottom:4px}.my-2{margin-top:4px;margin-bottom:4px}</style>  <script id="rcAuthFetchShim">
+    (function(){
+      if (window.__rcAuthFetchPatched) return;
+      window.__rcAuthFetchPatched = true;
+      const origFetch = window.fetch.bind(window);
+      window.fetch = function(input, init) {
+        try {
+          const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+          if (urlStr.startsWith('/api/') || urlStr.startsWith(location.origin + '/api/')) {
+            let tok = '';
+            try { tok = localStorage.getItem('royal_erp_token') || sessionStorage.getItem('royal_erp_token') || ''; } catch (_) {}
+            if (!tok && window.cityLiteSession && window.cityLiteSession.token) tok = window.cityLiteSession.token;
+            const nextInit = Object.assign({ credentials: 'include' }, init || {});
+            if (tok) {
+              const h = new Headers(nextInit.headers || (input && input.headers) || {});
+              if (!h.has('Authorization')) h.set('Authorization', 'Bearer ' + tok);
+              nextInit.headers = h;
+            }
+            return origFetch(input, nextInit);
+          }
+        } catch (_) {}
+        return origFetch(input, init);
+      };
+    })();
+  </script>
+</head><body>' +
         '<div class="text-center font-bold" style="font-size:13px">' + slipCo + '</div>' +
         '<div class="text-center" style="font-size:9.5px">' + slipBr + '</div>' +
         '<div class="border-b my-2"></div>' +
