@@ -23,7 +23,7 @@ function timeMinutes(time) {
 }
 
 function eligible(offer, context, day, quantity) {
-  if (!offer || offer.paused || offer.status === 'Paused' || offer.status === 'Draft' || offer.active === false) return false;
+  if (!offer || offer.deleted || offer.paused || offer.status === 'Paused' || offer.status === 'Draft' || offer.active === false) return false;
   if (offer.startDate && context.date < offer.startDate || offer.endDate && context.date > offer.endDate) return false;
   if (!matches(offer.weekdays, day) || !matches(offer.branchIds, context.branchId) || !matches(offer.movieIds, context.movieId) ||
       !matches(offer.distributorIds, context.distributorId) || !matches(offer.screenIds, context.screenId) ||

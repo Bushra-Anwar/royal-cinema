@@ -2201,7 +2201,7 @@
         <nav class="desktop-nav-links royal-main-nav" aria-label="Main navigation">
           <a href="#catalogSection" onclick="scrollLandingTo('catalogSection'); return false;">Movies</a>
           <a href="#experienceSection" onclick="scrollLandingTo('experienceSection'); return false;">Experience</a>
-          <a href="#offersSection" onclick="scrollLandingTo('offersSection'); return false;">Offers</a>
+          <a href="#offers" id="navOffersLink" onclick="openCustomerOffersPage(); return false;">Offers</a>
           <a href="#cinemaLocations" onclick="showScreen('screen-branches'); return false;">Cinemas</a>
         </nav>
 
@@ -2293,7 +2293,7 @@
 
           <section class="royal-promo-strip" id="offersSection">
             <div><span class="royal-eyebrow">A LITTLE EXTRA MAGIC</span><h2>Make movie night a little more special.</h2><p>Find your next favourite story, then pick your seats in a few clicks.</p></div>
-            <button class="btn-action-primary" onclick="selectMovieForDetail(MOVIES[0]?.id)">Explore movies <span aria-hidden="true">→</span></button>
+            <button class="btn-action-primary" onclick="openCustomerOffersPage()">View active offers <span aria-hidden="true">→</span></button>
           </section>
 
           <section class="royal-experience" id="experienceSection">
@@ -2303,6 +2303,30 @@
             <article><small>03</small><div class="royal-feature-icon" aria-hidden="true">▱</div><h3>Luxe seating</h3><p>Extra space and plush recliners for total comfort.</p></article>
           </section>
         </section>
+
+        <!-- SCREEN 1B: LIVE CINEMA OFFERS PAGE -->
+        <section class="view-screen" id="screen-offers">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;">
+            <div>
+              <button class="header-btn" type="button" onclick="showScreen('screen-movies')" style="margin-bottom:10px;">← Back to Movies</button>
+              <span class="royal-eyebrow" style="display:block;">CINEMA PROMOTIONS</span>
+              <h1 style="margin:4px 0 0;font-size:28px;font-weight:800;color:var(--text-main,#1e1b18);">Active Offers &amp; Deals</h1>
+              <p id="customerOffersSubtitle" style="margin:4px 0 0;font-size:13.5px;color:var(--text-muted,#64748b);">Exclusive discounts and promotional offers available at this cinema.</p>
+            </div>
+            <button class="header-btn" type="button" onclick="loadCustomerPublicOffers(true)">↻ Refresh Offers</button>
+          </div>
+          <div id="customerOffersGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:20px;"></div>
+          <div id="customerOffersEmpty" hidden style="padding:48px 24px;text-align:center;border:1.5px dashed #e2d5c8;border-radius:18px;background:#fffaf5;margin-top:12px;">
+            <div style="font-size:36px;margin-bottom:8px;">🎟️</div>
+            <h3 style="margin:0 0 6px;font-size:18px;font-weight:700;color:#1e1b18;">No active offers right now</h3>
+            <p style="margin:0 0 16px;font-size:13.5px;color:#64748b;">Check back soon for new ticket promotions, or browse currently playing movies.</p>
+            <button class="btn-action-primary" type="button" onclick="showScreen('screen-movies')">Explore Movies →</button>
+          </div>
+        </section>
+
+        <dialog id="customerOfferDetailModal" style="border:none;border-radius:18px;padding:0;max-width:680px;width:92vw;box-shadow:0 24px 60px rgba(0,0,0,.28);background:#fff;color:#1e1b18;">
+          <div id="customerOfferDetailBody" style="padding:22px;"></div>
+        </dialog>
 
         <!-- SCREEN 2: MOVIE DETAILS, THEATRE & DATE/TIME SELECTION (Image 3 Screens 2-4) -->
         <section class="view-screen" id="screen-detail">
@@ -6416,10 +6440,21 @@
               <label id="kmOfferGetWrap" style="display:none;">Get Free Qty (Y) <input id="kmOfferGet" type="number" min="1" value="1"></label>
               <label>Promo code (optional) <input id="kmOfferCode" placeholder="e.g. KING20"></label>
               <label>Scope <select id="kmOfferScope"><option value="movie">This Movie Only</option><option value="all">All Cinema Movies</option></select></label>
+              <label>Branch Scope <select id="kmOfferBranchScope"><option value="all">All Branches</option><option value="current">Current Selected Branch Only</option></select></label>
+              <label>Applicable Shows (optional) <input id="kmOfferShows" placeholder="All Shows (or e.g. 09:00 AM, 06:30 PM)"></label>
               <label>Start date <input id="kmOfferStart" type="date"></label>
               <label>End date <input id="kmOfferEnd" type="date"></label>
               <label>Min tickets <input id="kmOfferMinTickets" type="number" min="1" value="1"></label>
               <label>Max discount (₹) <input id="kmOfferMaxDiscount" type="number" min="0" placeholder="Optional cap"></label>
+              <label>Offer Poster / Image URL <input id="kmOfferPosterUrl" type="url" placeholder="https://... or upload below" oninput="updateKioskOfferPosterPreview(this.value)"></label>
+              <label>Upload Offer Poster <input id="kmOfferPosterFile" type="file" accept="image/*" onchange="handleKioskOfferPosterUpload(this)"></label>
+            </div>
+            <div id="kmOfferPosterPreviewWrap" style="display:none;align-items:center;gap:12px;margin:8px 0;padding:8px;border:1px solid #EDE4DC;border-radius:10px;background:#FFFAF5;">
+              <img id="kmOfferPosterPreview" alt="Offer poster preview" style="width:72px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #E2D5C8;">
+              <div style="font-size:12px;color:#57534E;">
+                <div style="font-weight:700;color:#1E1B18;">Offer Promotional Poster Ready</div>
+                <button type="button" onclick="clearKioskOfferPoster()" style="margin-top:6px;padding:4px 10px;border-radius:6px;border:1px solid #FCA5A5;background:#FEF2F2;color:#B91C1C;font-size:11.5px;cursor:pointer;">Remove Poster</button>
+              </div>
             </div>
             <div style="margin:8px 0;font-size:12px;">
               <strong>Weekdays:</strong>
@@ -7211,6 +7246,193 @@
       km('kmOfferBuyWrap').style.display = isBogo ? '' : 'none';
       km('kmOfferGetWrap').style.display = isBogo ? '' : 'none';
     }
+    let customerPublicOffers = [];
+    function formatOfferBadgeText(o) {
+      if (!o) return 'SPECIAL OFFER';
+      if (o.type === 'buy_x_get_y') return `BUY ${o.buy || 1} GET ${o.get || 1} FREE`;
+      if (o.type === 'percent') return `${o.value || 0}% OFF`;
+      if (o.type === 'fixed_price') return `FLAT ₹${o.value || 0}`;
+      return `₹${o.value || 0} OFF`;
+    }
+    function formatOfferDaysText(o) {
+      const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      if (!Array.isArray(o?.weekdays) || !o.weekdays.length || o.weekdays.length === 7) return 'All Days';
+      return o.weekdays.map(d => names[Number(d)]).filter(Boolean).join(', ');
+    }
+    async function loadCustomerPublicOffers(showLoading = false) {
+      const grid = document.getElementById('customerOffersGrid');
+      const empty = document.getElementById('customerOffersEmpty');
+      if (showLoading && grid) {
+        grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;text-align:center;color:#64748b;">Loading active cinema offers...</div>';
+        if (empty) empty.hidden = true;
+      }
+      try {
+        const urlCompanyId = new URLSearchParams(window.location.search).get('companyId') || '';
+        const effComp = (typeof currentCompanyId !== 'undefined' && currentCompanyId) || urlCompanyId;
+        const effBr = (typeof activeBranchId !== 'undefined' && activeBranchId) || '';
+        const qs = new URLSearchParams();
+        if (effComp) qs.set('companyId', effComp);
+        if (effBr) qs.set('branchId', effBr);
+        const res = await fetch('/api/public/offers' + (qs.toString() ? '?' + qs.toString() : ''), { credentials: 'include', cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        customerPublicOffers = (res.ok && data.ok && Array.isArray(data.offers)) ? data.offers : [];
+      } catch (_) {
+        customerPublicOffers = [];
+      }
+      renderCustomerOffersPage();
+    }
+    function renderCustomerOffersPage() {
+      const grid = document.getElementById('customerOffersGrid');
+      const empty = document.getElementById('customerOffersEmpty');
+      if (!grid || !empty) return;
+      grid.replaceChildren();
+      if (!customerPublicOffers.length) {
+        empty.hidden = false;
+        return;
+      }
+      empty.hidden = true;
+      for (const o of customerPublicOffers) {
+        const card = document.createElement('article');
+        card.style.cssText = 'border:1px solid #eadfd4;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 6px 20px rgba(30,27,24,.06);cursor:pointer;display:flex;flex-direction:column;transition:transform .16s ease,box-shadow .16s ease;';
+        card.onclick = () => openCustomerOfferDetail(o.id);
+        const media = document.createElement('div');
+        media.style.cssText = 'position:relative;aspect-ratio:4/5;background:#1e1b18;overflow:hidden;';
+        if (o.posterUrl) {
+          const img = document.createElement('img');
+          img.src = o.posterUrl;
+          img.alt = o.name || 'Cinema Offer';
+          img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+          media.appendChild(img);
+        } else {
+          const fallback = document.createElement('div');
+          fallback.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;background:linear-gradient(135deg,#2c1608,#7c2d12);color:#fff;';
+          fallback.innerHTML = `<div style="font-size:28px;font-weight:900;letter-spacing:.5px;">${escapeHtml(formatOfferBadgeText(o))}</div><div style="margin-top:8px;font-size:14px;opacity:.9;">${escapeHtml(o.name || 'Special Offer')}</div>`;
+          media.appendChild(fallback);
+        }
+        const badge = document.createElement('span');
+        badge.textContent = formatOfferBadgeText(o);
+        badge.style.cssText = 'position:absolute;top:12px;left:12px;background:#ea580c;color:#fff;font-size:11px;font-weight:800;padding:5px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.25);';
+        media.appendChild(badge);
+        const body = document.createElement('div');
+        body.style.cssText = 'padding:14px 16px;display:flex;flex-direction:column;gap:6px;flex:1;';
+        const moviesText = (Array.isArray(o.movieNames) && o.movieNames.length) ? o.movieNames.join(', ') : 'All Movies';
+        body.innerHTML = `
+          <h3 style="margin:0;font-size:16px;font-weight:800;color:#1e1b18;">${escapeHtml(o.name || 'Special Offer')}</h3>
+          <p style="margin:0;font-size:13px;color:#57534e;line-height:1.45;">${escapeHtml(o.description || 'Limited time cinema promotion.')}</p>
+          <div style="margin-top:auto;padding-top:8px;border-top:1px solid #f3ebe2;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:11.5px;color:#78716c;">
+            <span>🎬 ${escapeHtml(moviesText)}</span>
+            <span>📅 ${escapeHtml(formatOfferDaysText(o))}</span>
+          </div>
+          ${o.code ? `<div style="font-size:12px;font-weight:700;color:#c2410c;background:#fff7ed;border:1px dashed #fdba74;padding:5px 9px;border-radius:8px;text-align:center;">Code: ${escapeHtml(o.code)}</div>` : ''}
+        `;
+        card.append(media, body);
+        grid.appendChild(card);
+      }
+    }
+    function openCustomerOfferDetail(offerId) {
+      const o = customerPublicOffers.find(x => x.id === offerId);
+      const dlg = document.getElementById('customerOfferDetailModal');
+      const body = document.getElementById('customerOfferDetailBody');
+      if (!o || !dlg || !body) return;
+      const moviesText = (Array.isArray(o.movieNames) && o.movieNames.length) ? o.movieNames.join(', ') : 'All Movies';
+      const showsText = (Array.isArray(o.showTimes) && o.showTimes.length) ? o.showTimes.join(', ') : 'All Shows';
+      const validText = (o.startDate || o.endDate) ? `${o.startDate || 'Now'} to ${o.endDate || 'Ongoing'}` : 'Limited Time';
+      body.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;align-items:start;">
+          <div style="border-radius:14px;overflow:hidden;border:1px solid #eadfd4;background:#1e1b18;">
+            ${o.posterUrl ? `<img src="${escapeHtml(o.posterUrl)}" alt="${escapeHtml(o.name)}" style="width:100%;display:block;max-height:360px;object-fit:cover;">` : `<div style="padding:48px 20px;text-align:center;color:#fff;font-size:24px;font-weight:900;">${escapeHtml(formatOfferBadgeText(o))}</div>`}
+          </div>
+          <div>
+            <span style="display:inline-block;background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;">${escapeHtml(formatOfferBadgeText(o))}</span>
+            <h2 style="margin:10px 0 6px;font-size:22px;font-weight:800;color:#1e1b18;">${escapeHtml(o.name || 'Offer Details')}</h2>
+            <p style="margin:0 0 14px;font-size:13.5px;color:#57534e;line-height:1.55;">${escapeHtml(o.description || 'Applicable on eligible movie bookings.')}</p>
+            <div style="display:grid;gap:8px;font-size:12.5px;color:#44403c;background:#faf8f5;padding:12px;border-radius:12px;border:1px solid #ede4dc;">
+              <div><strong>Applicable Movies:</strong> ${escapeHtml(moviesText)}</div>
+              <div><strong>Applicable Shows:</strong> ${escapeHtml(showsText)}</div>
+              <div><strong>Valid Days:</strong> ${escapeHtml(formatOfferDaysText(o))}</div>
+              <div><strong>Validity:</strong> ${escapeHtml(validText)}</div>
+              <div><strong>Minimum Tickets:</strong> ${Number(o.minTickets || 1)}</div>
+              ${o.maxDiscount ? `<div><strong>Max Discount Cap:</strong> ₹${Number(o.maxDiscount)}</div>` : ''}
+              ${o.code ? `<div><strong>Promo Code:</strong> <code style="background:#fff;padding:2px 6px;border:1px solid #fed7aa;border-radius:5px;color:#c2410c;font-weight:800;">${escapeHtml(o.code)}</code></div>` : ''}
+            </div>
+            <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
+              <button type="button" class="btn-action-primary" onclick="applyOfferAndBook('${escapeHtml(o.id)}')">Book with this Offer →</button>
+              <button type="button" class="header-btn" onclick="document.getElementById('customerOfferDetailModal').close()">Close</button>
+            </div>
+          </div>
+        </div>
+      `;
+      if (typeof dlg.showModal === 'function') dlg.showModal();
+      else dlg.setAttribute('open', '');
+    }
+    function applyOfferAndBook(offerId) {
+      const o = customerPublicOffers.find(x => x.id === offerId);
+      const dlg = document.getElementById('customerOfferDetailModal');
+      if (dlg && typeof dlg.close === 'function') dlg.close();
+      if (o && o.code) {
+        const promoInput = document.getElementById('promoInput') || document.getElementById('couponCodeInput');
+        if (promoInput) promoInput.value = o.code;
+      }
+      if (o && Array.isArray(o.movieIds) && o.movieIds.length && typeof selectMovieForDetail === 'function') {
+        const target = (typeof MOVIES !== 'undefined' ? MOVIES : []).find(m => m.id === o.movieIds[0]);
+        if (target) { selectMovieForDetail(target.id); return; }
+      }
+      showScreen('screen-movies');
+    }
+    function openCustomerOffersPage() {
+      showScreen('screen-offers');
+      loadCustomerPublicOffers(true);
+    }
+
+    function updateKioskOfferPosterPreview(url) {
+      const clean = String(url || '').trim();
+      const wrap = km('kmOfferPosterPreviewWrap');
+      const img = km('kmOfferPosterPreview');
+      if (!wrap || !img) return;
+      if (clean) {
+        img.src = clean;
+        wrap.style.display = 'flex';
+      } else {
+        img.removeAttribute('src');
+        wrap.style.display = 'none';
+      }
+    }
+    function clearKioskOfferPoster() {
+      if (km('kmOfferPosterUrl')) km('kmOfferPosterUrl').value = '';
+      if (km('kmOfferPosterFile')) km('kmOfferPosterFile').value = '';
+      updateKioskOfferPosterPreview('');
+    }
+    function handleKioskOfferPosterUpload(input) {
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const rawDataUrl = String(reader.result || '');
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 900;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            const scale = maxDim / Math.max(w, h);
+            w = Math.round(w * scale);
+            h = Math.round(h * scale);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const compressed = canvas.toDataURL('image/jpeg', 0.85);
+          if (km('kmOfferPosterUrl')) km('kmOfferPosterUrl').value = compressed;
+          updateKioskOfferPosterPreview(compressed);
+        };
+        img.onerror = () => {
+          if (km('kmOfferPosterUrl')) km('kmOfferPosterUrl').value = rawDataUrl;
+          updateKioskOfferPosterPreview(rawDataUrl);
+        };
+        img.src = rawDataUrl;
+      };
+      reader.readAsDataURL(file);
+    }
     function resetKioskOfferForm() {
       kioskEditOfferId = '';
       km('kmOfferFormTitle').textContent = 'Add New Offer';
@@ -7218,8 +7440,11 @@
       km('kmOfferType').value = 'percent'; km('kmOfferValue').value = '';
       km('kmOfferBuy').value = '1'; km('kmOfferGet').value = '1';
       km('kmOfferCode').value = ''; km('kmOfferScope').value = 'movie';
+      if (km('kmOfferBranchScope')) km('kmOfferBranchScope').value = 'all';
+      if (km('kmOfferShows')) km('kmOfferShows').value = '';
       km('kmOfferStart').value = ''; km('kmOfferEnd').value = '';
       km('kmOfferMinTickets').value = '1'; km('kmOfferMaxDiscount').value = '';
+      clearKioskOfferPoster();
       document.querySelectorAll('.km-offer-wd').forEach(cb => { cb.checked = true; });
       toggleKioskOfferBogo();
     }
@@ -7244,7 +7469,9 @@
           : offer.type === 'fixed_price' ? `Flat ₹${offer.value}`
           : `₹${offer.value} Off`;
         const disabled = offer.paused || offer.active === false;
-        left.innerHTML = `<strong>${offer.name || 'Offer'}</strong> · ${label}${offer.code ? ' · Code: <code>' + offer.code + '</code>' : ''}<div style="font-size:11px;color:#786F6A;">${disabled ? 'Disabled' : 'Active'}${offer.endDate ? ' · Until ' + offer.endDate : ''}</div>`;
+        const thumb = offer.posterUrl ? `<img src="${escapeHtml(offer.posterUrl)}" alt="" style="width:34px;height:44px;object-fit:cover;border-radius:6px;border:1px solid #E2D5C8;flex-shrink:0;">` : '';
+        left.style.cssText = 'display:flex;align-items:center;gap:10px;';
+        left.innerHTML = `${thumb}<div><strong>${escapeHtml(offer.name || 'Offer')}</strong> · ${label}${offer.code ? ' · Code: <code>' + escapeHtml(offer.code) + '</code>' : ''}<div style="font-size:11px;color:#786F6A;">${disabled ? 'Disabled' : 'Active'}${offer.endDate ? ' · Until ' + escapeHtml(offer.endDate) : ''}</div></div>`;
         const acts = document.createElement('div');
         acts.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
         const tog = document.createElement('button'); tog.type = 'button'; tog.textContent = disabled ? 'Enable' : 'Disable';
@@ -7267,10 +7494,14 @@
       km('kmOfferGet').value = offer.get ?? 1;
       km('kmOfferCode').value = offer.code || '';
       km('kmOfferScope').value = (Array.isArray(offer.movieIds) && offer.movieIds.length) ? 'movie' : 'all';
+      if (km('kmOfferBranchScope')) km('kmOfferBranchScope').value = (Array.isArray(offer.branchIds) && offer.branchIds.length) ? 'current' : 'all';
+      if (km('kmOfferShows')) km('kmOfferShows').value = Array.isArray(offer.showTimes) ? offer.showTimes.join(', ') : '';
       km('kmOfferStart').value = offer.startDate || '';
       km('kmOfferEnd').value = offer.endDate || '';
       km('kmOfferMinTickets').value = offer.minTickets ?? 1;
       km('kmOfferMaxDiscount').value = offer.maxDiscount ?? '';
+      if (km('kmOfferPosterUrl')) km('kmOfferPosterUrl').value = offer.posterUrl || '';
+      updateKioskOfferPosterPreview(offer.posterUrl || '');
       const wds = Array.isArray(offer.weekdays) && offer.weekdays.length ? offer.weekdays.map(Number) : [0,1,2,3,4,5,6];
       document.querySelectorAll('.km-offer-wd').forEach(cb => { cb.checked = wds.includes(Number(cb.value)); });
       toggleKioskOfferBogo();
@@ -7300,18 +7531,31 @@
         const plan = { ...getActiveKioskPlan() };
         const offers = Array.isArray(plan.offers) ? [...plan.offers] : [];
         const wds = Array.from(document.querySelectorAll('.km-offer-wd')).filter(cb => cb.checked).map(cb => Number(cb.value));
+        const startDate = km('kmOfferStart').value;
+        const endDate = km('kmOfferEnd').value;
+        if (startDate && endDate && startDate > endDate) {
+          kioskMessage('Offer start date cannot be after expiry date.');
+          return;
+        }
+        const showsRaw = km('kmOfferShows') ? km('kmOfferShows').value.trim() : '';
+        const showTimes = showsRaw ? showsRaw.split(',').map(s => s.trim()).filter(Boolean) : [];
+        const brScope = km('kmOfferBranchScope') ? km('kmOfferBranchScope').value : 'all';
+        const branchIds = (brScope === 'current' && typeof activeBranchId !== 'undefined' && activeBranchId) ? [activeBranchId] : [];
         const offerObj = {
           id: kioskEditOfferId || ('ofr_' + Date.now().toString(36)),
           name,
           description: km('kmOfferDesc').value.trim(),
+          posterUrl: km('kmOfferPosterUrl') ? km('kmOfferPosterUrl').value.trim() : '',
           type: km('kmOfferType').value,
           value: km('kmOfferType').value === 'buy_x_get_y' ? 1 : Math.max(0, Number(km('kmOfferValue').value || 0)),
           buy: Math.max(1, Number(km('kmOfferBuy').value || 1)),
           get: Math.max(1, Number(km('kmOfferGet').value || 1)),
           code: km('kmOfferCode').value.trim().toUpperCase(),
           movieIds: (km('kmOfferScope').value === 'movie' && kioskEditId) ? [kioskEditId] : [],
-          startDate: km('kmOfferStart').value,
-          endDate: km('kmOfferEnd').value,
+          branchIds,
+          showTimes,
+          startDate,
+          endDate,
           weekdays: wds.length < 7 ? wds : [],
           minTickets: Math.max(1, Number(km('kmOfferMinTickets').value || 1)),
           maxDiscount: km('kmOfferMaxDiscount').value !== '' ? Math.max(0, Number(km('kmOfferMaxDiscount').value)) : undefined,
@@ -7324,7 +7568,8 @@
         await persistKioskPlan(plan);
         resetKioskOfferForm();
         renderKioskOffersList();
-        kioskMessage('Offer saved and synced with Client Portal.');
+        loadCustomerPublicOffers();
+        kioskMessage('Offer saved and synced with Customer Offers page.');
       } catch (err) { kioskMessage(err.message || 'Could not save offer.'); }
     }
     async function toggleKioskOffer(offerId) {
@@ -7334,6 +7579,7 @@
         plan.offers = (plan.offers || []).map(o => o.id === offerId ? { ...o, paused: !(o.paused || o.active === false), active: (o.paused || o.active === false) } : o);
         await persistKioskPlan(plan);
         renderKioskOffersList();
+        loadCustomerPublicOffers();
         kioskMessage('Offer status updated.');
       } catch (err) { kioskMessage(err.message || 'Could not update offer.'); }
     }
@@ -7344,6 +7590,7 @@
         plan.offers = (plan.offers || []).filter(o => o.id !== offerId);
         await persistKioskPlan(plan);
         renderKioskOffersList();
+        loadCustomerPublicOffers();
         kioskMessage('Offer deleted.');
       } catch (err) { kioskMessage(err.message || 'Could not delete offer.'); }
     }

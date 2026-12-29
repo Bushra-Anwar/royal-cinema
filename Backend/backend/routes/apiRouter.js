@@ -108,6 +108,7 @@ function isPublicEndpoint(pathname, method) {
     pathname === '/api/fnb/menu' ||
     pathname === '/api/public/cinema-screens' ||
     pathname === '/api/public/movies' ||
+    pathname === '/api/public/offers' ||
     pathname === '/api/cinema-seating/layouts' ||
     pathname === '/api/qr-seats/resolve' ||
     pathname === '/api/qr-seats/lookup' ||
@@ -3670,6 +3671,23 @@ async function handleApiRequestInner(req, res) {
     const strictTenant = Boolean(companyId && (!authSession || authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER));
     const out = moviesScheduleService.getPublicMovies({ companyId, branchId, strictTenant });
     sendJson(res, 200, { ...out, strictTenant });
+    return true;
+  }
+
+  if (pathname === '/api/public/offers' && method === 'GET') {
+    if (authSession && authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER) {
+      if (parsedUrl.query.companyId && authSession.companyId && parsedUrl.query.companyId !== authSession.companyId) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant cinema offers access denied.' });
+        return true;
+      }
+    }
+    const companyId = (authSession && authSession.role !== roleRbacService.ROLES.SERVICE_PROVIDER)
+      ? (authSession.companyId || parsedUrl.query.companyId || null)
+      : (parsedUrl.query.companyId || authSession?.companyId || null);
+    const branchId = parsedUrl.query.branchId || null;
+    const movieId = parsedUrl.query.movieId || '';
+    const offers = moviesScheduleService.getPublicOffers({ companyId, branchId, movieId });
+    sendJson(res, 200, { ok: true, offers, companyId, branchId });
     return true;
   }
 

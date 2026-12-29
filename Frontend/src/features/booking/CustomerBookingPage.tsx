@@ -53,6 +53,26 @@ interface QuoteData {
   message?: string;
 }
 
+interface PublicOfferItem {
+  id: string;
+  name?: string;
+  description?: string;
+  posterUrl?: string;
+  type?: string;
+  value?: number;
+  buy?: number;
+  get?: number;
+  code?: string;
+  movieIds?: string[];
+  movieNames?: string[];
+  showTimes?: string[];
+  weekdays?: number[];
+  startDate?: string;
+  endDate?: string;
+  minTickets?: number;
+  maxDiscount?: number;
+}
+
 interface CustomerBookingRecord {
   bookingId: string;
   ticketNumber?: string;
@@ -97,6 +117,10 @@ export const CustomerBookingPage: React.FC = () => {
   const [promoCode, setPromoCode] = useState<string>('');
   const [quote, setQuote] = useState<QuoteData | null>(null);
   const [promoMsg, setPromoMsg] = useState<string>('');
+  const [activeView, setActiveView] = useState<'booking' | 'offers'>('booking');
+  const [offers, setOffers] = useState<PublicOfferItem[]>([]);
+  const [offersLoading, setOffersLoading] = useState(false);
+  const [selectedOffer, setSelectedOffer] = useState<PublicOfferItem | null>(null);
   const [paymentMode, setPaymentMode] = useState<'UPI' | 'Card' | 'Pay at Counter'>('UPI');
   const [customer, setCustomer] = useState({ name: '', mobile: '', email: '' });
   const [bookingMsg, setBookingMsg] = useState<string>('');
@@ -111,6 +135,26 @@ export const CustomerBookingPage: React.FC = () => {
       return [];
     }
   });
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const compId = String(session.user?.companyId || params.get('companyId') || '');
+    const brId = String(selectedBranchId || params.get('branchId') || '');
+    const qs = new URLSearchParams();
+    if (compId) qs.set('companyId', compId);
+    if (brId) qs.set('branchId', brId);
+    setOffersLoading(true);
+    royalFetch<{ ok?: boolean; offers?: PublicOfferItem[] }>(`/api/public/offers${qs.toString() ? `?${qs.toString()}` : ''}`)
+      .then((res) => {
+        if (res.ok && res.json?.ok && Array.isArray(res.json.offers)) {
+          setOffers(res.json.offers);
+        } else {
+          setOffers([]);
+        }
+      })
+      .catch(() => setOffers([]))
+      .finally(() => setOffersLoading(false));
+  }, [selectedBranchId, session.user?.companyId]);
 
   useEffect(() => {
     royalFetch<{ ok?: boolean; movies?: MovieItem[]; shows?: ShowItem[]; schedules?: ShowItem[] }>('/api/public/movies')
@@ -315,6 +359,13 @@ export const CustomerBookingPage: React.FC = () => {
         items={NAV_ITEMS}
         actions={
           <div className="flex items-center gap-2">
+            <Button
+              variant={activeView === 'offers' ? 'primary' : 'outline'}
+              size="sm"
+              onClick={() => setActiveView(activeView === 'offers' ? 'booking' : 'offers')}
+            >
+              {activeView === 'offers' ? '← Back to Movies' : `Offers (${offers.length})`}
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)}>
               My Bookings ({bookingHistory.length})
             </Button>
@@ -327,6 +378,138 @@ export const CustomerBookingPage: React.FC = () => {
 
       <main className="flex-1 min-w-0 py-10 md:py-14">
         <Container>
+          {activeView === 'offers' ? (
+            <section aria-label="Cinema Offers">
+              <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-royal-orange">
+                    Cinema Promotions
+                  </span>
+                  <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
+                    Active Offers &amp; Deals
+                  </h1>
+                  <p className="mt-1.5 text-sm text-royal-ink-muted">
+                    Tap any offer to view full eligibility conditions and apply it to your booking.
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => setActiveView('booking')}>
+                  ← Browse Movies
+                </Button>
+              </header>
+
+              {offersLoading ? (
+                <div className="rounded-2xl border border-royal-border bg-white p-10 text-center text-sm text-royal-ink-muted">
+                  Loading active cinema offers...
+                </div>
+              ) : offers.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-royal-border-strong bg-white p-12 text-center">
+                  <h2 className="font-display text-lg font-bold text-royal-ink">No active offers right now</h2>
+                  <p className="mt-1 text-sm text-royal-ink-muted">
+                    Check back soon for new ticket promotions, or browse currently playing movies.
+                  </p>
+                  <div className="mt-4">
+                    <Button variant="primary" size="sm" onClick={() => setActiveView('booking')}>
+                      Explore Movies →
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {offers.map((offer) => {
+                    const badge = offer.type === 'buy_x_get_y'
+                      ? `BUY ${offer.buy || 1} GET ${offer.get || 1} FREE`
+                      : offer.type === 'percent'
+                        ? `${offer.value || 0}% OFF`
+                        : offer.type === 'fixed_price'
+                          ? `FLAT ₹${offer.value || 0}`
+                          : `₹${offer.value || 0} OFF`;
+                    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                    const daysLabel = Array.isArray(offer.weekdays) && offer.weekdays.length > 0 && offer.weekdays.length < 7
+                      ? offer.weekdays.map((d) => dayNames[d]).filter(Boolean).join(', ')
+                      : 'All Days';
+                    return (
+                      <article
+                        key={offer.id}
+                        onClick={() => setSelectedOffer(offer)}
+                        className="cursor-pointer rounded-2xl border border-royal-border bg-white overflow-hidden shadow-xs hover:shadow-md transition-shadow flex flex-col"
+                      >
+                        <div className="relative aspect-[4/5] bg-royal-ink overflow-hidden">
+                          {offer.posterUrl ? (
+                            <img src={offer.posterUrl} alt={offer.name || 'Offer poster'} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-amber-900 to-orange-700 text-white">
+                              <span className="text-2xl font-black">{badge}</span>
+                              <span className="mt-2 text-sm opacity-90">{offer.name || 'Special Offer'}</span>
+                            </div>
+                          )}
+                          <span className="absolute top-3 left-3 rounded-full bg-royal-orange px-3 py-1 text-[11px] font-extrabold text-white shadow">
+                            {badge}
+                          </span>
+                        </div>
+                        <div className="p-4 flex flex-col gap-2 flex-1">
+                          <h3 className="font-display text-base font-bold text-royal-ink">{offer.name || 'Special Offer'}</h3>
+                          <p className="text-xs text-royal-ink-muted line-clamp-2">{offer.description || 'Limited time cinema promotion.'}</p>
+                          <div className="mt-auto pt-2 border-t border-royal-border flex items-center justify-between text-[11px] text-royal-ink-muted">
+                            <span>{offer.movieNames?.length ? offer.movieNames.join(', ') : 'All Movies'}</span>
+                            <span>{daysLabel}</span>
+                          </div>
+                          {offer.code && (
+                            <div className="rounded-lg border border-dashed border-orange-300 bg-orange-50 px-2.5 py-1 text-center text-xs font-bold text-orange-800">
+                              Code: {offer.code}
+                            </div>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+
+              <Modal
+                open={Boolean(selectedOffer)}
+                onClose={() => setSelectedOffer(null)}
+                title={selectedOffer?.name || 'Offer Details'}
+              >
+                {selectedOffer && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                    <div className="rounded-xl overflow-hidden border border-royal-border bg-royal-ink">
+                      {selectedOffer.posterUrl ? (
+                        <img src={selectedOffer.posterUrl} alt={selectedOffer.name || 'Offer'} className="w-full max-h-80 object-cover" />
+                      ) : (
+                        <div className="p-10 text-center text-white font-bold">{selectedOffer.name}</div>
+                      )}
+                    </div>
+                    <div className="space-y-3 text-sm">
+                      <p className="text-royal-ink-muted">{selectedOffer.description || 'Applicable on eligible movie bookings.'}</p>
+                      <div className="rounded-xl bg-royal-surface-2 border border-royal-border p-3 text-xs space-y-1.5">
+                        <div><strong>Movies:</strong> {selectedOffer.movieNames?.length ? selectedOffer.movieNames.join(', ') : 'All Movies'}</div>
+                        <div><strong>Shows:</strong> {selectedOffer.showTimes?.length ? selectedOffer.showTimes.join(', ') : 'All Shows'}</div>
+                        <div><strong>Validity:</strong> {(selectedOffer.startDate || selectedOffer.endDate) ? `${selectedOffer.startDate || 'Now'} to ${selectedOffer.endDate || 'Ongoing'}` : 'Limited Time'}</div>
+                        <div><strong>Min Tickets:</strong> {selectedOffer.minTickets || 1}</div>
+                        {selectedOffer.code && <div><strong>Promo Code:</strong> <code>{selectedOffer.code}</code></div>}
+                      </div>
+                      <div className="flex gap-2 pt-1">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => {
+                            if (selectedOffer.code) setPromoCode(selectedOffer.code);
+                            if (selectedOffer.movieIds?.length) setSelectedMovieId(selectedOffer.movieIds[0]);
+                            setSelectedOffer(null);
+                            setActiveView('booking');
+                          }}
+                        >
+                          Book with this Offer →
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => setSelectedOffer(null)}>Close</Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </Modal>
+            </section>
+          ) : (
+            <>
           <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
@@ -566,6 +749,8 @@ export const CustomerBookingPage: React.FC = () => {
               )}
             </aside>
           </div>
+            </>
+          )}
         </Container>
       </main>
 
