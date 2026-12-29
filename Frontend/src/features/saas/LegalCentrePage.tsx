@@ -122,9 +122,21 @@ export const LegalCentrePage: React.FC = () => {
         brandHref="/legal-centre"
         items={NAV_ITEMS}
         actions={
-          <Button variant="primary" size="sm" onClick={() => setGrievanceModalOpen(true)}>
-            File Grievance
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (window.history.length > 1) window.history.back();
+                else window.location.href = '/login';
+              }}
+            >
+              &larr; Back to ERP
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => setGrievanceModalOpen(true)}>
+              File Grievance
+            </Button>
+          </div>
         }
       />
 

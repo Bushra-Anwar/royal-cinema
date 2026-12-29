@@ -1255,7 +1255,7 @@ body {
             <h1 class="view-title">About Royal Cinema ERP</h1>
             <p class="view-sub">Platform architecture, version details, compliance &amp; support information.</p>
           </div>
-          <a href="/legal-centre.html" target="_blank" class="btn-sm-primary" style="text-decoration:none;">Legal &amp; Compliance Centre</a>
+          <a href="/legal-centre.html" onclick="if(window.top&&window.top!==window){window.top.location.href='/legal-centre.html';return false;}" class="btn-sm-primary" style="text-decoration:none;">Legal &amp; Compliance Centre</a>
         </div>
 
         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px;">
@@ -1271,7 +1271,7 @@ body {
             <ul style="font-size:13px; color:var(--ink-600); line-height:1.85; padding-left:18px; margin:0;">
               <li>Primary Database: MongoDB Atlas</li>
               <li>Billing &amp; Tax: GST Compliant (SAC 999632)</li>
-              <li>Legal Documents: <a href="/legal-centre.html#terms" target="_blank" style="color:var(--brand-orange); font-weight:600;">Terms &amp; Conditions</a> &middot; <a href="/legal-centre.html#privacy" target="_blank" style="color:var(--brand-orange); font-weight:600;">Privacy Policy</a> &middot; <a href="/legal-centre.html" target="_blank" style="color:var(--brand-orange); font-weight:600;">Legal &amp; Compliance Centre</a></li>
+              <li>Legal Documents: <a href="/legal-centre.html#terms" onclick="if(window.top&&window.top!==window){window.top.location.href='/legal-centre.html#terms';return false;}" style="color:var(--brand-orange); font-weight:600;">Terms &amp; Conditions</a> &middot; <a href="/legal-centre.html#privacy" onclick="if(window.top&&window.top!==window){window.top.location.href='/legal-centre.html#privacy';return false;}" style="color:var(--brand-orange); font-weight:600;">Privacy Policy</a> &middot; <a href="/legal-centre.html" onclick="if(window.top&&window.top!==window){window.top.location.href='/legal-centre.html';return false;}" style="color:var(--brand-orange); font-weight:600;">Legal &amp; Compliance Centre</a></li>
               <li>Support: <a href="javascript:void(0)" onclick="switchPortalTab('support')" style="color:var(--brand-orange); font-weight:700;">Help &amp; Support Hub</a></li>
             </ul>
           </div>
