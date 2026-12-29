@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
-const { getCompanies, getUsers, saveCompanies, saveUsers } = require('../database/db');
+const { getCompanies, getUsers, getClients, getSubscriptions, saveCompanies, saveUsers } = require('../database/db');
 const mongoStore = require('../database/mongoStore');
+const mongoClient = require('../database/mongoClient');
 const { verifyPassword } = require('./passwordService');
 const env = require('../config/env');
 const { ROLES, normalizeRole } = require('./roleRbacService');
@@ -40,9 +41,17 @@ function isManagerUser(identifier, password) {
   return matchesId && safeSecretEqual(pass, admPass);
 }
 
+async function verifyPasswordFlexible(rawPassword, trimmedPassword, salt, hash) {
+  if (!salt || !hash) return false;
+  if (await verifyPassword(rawPassword, salt, hash)) return true;
+  if (trimmedPassword !== rawPassword && await verifyPassword(trimmedPassword, salt, hash)) return true;
+  return false;
+}
+
 async function authenticateUser(identifier, password) {
   const id = String(identifier || '').trim().toLowerCase();
-  const pass = String(password || '').trim();
+  const rawPass = String(password || '');
+  const pass = rawPass.trim();
 
   if (!id || !pass) {
     return { ok: false, message: 'Enter your username/Gmail and password.' };
@@ -153,7 +162,14 @@ async function authenticateUser(identifier, password) {
           validRecovery = true;
         }
       }
-      const valid = validRecovery || await verifyPassword(pass, cmp.adminSalt, cmp.adminHash);
+      if (cmp.forcePasswordReset && (!cmp.adminSalt || !cmp.adminHash) && !validRecovery) {
+        return {
+          ok: false,
+          forcePasswordReset: true,
+          message: 'Password reset required before login. Please use Forgot Password via Gmail to set a new password.'
+        };
+      }
+      const valid = validRecovery || await verifyPasswordFlexible(rawPass, pass, cmp.adminSalt, cmp.adminHash);
       if (valid) {
         if (!validRecovery && cmp.forcePasswordReset) {
           return {
@@ -221,7 +237,7 @@ async function authenticateUser(identifier, password) {
           validRecovery = true;
         }
       }
-      const valid = validRecovery || await verifyPassword(pass, usr.salt, usr.hash);
+      const valid = validRecovery || await verifyPasswordFlexible(rawPass, pass, usr.salt, usr.hash);
       if (valid) {
         if (!validRecovery && usr.forcePasswordReset) {
           return {
@@ -297,12 +313,53 @@ async function authenticateUser(identifier, password) {
   }
 
   if (matchedAccountFound) {
+    console.warn('[Auth] Diagnostic: password verification failed for matched account', {
+      identifier: id,
+      db: mongoClient.getMongoDbName()
+    });
     return {
       ok: false,
       noSubscription: false,
       message: 'Incorrect password for this account. Please check your password or use Forgot Password via Gmail.'
     };
   }
+
+  // 5. Check clients collection in case company/user credentials record was not yet synced or needs recovery
+  const clients = typeof getClients === 'function' ? (getClients() || []) : [];
+  const matchedClient = clients.find(
+    (cl) => String(cl.email || '').trim().toLowerCase() === id || String(cl.companyName || '').trim().toLowerCase() === id
+  );
+  if (matchedClient) {
+    const subs = typeof getSubscriptions === 'function' ? (getSubscriptions() || []) : [];
+    const clientSub = subs.find((s) => (matchedClient.companyId && s.companyId === matchedClient.companyId) || s.clientId === matchedClient.id) || null;
+    const clientStatus = String(matchedClient.accountStatus || clientSub?.status || '').toLowerCase();
+    console.warn('[Auth] Diagnostic: account exists in clients without companies/users credential record', {
+      clientId: matchedClient.id,
+      companyId: matchedClient.companyId || null,
+      accountStatus: matchedClient.accountStatus || null,
+      subStatus: clientSub?.status || null,
+      db: mongoClient.getMongoDbName()
+    });
+    if (['suspended', 'expired', 'cancelled', 'payment failed', 'payment_failed', 'unsubscribed'].includes(clientStatus)) {
+      return {
+        ok: false,
+        noSubscription: true,
+        message: `This cinema client account is currently ${matchedClient.accountStatus || clientSub?.status || 'inactive'}. Please renew subscription at https://royalcinema.in.`
+      };
+    }
+    return {
+      ok: false,
+      forcePasswordReset: true,
+      message: 'Account credentials need to be reset. Please click "Forgot Password?" to verify via your registered Gmail and set your password.'
+    };
+  }
+
+  console.warn('[Auth] Diagnostic: no matching account found', {
+    identifier: id,
+    db: mongoClient.getMongoDbName(),
+    companiesCount: companies.length,
+    usersCount: users.length
+  });
 
   return {
     ok: false,

@@ -40,8 +40,22 @@ function getMongoUri() {
   return normalizeMongoUri(process.env.MONGODB_URI || env.MONGODB_URI || '');
 }
 
+function isTestRuntime() {
+  return Boolean(process.env.NODE_TEST_CONTEXT) || String(process.env.NODE_ENV || '').toLowerCase() === 'test';
+}
+
 function getMongoDbName() {
-  return String(process.env.MONGODB_DB_NAME || env.MONGODB_DB_NAME || 'royalcinema').trim() || 'royalcinema';
+  const explicit = String(process.env.MONGODB_DB_NAME || '').trim();
+  if (explicit) {
+    if (isTestRuntime() && explicit === 'royalcinema') {
+      return `royalcinema_test_${process.pid}`;
+    }
+    return explicit;
+  }
+  if (isTestRuntime()) {
+    return `royalcinema_test_${process.pid}`;
+  }
+  return String(env.MONGODB_DB_NAME || 'royalcinema').trim() || 'royalcinema';
 }
 
 async function getMongoClient() {
