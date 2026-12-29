@@ -3418,16 +3418,151 @@
       showToast('Report Exported', `${rows.length} row(s) downloaded as Excel CSV.`, 'emerald');
     }
 
+    const boReportFilters = {
+      dateFrom: '',
+      dateTo: '',
+      branchId: '',
+      screenId: 'ALL',
+      showTime: 'ALL',
+      movie: 'ALL',
+      transactionType: 'ALL',
+      paymentMode: 'ALL',
+      ticketCategory: '',
+      customerName: '',
+      search: ''
+    };
+    let boFilteredReport = null;
+    let boReportLoading = false;
+
+    function hasActiveBoReportFilters() {
+      return Boolean(
+        boReportFilters.dateFrom ||
+        boReportFilters.dateTo ||
+        boReportFilters.branchId ||
+        (boReportFilters.screenId && boReportFilters.screenId !== 'ALL') ||
+        (boReportFilters.showTime && boReportFilters.showTime !== 'ALL') ||
+        (boReportFilters.movie && boReportFilters.movie !== 'ALL') ||
+        (boReportFilters.transactionType && boReportFilters.transactionType !== 'ALL') ||
+        (boReportFilters.paymentMode && boReportFilters.paymentMode !== 'ALL') ||
+        boReportFilters.ticketCategory ||
+        boReportFilters.customerName ||
+        boReportFilters.search
+      );
+    }
+
+    function readBoFilterInputs() {
+      const val = (id, def = '') => {
+        const el = document.getElementById(id);
+        return el ? String(el.value || '').trim() : def;
+      };
+      boReportFilters.dateFrom = val('boFltDateFrom');
+      boReportFilters.dateTo = val('boFltDateTo');
+      boReportFilters.branchId = val('boFltBranch');
+      boReportFilters.screenId = val('boFltScreen', 'ALL') || 'ALL';
+      boReportFilters.showTime = val('boFltShowTime', 'ALL') || 'ALL';
+      boReportFilters.movie = val('boFltMovie', 'ALL') || 'ALL';
+      boReportFilters.transactionType = val('boFltTxType', 'ALL') || 'ALL';
+      boReportFilters.paymentMode = val('boFltPayMode', 'ALL') || 'ALL';
+      boReportFilters.ticketCategory = val('boFltCategory');
+      boReportFilters.customerName = val('boFltCustomer');
+      boReportFilters.search = val('boFltSearch');
+    }
+
+    async function applyBoxOfficeReportFilters(rerender = true) {
+      readBoFilterInputs();
+      boReportLoading = true;
+      if (rerender) {
+        const c = document.getElementById('view-dynamic-module');
+        if (c && state.activeModule) renderMergedCommandCenterModule(c, state.activeModule, state.activeSubFilter);
+      }
+      try {
+        const p = new URLSearchParams();
+        if (boReportFilters.dateFrom) p.set('dateFrom', boReportFilters.dateFrom);
+        if (boReportFilters.dateTo) p.set('dateTo', boReportFilters.dateTo);
+        const effBranch = boReportFilters.branchId || ((typeof activeBranchId !== 'undefined' && activeBranchId) ? String(activeBranchId) : '');
+        if (effBranch) p.set('branchId', effBranch);
+        if (boReportFilters.screenId && boReportFilters.screenId !== 'ALL') p.set('screenId', boReportFilters.screenId);
+        if (boReportFilters.showTime && boReportFilters.showTime !== 'ALL') p.set('showTime', boReportFilters.showTime);
+        if (boReportFilters.movie && boReportFilters.movie !== 'ALL') p.set('movie', boReportFilters.movie);
+        if (boReportFilters.transactionType && boReportFilters.transactionType !== 'ALL') p.set('transactionType', boReportFilters.transactionType);
+        if (boReportFilters.paymentMode && boReportFilters.paymentMode !== 'ALL') p.set('paymentMode', boReportFilters.paymentMode);
+        if (boReportFilters.ticketCategory) p.set('ticketCategory', boReportFilters.ticketCategory);
+        if (boReportFilters.customerName) p.set('customerName', boReportFilters.customerName);
+        if (boReportFilters.search) p.set('search', boReportFilters.search);
+        const res = await fetch('/api/reports/boxoffice-revenue?' + p.toString(), { credentials: 'include', cache: 'no-store' });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json && json.ok) {
+          boFilteredReport = json;
+        }
+      } catch (_) {
+      } finally {
+        boReportLoading = false;
+        const c = document.getElementById('view-dynamic-module');
+        if (c && state.activeModule && !state.activeInlineReport) {
+          renderMergedCommandCenterModule(c, state.activeModule, state.activeSubFilter);
+        }
+      }
+    }
+
+    function resetBoxOfficeReportFilters() {
+      Object.assign(boReportFilters, {
+        dateFrom: '',
+        dateTo: '',
+        branchId: '',
+        screenId: 'ALL',
+        showTime: 'ALL',
+        movie: 'ALL',
+        transactionType: 'ALL',
+        paymentMode: 'ALL',
+        ticketCategory: '',
+        customerName: '',
+        search: ''
+      });
+      applyBoxOfficeReportFilters(true);
+    }
+
+    function clearBoxOfficeReportSearch() {
+      boReportFilters.search = '';
+      const el = document.getElementById('boFltSearch');
+      if (el) el.value = '';
+      applyBoxOfficeReportFilters(true);
+    }
+
+    function printCurrentBoxOfficeReport(heading, summaryText) {
+      const criteria = [
+        boReportFilters.dateFrom || boReportFilters.dateTo ? `Dates: ${boReportFilters.dateFrom || 'Start'} to ${boReportFilters.dateTo || 'Today'} (IST)` : 'Dates: All Dates',
+        boReportFilters.screenId !== 'ALL' ? `Screen: ${boReportFilters.screenId}` : 'Screen: All Screens',
+        boReportFilters.movie !== 'ALL' ? `Movie: ${boReportFilters.movie}` : 'Movie: All Movies',
+        boReportFilters.transactionType !== 'ALL' ? `Type: ${boReportFilters.transactionType}` : 'Type: Tickets + Food',
+        boReportFilters.paymentMode !== 'ALL' ? `Payment: ${boReportFilters.paymentMode}` : 'Payment: All Modes'
+      ].join(' · ');
+      const tableEl = document.querySelector('#view-dynamic-module table');
+      const win = window.open('', '_blank', 'width=1000,height=720');
+      if (!win) { window.print(); return; }
+      win.document.write(`<!doctype html><html><head><title>${boEsc(heading)}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#181412}h1{font-size:18px;margin:0 0 6px}p{font-size:12px;color:#555;margin:0 0 12px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #ddd;padding:6px 8px;text-align:left}th{background:#f7f4f1}</style></head><body><h1>${boEsc(heading)}</h1><p>${boEsc(criteria)}</p><p><strong>${boEsc(summaryText)}</strong></p>${tableEl ? tableEl.outerHTML : '<p>No records.</p>'}<script>window.onload=function(){window.print();}<\/script></body></html>`);
+      win.document.close();
+    }
+
     function renderMergedCommandCenterModule(container, moduleId, subTitle) {
-      const ticketRev = Number(state.grossBoxOffice || 0);
-      const fnbRev = Number(state.fnbRevenue || 0);
+      const usingServerFiltered = Boolean(boFilteredReport && boFilteredReport.ok);
+      const srvSum = usingServerFiltered ? (boFilteredReport.summary || {}) : null;
+      const ticketRev = srvSum ? Number(srvSum.ticketRevenue || 0) : Number(state.grossBoxOffice || 0);
+      const fnbRev = srvSum ? Number(srvSum.foodRevenue || 0) : Number(state.fnbRevenue || 0);
+      const cashCollectedVal = srvSum ? Number(srvSum.cashCollected || 0) : Number(state.drawer1Cash || 0);
+      const digitalCollectedVal = srvSum ? Number(srvSum.digitalCollected || 0) : Number(state.drawer2Cash || 0);
       const totalRev = ticketRev + fnbRev;
-      const bookings = Array.isArray(state.bookings) && state.bookings.length
+      const rawBookings = Array.isArray(state.bookings) && state.bookings.length
         ? state.bookings
         : ((boState.bootstrap && Array.isArray(boState.bootstrap.bookings)) ? boState.bootstrap.bookings : []);
-      const activeBookings = bookings.filter(b => String(b.status || '').toUpperCase() !== 'CANCELLED' && String(b.status || '').toUpperCase() !== 'RELEASED');
-      const cancelledBookings = bookings.filter(b => String(b.status || '').toUpperCase() === 'CANCELLED');
-      const foodOrders = Array.isArray(state.kdsLiveOrders) ? state.kdsLiveOrders : [];
+      const activeBookings = usingServerFiltered
+        ? (boFilteredReport.bookings || [])
+        : rawBookings.filter(b => String(b.status || '').toUpperCase() !== 'CANCELLED' && String(b.status || '').toUpperCase() !== 'RELEASED');
+      const cancelledBookings = usingServerFiltered
+        ? (boFilteredReport.cancelledBookings || [])
+        : rawBookings.filter(b => String(b.status || '').toUpperCase() === 'CANCELLED');
+      const foodOrders = usingServerFiltered
+        ? (boFilteredReport.foodOrders || [])
+        : (Array.isArray(state.kdsLiveOrders) ? state.kdsLiveOrders : []);
       const screens = Array.isArray(state.screens) ? state.screens : [];
       const stocks = Array.isArray(state.stockItems) ? state.stockItems : [];
       const subLower = String(subTitle || '').toLowerCase();
@@ -3794,7 +3929,7 @@
             <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
               <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">TOTAL GROSS REVENUE</div>
               <div class="text-2xl font-extrabold text-crimson-700 mt-1">${formatINR(totalRev)}</div>
-              <div class="text-xs text-ink-500 mt-1">Cash: ${formatINR(state.drawer1Cash || 0)} · Digital: ${formatINR(state.drawer2Cash || 0)}</div>
+              <div class="text-xs text-ink-500 mt-1">Cash: ${formatINR(cashCollectedVal)} · Digital: ${formatINR(digitalCollectedVal)}</div>
             </div>
             <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm">
               <div class="text-[10px] font-mono uppercase tracking-wider text-ink-400 font-bold">NET EXCL. GST</div>
@@ -3807,8 +3942,8 @@
             ${buildSvgBarChart('Revenue & Collection Graph', 'Tickets vs F&B vs Cash vs Digital', [
           { label: 'Tickets', val: ticketRev, color: '#ea580c' },
           { label: 'F&B Food', val: fnbRev, color: '#10b981' },
-          { label: 'Cash', val: Number(state.drawer1Cash || 0), color: '#f59e0b' },
-          { label: 'Digital', val: Number(state.drawer2Cash || 0), color: '#2563eb' }
+          { label: 'Cash', val: cashCollectedVal, color: '#f59e0b' },
+          { label: 'Digital', val: digitalCollectedVal, color: '#2563eb' }
         ])}
             ${buildSvgDonutChart('Revenue Split', 'GROSS', formatINR(totalRev), [
           { label: 'Box Office Tickets', val: ticketRev, color: '#ea580c' },
@@ -4120,7 +4255,109 @@
         detailSection = renderTableCard(heading, csvHeaders, csvRows, 'No bookings recorded for this filter yet.');
       }
 
-      container.innerHTML = `<div class="space-y-4">${reportActionsBar}${sectionKpis}${sectionVisual}${detailSection}</div>`;
+      const opts = boFilteredReport?.filterOptions || {};
+      const optBranches = Array.isArray(opts.branches) ? opts.branches : [];
+      const optScreens = Array.isArray(opts.screens) && opts.screens.length ? opts.screens : screens.map(s => ({ id: s.backendId || String(s.id), name: s.badge || s.name }));
+      const optMovies = Array.isArray(opts.movies) ? opts.movies : [...new Set(rawBookings.map(b => b.movieTitle || b.movie).filter(Boolean))];
+      const optShowTimes = Array.isArray(opts.showTimes) ? opts.showTimes : [...new Set(rawBookings.map(b => b.showtime || b.showTime).filter(Boolean))];
+      const optCats = Array.isArray(opts.categories) ? opts.categories : ['SILVER', 'GOLD', 'PLATINUM', 'VIP', 'STANDARD'];
+      const filterSummaryText = `Tickets: ${formatINR(ticketRev)} · F&B: ${formatINR(fnbRev)} · Gross: ${formatINR(totalRev)} · Cash: ${formatINR(cashCollectedVal)} · Digital: ${formatINR(digitalCollectedVal)}`;
+
+      const filterBarHtml = `
+        <div class="p-4 rounded-2xl bg-white border border-[#e8dfdf] shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-ink-900">Report &amp; Transaction Filters (IST)</div>
+              <div class="text-[11px] text-ink-500">${hasActiveBoReportFilters() ? 'Filtered results applied across KPIs, graphs, table & exports' : 'Showing all records — combine date, branch, screen, movie, type & payment filters'}</div>
+            </div>
+            ${boReportLoading ? `<span class="text-xs font-semibold text-crimson-700">Refreshing...</span>` : ''}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
+            <div>
+              <label class="block text-[10px] font-bold text-ink-500 uppercase mb-1">Date From</label>
+              <input id="boFltDateFrom" type="date" value="${boEsc(boReportFilters.dateFrom)}" class="w-full h-9 px-2.5 rounded-lg border border-[#d6d0cc] bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-ink-500 uppercase mb-1">Date To</label>
+              <input id="boFltDateTo" type="date" value="${boEsc(boReportFilters.dateTo)}" class="w-full h-9 px-2.5 rounded-lg border border-[#d6d0cc] bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-ink-500 uppercase mb-1">Branch</label>
+              <select id="boFltBranch" class="w-full h-9 px-2.5 rounded-lg border border-[#d6d0cc] bg-white">
+                <option value="">All Authorized Branches</option>
+                ${optBranches.map(b => `<option value="${boEsc(b.id)}" ${boReportFilters.branchId === b.id ? 'selected' : ''}>${boEsc(b.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-ink-500 uppercase mb-1">Screen</label>
+              <select id="boFltScreen" class="w-full h-9 px-2.5 rounded-lg border border-[#d6d0cc] bg-white">
+                <option value="ALL">All Screens</option>
+                ${optScreens.map(s => `<option value="${boEsc(s.id)}" ${boReportFilters.screenId === s.id ? 'selected' : ''}>${boEsc(s.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-ink-500 uppercase mb-1">Show / Timing</label>
+              <select id="boFltShowTime" class="w-full h-9 px-2.5 rounded-lg border border-[#d6d0cc] bg-white">
+                <option value="ALL">All Shows</option>
+                ${optShowTimes.map(t => `<option value="${boEsc(t)}" ${boReportFilters.showTime === t ? 'selected' : ''}>${boEsc(t)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-ink-500 uppercase mb-1">Movie</label>
+              <select id="boFltMovie" class="w-full h-9 px-2.5 rounded-lg border border-[#d6d0cc] bg-white">
+                <option value="ALL">All Movies</option>
+                ${optMovies.map(m => `<option value="${boEsc(m)}" ${boReportFilters.movie === m ? 'selected' : ''}>${boEsc(m)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-ink-500 uppercase mb-1">Transaction Type</label>
+              <select id="boFltTxType" class="w-full h-9 px-2.5 rounded-lg border border-[#d6d0cc] bg-white">
+                <option value="ALL" ${boReportFilters.transactionType === 'ALL' ? 'selected' : ''}>All (Ticket + Food)</option>
+                <option value="TICKET" ${boReportFilters.transactionType === 'TICKET' ? 'selected' : ''}>Ticket Only</option>
+                <option value="FOOD" ${boReportFilters.transactionType === 'FOOD' ? 'selected' : ''}>Food Only</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-ink-500 uppercase mb-1">Payment Mode</label>
+              <select id="boFltPayMode" class="w-full h-9 px-2.5 rounded-lg border border-[#d6d0cc] bg-white">
+                <option value="ALL" ${boReportFilters.paymentMode === 'ALL' ? 'selected' : ''}>All Modes</option>
+                <option value="CASH" ${boReportFilters.paymentMode === 'CASH' ? 'selected' : ''}>Cash</option>
+                <option value="DIGITAL" ${boReportFilters.paymentMode === 'DIGITAL' ? 'selected' : ''}>Digital (UPI/Card/Online)</option>
+                <option value="UPI" ${boReportFilters.paymentMode === 'UPI' ? 'selected' : ''}>UPI</option>
+                <option value="CARD" ${boReportFilters.paymentMode === 'CARD' ? 'selected' : ''}>Card</option>
+                <option value="ONLINE" ${boReportFilters.paymentMode === 'ONLINE' ? 'selected' : ''}>Online</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-ink-500 uppercase mb-1">Ticket Category</label>
+              <select id="boFltCategory" class="w-full h-9 px-2.5 rounded-lg border border-[#d6d0cc] bg-white">
+                <option value="">All Categories</option>
+                ${optCats.map(c => `<option value="${boEsc(c)}" ${boReportFilters.ticketCategory === c ? 'selected' : ''}>${boEsc(c)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-ink-500 uppercase mb-1">Customer Name</label>
+              <input id="boFltCustomer" type="text" value="${boEsc(boReportFilters.customerName)}" placeholder="Customer name..." class="w-full h-9 px-2.5 rounded-lg border border-[#d6d0cc] bg-white" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[10px] font-bold text-ink-500 uppercase mb-1">Search Booking ID / KOT / Txn Ref</label>
+              <input id="boFltSearch" type="text" value="${boEsc(boReportFilters.search)}" onkeydown="if(event.key==='Enter') applyBoxOfficeReportFilters(true)" placeholder="e.g. RC..., KOT #1051, guest..." class="w-full h-9 px-2.5 rounded-lg border border-[#d6d0cc] bg-white" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button type="button" onclick="applyBoxOfficeReportFilters(true)" class="px-3.5 py-2 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold">Apply Filters</button>
+            <button type="button" onclick="resetBoxOfficeReportFilters()" class="px-3.5 py-2 rounded-lg border border-[#d6d0cc] bg-white hover:bg-[#faf6f2] text-ink-900 text-xs font-semibold">Reset Filters</button>
+            <button type="button" onclick="applyBoxOfficeReportFilters(true)" class="px-3.5 py-2 rounded-lg bg-ink-900 hover:bg-black text-white text-xs font-semibold">Search</button>
+            <button type="button" onclick="clearBoxOfficeReportSearch()" class="px-3.5 py-2 rounded-lg border border-[#d6d0cc] bg-white text-ink-700 text-xs font-semibold">Clear Search</button>
+            <button type="button" onclick="window.__rcCurrentSubReport && window.__rcCurrentSubReport()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Export Filtered CSV</button>
+            <button type="button" onclick="printCurrentBoxOfficeReport('${boEsc(heading)}', '${boEsc(filterSummaryText)}')" class="px-3.5 py-2 rounded-lg border border-[#d6d0cc] bg-white text-ink-900 text-xs font-semibold">Print Filtered Report</button>
+          </div>
+        </div>`;
+
+      container.innerHTML = `<div class="space-y-4">${reportActionsBar}${filterBarHtml}${sectionKpis}${sectionVisual}${detailSection}</div>`;
+      if (!boFilteredReport && !boReportLoading) {
+        applyBoxOfficeReportFilters(false);
+      }
       if (!boState.bootstrap && typeof loadBoBootstrap === 'function') {
         loadBoBootstrap(true).then(() => {
           if (state.activeModule === moduleId) {
@@ -4854,12 +5091,19 @@
         `;
       } else if (boxOfficeSubTab === 'bo_history') {
         const q = bookingsSearchQ.trim().toLowerCase();
+        const histDateFrom = boState.historyDateFrom || '';
+        const histDateTo = boState.historyDateTo || '';
+        const histPay = boState.historyPayMode || 'ALL';
         const filtered = bookings.filter(b => {
           const ref = String(b.bookingReference || b.bookingRef || b.id || '').toLowerCase();
           const mv = String(b.movieTitle || b.movie || '').toLowerCase();
           const cust = String(b.customerName || '').toLowerCase();
           if (q && !ref.includes(q) && !mv.includes(q) && !cust.includes(q)) return false;
           if (boState.historyFilterStatus !== 'ALL' && String(b.status || 'CONFIRMED').toUpperCase() !== boState.historyFilterStatus) return false;
+          const bDate = String(b.confirmedAt || b.createdAt || b.showDate || '').slice(0, 10);
+          if (histDateFrom && (!bDate || bDate < histDateFrom)) return false;
+          if (histDateTo && (!bDate || bDate > histDateTo)) return false;
+          if (histPay !== 'ALL' && !String(b.paymentMethod || b.paymentMode || 'CASH').toUpperCase().includes(histPay)) return false;
           return true;
         });
         pageHtml = `
@@ -4867,10 +5111,16 @@
             <div class="p-4 border-b border-[#EDE4DC] flex flex-wrap items-center justify-between gap-2">
               <h3 class="font-bold text-sm text-[#181412]">Booking History (${filtered.length})</h3>
               <div class="flex flex-wrap gap-2">
-                <input type="text" value="${boEsc(bookingsSearchQ)}" oninput="setBookingsSearch(this.value)" placeholder="Search Ref, movie, customer..." class="rc-input w-56" />
-                <select onchange="boState.historyFilterStatus=this.value; renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" class="rc-input">
-                  <option value="ALL">All Status</option><option value="CONFIRMED">Confirmed</option><option value="CANCELLED">Cancelled</option>
+                <input type="text" value="${boEsc(bookingsSearchQ)}" oninput="setBookingsSearch(this.value)" placeholder="Search Ref, movie, customer..." class="rc-input w-48" />
+                <input type="date" value="${boEsc(histDateFrom)}" onchange="boState.historyDateFrom=this.value; renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" class="rc-input" title="Date From" />
+                <input type="date" value="${boEsc(histDateTo)}" onchange="boState.historyDateTo=this.value; renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" class="rc-input" title="Date To" />
+                <select onchange="boState.historyPayMode=this.value; renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" class="rc-input">
+                  <option value="ALL" ${histPay === 'ALL' ? 'selected' : ''}>All Modes</option><option value="CASH" ${histPay === 'CASH' ? 'selected' : ''}>Cash</option><option value="UPI" ${histPay === 'UPI' ? 'selected' : ''}>UPI</option><option value="CARD" ${histPay === 'CARD' ? 'selected' : ''}>Card</option>
                 </select>
+                <select onchange="boState.historyFilterStatus=this.value; renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" class="rc-input">
+                  <option value="ALL" ${boState.historyFilterStatus === 'ALL' ? 'selected' : ''}>All Status</option><option value="CONFIRMED" ${boState.historyFilterStatus === 'CONFIRMED' ? 'selected' : ''}>Confirmed</option><option value="CANCELLED" ${boState.historyFilterStatus === 'CANCELLED' ? 'selected' : ''}>Cancelled</option>
+                </select>
+                <button type="button" onclick="bookingsSearchQ='';boState.historyDateFrom='';boState.historyDateTo='';boState.historyPayMode='ALL';boState.historyFilterStatus='ALL';renderBoxOfficePosModule(document.getElementById('view-dynamic-module'))" class="rc-btn-secondary h-9 px-3 text-xs">Reset</button>
               </div>
             </div>
             <div class="overflow-x-auto">

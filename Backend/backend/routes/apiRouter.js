@@ -3946,6 +3946,30 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  if (pathname === '/api/reports/boxoffice-revenue' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
+    const out = dcrReportService.buildBoxOfficeRevenueReport({
+      companyId,
+      branchId,
+      dateFrom: parsedUrl.query.dateFrom || parsedUrl.query.fromDate || '',
+      dateTo: parsedUrl.query.dateTo || parsedUrl.query.toDate || '',
+      screenId: parsedUrl.query.screenId || parsedUrl.query.screen || '',
+      showTime: parsedUrl.query.showTime || '',
+      movie: parsedUrl.query.movie || '',
+      transactionType: parsedUrl.query.transactionType || 'ALL',
+      paymentMode: parsedUrl.query.paymentMode || 'ALL',
+      ticketCategory: parsedUrl.query.ticketCategory || parsedUrl.query.category || '',
+      customerName: parsedUrl.query.customerName || '',
+      bookingStatus: parsedUrl.query.bookingStatus || 'ALL',
+      search: parsedUrl.query.search || '',
+      page: parsedUrl.query.page || 1,
+      limit: parsedUrl.query.limit || 0
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+
   if (pathname === '/api/reports/performance-mis' && method === 'GET') {
     const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
     const branchId = authSession?.branchId || parsedUrl.query.branchId || null;
