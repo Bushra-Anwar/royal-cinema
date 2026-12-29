@@ -86,6 +86,7 @@ export const CommandCenterPage: React.FC = () => {
   const [upgradeModal, setUpgradeModal] = useState<{ open: boolean; limit: number; message: string }>({ open: false, limit: 1, message: '' });
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [movies, setMovies] = useState<MovieRow[]>([]);
+  const [movieViewTab, setMovieViewTab] = useState<'ACTIVE' | 'ARCHIVED'>('ACTIVE');
   const [shows, setShows] = useState<ShowRow[]>([]);
   const [screens, setScreens] = useState<ScreenRow[]>([]);
   const [entitlement, setEntitlement] = useState<{ maxScreens?: number; usedScreens?: number }>({});
@@ -177,17 +178,30 @@ export const CommandCenterPage: React.FC = () => {
   };
 
   const handleArchiveMovie = async (movie: MovieRow) => {
+    const confirmMsg = movie.archived
+      ? 'Restore this movie to Active Movies? Existing historical bookings will remain intact.'
+      : 'Archive this movie? It will move to Archived Movies while preserving all bookings, shows and DCR history.';
+    if (typeof window !== 'undefined' && !window.confirm(confirmMsg)) return;
     const endpoint = movie.archived ? '/api/movies-erp/movies/restore' : '/api/movies-erp/movies/archive';
-    const res = await royalFetch<{ ok?: boolean; message?: string }>(endpoint, {
+    let res = await royalFetch<{ ok?: boolean; requiresConfirmation?: boolean; error?: string; message?: string }>(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ movieId: movie.id })
     });
+    if (!movie.archived && res.status === 409 && res.json?.requiresConfirmation) {
+      const proceed = typeof window !== 'undefined' && window.confirm(`${res.json.error || res.json.message}\n\nProceed with archiving?`);
+      if (!proceed) return;
+      res = await royalFetch<{ ok?: boolean; requiresConfirmation?: boolean; error?: string; message?: string }>(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ movieId: movie.id, forceArchive: true })
+      });
+    }
     if (res.ok && res.json?.ok) {
-      setStatusMsg(movie.archived ? 'Movie restored.' : 'Movie archived.');
+      setStatusMsg(movie.archived ? 'Movie restored to Active Movies.' : 'Movie moved to Archived Movies.');
       await loadAll();
     } else {
-      setStatusMsg(res.json?.message || 'Unable to update movie status.');
+      setStatusMsg(res.json?.error || res.json?.message || 'Unable to update movie status.');
     }
   };
 
@@ -458,7 +472,30 @@ export const CommandCenterPage: React.FC = () => {
             </div>
 
             <div className="bg-white border border-royal-border rounded-2xl p-5">
-              <h3 className="font-bold text-base text-royal-ink mb-3">Movies ({movies.length})</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 className="font-bold text-base text-royal-ink">
+                  {movieViewTab === 'ARCHIVED' ? 'Archived Movies' : 'Active Movies'} (
+                  {movies.filter((m) => (movieViewTab === 'ARCHIVED' ? Boolean(m.archived) : !m.archived)).length})
+                </h3>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={movieViewTab === 'ACTIVE' ? 'primary' : 'outline'}
+                    onClick={() => setMovieViewTab('ACTIVE')}
+                  >
+                    Active Movies ({movies.filter((m) => !m.archived).length})
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={movieViewTab === 'ARCHIVED' ? 'primary' : 'outline'}
+                    onClick={() => setMovieViewTab('ARCHIVED')}
+                  >
+                    Archived Movies ({movies.filter((m) => Boolean(m.archived)).length})
+                  </Button>
+                </div>
+              </div>
               <ResponsiveTable>
                 <table className="w-full text-sm">
                   <thead>
@@ -470,18 +507,20 @@ export const CommandCenterPage: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {movies.map((m) => (
-                      <tr key={m.id} className="border-b border-royal-border/60">
-                        <td className="py-2 pr-3 font-semibold">{m.title}</td>
-                        <td className="py-2 pr-3">{m.language || '-'}</td>
-                        <td className="py-2 pr-3">{m.archived ? 'Archived' : (m.availabilityStatus || 'Active')}</td>
-                        <td className="py-2">
-                          <Button variant="outline" size="sm" onClick={() => void handleArchiveMovie(m)}>
-                            {m.archived ? 'Restore' : 'Archive'}
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
+                    {movies
+                      .filter((m) => (movieViewTab === 'ARCHIVED' ? Boolean(m.archived) : !m.archived))
+                      .map((m) => (
+                        <tr key={m.id} className="border-b border-royal-border/60">
+                          <td className="py-2 pr-3 font-semibold">{m.title}</td>
+                          <td className="py-2 pr-3">{m.language || '-'}</td>
+                          <td className="py-2 pr-3">{m.archived ? 'Archived' : (m.availabilityStatus || 'Active')}</td>
+                          <td className="py-2">
+                            <Button variant="outline" size="sm" onClick={() => void handleArchiveMovie(m)}>
+                              {m.archived ? 'Restore' : 'Archive'}
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </ResponsiveTable>

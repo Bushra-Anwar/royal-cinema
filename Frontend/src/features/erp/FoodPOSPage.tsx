@@ -48,14 +48,32 @@ export const FoodPOSPage: React.FC = () => {
   const [receiptOrder, setReceiptOrder] = useState<KdsOrder | null>(null);
   const [newProduct, setNewProduct] = useState({ name: '', category: 'Combos', price: '180' });
   const [stockDelta, setStockDelta] = useState<Record<string, string>>({});
+  const [brandLabel, setBrandLabel] = useState<{ companyName: string; branchName: string }>({
+    companyName: '',
+    branchName: ''
+  });
 
   const loadFnb = useCallback(async () => {
-    const res = await royalFetch<{ ok?: boolean; products?: FnbProduct[]; orders?: KdsOrder[] }>('/api/fnb/bootstrap');
+    const [res, ordersRes, brRes] = await Promise.all([
+      royalFetch<{ ok?: boolean; products?: FnbProduct[]; orders?: KdsOrder[] }>('/api/fnb/bootstrap'),
+      royalFetch<{ ok?: boolean; orders?: KdsOrder[] }>('/api/food-orders?includeDelivered=true&excludeCancelled=true'),
+      royalFetch<{ ok?: boolean; company?: { name?: string }; companyName?: string; branches?: Array<{ id?: string; branchId?: string; name?: string; branchName?: string; city?: string }> }>('/api/client/branches')
+    ]);
     if (res.ok && res.json) {
       if (Array.isArray(res.json.products)) setProducts(res.json.products);
       if (Array.isArray(res.json.orders)) setKdsOrders(res.json.orders);
     }
-  }, []);
+    if (ordersRes.ok && ordersRes.json && Array.isArray(ordersRes.json.orders) && ordersRes.json.orders.length > 0) {
+      setKdsOrders(ordersRes.json.orders);
+    }
+    if (brRes.ok && brRes.json) {
+      const cName = String(brRes.json.company?.name || brRes.json.companyName || session.user?.companyName || '').trim();
+      const branches = Array.isArray(brRes.json.branches) ? brRes.json.branches : [];
+      const firstBr = branches[0];
+      const bName = String(firstBr?.branchName || firstBr?.name || firstBr?.city || session.user?.branchName || '').trim();
+      if (cName || bName) setBrandLabel({ companyName: cName, branchName: bName });
+    }
+  }, [session.user?.branchName, session.user?.companyName]);
 
   useEffect(() => {
     loadFnb().catch(() => {});
@@ -220,6 +238,12 @@ export const FoodPOSPage: React.FC = () => {
       <div className="max-w-7xl mx-auto space-y-6 pb-24 md:pb-6 min-w-0">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
+            {Boolean(brandLabel.companyName || session.user?.companyName) && (
+              <div className="text-xs font-extrabold uppercase tracking-wider text-royal-orange mb-0.5">
+                {brandLabel.companyName || String(session.user?.companyName || '')}
+                {brandLabel.branchName ? ` — ${brandLabel.branchName}` : ''}
+              </div>
+            )}
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
               {activeTab === 'kds'
                 ? 'Kitchen Display System (KDS)'
