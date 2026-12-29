@@ -55,15 +55,18 @@ interface QuoteData {
 
 interface CustomerBookingRecord {
   bookingId: string;
+  ticketNumber?: string;
   companyId?: string;
   companyName?: string;
   branchId?: string;
   branchName?: string;
   movieTitle: string;
+  screenId?: string;
   screenName: string;
   showDate: string;
   showTime: string;
   seats: string[];
+  seatClasses?: Record<string, string>;
   amount: number;
   paymentMode: string;
   status: string;
@@ -584,6 +587,9 @@ export const CustomerBookingPage: React.FC = () => {
                     <div className="text-[10px] font-extrabold uppercase tracking-wider text-royal-orange truncate">
                       {coName}
                     </div>
+                    <div className="text-[10px] font-extrabold text-royal-orange uppercase">
+                      SCREEN: {confirmedRecord?.screenName || activeScreen?.screenName || activeScreen?.name || 'Screen 1'}
+                    </div>
                     <div className="text-xs font-extrabold text-royal-ink leading-snug line-clamp-2 break-words">
                       {mvName.toUpperCase()}
                     </div>
@@ -591,7 +597,7 @@ export const CustomerBookingPage: React.FC = () => {
                       {dtVal} &middot; {tmVal}
                     </div>
                     <div className="text-[11px] font-extrabold text-royal-ink">
-                      SEAT: {seat}
+                      {(confirmedRecord?.seatClasses?.[seat] || 'STANDARD').toUpperCase()} &middot; SEAT: {seat}
                     </div>
                   </div>
                   <div
@@ -602,7 +608,9 @@ export const CustomerBookingPage: React.FC = () => {
                     }}
                     aria-label="Ticket Barcode"
                   />
-                  <div className="text-[9px] text-center text-royal-ink-muted">{confirmedBookingId}</div>
+                  <div className="text-[9px] text-center text-royal-ink-muted">
+                    {confirmedBookingId}{confirmedRecord?.ticketNumber ? ` · ${confirmedRecord.ticketNumber}` : ''}
+                  </div>
                 </div>
                 <div className="flex-1 p-3.5 flex flex-col justify-between gap-2">
                   <div>
@@ -624,8 +632,8 @@ export const CustomerBookingPage: React.FC = () => {
                       <strong className="text-royal-orange">{tmVal}</strong>
                     </div>
                     <div>
-                      <div className="text-[9px] text-royal-ink-muted">SEAT</div>
-                      <strong className="text-royal-orange">{seat}</strong>
+                      <div className="text-[9px] text-royal-ink-muted">SCREEN &amp; SEAT</div>
+                      <strong className="text-royal-orange">{confirmedRecord?.screenName || 'Screen 1'} · {seat}</strong>
                     </div>
                     <div>
                       <div className="text-[9px] text-royal-ink-muted">BOOKING ID</div>

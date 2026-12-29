@@ -235,12 +235,54 @@ async function confirmBooking(bookingData = {}) {
       }
     } catch (_) {}
 
+    let resolvedScreenMeta = null;
+    let resolvedShowMeta = null;
+    try {
+      const schedules = (typeof db.getMovieSchedules === 'function' ? db.getMovieSchedules() : []) || [];
+      if (bookingData.showId) {
+        resolvedShowMeta = schedules.find(s => s && s.id === bookingData.showId) || null;
+      }
+      const targetScreenId = bookingData.screenId || (resolvedShowMeta && resolvedShowMeta.screenId) || null;
+      const screens = (typeof db.getCinemaScreens === 'function' ? db.getCinemaScreens() : []) || [];
+      if (targetScreenId) {
+        resolvedScreenMeta = screens.find(s => s && s.id === targetScreenId) || null;
+      }
+      if (!resolvedScreenMeta && resolvedBranchMeta && bookingData.screenName) {
+        resolvedScreenMeta = screens.find(s => s && s.branchId === resolvedBranchMeta.id &&
+          String(s.name || '').trim().toLowerCase() === String(bookingData.screenName || '').trim().toLowerCase()) || null;
+      }
+    } catch (_) {}
+
+    const resolvedScreenId = (resolvedScreenMeta && resolvedScreenMeta.id) || (resolvedShowMeta && resolvedShowMeta.screenId) || bookingData.screenId || null;
+    const resolvedScreenName = (resolvedScreenMeta && resolvedScreenMeta.name) || (resolvedShowMeta && resolvedShowMeta.screenName) || bookingData.screenName || bookingData.screen || '';
+    const seatListForClasses = requestedSeats.length ? requestedSeats : normalizeSeats(bookingData);
+    const seatClasses = { ...(bookingData.seatClasses && typeof bookingData.seatClasses === 'object' ? bookingData.seatClasses : {}) };
+    const rowCatMap = {};
+    if (resolvedScreenMeta && resolvedScreenMeta.layout && Array.isArray(resolvedScreenMeta.layout.rows)) {
+      for (const r of resolvedScreenMeta.layout.rows) {
+        const rl = r && (r.row || r.label);
+        if (rl && r.category) rowCatMap[String(rl).trim().toUpperCase()] = String(r.category).trim().toUpperCase();
+      }
+    }
+    for (const sCode of seatListForClasses) {
+      if (!seatClasses[sCode]) {
+        const rowMatch = String(sCode).match(/^([A-Z]+)/i);
+        const rowLbl = rowMatch ? rowMatch[1].toUpperCase() : '';
+        if (rowLbl && rowCatMap[rowLbl]) seatClasses[sCode] = rowCatMap[rowLbl];
+        else if (bookingData.seatClass) seatClasses[sCode] = String(bookingData.seatClass).trim().toUpperCase();
+      }
+    }
+    const uniqueSeatClasses = [...new Set(Object.values(seatClasses).filter(Boolean))];
+    const seatClassSummary = bookingData.seatClassSummary || uniqueSeatClasses.join(', ') || (bookingData.seatClass ? String(bookingData.seatClass).trim().toUpperCase() : '');
+
     const ticketNumber = String(bookingData.ticketNumber || '').trim() || ('TKT-' + ref.replace(/^RC/i, '').slice(0, 10));
     const qrPayload = JSON.stringify({
       ref,
       ticketNumber,
       companyId: resolvedCompanyId || bookingData.companyId || null,
       branchId: bookingData.branchId || null,
+      screenId: resolvedScreenId,
+      screenName: resolvedScreenName || null,
       showDate: bookingData.showDate || null,
       seats: requestedSeats.length ? requestedSeats : bookingData.seats
     });
@@ -250,6 +292,10 @@ async function confirmBooking(bookingData = {}) {
       id: 'booking_' + randomUUID(),
       ticketNumber,
       qrCode: bookingData.qrCode || qrPayload,
+      screenId: resolvedScreenId,
+      screenName: resolvedScreenName,
+      seatClasses,
+      seatClassSummary,
       companyName: (resolvedCompanyMeta && (resolvedCompanyMeta.name || resolvedCompanyMeta.companyName)) || bookingData.companyName || '',
       branchName: (resolvedBranchMeta && (resolvedBranchMeta.name || resolvedBranchMeta.branchName)) || bookingData.branchName || '',
       branchAddress: (resolvedBranchMeta && resolvedBranchMeta.address) || bookingData.branchAddress || '',
@@ -398,8 +444,513 @@ async function releaseBooking({ bookingReference, showId, seats } = {}) {
   return { ok: true, releasedCount: updated };
 }
 
+const ticketEntryLocks = new Map();
+
+function withTicketEntryLock(lockKey, fn) {
+  const key = String(lockKey || 'default').trim().toLowerCase();
+  const prev = ticketEntryLocks.get(key) || Promise.resolve();
+  let release;
+  const next = new Promise(resolve => { release = resolve; });
+  const queued = prev.then(() => next, () => next);
+  ticketEntryLocks.set(key, queued);
+  return prev.then(fn, fn).finally(() => {
+    release();
+    if (ticketEntryLocks.get(key) === queued) ticketEntryLocks.delete(key);
+  });
+}
+
+function getErpRecordsPath() {
+  return path.join(getDataDir(), 'erp_records.json');
+}
+
+function readErpRecordsSafe() {
+  try {
+    return (typeof db.readJson === 'function' ? db.readJson(getErpRecordsPath()) : []) || [];
+  } catch (_) {
+    return [];
+  }
+}
+
+async function writeErpRecordsSafe(records) {
+  if (typeof db.writeJson === 'function') {
+    await db.writeJson(getErpRecordsPath(), records);
+  }
+  if (typeof db.flushWrites === 'function') await db.flushWrites();
+}
+
+function normalizeScreenToken(val) {
+  return String(val || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function extractTicketCode(rawInput) {
+  const raw = String(rawInput || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('{') && raw.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(raw);
+      return String(parsed.ticketNumber || parsed.ref || parsed.bookingReference || parsed.bookingId || parsed.id || raw).trim();
+    } catch (_) {}
+  }
+  return raw;
+}
+
+function getEntryGates({ companyId, branchId } = {}) {
+  const records = readErpRecordsSafe();
+  return records
+    .filter(r => r && r.type === 'entry_gates')
+    .filter(r => !companyId || !r.companyId || r.companyId === companyId)
+    .filter(r => !branchId || !r.branchId || r.branchId === branchId)
+    .map(r => ({ id: r.id, companyId: r.companyId, branchId: r.branchId, ...r.payload, updatedAt: r.updatedAt || r.createdAt }));
+}
+
+async function saveEntryGate({ companyId, branchId, body = {}, actor = {} } = {}) {
+  const name = String(body.name || '').trim();
+  const gateMode = String(body.gateMode || 'AUDITORIUM').toUpperCase() === 'COMMON_ENTRANCE' ? 'COMMON_ENTRANCE' : 'AUDITORIUM';
+  const screenId = gateMode === 'COMMON_ENTRANCE' ? null : String(body.screenId || '').trim() || null;
+  if (!name) return { ok: false, statusCode: 400, error: 'Gate name is required.' };
+  if (gateMode === 'AUDITORIUM' && !screenId) {
+    return { ok: false, statusCode: 400, error: 'Auditorium gate must be assigned to a specific screen.' };
+  }
+  const screens = (typeof db.getCinemaScreens === 'function' ? db.getCinemaScreens() : []) || [];
+  let screen = null;
+  if (screenId) {
+    screen = screens.find(s => s && s.id === screenId && (!companyId || !s.companyId || s.companyId === companyId) && (!branchId || !s.branchId || s.branchId === branchId));
+    if (!screen) return { ok: false, statusCode: 404, error: 'Assigned screen not found for this branch.' };
+  }
+  const records = readErpRecordsSafe();
+  const gateId = String(body.id || '').trim() || ('gate_' + randomUUID().slice(0, 8));
+  const payload = {
+    name,
+    gateMode,
+    screenId,
+    screenName: screen ? screen.name : (gateMode === 'COMMON_ENTRANCE' ? 'Common Entrance' : String(body.screenName || '')),
+    active: body.active !== false,
+    assignedStaff: String(body.assignedStaff || '').trim(),
+    deviceLabel: String(body.deviceLabel || '').trim()
+  };
+  const now = new Date().toISOString();
+  const idx = records.findIndex(r => r && r.type === 'entry_gates' && r.id === gateId && (!companyId || r.companyId === companyId));
+  if (idx !== -1) {
+    records[idx] = { ...records[idx], branchId: branchId || records[idx].branchId || null, updatedAt: now, updatedBy: actor?.name || 'Manager', payload };
+  } else {
+    records.unshift({
+      id: gateId,
+      type: 'entry_gates',
+      companyId: companyId || null,
+      branchId: branchId || (screen && screen.branchId) || null,
+      createdBy: actor?.name || 'Manager',
+      createdAt: now,
+      updatedAt: now,
+      payload
+    });
+  }
+  await writeErpRecordsSafe(records);
+  return { ok: true, gate: { id: gateId, companyId: companyId || null, branchId: branchId || (screen && screen.branchId) || null, ...payload } };
+}
+
+async function deleteEntryGate({ companyId, gateId } = {}) {
+  const records = readErpRecordsSafe();
+  const next = records.filter(r => !(r && r.type === 'entry_gates' && r.id === gateId && (!companyId || r.companyId === companyId)));
+  if (next.length === records.length) return { ok: false, statusCode: 404, error: 'Gate not found.' };
+  await writeErpRecordsSafe(next);
+  return { ok: true };
+}
+
+function getGateScanLogs({ companyId, branchId, limit = 100 } = {}) {
+  const records = readErpRecordsSafe();
+  return records
+    .filter(r => r && r.type === 'gate_scan_logs')
+    .filter(r => !companyId || !r.companyId || r.companyId === companyId)
+    .filter(r => !branchId || !r.branchId || r.branchId === branchId)
+    .slice(0, Math.max(1, Number(limit) || 100))
+    .map(r => ({ id: r.id, companyId: r.companyId, branchId: r.branchId, createdAt: r.createdAt, ...r.payload }));
+}
+
+async function appendGateScanLog({ companyId, branchId, payload }) {
+  const records = readErpRecordsSafe();
+  records.unshift({
+    id: 'glog_' + randomUUID().slice(0, 10),
+    type: 'gate_scan_logs',
+    companyId: companyId || null,
+    branchId: branchId || null,
+    createdAt: new Date().toISOString(),
+    payload
+  });
+  await writeErpRecordsSafe(records);
+}
+
+async function validateTicketEntry({
+  ticketCode,
+  companyId,
+  branchId,
+  gateId,
+  gateName,
+  screenId,
+  screenName,
+  gateMode,
+  override,
+  overrideReason,
+  actor,
+  isManagerOrAbove,
+  isServiceProvider
+} = {}) {
+  const code = extractTicketCode(ticketCode);
+  if (!code) {
+    return { ok: false, statusCode: 400, status: 'INVALID', error: 'Ticket code or Booking ID is required.' };
+  }
+
+  // Resolve configured gate if gateId provided
+  let resolvedGateName = String(gateName || 'Main Gate #1').trim();
+  let resolvedGateMode = String(gateMode || 'AUDITORIUM').toUpperCase() === 'COMMON_ENTRANCE' ? 'COMMON_ENTRANCE' : 'AUDITORIUM';
+  let resolvedGateScreenId = String(screenId || '').trim() || null;
+  let resolvedGateScreenName = String(screenName || '').trim() || null;
+  let resolvedGateBranchId = branchId ? String(branchId).trim() : null;
+
+  if (gateId) {
+    const gates = getEntryGates({ companyId });
+    const g = gates.find(x => x.id === gateId);
+    if (!g) {
+      return { ok: false, statusCode: 404, status: 'GATE_NOT_FOUND', error: 'Configured entry gate not found for this cinema.' };
+    }
+    if (g.active === false) {
+      return { ok: false, statusCode: 403, status: 'GATE_DISABLED', error: `Gate "${g.name}" is currently inactive.` };
+    }
+    resolvedGateName = g.name || resolvedGateName;
+    resolvedGateMode = g.gateMode || resolvedGateMode;
+    resolvedGateScreenId = g.screenId || resolvedGateScreenId;
+    resolvedGateScreenName = g.screenName || resolvedGateScreenName;
+    resolvedGateBranchId = g.branchId || resolvedGateBranchId;
+  }
+
+  if (resolvedGateScreenId && !resolvedGateScreenName) {
+    const screens = (typeof db.getCinemaScreens === 'function' ? db.getCinemaScreens() : []) || [];
+    const sc = screens.find(s => s && s.id === resolvedGateScreenId && (!companyId || !s.companyId || s.companyId === companyId));
+    if (sc) resolvedGateScreenName = sc.name;
+  }
+
+  const codeLower = code.toLowerCase();
+  const initialList = (typeof db.getBookings === 'function' ? db.getBookings() : []) || [];
+  const matchedInitial = initialList.find(b => b && (
+    String(b.id || '').toLowerCase() === codeLower ||
+    String(b.bookingRef || '').toLowerCase() === codeLower ||
+    String(b.bookingReference || '').toLowerCase() === codeLower ||
+    String(b.ticketNumber || '').toLowerCase() === codeLower
+  ));
+
+  if (!matchedInitial) {
+    await appendGateScanLog({
+      companyId,
+      branchId: resolvedGateBranchId,
+      payload: { ticketCode: code, gateName: resolvedGateName, gateMode: resolvedGateMode, screenId: resolvedGateScreenId, status: 'INVALID', reason: 'Ticket not found', staffName: actor?.name || actor?.username || 'Gate Operator' }
+    });
+    return { ok: false, statusCode: 404, status: 'INVALID', error: `No valid ticket found for "${code}".` };
+  }
+
+  // Tenant isolation check
+  if (!isServiceProvider && companyId && matchedInitial.companyId && matchedInitial.companyId !== companyId) {
+    await appendGateScanLog({
+      companyId,
+      branchId: resolvedGateBranchId,
+      payload: { ticketCode: code, gateName: resolvedGateName, gateMode: resolvedGateMode, screenId: resolvedGateScreenId, status: 'TENANT_DENIED', reason: 'Cross-tenant ticket rejected', staffName: actor?.name || actor?.username || 'Gate Operator' }
+    });
+    return { ok: false, statusCode: 403, status: 'TENANT_DENIED', error: 'Access denied: Ticket belongs to a different cinema tenant.' };
+  }
+
+  const lockKey = matchedInitial.id || matchedInitial.bookingReference || codeLower;
+  return withTicketEntryLock(lockKey, async () => {
+    const bookings = (typeof db.getBookings === 'function' ? db.getBookings() : []) || [];
+    const idx = bookings.findIndex(b => b && b.id === matchedInitial.id);
+    if (idx === -1) {
+      return { ok: false, statusCode: 404, status: 'INVALID', error: `No valid ticket found for "${code}".` };
+    }
+    const bk = bookings[idx];
+    const staffName = actor?.name || actor?.username || 'Gate Operator';
+    const now = new Date().toISOString();
+    const bkStatus = String(bk.status || '').toUpperCase();
+    const payStatus = String(bk.paymentStatus || '').toUpperCase();
+
+    if (bkStatus === 'CANCELLED' || bkStatus === 'CANCELED' || bkStatus === 'REFUNDED' || bkStatus === 'RELEASED') {
+      await appendGateScanLog({
+        companyId: bk.companyId || companyId,
+        branchId: resolvedGateBranchId || bk.branchId,
+        payload: { bookingId: bk.id, bookingReference: bk.bookingReference || bk.bookingRef, ticketNumber: bk.ticketNumber, movie: bk.movieTitle || bk.movie, gateName: resolvedGateName, status: 'CANCELLED', reason: 'Booking cancelled/refunded', staffName }
+      });
+      return { ok: false, statusCode: 400, status: 'CANCELLED', error: `Ticket ${code} was cancelled/refunded.` };
+    }
+
+    if (bkStatus === 'PENDING' || ['FAILED', 'PENDING', 'UNPAID', 'REJECTED'].includes(payStatus)) {
+      await appendGateScanLog({
+        companyId: bk.companyId || companyId,
+        branchId: resolvedGateBranchId || bk.branchId,
+        payload: { bookingId: bk.id, bookingReference: bk.bookingReference || bk.bookingRef, ticketNumber: bk.ticketNumber, movie: bk.movieTitle || bk.movie, gateName: resolvedGateName, status: 'UNPAID', reason: 'Payment incomplete or pending', staffName }
+      });
+      return { ok: false, statusCode: 402, status: 'UNPAID', error: `Ticket ${code} payment is incomplete or pending.` };
+    }
+
+    // Branch isolation check
+    if (resolvedGateBranchId && bk.branchId && bk.branchId !== resolvedGateBranchId) {
+      await appendGateScanLog({
+        companyId: bk.companyId || companyId,
+        branchId: resolvedGateBranchId,
+        payload: { bookingId: bk.id, bookingReference: bk.bookingReference || bk.bookingRef, ticketNumber: bk.ticketNumber, movie: bk.movieTitle || bk.movie, gateName: resolvedGateName, status: 'WRONG_BRANCH', reason: `Ticket belongs to branch ${bk.branchName || bk.branchId}`, staffName }
+      });
+      return {
+        ok: false,
+        statusCode: 403,
+        status: 'WRONG_BRANCH',
+        error: `Wrong Branch — This ticket is valid for ${bk.branchName || bk.branchId} only.`
+      };
+    }
+
+    // Show date expiry check (reject past dates unless manager override)
+    const showDateIso = String(bk.showDate || '').slice(0, 10);
+    const todayIso = now.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(showDateIso) && showDateIso < todayIso && !override) {
+      await appendGateScanLog({
+        companyId: bk.companyId || companyId,
+        branchId: resolvedGateBranchId || bk.branchId,
+        payload: { bookingId: bk.id, bookingReference: bk.bookingReference || bk.bookingRef, ticketNumber: bk.ticketNumber, movie: bk.movieTitle || bk.movie, gateName: resolvedGateName, status: 'EXPIRED', reason: `Show date ${showDateIso} has passed`, staffName }
+      });
+      return {
+        ok: false,
+        statusCode: 400,
+        status: 'EXPIRED',
+        error: `Ticket expired — Show date was ${showDateIso}.`
+      };
+    }
+
+    // Resolve ticket screen (from booking or linked schedule)
+    let ticketScreenId = bk.screenId || null;
+    let ticketScreenName = bk.screenName || bk.screen || '';
+    if ((!ticketScreenId || !ticketScreenName) && bk.showId && typeof db.getMovieSchedules === 'function') {
+      const sch = (db.getMovieSchedules() || []).find(s => s && s.id === bk.showId);
+      if (sch) {
+        if (!ticketScreenId) ticketScreenId = sch.screenId || null;
+        if (!ticketScreenName) ticketScreenName = sch.screenName || '';
+      }
+    }
+
+    // Screen-specific validation for Auditorium gates
+    if (resolvedGateMode !== 'COMMON_ENTRANCE' && (resolvedGateScreenId || resolvedGateScreenName)) {
+      const hasTicketScreen = Boolean(ticketScreenId || ticketScreenName);
+      if (hasTicketScreen) {
+        const idMatch = resolvedGateScreenId && ticketScreenId && ticketScreenId === resolvedGateScreenId;
+        const nameMatch = resolvedGateScreenName && ticketScreenName &&
+          normalizeScreenToken(ticketScreenName) === normalizeScreenToken(resolvedGateScreenName);
+        if (!idMatch && !nameMatch) {
+          const expectedLabel = ticketScreenName || ticketScreenId;
+          await appendGateScanLog({
+            companyId: bk.companyId || companyId,
+            branchId: resolvedGateBranchId || bk.branchId,
+            payload: {
+              bookingId: bk.id,
+              bookingReference: bk.bookingReference || bk.bookingRef,
+              ticketNumber: bk.ticketNumber,
+              movie: bk.movieTitle || bk.movie,
+              ticketScreenId,
+              ticketScreenName: expectedLabel,
+              gateId: gateId || null,
+              gateName: resolvedGateName,
+              gateScreenId: resolvedGateScreenId,
+              gateScreenName: resolvedGateScreenName,
+              status: 'WRONG_SCREEN',
+              reason: `Wrong Screen — valid for ${expectedLabel}`,
+              staffName
+            }
+          });
+          return {
+            ok: false,
+            statusCode: 403,
+            status: 'WRONG_SCREEN',
+            expectedScreenId: ticketScreenId,
+            expectedScreenName: expectedLabel,
+            gateScreenId: resolvedGateScreenId,
+            gateScreenName: resolvedGateScreenName,
+            error: `Wrong Screen — This ticket is valid for ${expectedLabel} only.`,
+            booking: bk
+          };
+        }
+      }
+    }
+
+    // One-time scan lock & manager override
+    if (bk.gateCheckedIn) {
+      if (override === true) {
+        if (!isManagerOrAbove) {
+          return {
+            ok: false,
+            statusCode: 403,
+            status: 'OVERRIDE_FORBIDDEN',
+            error: 'Only a Manager or Admin can authorize an exceptional re-entry override.'
+          };
+        }
+        const cleanReason = String(overrideReason || '').trim();
+        if (cleanReason.length < 3) {
+          return {
+            ok: false,
+            statusCode: 400,
+            status: 'OVERRIDE_REASON_REQUIRED',
+            error: 'An override reason (at least 3 characters) is required for re-entry.'
+          };
+        }
+        const history = Array.isArray(bk.scanHistory) ? [...bk.scanHistory] : [];
+        history.push({
+          action: 'OVERRIDE_ENTRY',
+          gateId: gateId || null,
+          gateName: resolvedGateName,
+          gateMode: resolvedGateMode,
+          screenId: resolvedGateScreenId,
+          screenName: resolvedGateScreenName || ticketScreenName,
+          staffName,
+          reason: cleanReason,
+          at: now
+        });
+        bk.scanHistory = history;
+        bk.entryCount = Number(bk.entryCount || 1) + 1;
+        bk.lastOverrideAt = now;
+        bk.lastOverrideBy = staffName;
+        bk.lastOverrideReason = cleanReason;
+        bookings[idx] = bk;
+        if (db.saveBookings) db.saveBookings(bookings);
+        if (db.flushWrites) await db.flushWrites();
+        await appendGateScanLog({
+          companyId: bk.companyId || companyId,
+          branchId: resolvedGateBranchId || bk.branchId,
+          payload: {
+            bookingId: bk.id,
+            bookingReference: bk.bookingReference || bk.bookingRef,
+            ticketNumber: bk.ticketNumber,
+            movie: bk.movieTitle || bk.movie,
+            ticketScreenId,
+            ticketScreenName,
+            gateName: resolvedGateName,
+            gateMode: resolvedGateMode,
+            status: 'OVERRIDE_VALID',
+            reason: cleanReason,
+            staffName
+          }
+        });
+        return { ok: true, statusCode: 200, status: 'OVERRIDE_VALID', override: true, booking: bk };
+      }
+
+      await appendGateScanLog({
+        companyId: bk.companyId || companyId,
+        branchId: resolvedGateBranchId || bk.branchId,
+        payload: {
+          bookingId: bk.id,
+          bookingReference: bk.bookingReference || bk.bookingRef,
+          ticketNumber: bk.ticketNumber,
+          movie: bk.movieTitle || bk.movie,
+          ticketScreenId,
+          ticketScreenName,
+          gateName: resolvedGateName,
+          gateMode: resolvedGateMode,
+          status: 'DUPLICATE',
+          reason: `Already scanned at ${bk.gateName || 'Gate'} (${bk.gateCheckedInAt || ''})`,
+          staffName
+        }
+      });
+      return {
+        ok: false,
+        statusCode: 409,
+        duplicate: true,
+        status: 'DUPLICATE',
+        firstScannedAt: bk.gateCheckedInAt || null,
+        firstScannedGate: bk.gateName || 'Gate',
+        firstScannedBy: bk.gateCheckedInBy || null,
+        error: `Ticket Already Used — Scanned at ${bk.gateName || 'Gate'} (${bk.gateCheckedInAt || ''})${bk.gateCheckedInBy ? ' by ' + bk.gateCheckedInBy : ''}.`,
+        booking: bk
+      };
+    }
+
+    // Common entrance pre-check (does not lock out auditorium gate, unless already gateCheckedIn)
+    if (resolvedGateMode === 'COMMON_ENTRANCE') {
+      const history = Array.isArray(bk.scanHistory) ? [...bk.scanHistory] : [];
+      history.push({
+        action: 'COMMON_ENTRANCE_PRECHECK',
+        gateId: gateId || null,
+        gateName: resolvedGateName,
+        gateMode: resolvedGateMode,
+        staffName,
+        at: now
+      });
+      bk.commonEntranceCheckedIn = true;
+      bk.commonEntranceAt = now;
+      bk.commonEntranceGate = resolvedGateName;
+      bk.scanHistory = history;
+      bookings[idx] = bk;
+      if (db.saveBookings) db.saveBookings(bookings);
+      if (db.flushWrites) await db.flushWrites();
+      await appendGateScanLog({
+        companyId: bk.companyId || companyId,
+        branchId: resolvedGateBranchId || bk.branchId,
+        payload: {
+          bookingId: bk.id,
+          bookingReference: bk.bookingReference || bk.bookingRef,
+          ticketNumber: bk.ticketNumber,
+          movie: bk.movieTitle || bk.movie,
+          ticketScreenId,
+          ticketScreenName,
+          gateName: resolvedGateName,
+          gateMode: resolvedGateMode,
+          status: 'PRECHECK_VALID',
+          staffName
+        }
+      });
+      return { ok: true, statusCode: 200, status: 'PRECHECK_VALID', precheck: true, booking: bk };
+    }
+
+    // First-time valid Auditorium entry
+    const history = Array.isArray(bk.scanHistory) ? [...bk.scanHistory] : [];
+    history.push({
+      action: 'ENTRY_VALID',
+      gateId: gateId || null,
+      gateName: resolvedGateName,
+      gateMode: resolvedGateMode,
+      screenId: resolvedGateScreenId || ticketScreenId,
+      screenName: resolvedGateScreenName || ticketScreenName,
+      staffName,
+      at: now
+    });
+    bk.gateCheckedIn = true;
+    bk.gateCheckedInAt = now;
+    bk.gateName = resolvedGateName;
+    bk.gateId = gateId || null;
+    bk.gateScreenId = resolvedGateScreenId || ticketScreenId || null;
+    bk.gateCheckedInBy = staffName;
+    bk.entryCount = Number(bk.entryCount || 0) + 1;
+    bk.scanHistory = history;
+    bookings[idx] = bk;
+    if (db.saveBookings) db.saveBookings(bookings);
+    if (db.flushWrites) await db.flushWrites();
+
+    await appendGateScanLog({
+      companyId: bk.companyId || companyId,
+      branchId: resolvedGateBranchId || bk.branchId,
+      payload: {
+        bookingId: bk.id,
+        bookingReference: bk.bookingReference || bk.bookingRef,
+        ticketNumber: bk.ticketNumber,
+        movie: bk.movieTitle || bk.movie,
+        ticketScreenId,
+        ticketScreenName,
+        gateName: resolvedGateName,
+        gateMode: resolvedGateMode,
+        status: 'VALID',
+        staffName
+      }
+    });
+    return { ok: true, statusCode: 200, status: 'VALID', booking: bk };
+  });
+}
+
 module.exports = {
   confirmBooking,
   releaseBooking,
-  bookedSeatsForSchedule
+  bookedSeatsForSchedule,
+  validateTicketEntry,
+  getEntryGates,
+  saveEntryGate,
+  deleteEntryGate,
+  getGateScanLogs
 };
