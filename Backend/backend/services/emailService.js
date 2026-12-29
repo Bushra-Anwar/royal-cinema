@@ -84,7 +84,7 @@ async function sendOtpEmail({ to, otp, name = 'Guest', purpose = 'email_verifica
     ? 'Password Reset'
     : (purpose === 'login' ? 'Login Verification' : 'Email Verification');
 
-  const subject = `Royal Cinema — Your ${purposeLabel} Code (${otp})`;
+  const subject = `Royal Cinema — Your ${purposeLabel} Code`;
   const text = [
     `Hello ${name || 'Guest'},`,
     '',
