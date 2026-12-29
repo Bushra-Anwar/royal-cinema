@@ -434,11 +434,11 @@ async function handleApiRequestInner(req, res) {
       sendJson(res, 403, { ok: false, error: 'Forbidden: Food Staff or Manager privileges required.' });
       return true;
     }
-    if ((pathname.startsWith('/api/boxoffice/') || pathname === '/api/tickets/validate-entry') && !isCashierOrAbove) {
+    if ((pathname.startsWith('/api/boxoffice/') || pathname === '/api/tickets/validate-entry' || (method === 'GET' && (pathname === '/api/tickets/gates' || pathname === '/api/tickets/scan-logs'))) && !isCashierOrAbove) {
       sendJson(res, 403, { ok: false, error: 'Forbidden: Cashier or Manager privileges required.' });
       return true;
     }
-    if ((pathname === '/api/bookings/cancel' || pathname === '/api/fnb/refund') && !isManagerOrAbove) {
+    if ((pathname === '/api/bookings/cancel' || pathname === '/api/fnb/refund' || (method !== 'GET' && pathname.startsWith('/api/tickets/gates'))) && !isManagerOrAbove) {
       sendJson(res, 403, { ok: false, error: 'Forbidden: Manager privileges required.' });
       return true;
     }
@@ -4426,57 +4426,105 @@ async function handleApiRequestInner(req, res) {
   }
 
   // Gate QR Ticket Validation (Atomic Duplicate Prevention)
+  if (pathname === '/api/tickets/gates' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = String(parsedUrl.query.branchId || authSession?.branchId || '').trim() || null;
+    const gates = bookingService.getEntryGates({ companyId, branchId });
+    const screens = (db.getCinemaScreens ? (db.getCinemaScreens() || []) : [])
+      .filter(s => (!companyId || s.companyId === companyId) && (!branchId || s.branchId === branchId));
+    sendJson(res, 200, { ok: true, gates, screens });
+    return true;
+  }
+
+  if (pathname === '/api/tickets/gates' && method === 'POST') {
+    const body = await readBody(req);
+    const companyId = resolveTenantCompanyId(authSession, body.companyId);
+    const branchId = String(body.branchId || authSession?.branchId || '').trim() || null;
+    const result = await bookingService.saveEntryGate({ companyId, branchId, body, actor: authSession });
+    if (!result.ok) {
+      sendJson(res, result.statusCode || 400, result);
+      return true;
+    }
+    supportRbacService.recordAuditLog({
+      actorName: authSession?.name || authSession?.username || 'Manager',
+      action: 'ENTRY_GATE_SAVED',
+      targetResource: result.gate.id,
+      details: { companyId, branchId, name: result.gate.name, gateMode: result.gate.gateMode, screenId: result.gate.screenId }
+    });
+    sendJson(res, 200, result);
+    return true;
+  }
+
+  if (pathname.startsWith('/api/tickets/gates/') && method === 'DELETE') {
+    const gateId = pathname.split('/').pop();
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const result = await bookingService.deleteEntryGate({ companyId, gateId });
+    if (!result.ok) {
+      sendJson(res, result.statusCode || 404, result);
+      return true;
+    }
+    sendJson(res, 200, result);
+    return true;
+  }
+
+  if (pathname === '/api/tickets/scan-logs' && method === 'GET') {
+    const companyId = resolveTenantCompanyId(authSession, parsedUrl.query.companyId);
+    const branchId = String(parsedUrl.query.branchId || authSession?.branchId || '').trim() || null;
+    const logs = bookingService.getGateScanLogs({ companyId, branchId, limit: parsedUrl.query.limit || 100 });
+    sendJson(res, 200, { ok: true, logs });
+    return true;
+  }
+
   if (pathname === '/api/tickets/validate-entry' && method === 'POST') {
     const body = await readBody(req);
-    const code = String(body.ticketCode || body.bookingId || body.pnr || '').trim();
-    const gateName = String(body.gateName || 'Main Gate #1').trim();
-    if (!code) {
-      sendJson(res, 400, { ok: false, error: 'Ticket code or Booking ID is required.' });
-      return true;
-    }
     const companyId = resolveTenantCompanyId(authSession, body.companyId);
-    const bookings = db.getBookings ? (db.getBookings() || []) : [];
-    const idx = bookings.findIndex(b => {
-      const m = String(b.id || '').toLowerCase() === code.toLowerCase() ||
-        String(b.bookingRef || '').toLowerCase() === code.toLowerCase() ||
-        String(b.bookingReference || '').toLowerCase() === code.toLowerCase();
-      if (!m) return false;
-      if (authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER && companyId && b.companyId && b.companyId !== companyId) return false;
-      return true;
+    const branchId = String(body.branchId || authSession?.branchId || '').trim() || null;
+    const actorRole = roleRbacService.normalizeRole(authSession?.role);
+    const actorIsServiceProvider = actorRole === roleRbacService.ROLES.SERVICE_PROVIDER;
+    const actorIsManagerOrAbove = actorIsServiceProvider || actorRole === roleRbacService.ROLES.MANAGER;
+    const result = await bookingService.validateTicketEntry({
+      ticketCode: body.ticketCode || body.bookingId || body.pnr || body.qrCode || '',
+      companyId,
+      branchId,
+      gateId: body.gateId || null,
+      gateName: body.gateName || 'Main Gate #1',
+      screenId: body.screenId || null,
+      screenName: body.screenName || null,
+      gateMode: body.gateMode || 'AUDITORIUM',
+      override: body.override === true,
+      overrideReason: body.overrideReason || body.reason || '',
+      actor: authSession,
+      isManagerOrAbove: actorIsManagerOrAbove,
+      isServiceProvider: actorIsServiceProvider
     });
-    if (idx === -1) {
-      sendJson(res, 404, { ok: false, status: 'INVALID', error: `No valid ticket found for "${code}".` });
-      return true;
-    }
-    const bk = bookings[idx];
-    if (String(bk.status || '').toUpperCase() === 'CANCELLED') {
-      sendJson(res, 400, { ok: false, status: 'CANCELLED', error: `Ticket ${code} was cancelled/refunded.` });
-      return true;
-    }
-    if (bk.gateCheckedIn) {
-      sendJson(res, 409, {
-        ok: false,
-        duplicate: true,
-        status: 'DUPLICATE',
-        error: `Ticket ${code} was already scanned at ${bk.gateName || 'Gate'} (${bk.gateCheckedInAt || ''}).`,
-        booking: bk
+
+    if (result.ok && result.booking) {
+      supportRbacService.recordAuditLog({
+        actorName: authSession?.name || authSession?.username || 'Gate Operator',
+        action: result.override ? 'GATE_ENTRY_OVERRIDE' : (result.precheck ? 'GATE_COMMON_PRECHECK' : 'GATE_ENTRY_VERIFIED'),
+        targetResource: result.booking.bookingReference || result.booking.bookingRef || result.booking.id,
+        details: {
+          companyId: result.booking.companyId || companyId,
+          branchId: result.booking.branchId || branchId,
+          gateId: body.gateId || null,
+          gateName: result.booking.gateName || body.gateName,
+          screenId: result.booking.screenId || body.screenId,
+          screenName: result.booking.screenName || body.screenName,
+          movie: result.booking.movieTitle || result.booking.movie,
+          seats: result.booking.seats,
+          overrideReason: result.override ? (body.overrideReason || body.reason || '') : undefined
+        }
       });
-      return true;
+    } else if (result.status === 'WRONG_SCREEN' || result.status === 'DUPLICATE') {
+      supportRbacService.recordAuditLog({
+        actorName: authSession?.name || authSession?.username || 'Gate Operator',
+        action: result.status === 'WRONG_SCREEN' ? 'GATE_ENTRY_WRONG_SCREEN' : 'GATE_ENTRY_DUPLICATE',
+        targetResource: String(body.ticketCode || body.bookingId || body.pnr || ''),
+        details: { companyId, branchId, gateName: body.gateName, screenId: body.screenId, error: result.error }
+      });
     }
-    const now = new Date().toISOString();
-    bk.gateCheckedIn = true;
-    bk.gateCheckedInAt = now;
-    bk.gateName = gateName;
-    bookings[idx] = bk;
-    if (db.saveBookings) db.saveBookings(bookings);
-    await db.flushWrites();
-    supportRbacService.recordAuditLog({
-      actorName: authSession?.name || authSession?.username || 'Gate Operator',
-      action: 'GATE_ENTRY_VERIFIED',
-      targetResource: bk.bookingRef || bk.id,
-      details: { companyId: bk.companyId || companyId, gateName, movie: bk.movie, seats: bk.seats }
-    });
-    sendJson(res, 200, { ok: true, status: 'VALID', booking: bk });
+
+    sendJson(res, result.statusCode || (result.ok ? 200 : 400), result);
     return true;
   }
 

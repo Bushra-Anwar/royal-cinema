@@ -6193,35 +6193,104 @@
 
     // --- MODULE C: GATE QR SCANNER ---
     let lastGateScanResult = null;
+    let configuredEntryGates = [];
+    let branchScreensForGates = [];
+    let gateScanServerLogs = [];
+    let gatesLoadedOnce = false;
 
-    async function validateGateTicketEntry() {
-      const code = (document.getElementById('gateTicketInput')?.value || '').trim();
-      const gateName = document.getElementById('gateNameSelect')?.value || 'Main Gate #1';
-      if (!code) { showToast('Missing Ticket Code', 'Enter or scan a Booking Ref / Ticket ID.', 'crimson'); return; }
+    async function loadGateConfigAndLogs(force = false) {
+      if (gatesLoadedOnce && !force) return;
       try {
+        const branchId = (typeof activeBranchId !== 'undefined' && activeBranchId) || '';
+        const q = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+        const [gRes, lRes] = await Promise.all([
+          fetch('/api/tickets/gates' + q, { credentials: 'include' }),
+          fetch('/api/tickets/scan-logs' + q, { credentials: 'include' })
+        ]);
+        const gData = await gRes.json().catch(() => ({}));
+        const lData = await lRes.json().catch(() => ({}));
+        if (gRes.ok && gData.ok) {
+          configuredEntryGates = Array.isArray(gData.gates) ? gData.gates : [];
+          branchScreensForGates = Array.isArray(gData.screens) ? gData.screens : [];
+        }
+        if (lRes.ok && lData.ok && Array.isArray(lData.logs)) {
+          gateScanServerLogs = lData.logs;
+        }
+        gatesLoadedOnce = true;
+      } catch (_) {}
+    }
+
+    async function saveNewEntryGateConfig() {
+      const name = (document.getElementById('newGateNameInput')?.value || '').trim();
+      const gateMode = document.getElementById('newGateModeSelect')?.value || 'AUDITORIUM';
+      const screenId = gateMode === 'COMMON_ENTRANCE' ? '' : (document.getElementById('newGateScreenSelect')?.value || '');
+      if (!name) { showToast('Missing Gate Name', 'Enter a gate name (e.g. Screen 1 Gate).', 'crimson'); return; }
+      if (gateMode === 'AUDITORIUM' && !screenId) { showToast('Select Screen', 'Auditorium gate must be assigned to a screen.', 'crimson'); return; }
+      try {
+        const branchId = (typeof activeBranchId !== 'undefined' && activeBranchId) || '';
+        const res = await fetch('/api/tickets/gates', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, gateMode, screenId: screenId || null, branchId: branchId || null })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          showToast('Gate Configured', `${name} saved.`, 'emerald');
+          await loadGateConfigAndLogs(true);
+          renderQrScannerModule(document.getElementById('view-dynamic-module'));
+        } else {
+          showToast('Gate Config Error', data.error || 'Could not save gate.', 'crimson');
+        }
+      } catch (_) {
+        showToast('Network Error', 'Failed to save gate configuration.', 'crimson');
+      }
+    }
+
+    async function validateGateTicketEntry(isOverride = false) {
+      const code = (document.getElementById('gateTicketInput')?.value || (isOverride && lastGateScanResult?.booking?.bookingReference) || '').trim();
+      const gateSelVal = document.getElementById('gateNameSelect')?.value || '';
+      const selectedGate = configuredEntryGates.find(g => g.id === gateSelVal);
+      const gateName = selectedGate ? selectedGate.name : (gateSelVal || 'Main Gate #1');
+      const screenSelId = selectedGate ? selectedGate.screenId : (document.getElementById('gateScreenFallbackSelect')?.value || '');
+      const gateMode = selectedGate ? selectedGate.gateMode : (screenSelId === '__COMMON__' ? 'COMMON_ENTRANCE' : 'AUDITORIUM');
+      const overrideReason = isOverride ? (document.getElementById('gateOverrideReasonInput')?.value || '').trim() : '';
+      if (!code) { showToast('Missing Ticket Code', 'Enter or scan a Booking Ref / Ticket ID.', 'crimson'); return; }
+      if (isOverride && overrideReason.length < 3) { showToast('Override Reason Required', 'Enter a valid reason (min 3 chars) for re-entry.', 'crimson'); return; }
+      try {
+        const branchId = (typeof activeBranchId !== 'undefined' && activeBranchId) || '';
         const res = await fetch('/api/tickets/validate-entry', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ticketCode: code, gateName })
+          body: JSON.stringify({
+            ticketCode: code,
+            gateId: selectedGate ? selectedGate.id : null,
+            gateName,
+            screenId: screenSelId && screenSelId !== '__COMMON__' ? screenSelId : null,
+            gateMode,
+            branchId: branchId || null,
+            override: isOverride,
+            overrideReason
+          })
         });
         const data = await res.json();
         lastGateScanResult = data;
         if (res.ok && data.ok && data.booking) {
           const bk = data.booking;
           state.qrScans.unshift({
-            pnr: bk.bookingRef || bk.id,
-            movie: bk.movie || 'Show',
+            pnr: bk.bookingReference || bk.bookingRef || bk.ticketNumber || bk.id,
+            movie: bk.movieTitle || bk.movie || 'Show',
             seats: Array.isArray(bk.seats) ? bk.seats.join(', ') : (bk.seat || '-'),
             audi: `${bk.screenName || 'Screen 1'} • ${gateName}`,
             time: new Date().toTimeString().slice(0, 8),
-            status: 'VALID'
+            status: data.status || 'VALID'
           });
-          showToast('Gate Entry Allowed', `${bk.bookingRef || bk.id} verified cleanly.`, 'emerald');
+          showToast(data.override ? 'Override Entry Granted' : 'Gate Entry Allowed', `${bk.bookingReference || bk.id} verified cleanly.`, 'emerald');
         } else {
           state.qrScans.unshift({
             pnr: code,
-            movie: (data.booking && data.booking.movie) || 'Unknown',
+            movie: (data.booking && (data.booking.movieTitle || data.booking.movie)) || 'Unknown',
             seats: (data.booking && Array.isArray(data.booking.seats)) ? data.booking.seats.join(', ') : '-',
             audi: gateName,
             time: new Date().toTimeString().slice(0, 8),
@@ -6229,6 +6298,7 @@
           });
           showToast('Entry Rejected', (data && data.error) || 'Invalid or duplicate ticket.', 'crimson');
         }
+        await loadGateConfigAndLogs(true);
         renderQrScannerModule(document.getElementById('view-dynamic-module'));
       } catch (_) {
         showToast('Network Error', 'Failed to validate ticket.', 'crimson');
@@ -6236,13 +6306,20 @@
     }
 
     function renderQrScannerModule(container) {
+      if (!gatesLoadedOnce) {
+        loadGateConfigAndLogs(true).then(() => renderQrScannerModule(container));
+      }
       const scans = Array.isArray(state.qrScans) ? state.qrScans : [];
-      const validCnt = scans.filter(s => s.status === 'VALID').length;
+      const validCnt = scans.filter(s => s.status === 'VALID' || s.status === 'OVERRIDE_VALID' || s.status === 'PRECHECK_VALID').length;
       const rejCnt = scans.length - validCnt;
+      const gateOptionsHtml = configuredEntryGates.length
+        ? configuredEntryGates.map(g => `<option value="${g.id}">${g.name} (${g.gateMode === 'COMMON_ENTRANCE' ? 'Common Entrance' : (g.screenName || g.screenId)})</option>`).join('')
+        : `<option value="Main Gate #1">Main Gate #1</option><option value="VIP Gate #2">VIP Gate #2</option>`;
+      const screenOptionsHtml = branchScreensForGates.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
       container.innerHTML = `
         <div class="rc-card p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">GATE ENTRY VALIDATOR</div>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#EA580C]">SCREEN-SPECIFIC GATE ENTRY VALIDATOR</div>
             <h2 class="text-xl font-bold text-[#181412] mt-0.5">QR &amp; Ticket Entry Verification</h2>
           </div>
           <div class="flex items-center gap-3 text-xs font-mono">
@@ -6253,36 +6330,73 @@
 
         <div class="rc-card p-5 space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div class="md:col-span-6">
+            <div class="md:col-span-4">
               <label class="text-xs font-bold text-[#3D3530] block mb-1">Scan QR or Enter Booking Ref / Ticket ID</label>
-              <input id="gateTicketInput" type="text" placeholder="e.g. BK-88412 or Booking ID" class="rc-input w-full" onkeydown="if(event.key==='Enter') validateGateTicketEntry()" />
+              <input id="gateTicketInput" type="text" placeholder="e.g. RC88412 or TKT-..." class="rc-input w-full" onkeydown="if(event.key==='Enter') validateGateTicketEntry(false)" />
             </div>
             <div class="md:col-span-3">
-              <label class="text-xs font-bold text-[#3D3530] block mb-1">Gate / Scanner</label>
+              <label class="text-xs font-bold text-[#3D3530] block mb-1">Entry Gate</label>
               <select id="gateNameSelect" class="rc-select w-full">
-                <option value="Main Gate #1">Main Gate #1</option>
-                <option value="VIP Gate #2">VIP Gate #2</option>
-                <option value="Balcony Gate #3">Balcony Gate #3</option>
+                ${gateOptionsHtml}
               </select>
             </div>
             <div class="md:col-span-3">
-              <button onclick="validateGateTicketEntry()" class="rc-btn-primary w-full justify-center">Validate &amp; Allow Entry</button>
+              <label class="text-xs font-bold text-[#3D3530] block mb-1">Assigned Screen / Mode</label>
+              <select id="gateScreenFallbackSelect" class="rc-select w-full">
+                ${screenOptionsHtml}
+                <option value="__COMMON__">Common Entrance (Pre-check)</option>
+              </select>
+            </div>
+            <div class="md:col-span-2">
+              <button onclick="validateGateTicketEntry(false)" class="rc-btn-primary w-full justify-center">Validate</button>
             </div>
           </div>
           ${lastGateScanResult ? `
             <div class="p-3.5 rounded-xl border text-xs font-semibold ${lastGateScanResult.ok ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]' : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'}">
               ${lastGateScanResult.ok
-            ? `&#10003; ENTRY GRANTED — ${lastGateScanResult.booking.bookingRef || lastGateScanResult.booking.id} (${lastGateScanResult.booking.movie || ''}, Seats: ${(lastGateScanResult.booking.seats || []).join(', ')})`
+            ? `&#10003; ${lastGateScanResult.precheck ? 'COMMON PRE-CHECK PASSED' : (lastGateScanResult.override ? 'MANAGER OVERRIDE GRANTED' : 'ENTRY GRANTED')} — ${lastGateScanResult.booking.bookingReference || lastGateScanResult.booking.bookingRef || lastGateScanResult.booking.id} (${lastGateScanResult.booking.movieTitle || lastGateScanResult.booking.movie || ''}, ${lastGateScanResult.booking.screenName || 'Screen'}, Seats: ${(lastGateScanResult.booking.seats || []).join(', ')})`
             : `&#10007; ENTRY BLOCKED (${lastGateScanResult.status || 'ERROR'}) — ${lastGateScanResult.error}`}
             </div>
           ` : ''}
+          ${lastGateScanResult && lastGateScanResult.status === 'DUPLICATE' ? `
+            <div class="p-3 rounded-xl border border-amber-200 bg-amber-50 flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold text-amber-900">Manager Exceptional Re-Entry Override:</span>
+              <input id="gateOverrideReasonInput" type="text" placeholder="Required reason (e.g. Washroom re-entry)" class="rc-input flex-1 min-w-[200px]" />
+              <button onclick="validateGateTicketEntry(true)" class="px-3 py-2 rounded-lg bg-amber-600 text-white text-xs font-bold">Authorize Override</button>
+            </div>
+          ` : ''}
+          <details class="border-t border-[#EDE4DC] pt-3">
+            <summary class="text-xs font-bold text-[#3D3530] cursor-pointer">Configure Entry Gates &amp; Screen Assignments (Manager)</summary>
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end mt-3">
+              <div class="md:col-span-4">
+                <label class="text-[11px] font-bold text-[#786F6A] block mb-1">Gate Name</label>
+                <input id="newGateNameInput" type="text" placeholder="e.g. Screen 1 North Gate" class="rc-input w-full" />
+              </div>
+              <div class="md:col-span-3">
+                <label class="text-[11px] font-bold text-[#786F6A] block mb-1">Mode</label>
+                <select id="newGateModeSelect" class="rc-select w-full">
+                  <option value="AUDITORIUM">Auditorium Screen Gate</option>
+                  <option value="COMMON_ENTRANCE">Common Entrance Pre-check</option>
+                </select>
+              </div>
+              <div class="md:col-span-3">
+                <label class="text-[11px] font-bold text-[#786F6A] block mb-1">Assigned Screen</label>
+                <select id="newGateScreenSelect" class="rc-select w-full">
+                  ${screenOptionsHtml}
+                </select>
+              </div>
+              <div class="md:col-span-2">
+                <button onclick="saveNewEntryGateConfig()" class="rc-btn-primary w-full justify-center">Save Gate</button>
+              </div>
+            </div>
+          </details>
         </div>
 
         <div class="rc-card overflow-hidden">
           <div class="p-4 border-b border-[#EDE4DC]"><h3 class="font-bold text-sm text-[#181412]">Gate Scan History</h3></div>
           <div class="overflow-x-auto">
             <table class="rc-table">
-              <thead><tr><th>Time (IST)</th><th>Ticket / Booking</th><th>Movie</th><th>Seats &amp; Gate</th><th>Status</th></tr></thead>
+              <thead><tr><th>Time (IST)</th><th>Ticket / Booking</th><th>Movie</th><th>Screen &amp; Gate</th><th>Status</th></tr></thead>
               <tbody>
                 ${scans.length === 0 ? `<tr><td colspan="5" class="text-center py-8 text-[#786F6A]">No gate scans yet. Enter a Booking Ref above to validate entry.</td></tr>` : scans.map(s => `
                   <tr>
@@ -6290,7 +6404,7 @@
                     <td class="font-mono font-bold text-xs">${s.pnr}</td>
                     <td class="text-xs">${s.movie}</td>
                     <td class="text-xs">${s.seats} • ${s.audi}</td>
-                    <td><span class="rc-pill ${s.status === 'VALID' ? 'rc-pill-ok' : 'rc-pill-low'}">${s.status}</span></td>
+                    <td><span class="rc-pill ${(s.status === 'VALID' || s.status === 'OVERRIDE_VALID' || s.status === 'PRECHECK_VALID') ? 'rc-pill-ok' : 'rc-pill-low'}">${s.status}</span></td>
                   </tr>
                 `).join('')}
               </tbody>
