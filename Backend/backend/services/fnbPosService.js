@@ -22,8 +22,12 @@ function saveErpRecords(records) {
 
 function belongsToTenant(rec, companyId, branchId) {
   if (!rec || typeof rec !== 'object') return false;
-  if (companyId && rec.companyId && rec.companyId !== companyId) return false;
-  if (branchId && rec.branchId && rec.branchId !== branchId) return false;
+  if (!companyId || !rec.companyId || rec.companyId !== companyId) return false;
+  if (branchId) {
+    const bIds = Array.isArray(rec.branchIds) ? rec.branchIds : [];
+    if (bIds.length > 0 && !bIds.includes(branchId)) return false;
+    if (bIds.length === 0 && rec.branchId && rec.branchId !== branchId) return false;
+  }
   return true;
 }
 
@@ -35,8 +39,24 @@ function getFnbTaxConfig(companyId) {
 }
 
 function getFnbBootstrap({ companyId, branchId }) {
+  if (!companyId) {
+    return {
+      ok: true,
+      categories: [],
+      products: [],
+      combos: [],
+      orders: [],
+      ingredients: [],
+      stockMovements: [],
+      transactions: [],
+      shifts: [],
+      openShift: null,
+      taxConfig: { fnbTaxPct: 5, cgstPct: 2.5, sgstPct: 2.5 },
+      generatedAt: new Date().toISOString()
+    };
+  }
   const allProducts = db.getFoodProducts ? (db.getFoodProducts() || []) : [];
-  const products = allProducts.filter(p => belongsToTenant(p, companyId, branchId)).map(p => ({
+  const products = allProducts.filter(p => belongsToTenant(p, companyId, branchId) && p.archived !== true).map(p => ({
     ...p,
     sku: p.sku || String(p.id || '').toUpperCase().slice(0, 10),
     description: p.description || '',
@@ -134,9 +154,14 @@ async function saveCategory({ companyId, branchId, body = {}, actor }) {
 }
 
 async function deleteCategory({ companyId, id, actor }) {
+  if (!companyId) return { ok: false, statusCode: 403, error: 'Tenant company context is required.' };
   const erp = getErpRecords();
-  const idx = erp.findIndex(r => r.id === id && r.type === 'fnb_categories');
-  if (idx === -1) return { ok: false, statusCode: 404, error: 'Category not found.' };
+  const anyIdx = erp.findIndex(r => r.id === id && r.type === 'fnb_categories');
+  if (anyIdx === -1) return { ok: false, statusCode: 404, error: 'Category not found.' };
+  if (erp[anyIdx].companyId !== companyId) {
+    return { ok: false, statusCode: 403, error: 'Forbidden: Cross-tenant category deletion denied.' };
+  }
+  const idx = anyIdx;
   const catName = String(erp[idx].payload?.name || '').toLowerCase();
   const products = (db.getFoodProducts() || []).filter(p => p.companyId === companyId);
   if (products.some(p => String(p.category || '').toLowerCase() === catName)) {
@@ -150,6 +175,7 @@ async function deleteCategory({ companyId, id, actor }) {
 }
 
 async function saveProduct({ companyId, branchId, body = {}, actor }) {
+  if (!companyId) return { ok: false, statusCode: 403, error: 'Tenant company context is required.' };
   const name = String(body.name || '').trim();
   const price = Number(body.price);
   const costPrice = Number(body.costPrice ?? 0);
@@ -179,8 +205,12 @@ async function saveProduct({ companyId, branchId, body = {}, actor }) {
   const now = new Date().toISOString();
   let saved;
   if (body.id) {
-    const idx = all.findIndex(p => p.id === body.id && (!companyId || p.companyId === companyId));
-    if (idx === -1) return { ok: false, statusCode: 404, error: 'Product not found.' };
+    const anyIdx = all.findIndex(p => p.id === body.id);
+    if (anyIdx === -1) return { ok: false, statusCode: 404, error: 'Product not found.' };
+    if (all[anyIdx].companyId !== companyId) {
+      return { ok: false, statusCode: 403, error: 'Forbidden: Cross-tenant product access denied.' };
+    }
+    const idx = anyIdx;
     all[idx] = {
       ...all[idx],
       name,
@@ -560,14 +590,19 @@ async function checkoutFnbOrder({ companyId, branchId, body = {}, authSession })
 }
 
 async function updateKitchenStatus({ companyId, branchId, orderId, nextStatus, actor }) {
+  if (!companyId) return { ok: false, statusCode: 403, error: 'Tenant company context is required.' };
   const allowed = ['NEW', 'ACCEPTED', 'PREPARING', 'READY', 'SERVED', 'CANCELLED'];
   const statusUpper = String(nextStatus || '').toUpperCase();
   if (!allowed.includes(statusUpper)) {
     return { ok: false, statusCode: 400, error: 'Invalid kitchen status.' };
   }
   const orders = db.getFoodOrders ? (db.getFoodOrders() || []) : [];
-  const idx = orders.findIndex(o => (o.orderId === orderId || o.id === orderId) && belongsToTenant(o, companyId, branchId));
-  if (idx === -1) return { ok: false, statusCode: 404, error: 'Order not found.' };
+  const anyIdx = orders.findIndex(o => o.orderId === orderId || o.id === orderId);
+  if (anyIdx === -1) return { ok: false, statusCode: 404, error: 'Order not found.' };
+  if (!belongsToTenant(orders[anyIdx], companyId, branchId)) {
+    return { ok: false, statusCode: 403, error: 'Forbidden: Cross-tenant order update denied.' };
+  }
+  const idx = anyIdx;
   orders[idx].kdsStatus = statusUpper;
   orders[idx].kdsUpdatedAt = new Date().toISOString();
   if (statusUpper === 'SERVED') orders[idx].deliveredAt = new Date().toISOString();
@@ -583,9 +618,14 @@ async function updateKitchenStatus({ companyId, branchId, orderId, nextStatus, a
 }
 
 async function refundFnbOrder({ companyId, branchId, orderId, refundAmount, reason, actor }) {
+  if (!companyId) return { ok: false, statusCode: 403, error: 'Tenant company context is required.' };
   const orders = db.getFoodOrders ? (db.getFoodOrders() || []) : [];
-  const idx = orders.findIndex(o => (o.orderId === orderId || o.id === orderId) && belongsToTenant(o, companyId, branchId));
-  if (idx === -1) return { ok: false, statusCode: 404, error: 'Order not found.' };
+  const anyIdx = orders.findIndex(o => o.orderId === orderId || o.id === orderId);
+  if (anyIdx === -1) return { ok: false, statusCode: 404, error: 'Order not found.' };
+  if (!belongsToTenant(orders[anyIdx], companyId, branchId)) {
+    return { ok: false, statusCode: 403, error: 'Forbidden: Cross-tenant refund denied.' };
+  }
+  const idx = anyIdx;
   const order = orders[idx];
   if (String(order.status || '').toUpperCase() === 'REFUNDED') {
     return { ok: false, statusCode: 400, error: 'Order is already refunded.' };
@@ -764,11 +804,16 @@ async function closeFnbShift({ companyId, branchId, shiftId, actualCash, handove
 }
 
 async function archiveOrDeleteProduct({ companyId, id, actor }) {
+  if (!companyId) return { ok: false, statusCode: 403, error: 'Tenant company context is required.' };
   const cleanId = String(id || '').trim();
   if (!cleanId) return { ok: false, statusCode: 400, error: 'Product id is required.' };
   const all = db.getFoodProducts ? (db.getFoodProducts() || []) : [];
-  const idx = all.findIndex(p => p.id === cleanId && (!companyId || p.companyId === companyId));
-  if (idx === -1) return { ok: false, statusCode: 404, error: 'Product not found.' };
+  const anyIdx = all.findIndex(p => p.id === cleanId);
+  if (anyIdx === -1) return { ok: false, statusCode: 404, error: 'Product not found.' };
+  if (all[anyIdx].companyId !== companyId) {
+    return { ok: false, statusCode: 403, error: 'Forbidden: Cross-tenant product deletion denied.' };
+  }
+  const idx = anyIdx;
   all[idx] = {
     ...all[idx],
     active: false,
@@ -789,22 +834,20 @@ async function archiveOrDeleteProduct({ companyId, id, actor }) {
 }
 
 function getTenantMenu({ companyId = null, branchId = null } = {}) {
-  const allProducts = db.getFoodProducts ? (db.getFoodProducts() || []) : [];
-  let filtered = [];
-  if (companyId) {
-    filtered = allProducts.filter(p => {
-      if (!p || p.companyId !== companyId) return false;
-      if (p.archived === true || p.active === false || p.available === false) return false;
-      if (branchId) {
-        const bIds = Array.isArray(p.branchIds) ? p.branchIds : [];
-        if (bIds.length > 0 && !bIds.includes(branchId)) return false;
-        if (bIds.length === 0 && p.branchId && p.branchId !== branchId) return false;
-      }
-      return true;
-    });
-  } else {
-    filtered = allProducts.filter(p => p && !p.companyId && p.archived !== true && p.active !== false && p.available !== false);
+  if (!companyId) {
+    return { ok: true, companyId: null, branchId: branchId || null, products: [], combos: [] };
   }
+  const allProducts = db.getFoodProducts ? (db.getFoodProducts() || []) : [];
+  const filtered = allProducts.filter(p => {
+    if (!p || p.companyId !== companyId) return false;
+    if (p.archived === true || p.active === false || p.available === false) return false;
+    if (branchId) {
+      const bIds = Array.isArray(p.branchIds) ? p.branchIds : [];
+      if (bIds.length > 0 && !bIds.includes(branchId)) return false;
+      if (bIds.length === 0 && p.branchId && p.branchId !== branchId) return false;
+    }
+    return true;
+  });
 
   filtered.sort((a, b) => {
     if (Boolean(b.featured) !== Boolean(a.featured)) return b.featured ? 1 : -1;

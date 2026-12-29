@@ -3740,11 +3740,16 @@ async function handleApiRequestInner(req, res) {
     const now = new Date().toISOString();
     let savedItem = null;
     if (body.id) {
-      const idx = all.findIndex(p => p.id === body.id && p.companyId === companyId);
-      if (idx === -1) {
+      const anyIdx = all.findIndex(p => p.id === body.id);
+      if (anyIdx === -1) {
         sendJson(res, 404, { ok: false, error: 'Menu item not found.' });
         return true;
       }
+      if (all[anyIdx].companyId !== companyId) {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant menu update denied.' });
+        return true;
+      }
+      const idx = anyIdx;
       all[idx] = {
         ...all[idx],
         name,

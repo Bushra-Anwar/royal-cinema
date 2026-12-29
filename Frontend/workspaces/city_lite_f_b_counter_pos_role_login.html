@@ -2632,21 +2632,7 @@ table tbody td {
     }
 
     function saveFoodPosDemoState() {
-      if (!window.RoyalDemoSync) return;
-      try {
-        window.RoyalDemoSync.saveFoodPosState({
-          products: state.products,
-          orderHistory: (state.orderHistory || []).slice(0, 120),
-          kdsOrders: (state.kdsOrders || []).slice(0, 60),
-          ledger: (state.ledger || []).slice(0, 80),
-          alerts: (state.alerts || []).slice(0, 40),
-          shiftCashHandled: state.shiftCashHandled,
-          shiftOnlineHandled: state.shiftOnlineHandled,
-          ordersBilledTotal: state.ordersBilledTotal,
-          counterOrdersCount: state.counterOrdersCount,
-          onlineAppOrdersCount: state.onlineAppOrdersCount
-        }, 'food_pos');
-      } catch (_) {}
+      // Tenant-isolated: live data is persisted via backend F&B APIs, not shared across clients in localStorage.
     }
 
     function dedupeOrderHistory() {
@@ -2680,24 +2666,7 @@ table tbody td {
     }
 
     function hydrateFoodPosDemoState() {
-      if (!window.RoyalDemoSync) return;
-      const saved = window.RoyalDemoSync.getFoodPosState();
-      if (!saved || typeof saved !== 'object') return;
-      if (Array.isArray(saved.products) && saved.products.length) {
-        state.products = saved.products.map(p => ({ ...p, soldCount: 0 }));
-      }
-      if (Array.isArray(saved.orderHistory) && saved.orderHistory.length) {
-        state.orderHistory = saved.orderHistory;
-      }
-      dedupeOrderHistory();
-      if (Array.isArray(saved.kdsOrders)) state.kdsOrders = saved.kdsOrders;
-      if (Array.isArray(saved.ledger)) state.ledger = saved.ledger;
-      if (Array.isArray(saved.alerts)) state.alerts = saved.alerts;
-      if (typeof saved.shiftCashHandled === 'number') state.shiftCashHandled = saved.shiftCashHandled;
-      if (typeof saved.shiftOnlineHandled === 'number') state.shiftOnlineHandled = saved.shiftOnlineHandled;
-      if (typeof saved.ordersBilledTotal === 'number') state.ordersBilledTotal = saved.ordersBilledTotal;
-      if (typeof saved.counterOrdersCount === 'number') state.counterOrdersCount = saved.counterOrdersCount;
-      if (typeof saved.onlineAppOrdersCount === 'number') state.onlineAppOrdersCount = saved.onlineAppOrdersCount;
+      // Tenant-isolated: hydrated from authenticated /api/fnb/bootstrap and /api/food-orders.
     }
 
     // =========================================================================
@@ -4277,7 +4246,13 @@ table tbody td {
     if (patch.gstin !== undefined && patch.gstin !== null) brandState.gstin = String(patch.gstin).trim();
 
     const comp = brandState.companyName;
-    const br = brandState.branchName;
+    let br = brandState.branchName;
+    if (comp && br) {
+      const lowerComp = comp.toLowerCase();
+      const lowerBr = br.toLowerCase();
+      if (lowerBr.startsWith(lowerComp + ' — ')) br = br.slice(comp.length + 3).trim();
+      else if (lowerBr.startsWith(lowerComp + ' - ')) br = br.slice(comp.length + 3).trim();
+    }
     const displayHeader = comp && br ? `${comp} — ${br}` : (comp || br || 'F&B Counter');
     const initials = (comp || 'FB').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'FB';
 
@@ -4335,9 +4310,12 @@ table tbody td {
         branchId: ev.data.branchId || '',
         branchName: ev.data.branchName || ''
       });
-      if (typeof state !== 'undefined' && Array.isArray(state.orderHistory)) {
+      if (typeof state !== 'undefined') {
         state.orderHistory = [];
+        state.kdsOrders = [];
       }
+      if (typeof window.resetFoodPosNotificationScope === 'function') window.resetFoodPosNotificationScope();
+      if (typeof window.syncTenantFnbBootstrap === 'function') window.syncTenantFnbBootstrap();
       if (typeof pollLiveQrOrders === 'function') pollLiveQrOrders();
     }
   });
@@ -4370,9 +4348,67 @@ table tbody td {
   document.getElementById('clAuthGate')?.remove();
 })();
 
-// LIVE QR MENU -> KITCHEN KDS REAL-TIME ORDER POLLER & NOTIFICATION
+// LIVE QR MENU -> KITCHEN KDS REAL-TIME ORDER POLLER & NOTIFICATION (WITH BASELINE + DEDUPLICATION)
 (function initLiveQrOrderSync() {
-  const seenQrIds = new Set();
+  let seenQrIds = new Set();
+  let initialSyncDone = false;
+  let currentScopeKey = '';
+  let pollTimer = null;
+
+  function getScopeKey() {
+    const br = window.__getFoodPosBrand ? window.__getFoodPosBrand() : {};
+    return `${br.companyId || 'default'}_${br.branchId || 'all'}`;
+  }
+  function loadSeenIdsForScope(scopeKey) {
+    seenQrIds = new Set();
+    try {
+      const raw = sessionStorage.getItem(`rc_pos_seen_orders_${scopeKey}`);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) arr.forEach(id => seenQrIds.add(String(id)));
+      }
+    } catch (_) {}
+  }
+  function persistSeenIds(scopeKey) {
+    try {
+      sessionStorage.setItem(`rc_pos_seen_orders_${scopeKey}`, JSON.stringify(Array.from(seenQrIds).slice(-400)));
+    } catch (_) {}
+  }
+  window.resetFoodPosNotificationScope = function () {
+    initialSyncDone = false;
+    currentScopeKey = '';
+  };
+
+  async function syncTenantFnbBootstrap() {
+    try {
+      const br = window.__getFoodPosBrand ? window.__getFoodPosBrand() : {};
+      const qs = new URLSearchParams();
+      if (br.branchId) qs.set('branchId', br.branchId);
+      const res = await fetch('/api/fnb/bootstrap' + (qs.toString() ? '?' + qs.toString() : ''), { credentials: 'include', cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || !data.ok || typeof state === 'undefined') return;
+      if (Array.isArray(data.products) && data.products.length > 0) {
+        state.products = data.products.map(p => ({
+          id: p.id,
+          name: p.name,
+          category: String(p.category || 'SNACKS').toUpperCase(),
+          price: Number(p.price || 0),
+          stock: Number(p.stock ?? 0),
+          soldCount: 0,
+          image: p.image || '',
+          subtitle: p.description || '',
+          badge: p.featured ? 'POPULAR' : '',
+          isOffer: String(p.category || '').toUpperCase() === 'OFFERS'
+        }));
+        if (typeof renderPosProductGrid === 'function') renderPosProductGrid();
+        if (typeof renderCatalogRestockView === 'function') renderCatalogRestockView();
+        if (state.activeTab === 'data' && typeof renderDataTab === 'function') renderDataTab();
+      }
+    } catch (_) {}
+  }
+  window.syncTenantFnbBootstrap = syncTenantFnbBootstrap;
+  setTimeout(syncTenantFnbBootstrap, 250);
   function playKitchenBeep() {
     try {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -4499,6 +4535,12 @@ table tbody td {
 
   async function pollLiveQrOrders() {
     try {
+      const scopeKey = getScopeKey();
+      if (scopeKey !== currentScopeKey) {
+        currentScopeKey = scopeKey;
+        initialSyncDone = false;
+        loadSeenIdsForScope(scopeKey);
+      }
       const br = window.__getFoodPosBrand ? window.__getFoodPosBrand() : {};
       const qs = new URLSearchParams({ includeDelivered: 'true', excludeCancelled: 'true' });
       if (br.branchId) qs.set('branchId', br.branchId);
@@ -4507,6 +4549,7 @@ table tbody td {
       const data = await res.json();
       if (!data.ok || !Array.isArray(data.orders)) return;
       let addedNew = false;
+      let genuineNewOrderCount = 0;
       let historyChanged = false;
       const invalidIds = new Set();
       data.orders.forEach(o => {
@@ -4599,8 +4642,10 @@ table tbody td {
           existing.btnStyle = meta.btnStyle;
           return;
         }
-        if (seenQrIds.has(o.id)) return;
-        seenQrIds.add(o.id);
+        const orderKey = String(o.id || o.orderId || '');
+        const isAlreadySeen = seenQrIds.has(orderKey);
+        if (isAlreadySeen) return;
+        if (orderKey) seenQrIds.add(orderKey);
         if (typeof state !== "undefined" && Array.isArray(state.kdsOrders)) {
           const seatLoc = o.seatLabel ? `${o.screenName || 'Screen'} · Row ${o.row || ''} · Seat ${o.seatNumber || o.seatLabel}`.replace(/Row\s+·\s+/g, '') : (o.tableOrSeat || 'Counter');
           const prefix = isSeatDelivery ? 'SEAT DELIVERY · ' : 'COUNTER POS · ';
@@ -4627,14 +4672,27 @@ table tbody td {
             btnStyle: meta.btnStyle
           });
           addedNew = true;
-          const summary = (o.items || []).map(it => it.label || (it.qty + "x " + it.name)).join(", ");
-          if (typeof pushToast === "function") {
-            pushToast((isSeatDelivery ? "New Seat Delivery: " : "New Counter Order: ") + seatLoc, o.kotId + " · " + summary + " (₹" + o.totalAmt + ")", "crimson");
+          if (initialSyncDone && !isAlreadySeen) {
+            genuineNewOrderCount += 1;
+            const summary = (o.items || []).map(it => it.label || (it.qty + "x " + it.name)).join(", ");
+            const toastFn = window.pushToast || (typeof pushToast === "function" ? pushToast : null);
+            if (toastFn) {
+              toastFn((isSeatDelivery ? "New Seat Delivery: " : "New Counter Order: ") + seatLoc, (o.kotId || 'KOT') + " · " + summary + " (₹" + o.totalAmt + ")", "crimson");
+            }
           }
         }
       });
+      // Mark all fetched order IDs as seen after initial baseline hydration so refresh never replays them
+      data.orders.forEach(o => {
+        const k = String(o.id || o.orderId || '');
+        if (k) seenQrIds.add(k);
+      });
+      if (!initialSyncDone) {
+        initialSyncDone = true;
+      }
+      persistSeenIds(currentScopeKey);
       if (addedNew) {
-        playKitchenBeep();
+        if (genuineNewOrderCount > 0) playKitchenBeep();
         if (typeof renderKdsStream === "function") renderKdsStream();
         const badge = document.getElementById("navActiveOrdersBadge");
         if (badge && typeof state !== "undefined") badge.textContent = state.kdsOrders.length;
@@ -4648,7 +4706,10 @@ table tbody td {
   }
   window.pollLiveQrOrders = pollLiveQrOrders;
   setTimeout(pollLiveQrOrders, 400);
-  setInterval(() => { if (!document.hidden) pollLiveQrOrders(); }, 6000);
+  pollTimer = setInterval(() => { if (!document.hidden) pollLiveQrOrders(); }, 6000);
+  window.addEventListener('beforeunload', () => {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  });
 })();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
