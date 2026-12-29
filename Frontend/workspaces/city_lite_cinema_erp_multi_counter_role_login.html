@@ -3084,14 +3084,14 @@
     // ---------------------------------------------------------------------------
     // 6. FULL INTERACTIVE SIDEBAR MODULE ROUTER (ALL 11 SIDEBAR VIEWS WORK!)
     // ---------------------------------------------------------------------------
-    function openModule(moduleId, subFilter = null) {
+    function openModule(moduleId, subFilter = null, options = {}) {
       document.body.classList.remove('rc-bo-drawer-open');
       const prevModule = state.activeModule;
       state.activeModule = moduleId;
       const allMenuItems = [...sidebarConfig.operational, ...sidebarConfig.executive];
       const clickedItem = allMenuItems.find(i => i.id === moduleId);
       const hasSub = Boolean(clickedItem && Array.isArray(clickedItem.subItems) && clickedItem.subItems.length > 0);
-      if (!subFilter && hasSub && prevModule === moduleId && state.expandedSidebarGroup === moduleId) {
+      if (!options.preserveState && !subFilter && hasSub && prevModule === moduleId && state.expandedSidebarGroup === moduleId) {
         state.expandedSidebarGroup = null;
         renderSidebar();
         return;
@@ -3103,16 +3103,25 @@
       try {
         localStorage.setItem('rc_bo_active_module', moduleId);
         localStorage.setItem('rc_bo_active_subfilter', state.activeSubFilter || '');
+        sessionStorage.setItem('rc_bo_active_module', moduleId);
+        sessionStorage.setItem('rc_bo_active_subfilter', state.activeSubFilter || '');
       } catch (_) { }
       if (subFilter === 'Daily Collection (DCR)' || subFilter === 'Printable DCR (PDF)') {
         openInlineDcrReport('dcr');
+        return;
       } else if (subFilter === 'GST & Tax Reports') {
         openInlineDcrReport('tax');
+        return;
       } else if (subFilter === 'Performance Report (MIS)' || subFilter === 'Revenue Reports' || subFilter === 'Profit & Loss Reports') {
         openInlineDcrReport('mis');
+        return;
       } else if (subFilter === 'F&B Sales Reports') {
         openInlineDcrReport('food');
-      } else if (subFilter === 'Full Food POS Portal') {
+        return;
+      }
+      state.activeInlineReport = null;
+      try { localStorage.removeItem('rc_bo_inline_report'); } catch (_) { }
+      if (subFilter === 'Full Food POS Portal') {
         window.open('/workspaces/city_lite_f_b_counter_pos_role_login.html', '_blank');
       } else if (subFilter === 'Export Stock CSV') {
         exportInventoryCsv();
@@ -3287,11 +3296,28 @@
       const breadcrumb = document.getElementById('subViewBreadcrumb');
       const tag = document.getElementById('activeModuleTag');
       const reportMeta = {
-        dcr: { title: 'Distributor Collection Report (DCR)', url: '/dcr-report.html', tag: 'REPORTS • DCR REPORT' },
-        food: { title: 'Food & F&B Financial Report', url: '/dcr-report.html?report=food', tag: 'REPORTS • FOOD & F&B' },
-        tax: { title: 'Tax Summary Report (CA / GST)', url: '/dcr-report.html?report=tax', tag: 'REPORTS • TAX SUMMARY (CA)' },
-        mis: { title: 'Performance Report (MIS)', url: '/dcr-report.html?report=mis', tag: 'REPORTS • PERFORMANCE MIS' }
-      }[reportType] || { title: 'Distributor Collection Report (DCR)', url: '/dcr-report.html', tag: 'REPORTS • DCR REPORT' };
+        dcr: { title: 'Distributor Collection Report (DCR)', url: '/dcr-report.html', tag: 'REPORTS • DCR REPORT', subFilter: 'Daily Collection (DCR)' },
+        food: { title: 'Food & F&B Financial Report', url: '/dcr-report.html?report=food', tag: 'REPORTS • FOOD & F&B', subFilter: 'F&B Sales Reports' },
+        tax: { title: 'Tax Summary Report (CA / GST)', url: '/dcr-report.html?report=tax', tag: 'REPORTS • TAX SUMMARY (CA)', subFilter: 'GST & Tax Reports' },
+        mis: { title: 'Performance Report (MIS)', url: '/dcr-report.html?report=mis', tag: 'REPORTS • PERFORMANCE MIS', subFilter: 'Performance Report (MIS)' }
+      }[reportType] || { title: 'Distributor Collection Report (DCR)', url: '/dcr-report.html', tag: 'REPORTS • DCR REPORT', subFilter: 'Daily Collection (DCR)' };
+
+      const branchId = (typeof activeBranchId !== 'undefined' && activeBranchId) ? String(activeBranchId).trim() : '';
+      const sep = reportMeta.url.includes('?') ? '&' : '?';
+      const reportUrl = branchId ? `${reportMeta.url}${sep}branchId=${encodeURIComponent(branchId)}` : reportMeta.url;
+
+      state.activeModule = 'cc_reports';
+      state.expandedSidebarGroup = 'cc_reports';
+      state.activeSubFilter = reportMeta.subFilter;
+      state.activeInlineReport = reportType;
+      try {
+        localStorage.setItem('rc_bo_active_module', 'cc_reports');
+        localStorage.setItem('rc_bo_active_subfilter', reportMeta.subFilter);
+        localStorage.setItem('rc_bo_inline_report', reportType);
+        sessionStorage.setItem('rc_bo_active_module', 'cc_reports');
+        sessionStorage.setItem('rc_bo_active_subfilter', reportMeta.subFilter);
+      } catch (_) { }
+
       if (ownerView) ownerView.classList.add('hidden');
       if (container) {
         container.classList.remove('hidden');
@@ -3303,15 +3329,18 @@
                 <div class="text-[11px] text-ink-500">Select Branch, Date Range / Screen &rarr; click Generate Report, Download PDF, Print or Export CSV</div>
               </div>
               <div class="flex flex-wrap gap-2">
-                <a href="${reportMeta.url}" target="_blank" class="px-3 py-1.5 rounded-lg border border-[#d6d0cc] bg-white text-ink-900 text-xs font-semibold">Open in New Tab</a>
+                <a href="${reportUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg border border-[#d6d0cc] bg-white text-ink-900 text-xs font-semibold">Open in New Tab</a>
                 <button type="button" onclick="downloadCsvReport()" class="px-3 py-1.5 rounded-lg bg-crimson-600 text-white text-xs font-semibold">Download CSV</button>
               </div>
             </div>
-            <iframe title="${reportMeta.title}" src="${reportMeta.url}" style="display:block;width:100%;height:calc(100vh - 170px);min-height:680px;border:0;background:#fff"></iframe>
+            <iframe title="${reportMeta.title}" src="${reportUrl}" style="display:block;width:100%;height:calc(100vh - 170px);min-height:680px;border:0;background:#fff"></iframe>
           </section>`;
       }
       if (breadcrumb) { breadcrumb.classList.remove('hidden'); breadcrumb.classList.add('flex'); }
       if (tag) tag.textContent = reportMeta.tag;
+      syncNavbarModeToggle('cc_reports');
+      renderSidebar();
+      lucide.createIcons();
     }
 
     function downloadBookingsCsvReport() {
@@ -7807,7 +7836,10 @@
         }
 
         updateOwnerDashboardKPIs();
-        if (state.activeModule && state.activeModule !== 'owner') openModule(state.activeModule);
+        const inlineDcrOpen = Boolean(state.activeInlineReport || document.querySelector('#view-dynamic-module iframe[src*="dcr-report.html"]'));
+        if (!inlineDcrOpen && state.activeModule && state.activeModule !== 'owner') {
+          openModule(state.activeModule, state.activeSubFilter || null, { preserveState: true });
+        }
       } catch (_) { }
     }
 
@@ -7819,9 +7851,10 @@
       startLiveClock();
       lucide.createIcons();
       try {
-        const savedMod = sessionStorage.getItem('rc_bo_active_module');
+        const savedMod = localStorage.getItem('rc_bo_active_module') || sessionStorage.getItem('rc_bo_active_module');
+        const savedSub = localStorage.getItem('rc_bo_active_subfilter') || sessionStorage.getItem('rc_bo_active_subfilter') || null;
         const allowedMods = new Set([...sidebarConfig.operational, ...sidebarConfig.executive].map(i => i.id));
-        if (savedMod && allowedMods.has(savedMod)) openModule(savedMod);
+        if (savedMod && allowedMods.has(savedMod)) openModule(savedMod, savedSub, { preserveState: true });
         else openModule('ticketBooking');
       } catch (_) {
         openModule('ticketBooking');
