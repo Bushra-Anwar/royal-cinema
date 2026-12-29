@@ -54,14 +54,18 @@ async function sendEmail({ to, subject, text, html }) {
   }
 
   try {
-    const { mailFrom } = getGmailConfig();
+    const { user, mailFrom } = getGmailConfig();
     const transporter = getTransporter();
     const info = await transporter.sendMail({
       from: mailFrom,
+      replyTo: user,
       to: recipient,
       subject: String(subject || 'Royal Cinema Notification'),
       text: String(text || ''),
-      html: html ? String(html) : undefined
+      html: html ? String(html) : undefined,
+      headers: {
+        'X-Auto-Response-Suppress': 'All'
+      }
     });
     return {
       ok: true,
@@ -94,25 +98,29 @@ async function sendOtpEmail({ to, otp, name = 'Guest', purpose = 'email_verifica
     'If you did not request this code, please ignore this email.'
   ].join('\n');
 
-  const html = `
-    <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #ece4dc;border-radius:12px;background:#ffffff;color:#1c1917;">
-      <div style="font-size:12px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#ea580c;margin-bottom:8px;">ROYAL CINEMA ERP</div>
-      <h2 style="margin:0 0 12px;font-size:20px;color:#1c1917;">${escapeHtml(purposeLabel)} Code</h2>
-      <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#44403c;">
-        Hello ${safeName}, use the 6-digit verification code below to verify your email address:
-      </p>
-      <div style="margin:20px 0;padding:16px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;text-align:center;">
-        <span style="font-family:'Courier New',monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#c2410c;">${safeOtp}</span>
-      </div>
-      <p style="margin:0 0 8px;font-size:13px;color:#57534e;">
-        This code expires in <strong>${Number(expiresMinutes) || 5} minutes</strong>. Do not share this code with anyone.
-      </p>
-      <hr style="border:none;border-top:1px solid #f0e8e0;margin:18px 0;">
-      <p style="margin:0;font-size:12px;color:#78716c;">
-        If you did not request this verification, you can safely ignore this email.
-      </p>
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
+<body style="margin:0;padding:16px;background:#faf8f5;font-family:Arial,Helvetica,sans-serif;color:#1c1917;">
+  <div style="max-width:560px;margin:0 auto;padding:24px;border:1px solid #ece4dc;border-radius:12px;background:#ffffff;">
+    <div style="font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#ea580c;margin-bottom:8px;">Arteyssa IT Solutions · Royal Cinema</div>
+    <h2 style="margin:0 0 12px;font-size:20px;color:#1c1917;">${escapeHtml(purposeLabel)} Code</h2>
+    <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#44403c;">
+      Hello ${safeName}, use the 6-digit verification code below to verify your email address:
+    </p>
+    <div style="margin:20px 0;padding:16px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;text-align:center;">
+      <span style="font-family:'Courier New',monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#c2410c;">${safeOtp}</span>
     </div>
-  `;
+    <p style="margin:0 0 8px;font-size:13px;color:#57534e;">
+      This code expires in <strong>${Number(expiresMinutes) || 5} minutes</strong>. Do not share this code with anyone.
+    </p>
+    <hr style="border:none;border-top:1px solid #f0e8e0;margin:18px 0;">
+    <p style="margin:0;font-size:12px;color:#78716c;">
+      If you did not request this verification, you can safely ignore this email.
+    </p>
+  </div>
+</body>
+</html>`;
 
   return sendEmail({ to, subject, text, html });
 }
