@@ -390,13 +390,26 @@ function findAccountByIdentifier(identifier) {
 
   const companies = db.getCompanies();
   const matchedCompany = companies.find(
-    (c) => normalizeEmail(c.adminEmail) === id || String(c.adminUsername || '').trim().toLowerCase() === id
+    (c) => normalizeEmail(c.adminEmail) === id || normalizeEmail(c.email) === id || String(c.adminUsername || '').trim().toLowerCase() === id
   );
-  if (matchedCompany && emailService.isValidEmail(matchedCompany.adminEmail)) {
+  const matchedCompanyEmail = matchedCompany ? normalizeEmail(matchedCompany.adminEmail || matchedCompany.email) : '';
+  if (matchedCompany && emailService.isValidEmail(matchedCompanyEmail)) {
     return {
-      email: normalizeEmail(matchedCompany.adminEmail),
+      email: matchedCompanyEmail,
       name: matchedCompany.adminName || matchedCompany.name || 'Cinema Admin',
       type: 'company'
+    };
+  }
+
+  const clients = typeof db.getClients === 'function' ? (db.getClients() || []) : [];
+  const matchedClient = clients.find(
+    (cl) => normalizeEmail(cl.email) === id || String(cl.companyName || '').trim().toLowerCase() === id
+  );
+  if (matchedClient && emailService.isValidEmail(matchedClient.email)) {
+    return {
+      email: normalizeEmail(matchedClient.email),
+      name: matchedClient.ownerName || matchedClient.companyName || 'Cinema Admin',
+      type: 'client'
     };
   }
 
@@ -468,12 +481,49 @@ async function resetPasswordWithOtp({ email, identifier, otp, newPassword }) {
   const companies = db.getCompanies();
   let cmpChanged = false;
   for (const c of companies) {
-    if (normalizeEmail(c.adminEmail) === targetEmail) {
+    if (normalizeEmail(c.adminEmail) === targetEmail || normalizeEmail(c.email) === targetEmail) {
       c.adminSalt = salt;
       c.adminHash = hash;
+      if (!c.adminEmail) c.adminEmail = targetEmail;
       delete c.plainPassword;
       c.forcePasswordReset = false;
       c.passwordUpdatedAt = new Date().toISOString();
+      cmpChanged = true;
+      updated = true;
+    }
+  }
+  if (!updated && typeof db.getClients === 'function') {
+    const clients = db.getClients() || [];
+    const matchedClient = clients.find((cl) => normalizeEmail(cl.email) === targetEmail);
+    if (matchedClient) {
+      const subs = typeof db.getSubscriptions === 'function' ? (db.getSubscriptions() || []) : [];
+      const activeSub = subs.find((s) => (matchedClient.companyId && s.companyId === matchedClient.companyId) || s.clientId === matchedClient.id) || null;
+      const cmpStatus = String(matchedClient.accountStatus || '').toLowerCase() === 'suspended' ? 'suspended' : 'active';
+      companies.push({
+        id: matchedClient.companyId || `cmp-${matchedClient.id.replace(/^cli-/, '')}`,
+        name: matchedClient.companyName || 'Cinema',
+        adminUsername: targetEmail,
+        adminEmail: targetEmail,
+        email: targetEmail,
+        ownerName: matchedClient.ownerName || 'Cinema Admin',
+        phone: matchedClient.mobile || '',
+        address: matchedClient.address || '',
+        gstin: matchedClient.gstin || '',
+        adminSalt: salt,
+        adminHash: hash,
+        status: cmpStatus,
+        forcePasswordReset: false,
+        passwordUpdatedAt: new Date().toISOString(),
+        subscription: activeSub ? {
+          planName: activeSub.planName || 'Standard Cloud Plan',
+          billingCycle: activeSub.billingCycle || 'Yearly',
+          amountPaid: activeSub.finalPayableAmount ? `₹${activeSub.finalPayableAmount}` : '₹0',
+          paidDate: activeSub.startDate || '',
+          validTill: activeSub.expiryDate || '',
+          status: activeSub.status || 'Active'
+        } : { status: matchedClient.accountStatus || 'Active' },
+        createdAt: matchedClient.createdAt || new Date().toISOString()
+      });
       cmpChanged = true;
       updated = true;
     }
