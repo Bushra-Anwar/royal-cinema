@@ -108,9 +108,9 @@ function buildInitialDocuments() {
       contentHtml: `
         <h3>1. Screen-Based Subscription Plans</h3>
         <ul>
-          <li><strong>Starter (1 Screen):</strong> ₹999/month or ₹9,999/year (up to 2 devices).</li>
-          <li><strong>Professional (2 Screens):</strong> ₹1,699/month or ₹16,999/year (up to 4 devices).</li>
-          <li><strong>Enterprise (4 Screens):</strong> ₹2,499/month or ₹24,999/year (up to 8 devices).</li>
+          <li><strong>Single Screen (1 Screen):</strong> ₹35,000/year (up to 2 devices).</li>
+          <li><strong>Twin Multiplex (2 Screens):</strong> ₹60,000/year (up to 4 devices).</li>
+          <li><strong>Multiplex Pro / Enterprise (4 Screens):</strong> Contact for Pricing (custom Owner-configured pricing above ₹60,000/year, up to 8 devices).</li>
         </ul>
         <h3>2. 15-Day Free Trial & Expiry Reminders</h3>
         <p>Eligible new cinema tenants may receive a <strong>15-day free trial</strong>. Automated reminders are triggered <strong>3 days</strong> and <strong>1 day</strong> before trial or plan expiry.</p>
@@ -466,6 +466,15 @@ function ensureSeeded() {
   if (!Array.isArray(docs) || docs.length === 0) {
     docs = buildInitialDocuments();
     db.saveLegalDocuments(docs);
+  } else {
+    const subIdx = docs.findIndex(d => d && d.slug === 'subscription-trial-policy');
+    if (subIdx !== -1 && /9,999|16,999|24,999/.test(String(docs[subIdx].contentHtml || ''))) {
+      const freshSub = buildInitialDocuments().find(d => d.slug === 'subscription-trial-policy');
+      if (freshSub) {
+        docs[subIdx] = { ...docs[subIdx], contentHtml: freshSub.contentHtml, lastUpdated: freshSub.lastUpdated };
+        db.saveLegalDocuments(docs);
+      }
+    }
   }
   let matrix = db.getLegalComplianceMatrix();
   if (!Array.isArray(matrix) || matrix.length === 0) {

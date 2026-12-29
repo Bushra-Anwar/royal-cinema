@@ -309,7 +309,7 @@ body {
           <!-- Starter -->
           <div class="plan-opt-card" id="planCardStarter" onclick="selectCheckoutPlan('Starter')">
             <div class="plan-opt-name">Starter</div>
-            <div class="plan-opt-price" id="priceTagStarter">₹9,999/yr</div>
+            <div class="plan-opt-price" id="priceTagStarter">₹35,000/yr</div>
             <div class="plan-opt-desc">Single-screen cinemas · Core ticketing · Box Office POS · 2 Devices</div>
           </div>
 
@@ -527,7 +527,7 @@ body {
         document.getElementById('priceTagProfessional').textContent = 'Contact for Pricing';
         document.getElementById('priceTagEnterprise').textContent = 'Contact for Pricing';
       } else {
-        document.getElementById('priceTagStarter').textContent = '₹9,999/yr';
+        document.getElementById('priceTagStarter').textContent = '₹35,000/yr';
         document.getElementById('priceTagProfessional').textContent = '₹60,000/yr';
         document.getElementById('priceTagEnterprise').textContent = 'Contact for Pricing';
       }
@@ -540,8 +540,8 @@ body {
       const scr = document.getElementById('screensCount').value || '4';
 
       const map = window._centralPricingMap || {
-        'Starter': { Monthly: 999, Yearly: 9999 },
-        'Professional': { Monthly: 5000, Yearly: 60000 },
+        'Starter': { Monthly: 0, Yearly: 35000 },
+        'Professional': { Monthly: 0, Yearly: 60000 },
         'Enterprise': { Monthly: 0, Yearly: 0 }
       };
 

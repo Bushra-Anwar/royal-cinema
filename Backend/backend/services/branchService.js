@@ -232,7 +232,7 @@ function renewBranchSubscription(companyId, branchId, renewData = {}) {
     dueDate: newValidTill,
     plan: `${b.subscription.planName} (${b.screensCount} Screens)`,
     cycle,
-    total: parseFloat((b.subscription.amountPaid || '9999').replace(/[^0-9.]/g, '')),
+    total: parseFloat((b.subscription.amountPaid || '35000').replace(/[^0-9.]/g, '')),
     status: 'Paid',
     paymentMethod: 'Instant Renewal (UPI / Card)',
     sacCode: '999632',
@@ -251,9 +251,9 @@ function renewBranchSubscription(companyId, branchId, renewData = {}) {
       planName: b.subscription.planName,
       billingCycle: cycle,
       screensCount: parseInt(b.screensCount, 10) || 1,
-      subscriptionAmount: b.subscription.amountPaid || '9999',
+      subscriptionAmount: b.subscription.amountPaid || '35000',
       gstAmount: 0,
-      finalPayableAmount: b.subscription.amountPaid || '9999',
+      finalPayableAmount: b.subscription.amountPaid || '35000',
       startDate: b.subscription.paidDate,
       expiryDate: newValidTill,
       paymentId: renewData.paymentId || null,
@@ -280,10 +280,21 @@ function upgradeBranchPlan(companyId, branchId, newPlanName) {
   const b = (c.branches || []).find(x => x.id === branchId);
   if (!b) return { ok: false, message: 'Branch not found' };
 
+  const saasPricingService = require('./saasPricingService');
+  const fourScreenPlan = saasPricingService.resolvePlan('four_screens');
+  const fourScreenAmt = (fourScreenPlan && !fourScreenPlan.contactForPricing && Number(fourScreenPlan.annualPrice) > 60000)
+    ? `₹${Number(fourScreenPlan.annualPrice).toLocaleString('en-IN')}`
+    : null;
+  if ((newPlanName === 'Enterprise' || newPlanName === 'Four Screens') && !fourScreenAmt) {
+    return { ok: false, message: '4-Screen Enterprise pricing requires SaaS Owner approval (Contact for Pricing).' };
+  }
   const planMap = {
-    'Starter': { screens: 1, amountYearly: '₹9,999', devices: 2 },
-    'Professional': { screens: 2, amountYearly: '₹16,999', devices: 4 },
-    'Enterprise': { screens: 4, amountYearly: '₹24,999', devices: 8 }
+    'Starter': { screens: 1, amountYearly: '₹35,000', devices: 2 },
+    'Single Screen': { screens: 1, amountYearly: '₹35,000', devices: 2 },
+    'Professional': { screens: 2, amountYearly: '₹60,000', devices: 4 },
+    'Twin Multiplex': { screens: 2, amountYearly: '₹60,000', devices: 4 },
+    'Enterprise': { screens: 4, amountYearly: fourScreenAmt || 'Contact for Pricing', devices: 8 },
+    'Four Screens': { screens: 4, amountYearly: fourScreenAmt || 'Contact for Pricing', devices: 8 }
   };
 
   const target = planMap[newPlanName] || planMap['Enterprise'];
@@ -361,7 +372,7 @@ function registerCompanyWithBranch(data = {}) {
         planName: data.planName || 'Professional Multiplex',
         billingCycle: data.billingCycle || 'Yearly',
         validTill: validTillStr,
-        amountPaid: '₹16,999',
+        amountPaid: '₹60,000',
         screensAllowed: 4,
         devicesLimit: 4
       },

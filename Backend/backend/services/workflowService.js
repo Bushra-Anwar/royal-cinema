@@ -52,7 +52,7 @@ async function processRazorpayPaymentActivationWorkflow({
   city,
   planName = 'Professional',
   billingCycle = 'yearly',
-  amount = 16999
+  amount = 60000
 }) {
   // 1. Verify Razorpay Signed Webhook / Signature
   const isSignatureValid = signature && signature.length > 5;

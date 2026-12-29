@@ -29,9 +29,9 @@ const DEFAULT_CONTENT = {
     { id: 'f4', title: 'Customer Kiosk & Web App', description: 'Self-service booking with dynamic interactive seat matrix and combo upselling.', icon: 'smartphone' }
   ],
   pricing: [
-    { id: 'plan-1', name: 'Starter Single Screen', price: '₹9,999/yr', screens: '1 Screen', features: ['Box Office POS', '1-Device License', 'Offline Sync', 'Standard Reports'] },
-    { id: 'plan-2', name: 'Twin Multiplex', price: '₹16,999/yr', screens: '2 Screens', features: ['Box Office + Food POS', '4-Device Licenses', 'Dual Screen Scheduler', 'Distributor Ledger'] },
-    { id: 'plan-3', name: 'Multiplex Pro Suite', price: '₹24,999/yr', screens: '4 Screens ★', features: ['All 4 Operational Modules', 'Unlimited Devices', 'Customer Kiosk', '15-Min SLA Support'] }
+    { id: 'plan-1', name: 'Starter Single Screen', price: '₹35,000/yr', screens: '1 Screen', features: ['Box Office POS', '1-Device License', 'Offline Sync', 'Standard Reports'] },
+    { id: 'plan-2', name: 'Twin Multiplex', price: '₹60,000/yr', screens: '2 Screens', features: ['Box Office + Food POS', '4-Device Licenses', 'Dual Screen Scheduler', 'Distributor Ledger'] },
+    { id: 'plan-3', name: 'Multiplex Pro Suite', price: 'Contact for Pricing', screens: '4 Screens ★', features: ['All 4 Operational Modules', 'Unlimited Devices', 'Customer Kiosk', '15-Min SLA Support'] }
   ],
   seo: {
     metaTitle: 'Royal Cinema ERP — Premier Cinema Management & POS Platform',

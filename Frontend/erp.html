@@ -2357,9 +2357,9 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
 
           <!-- 3 Plan Cards (Dynamically Loaded from /api/saas/pricing) -->
           <div id="obPlanCardsGrid" style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;margin-bottom:14px;">
-            <div data-plan-id="single_screen" onclick="selectOnboardPlan('single_screen', 'Single Screen', 9999, this)" class="ob-plan-card" style="padding:10px 6px;border-radius:10px;border:1.5px solid #e2e8f0;background:#ffffff;cursor:pointer;text-align:center;transition:all .18s">
+            <div data-plan-id="single_screen" onclick="selectOnboardPlan('single_screen', 'Single Screen', 35000, this)" class="ob-plan-card" style="padding:10px 6px;border-radius:10px;border:1.5px solid #e2e8f0;background:#ffffff;cursor:pointer;text-align:center;transition:all .18s">
               <div style="font-size:11px;font-weight:800;color:#0e2942">1 Screen</div>
-              <div class="ob-plan-price" style="font-size:13px;font-weight:800;color:#b45309">₹9,999/yr</div>
+              <div class="ob-plan-price" style="font-size:13px;font-weight:800;color:#b45309">₹35,000/yr</div>
               <div style="font-size:9.5px;color:#64748b">Single Screen</div>
             </div>
             <div data-plan-id="two_screens" onclick="selectOnboardPlan('two_screens', 'Twin Multiplex', 60000, this)" class="ob-plan-card active" style="padding:10px 6px;border-radius:10px;border:1.5px solid #0e2942;background:#f0f4f9;cursor:pointer;text-align:center;transition:all .18s">
@@ -2396,7 +2396,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
             </div>
             
             <div style="display:none">
-              <input id="obAmountPaid" value="₹24,999">
+              <input id="obAmountPaid" value="₹60,000">
               <input id="obValidTill">
               <input id="obPaidDate">
               <input id="obNextDue">
@@ -2603,7 +2603,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
           </div>
           <div class="sub-box highlight-green">
             <div class="sub-box-label">TOTAL REVENUE COLLECTED</div>
-            <div class="sub-box-val" id="saTotalRevenue">₹24,999</div>
+            <div class="sub-box-val" id="saTotalRevenue">₹60,000</div>
             <div class="sub-box-sub">From Client Subscriptions</div>
           </div>
           <div class="sub-box highlight-blue">
@@ -3732,7 +3732,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
           <td><code>${esc(c.adminUsername)}</code></td>
           <td>${esc(c.adminEmail)}</td>
           <td><strong style="color:#b45309">${esc(sub.planName || 'Multiplex Plan')}</strong></td>
-          <td><strong style="color:#16a34a">${esc(sub.amountPaid || '₹24,999')}</strong></td>
+          <td><strong style="color:#16a34a">${esc(sub.amountPaid || '₹60,000')}</strong></td>
           <td>${esc(sub.validTill || '14 Nov 2027')}</td>
           <td>${statusBadge}</td>
           <td>
@@ -3795,7 +3795,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
         body: JSON.stringify({
           companyId,
           renewData: {
-            amountPaid: '₹24,999',
+            amountPaid: '₹60,000',
             validTill,
             nextDueDate: validTill
           }
@@ -4046,7 +4046,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
         body: JSON.stringify({
           companyId,
           planName: $('obSelectedPlan')?.value || '4 Screen Multiplex Pro',
-          amountPaid: '₹24,999',
+          amountPaid: '₹60,000',
           billingCycle: 'Yearly / Annual'
         })
       });
@@ -5781,7 +5781,7 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
 
   window.renewExistingClientDirect = async (username) => {
     const selPlan = $('obSelectedPlan')?.value || '4 Screen Multiplex Pro';
-    const amount = (selPlan.includes('1 Screen') ? '₹9,999' : selPlan.includes('2 Screen') ? '₹16,999' : '₹24,999');
+    const amount = (selPlan.includes('1 Screen') ? '₹35,000' : selPlan.includes('2 Screen') ? '₹60,000' : 'Contact for Pricing');
     try {
       let res;
       if (window.royalERP && window.royalERP.renewDirect) {

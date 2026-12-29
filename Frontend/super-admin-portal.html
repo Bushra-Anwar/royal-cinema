@@ -1069,7 +1069,7 @@ input:focus, select:focus, textarea:focus {
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:16px;">
         <div style="padding:14px;border:1px solid #e2e8f0;border-radius:10px;">
           <strong>Plan 1 — Single Screen (1 Screen)</strong>
-          <input id="cfgPrice1" type="number" value="9999" style="width:100%;margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
+          <input id="cfgPrice1" type="number" value="35000" style="width:100%;margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
         </div>
         <div style="padding:14px;border:1px solid #e2e8f0;border-radius:10px;">
           <strong>Plan 2 — Twin Multiplex (2 Screens)</strong>
@@ -2874,7 +2874,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const p1 = d.config.plans.find(p => p.id === 'single_screen');
         const p2 = d.config.plans.find(p => p.id === 'two_screens');
         const p4 = d.config.plans.find(p => p.id === 'four_screens');
-        if (p1) document.getElementById('cfgPrice1').value = p1.annualPrice || 9999;
+        if (p1) document.getElementById('cfgPrice1').value = p1.annualPrice || 35000;
         if (p2) document.getElementById('cfgPrice2').value = p2.annualPrice || 60000;
         if (p4) document.getElementById('cfgPrice4').value = p4.annualPrice || '';
         document.getElementById('cfgGstEnabled').checked = Boolean(d.config.gst?.enabled);
@@ -2888,7 +2888,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const p4Val = document.getElementById('cfgPrice4').value.trim();
       const payload = {
         plans: [
-          { id: 'single_screen', annualPrice: Number(document.getElementById('cfgPrice1').value || 9999) },
+          { id: 'single_screen', annualPrice: Number(document.getElementById('cfgPrice1').value || 35000) },
           { id: 'two_screens', annualPrice: Number(document.getElementById('cfgPrice2').value || 60000) },
           { id: 'four_screens', annualPrice: p4Val ? Number(p4Val) : null }
         ],

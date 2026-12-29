@@ -2582,16 +2582,36 @@ async function handleApiRequestInner(req, res) {
   // 30B. Create Server-Signed Checkout Order (before SaaS Activation)
   if (pathname === '/api/checkout/create-order' && method === 'POST') {
     const body = await readBody(req);
-    const planName = ['Starter', 'Professional', 'Enterprise'].includes(body.planName) ? body.planName : 'Professional';
+    const planName = ['Starter', 'Single Screen', 'Professional', 'Twin Multiplex', 'Enterprise', 'Four Screens'].includes(body.planName) ? body.planName : 'Professional';
     const billingCycle = body.billingCycle === 'Monthly' ? 'Monthly' : 'Yearly';
-    const priceMap = {
-      'Starter': { Monthly: 2999, Yearly: 35000 },
-      'Single Screen': { Monthly: 2999, Yearly: 35000 },
-      'Professional': { Monthly: 5000, Yearly: 60000 },
-      'Twin Multiplex': { Monthly: 5000, Yearly: 60000 },
-      'Enterprise': { Monthly: 2499, Yearly: 24999 }
+    const saasPricingService = require('../services/saasPricingService');
+    const pricingCfg = saasPricingService.getPricingConfig();
+    const planKeyMap = {
+      'Starter': 'single_screen',
+      'Single Screen': 'single_screen',
+      'Professional': 'two_screens',
+      'Twin Multiplex': 'two_screens',
+      'Enterprise': 'four_screens',
+      'Four Screens': 'four_screens'
     };
-    const amount = priceMap[planName][billingCycle];
+    const matchedPlan = (pricingCfg.plans || []).find(p => p.id === planKeyMap[planName]);
+    if (!matchedPlan || matchedPlan.contactForPricing || !Number.isFinite(Number(matchedPlan.annualPrice)) || Number(matchedPlan.annualPrice) <= 0) {
+      sendJson(res, 400, {
+        ok: false,
+        code: 'CONTACT_FOR_PRICING',
+        message: 'Four Screens / Enterprise plan requires custom pricing configured by SaaS Owner. Please contact sales.'
+      });
+      return true;
+    }
+    if (billingCycle === 'Monthly' && (!Number.isFinite(Number(matchedPlan.monthlyPrice)) || Number(matchedPlan.monthlyPrice) <= 0)) {
+      sendJson(res, 400, {
+        ok: false,
+        code: 'MONTHLY_NOT_CONFIGURED',
+        message: 'Monthly pricing is not configured for this plan. Please choose Yearly billing or contact sales.'
+      });
+      return true;
+    }
+    const amount = billingCycle === 'Monthly' ? Number(matchedPlan.monthlyPrice) : Number(matchedPlan.annualPrice);
     const orderId = 'chk_ord_' + crypto.randomBytes(6).toString('hex');
     const exp = Math.floor(Date.now() / 1000) + 1800;
     const secret = process.env.JWT_SECRET || process.env.APP_SECRET_KEY || env.APP_SECRET_KEY;
@@ -2686,15 +2706,37 @@ async function handleApiRequestInner(req, res) {
     const selectedPlan = planName || 'Professional';
     const cycle = billingCycle || 'Yearly';
 
-    const priceMap = {
-      'Starter': { Monthly: '₹2,999', Yearly: '₹35,000', screens: 1, devices: 2 },
-      'Single Screen': { Monthly: '₹2,999', Yearly: '₹35,000', screens: 1, devices: 2 },
-      'Professional': { Monthly: '₹5,000', Yearly: '₹60,000', screens: 2, devices: 4 },
-      'Twin Multiplex': { Monthly: '₹5,000', Yearly: '₹60,000', screens: 2, devices: 4 },
-      'Enterprise': { Monthly: '₹2,499', Yearly: '₹24,999', screens: 4, devices: 8 }
+    const saasPricingService = require('../services/saasPricingService');
+    const pricingCfg = saasPricingService.getPricingConfig();
+    const planKeyMap = {
+      'Starter': 'single_screen',
+      'Single Screen': 'single_screen',
+      'Professional': 'two_screens',
+      'Twin Multiplex': 'two_screens',
+      'Enterprise': 'four_screens',
+      'Four Screens': 'four_screens'
     };
-    const pInfo = priceMap[selectedPlan] || priceMap['Professional'];
-    const amount = pInfo[cycle];
+    const matchedPlan = (pricingCfg.plans || []).find(p => p.id === planKeyMap[selectedPlan]);
+    if (!matchedPlan || matchedPlan.contactForPricing || !Number.isFinite(Number(matchedPlan.annualPrice)) || Number(matchedPlan.annualPrice) <= 0) {
+      sendJson(res, 400, {
+        ok: false,
+        code: 'CONTACT_FOR_PRICING',
+        message: 'Four Screens / Enterprise plan requires custom pricing configured by SaaS Owner. Please contact sales.'
+      });
+      return true;
+    }
+    const numericAmount = cycle === 'Monthly'
+      ? Number(matchedPlan.monthlyPrice || 0)
+      : Number(matchedPlan.annualPrice);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      sendJson(res, 400, { ok: false, message: 'Selected billing cycle pricing is not configured.' });
+      return true;
+    }
+    const pInfo = {
+      screens: Number(matchedPlan.screenLimit || 1),
+      devices: Number(matchedPlan.screenLimit || 1) * 2
+    };
+    const amount = `₹${numericAmount.toLocaleString('en-IN')}`;
     const durationDays = cycle === 'Yearly' ? 365 : 30;
     const validTill = new Date(Date.now() + durationDays * 24 * 3600 * 1000).toISOString().slice(0, 10);
     const numScreens = parseInt(screensCount) || pInfo.screens;
@@ -2927,7 +2969,7 @@ async function handleApiRequestInner(req, res) {
   // 35. Workflow B: Razorpay Create Order Simulation
   if (pathname === '/api/workflows/razorpay/create-order' && method === 'POST') {
     const body = await readBody(req);
-    const amountInPaise = (body.amount || 16999) * 100;
+    const amountInPaise = (body.amount || 60000) * 100;
     const orderId = 'order_' + Date.now().toString(36) + '_' + Math.random().toString(36).substr(2, 6);
     sendJson(res, 200, {
       ok: true,
