@@ -115,9 +115,9 @@ async function authenticateUser(identifier, password) {
   let matchedAccountFound = false;
 
   for (const cmp of companies) {
-    const matchUser = (cmp.adminUsername || '').toLowerCase() === id;
-    const matchEmail = (cmp.adminEmail || '').toLowerCase() === id;
-    const matchCompanyName = (cmp.name || '').trim().toLowerCase() === id;
+    const matchUser = String(cmp.adminUsername || '').trim().toLowerCase() === id;
+    const matchEmail = String(cmp.adminEmail || '').trim().toLowerCase() === id || String(cmp.email || '').trim().toLowerCase() === id;
+    const matchCompanyName = String(cmp.name || '').trim().toLowerCase() === id;
     if (matchUser || matchEmail || matchCompanyName) {
       matchedAccountFound = true;
       if (cmp.status && cmp.status !== 'active') {
@@ -188,8 +188,8 @@ async function authenticateUser(identifier, password) {
   const users = getUsers();
   const idDigits = id.replace(/\D/g, '').slice(-10);
   for (const usr of users) {
-    const matchUser = (usr.username || '').toLowerCase() === id;
-    const matchEmail = (usr.email || '').toLowerCase() === id;
+    const matchUser = String(usr.username || '').trim().toLowerCase() === id;
+    const matchEmail = String(usr.email || '').trim().toLowerCase() === id;
     const usrDigits = String(usr.phone || usr.mobile || '').replace(/\D/g, '').slice(-10);
     const matchPhone = idDigits.length >= 10 && usrDigits.length >= 10 && usrDigits === idDigits;
     if (matchUser || matchEmail || matchPhone) {

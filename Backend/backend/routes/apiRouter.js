@@ -1994,6 +1994,81 @@ async function handleApiRequestInner(req, res) {
     return true;
   }
 
+  if (pathname === '/api/client/account-settings' && method === 'POST') {
+    const body = await readBody(req);
+    if (req.authSession?.role !== roleRbacService.ROLES.SERVICE_PROVIDER && body.companyId && String(body.companyId).trim() !== String(req.authSession?.companyId || '').trim()) {
+      sendJson(res, 403, { ok: false, error: 'Forbidden: Cross-tenant account settings update denied.' });
+      return true;
+    }
+    const companyId = resolveTenantCompanyId(req.authSession, body.companyId);
+    const companies = db.getCompanies ? (db.getCompanies() || []) : [];
+    const idx = companies.findIndex(c => c && c.id === companyId);
+    if (idx === -1) {
+      sendJson(res, 404, { ok: false, error: 'Company record not found.' });
+      return true;
+    }
+    const cleanName = String(body.companyName || '').trim();
+    const cleanGstin = String(body.gstin || '').trim().toUpperCase();
+    const cleanMobile = String(body.mobile || body.phone || '').trim();
+    const cleanAddress = String(body.address || '').trim();
+    const cleanOwner = String(body.ownerName || '').trim();
+
+    if (cleanGstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(cleanGstin)) {
+      sendJson(res, 400, { ok: false, error: 'Invalid GSTIN format (expected 15-character Indian GSTIN).' });
+      return true;
+    }
+
+    const updated = { ...companies[idx] };
+    if (cleanName) {
+      updated.name = cleanName;
+      updated.companyName = cleanName;
+    }
+    updated.gstin = cleanGstin;
+    if (cleanMobile) updated.phone = cleanMobile;
+    if (cleanAddress) updated.address = cleanAddress;
+    if (cleanOwner) updated.ownerName = cleanOwner;
+    updated.updatedAt = new Date().toISOString();
+
+    if (body.branchId && Array.isArray(updated.branches)) {
+      const bIdx = updated.branches.findIndex(b => b && b.id === body.branchId);
+      if (bIdx !== -1) {
+        updated.branches[bIdx] = {
+          ...updated.branches[bIdx],
+          ...(cleanGstin ? { gstin: cleanGstin } : {}),
+          ...(cleanAddress ? { address: cleanAddress } : {}),
+          ...(cleanMobile ? { phone: cleanMobile } : {})
+        };
+      }
+    }
+    companies[idx] = updated;
+    db.saveCompanies(companies);
+
+    if (typeof db.getClients === 'function' && typeof db.saveClients === 'function') {
+      const clients = db.getClients() || [];
+      const cIdx = clients.findIndex(cl => cl && cl.companyId === companyId);
+      if (cIdx !== -1) {
+        clients[cIdx] = {
+          ...clients[cIdx],
+          ...(cleanName ? { companyName: cleanName } : {}),
+          ...(cleanGstin ? { gstin: cleanGstin } : {}),
+          ...(cleanMobile ? { phone: cleanMobile } : {}),
+          ...(cleanAddress ? { address: cleanAddress } : {}),
+          updatedAt: updated.updatedAt
+        };
+        db.saveClients(clients);
+      }
+    }
+    await db.flushWrites();
+    supportRbacService.recordAuditLog({
+      actorName: req.authSession?.name || req.authSession?.username || 'Manager',
+      action: 'CLIENT_ACCOUNT_SETTINGS_UPDATED',
+      targetResource: companyId,
+      details: { companyId, gstin: cleanGstin || null, companyName: updated.name }
+    });
+    sendJson(res, 200, { ok: true, company: updated, message: 'Company & tax settings saved to MongoDB.' });
+    return true;
+  }
+
   // 22A-1. Cloud-Synced Client ERP Settings (Tenant & Branch Isolated, MongoDB-backed)
   if (pathname === '/api/client/erp-settings' && (method === 'GET' || method === 'POST')) {
     const body = method === 'POST' ? await readBody(req) : {};

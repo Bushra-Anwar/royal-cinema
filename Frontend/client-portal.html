@@ -577,6 +577,30 @@ body {
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261227">
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261227">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261227">
+  <script id="rcAuthFetchShim">
+    (function(){
+      if (window.__rcAuthFetchPatched) return;
+      window.__rcAuthFetchPatched = true;
+      const origFetch = window.fetch.bind(window);
+      window.fetch = function(input, init) {
+        try {
+          const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+          if (urlStr.startsWith('/api/') || urlStr.startsWith(location.origin + '/api/')) {
+            let tok = '';
+            try { tok = localStorage.getItem('royal_erp_token') || sessionStorage.getItem('royal_erp_token') || ''; } catch (_) {}
+            const nextInit = Object.assign({ credentials: 'include' }, init || {});
+            if (tok) {
+              const h = new Headers(nextInit.headers || (input && input.headers) || {});
+              if (!h.has('Authorization')) h.set('Authorization', 'Bearer ' + tok);
+              nextInit.headers = h;
+            }
+            return origFetch(input, nextInit);
+          }
+        } catch (_) {}
+        return origFetch(input, init);
+      };
+    })();
+  </script>
 </head>
 <body>
 
@@ -2136,10 +2160,42 @@ body {
         }
       }
       window.__cpCurrentSub = sub;
+      const cmp = sumData.company || sumData.client || {};
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = String(v); };
+      setVal('setCompanyName', cmp.name || cmp.companyName || '');
+      setVal('setGstin', cmp.gstin || '');
+      setVal('setOwnerName', cmp.ownerName || cmp.name || '');
+      setVal('setEmail', cmp.adminEmail || cmp.email || '');
+      setVal('setMobile', cmp.phone || cmp.mobile || '');
+      setVal('setAddress', cmp.address || '');
     }
 
-    function savePortalAccountSettings() {
-      alert('Account settings updated locally. Contact support or use SaaS Console for statutory GSTIN/company legal changes.');
+    async function savePortalAccountSettings() {
+      const payload = {
+        companyId: typeof currentCompanyId !== 'undefined' ? currentCompanyId : undefined,
+        companyName: (document.getElementById('setCompanyName')?.value || '').trim(),
+        gstin: (document.getElementById('setGstin')?.value || '').trim().toUpperCase(),
+        ownerName: (document.getElementById('setOwnerName')?.value || '').trim(),
+        mobile: (document.getElementById('setMobile')?.value || '').trim(),
+        address: (document.getElementById('setAddress')?.value || '').trim()
+      };
+      try {
+        const res = await fetch('/api/client/account-settings', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          alert(data.error || 'Could not save account settings.');
+          return;
+        }
+        alert(data.message || 'Company & GSTIN settings saved to MongoDB.');
+        if (typeof loadPortalSummary === 'function') await loadPortalSummary();
+      } catch (err) {
+        alert('Network error saving account settings: ' + (err?.message || 'Unknown error'));
+      }
     }
 
     function openCancelSubscriptionModal() {
