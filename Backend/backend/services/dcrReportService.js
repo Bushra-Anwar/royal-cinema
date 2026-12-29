@@ -1480,9 +1480,346 @@ function buildPerformanceMisReport(params = {}) {
   };
 }
 
+function toIstDateIso(value) {
+  const s = String(value || '').trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  try {
+    const d = new Date(s);
+    if (Number.isNaN(d.getTime())) return s.slice(0, 10);
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(d);
+  } catch (_) {
+    return s.slice(0, 10);
+  }
+}
+
+function normalizePaymentBucket(mode) {
+  const m = String(mode || '').trim().toLowerCase();
+  if (!m || m.includes('cash')) return 'CASH';
+  if (m.includes('upi')) return 'UPI';
+  if (m.includes('card') || m.includes('credit') || m.includes('debit')) return 'CARD';
+  if (m.includes('razorpay') || m.includes('online') || m.includes('netbank') || m.includes('wallet')) return 'ONLINE';
+  return 'OTHER';
+}
+
+function buildBoxOfficeRevenueReport({
+  companyId,
+  branchId = null,
+  dateFrom = '',
+  dateTo = '',
+  screenId = '',
+  showTime = '',
+  movie = '',
+  transactionType = 'ALL',
+  paymentMode = 'ALL',
+  ticketCategory = '',
+  customerName = '',
+  bookingStatus = 'ALL',
+  search = '',
+  page = 1,
+  limit = 0
+} = {}) {
+  const companies = (typeof db.getCompanies === 'function' ? db.getCompanies() : []) || [];
+  const company = companyId ? companies.find(c => c && c.id === companyId) : null;
+  const branches = company && Array.isArray(company.branches) ? company.branches : [];
+  const allScreens = (typeof db.getCinemaScreens === 'function' ? db.getCinemaScreens() : []) || [];
+  const tenantScreens = allScreens.filter(s => (!companyId || s.companyId === companyId) && (!branchId || s.branchId === branchId));
+
+  const cleanDateFrom = String(dateFrom || '').trim().slice(0, 10);
+  const cleanDateTo = String(dateTo || '').trim().slice(0, 10);
+  const cleanScreenId = String(screenId || '').trim();
+  const cleanShowTime = String(showTime || '').trim().toLowerCase();
+  const cleanMovie = String(movie || '').trim().toLowerCase();
+  const cleanTxType = String(transactionType || 'ALL').trim().toUpperCase();
+  const cleanPayMode = String(paymentMode || 'ALL').trim().toUpperCase();
+  const cleanCat = String(ticketCategory || '').trim().toLowerCase();
+  const cleanCust = String(customerName || '').trim().toLowerCase();
+  const cleanStatus = String(bookingStatus || 'ALL').trim().toUpperCase();
+  const cleanSearch = String(search || '').trim().toLowerCase();
+
+  const rawBookings = (typeof db.getBookings === 'function' ? db.getBookings() : []) || [];
+  const rawFoodOrders = (typeof db.getFoodOrders === 'function' ? db.getFoodOrders() : []) || [];
+
+  const tenantBookings = rawBookings.filter(b => {
+    if (!b) return false;
+    if (companyId && b.companyId && b.companyId !== companyId) return false;
+    if (branchId && b.branchId && b.branchId !== branchId) return false;
+    return true;
+  });
+
+  const tenantFoodOrders = rawFoodOrders.filter(o => {
+    if (!o) return false;
+    const pStat = String(o.paymentStatus || '').toUpperCase();
+    const kStat = String(o.kdsStatus || o.status || '').toUpperCase();
+    if (pStat === 'REFUNDED' || kStat === 'CANCELLED') return false;
+    const isCollected = pStat === 'PAID' || pStat === 'PAID_AT_SEAT' || (pStat === 'PENDING_COLLECTION' && kStat === 'DELIVERED');
+    if (!isCollected) return false;
+    if (companyId && o.companyId && o.companyId !== companyId) return false;
+    if (branchId && o.branchId && o.branchId !== branchId) return false;
+    return true;
+  });
+
+  const matchesDateRange = (iso) => {
+    if (!cleanDateFrom && !cleanDateTo) return true;
+    const d = toIstDateIso(iso);
+    if (!d) return false;
+    if (cleanDateFrom && d < cleanDateFrom) return false;
+    if (cleanDateTo && d > cleanDateTo) return false;
+    return true;
+  };
+
+  const matchesPay = (mode) => {
+    if (!cleanPayMode || cleanPayMode === 'ALL') return true;
+    const bucket = normalizePaymentBucket(mode);
+    if (cleanPayMode === 'DIGITAL') return bucket === 'UPI' || bucket === 'CARD' || bucket === 'ONLINE';
+    return bucket === cleanPayMode || String(mode || '').trim().toUpperCase() === cleanPayMode;
+  };
+
+  // Build filter options from tenant's dataset
+  const movieSet = new Set();
+  const showTimeSet = new Set();
+  const catSet = new Set();
+  tenantBookings.forEach(b => {
+    const mv = String(b.movieTitle || b.movie || '').trim();
+    if (mv) movieSet.add(mv);
+    const st = String(b.showtime || b.showTime || '').trim();
+    if (st) showTimeSet.add(st);
+    if (b.seatClassSummary) {
+      String(b.seatClassSummary).split(',').forEach(c => { if (c.trim()) catSet.add(c.trim().toUpperCase()); });
+    }
+    if (b.seatClasses && typeof b.seatClasses === 'object') {
+      Object.values(b.seatClasses).forEach(c => { if (c) catSet.add(String(c).trim().toUpperCase()); });
+    }
+  });
+
+  const filteredBookings = (cleanTxType === 'FOOD') ? [] : tenantBookings.filter(b => {
+    const bStat = String(b.status || 'CONFIRMED').toUpperCase();
+    if (bStat === 'RELEASED') return false;
+    const isCanc = bStat === 'CANCELLED' || bStat === 'CANCELED';
+    if (cleanStatus === 'ACTIVE' && isCanc) return false;
+    if (cleanStatus === 'CANCELLED' && !isCanc) return false;
+    if (cleanStatus === 'ALL' && isCanc) return false;
+
+    const txIso = b.confirmedAt || b.createdAt || b.showDate || '';
+    if (!matchesDateRange(txIso)) return false;
+
+    if (cleanScreenId && cleanScreenId !== 'ALL') {
+      const bScrId = String(b.screenId || '').trim();
+      const bScrName = String(b.screenName || b.screen || '').trim().toLowerCase();
+      const targetScr = tenantScreens.find(s => s.id === cleanScreenId);
+      const targetName = targetScr ? String(targetScr.name || '').trim().toLowerCase() : cleanScreenId.toLowerCase();
+      if (bScrId !== cleanScreenId && bScrName !== targetName) return false;
+    }
+    if (cleanShowTime && cleanShowTime !== 'all') {
+      if (String(b.showtime || b.showTime || '').trim().toLowerCase() !== cleanShowTime) return false;
+    }
+    if (cleanMovie && cleanMovie !== 'all') {
+      if (String(b.movieTitle || b.movie || '').trim().toLowerCase() !== cleanMovie) return false;
+    }
+    if (!matchesPay(b.paymentMethod || b.paymentMode || 'Cash')) return false;
+    if (cleanCat) {
+      const cats = [
+        String(b.seatClassSummary || ''),
+        ...Object.values(b.seatClasses || {}),
+        String(b.category || '')
+      ].join(',').toLowerCase();
+      if (!cats.includes(cleanCat)) return false;
+    }
+    if (cleanCust) {
+      if (!String(b.customerName || 'Guest').toLowerCase().includes(cleanCust)) return false;
+    }
+    if (cleanSearch) {
+      const hay = [
+        b.bookingReference, b.bookingRef, b.id, b.ticketNumber, b.transactionId, b.utr,
+        b.customerName, b.movieTitle, b.movie, b.screenName,
+        ...(Array.isArray(b.seats) ? b.seats : [b.seat])
+      ].filter(Boolean).join(' ').toLowerCase();
+      if (!hay.includes(cleanSearch)) return false;
+    }
+    return true;
+  });
+
+  const cancelledMatching = tenantBookings.filter(b => {
+    const bStat = String(b.status || '').toUpperCase();
+    if (bStat !== 'CANCELLED' && bStat !== 'CANCELED') return false;
+    if (!matchesDateRange(b.cancelledAt || b.createdAt || b.showDate || '')) return false;
+    if (cleanScreenId && cleanScreenId !== 'ALL') {
+      const bScrId = String(b.screenId || '').trim();
+      const bScrName = String(b.screenName || b.screen || '').trim().toLowerCase();
+      const targetScr = tenantScreens.find(s => s.id === cleanScreenId);
+      const targetName = targetScr ? String(targetScr.name || '').trim().toLowerCase() : cleanScreenId.toLowerCase();
+      if (bScrId !== cleanScreenId && bScrName !== targetName) return false;
+    }
+    if (cleanMovie && cleanMovie !== 'all' && String(b.movieTitle || b.movie || '').trim().toLowerCase() !== cleanMovie) return false;
+    return true;
+  });
+
+  const filteredFoodOrders = (cleanTxType === 'TICKET' || cleanMovie && cleanMovie !== 'all' || cleanShowTime && cleanShowTime !== 'all' || cleanCat || cleanStatus === 'CANCELLED')
+    ? []
+    : tenantFoodOrders.filter(o => {
+      if (!matchesDateRange(o.createdAt || '')) return false;
+      if (cleanScreenId && cleanScreenId !== 'ALL') {
+        const oScrId = String(o.screenId || '').trim();
+        const oScrName = String(o.screenName || o.seatLabel || '').trim().toLowerCase();
+        const targetScr = tenantScreens.find(s => s.id === cleanScreenId);
+        const targetName = targetScr ? String(targetScr.name || '').trim().toLowerCase() : cleanScreenId.toLowerCase();
+        if (oScrId !== cleanScreenId && !oScrName.includes(targetName)) return false;
+      }
+      if (!matchesPay(o.paymentMethod || o.paymentMode || 'Cash')) return false;
+      if (cleanCust) {
+        if (!String(o.customerName || 'Guest').toLowerCase().includes(cleanCust)) return false;
+      }
+      if (cleanSearch) {
+        const hay = [
+          o.kotNumber, o.kotId, o.id, o.transactionId, o.utr, o.customerName, o.seatLabel,
+          ...(Array.isArray(o.items) ? o.items.map(i => i.name) : [])
+        ].filter(Boolean).join(' ').toLowerCase();
+        if (!hay.includes(cleanSearch)) return false;
+      }
+      return true;
+    });
+
+  const byPaymentMode = { Cash: 0, UPI: 0, Card: 0, Online: 0, Other: 0 };
+  const addPay = (mode, amt) => {
+    const b = normalizePaymentBucket(mode);
+    if (b === 'CASH') byPaymentMode.Cash += amt;
+    else if (b === 'UPI') byPaymentMode.UPI += amt;
+    else if (b === 'CARD') byPaymentMode.Card += amt;
+    else if (b === 'ONLINE') byPaymentMode.Online += amt;
+    else byPaymentMode.Other += amt;
+  };
+
+  let ticketRevenue = 0;
+  let seatsSold = 0;
+  filteredBookings.forEach(b => {
+    const amt = Number(b.totalAmount || 0);
+    ticketRevenue += amt;
+    seatsSold += Array.isArray(b.seats) && b.seats.length ? b.seats.length : 1;
+    addPay(b.paymentMethod || b.paymentMode || 'Cash', amt);
+  });
+
+  let foodRevenue = 0;
+  filteredFoodOrders.forEach(o => {
+    const amt = Number(o.totalAmount ?? o.totalAmt ?? 0);
+    foodRevenue += amt;
+    addPay(o.paymentMethod || o.paymentMode || 'Cash', amt);
+  });
+
+  ticketRevenue = round2(ticketRevenue);
+  foodRevenue = round2(foodRevenue);
+  const grossRevenue = round2(ticketRevenue + foodRevenue);
+  const ticketGst = round2(ticketRevenue - ticketRevenue / 1.18);
+  const foodGst = round2(foodRevenue - foodRevenue / 1.05);
+  const totalGst = round2(ticketGst + foodGst);
+  const netExclGst = round2(grossRevenue - totalGst);
+  const cashCollected = round2(byPaymentMode.Cash);
+  const digitalCollected = round2(byPaymentMode.UPI + byPaymentMode.Card + byPaymentMode.Online);
+  const refundTotal = round2(cancelledMatching.reduce((s, b) => s + Number(b.refundAmount || b.totalAmount || 0), 0));
+
+  const transactions = [
+    ...filteredBookings.map(b => ({
+      id: b.id,
+      ref: b.bookingReference || b.bookingRef || b.id || '-',
+      ticketNumber: b.ticketNumber || '',
+      type: 'TICKET',
+      movie: b.movieTitle || b.movie || 'Movie',
+      screenId: b.screenId || null,
+      screenName: b.screenName || b.screen || 'Screen 1',
+      showTime: b.showtime || b.showTime || '-',
+      seatClass: b.seatClassSummary || '',
+      details: `${b.movieTitle || b.movie || 'Movie'} (${Array.isArray(b.seats) ? b.seats.join(', ') : (b.seat || 'Seat')})`,
+      customer: b.customerName || 'Guest',
+      mode: String(b.paymentMethod || b.paymentMode || 'CASH').toUpperCase(),
+      paymentBucket: normalizePaymentBucket(b.paymentMethod || b.paymentMode),
+      at: b.confirmedAt || b.createdAt || b.showDate || '',
+      istDate: toIstDateIso(b.confirmedAt || b.createdAt || b.showDate || ''),
+      status: String(b.status || 'CONFIRMED').toUpperCase(),
+      amount: round2(b.totalAmount || 0)
+    })),
+    ...filteredFoodOrders.map(o => ({
+      id: o.id,
+      ref: o.kotNumber || o.kotId || o.id || '-',
+      ticketNumber: '',
+      type: 'FOOD',
+      movie: '',
+      screenId: o.screenId || null,
+      screenName: o.screenName || o.seatLabel || 'Counter',
+      showTime: '',
+      seatClass: '',
+      details: Array.isArray(o.items) ? o.items.map(i => `${i.qty || i.quantity || 1}x ${i.name}`).join(', ') : 'Food Order',
+      customer: `${o.customerName || 'Guest'} (${o.seatLabel || (o.row && o.seatNumber ? `${o.row}${o.seatNumber}` : 'Counter')})`,
+      mode: String(o.paymentMethod || o.paymentMode || 'CASH').toUpperCase(),
+      paymentBucket: normalizePaymentBucket(o.paymentMethod || o.paymentMode),
+      at: o.createdAt || '',
+      istDate: toIstDateIso(o.createdAt || ''),
+      status: String(o.paymentStatus || o.kdsStatus || 'PAID').toUpperCase(),
+      amount: round2(o.totalAmount ?? o.totalAmt ?? 0)
+    }))
+  ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+
+  const totalRecords = transactions.length;
+  const pageNum = Math.max(1, Number(page) || 1);
+  const pageSize = Math.max(0, Number(limit) || 0);
+  const pagedTransactions = pageSize > 0
+    ? transactions.slice((pageNum - 1) * pageSize, pageNum * pageSize)
+    : transactions;
+
+  return {
+    ok: true,
+    summary: {
+      companyId: companyId || null,
+      branchId: branchId || null,
+      ticketBookingsCount: filteredBookings.length,
+      cancelledBookingsCount: cancelledMatching.length,
+      seatsSold,
+      foodOrdersCount: filteredFoodOrders.length,
+      ticketRevenue,
+      foodRevenue,
+      grossRevenue,
+      ticketGst,
+      foodGst,
+      totalGst,
+      netExclGst,
+      cashCollected,
+      digitalCollected,
+      refundTotal,
+      byPaymentMode: {
+        Cash: round2(byPaymentMode.Cash),
+        UPI: round2(byPaymentMode.UPI),
+        Card: round2(byPaymentMode.Card),
+        Online: round2(byPaymentMode.Online),
+        Other: round2(byPaymentMode.Other)
+      }
+    },
+    transactions: pagedTransactions,
+    allTransactions: pageSize > 0 ? undefined : transactions,
+    totalRecords,
+    page: pageNum,
+    limit: pageSize,
+    totalPages: pageSize > 0 ? Math.max(1, Math.ceil(totalRecords / pageSize)) : 1,
+    bookings: filteredBookings,
+    cancelledBookings: cancelledMatching,
+    foodOrders: filteredFoodOrders,
+    filterOptions: {
+      branches: branches.map(b => ({ id: b.id, name: b.name || b.branchName })),
+      screens: tenantScreens.map(s => ({ id: s.id, name: s.name })),
+      movies: Array.from(movieSet).sort(),
+      showTimes: Array.from(showTimeSet).sort(),
+      categories: Array.from(catSet).sort(),
+      paymentModes: ['ALL', 'CASH', 'DIGITAL', 'UPI', 'CARD', 'ONLINE']
+    }
+  };
+}
+
 module.exports = {
   buildDistributorCollectionReport,
   buildFoodSalesReport,
   buildTaxSummaryReport,
-  buildPerformanceMisReport
+  buildPerformanceMisReport,
+  buildBoxOfficeRevenueReport
 };
