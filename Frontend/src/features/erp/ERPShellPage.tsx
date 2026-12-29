@@ -155,7 +155,7 @@ export const ERPShellPage: React.FC = () => {
   const handleSendForgotOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setForgotMsg('Sending 6-digit OTP...');
-    const res = await royalFetch<{ ok?: boolean; message?: string }>('/api/auth/forgot-password/send', {
+    const res = await royalFetch<{ ok?: boolean; message?: string; error?: string }>('/api/auth/forgot-password/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -167,14 +167,14 @@ export const ERPShellPage: React.FC = () => {
       setForgotStep('reset');
       setForgotMsg(res.json.message || 'OTP sent to your registered Gmail.');
     } else {
-      setForgotMsg(res.json?.message || 'Unable to send OTP.');
+      setForgotMsg(res.json?.error || res.json?.message || 'Unable to send OTP.');
     }
   };
 
   const handleResetForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setForgotMsg('Updating password...');
-    const res = await royalFetch<{ ok?: boolean; message?: string }>('/api/auth/forgot-password/reset', {
+    const res = await royalFetch<{ ok?: boolean; message?: string; error?: string }>('/api/auth/forgot-password/reset', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -188,7 +188,7 @@ export const ERPShellPage: React.FC = () => {
       setForgotOpen(false);
       setAuthMsg('Password updated. Please sign in with your new password.');
     } else {
-      setForgotMsg(res.json?.message || 'Invalid OTP or password.');
+      setForgotMsg(res.json?.error || res.json?.message || 'Invalid OTP or password.');
     }
   };
 
