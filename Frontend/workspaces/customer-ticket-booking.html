@@ -2182,8 +2182,8 @@
 
         <div class="nav-actions royal-customer-actions">
           <button type="button" id="headerMovieManager" class="header-btn" style="display:inline-flex!important;align-items:center;gap:5px;background:#fff1dd!important;color:#7c3500!important;border:2px solid #e87900!important;font-weight:800;white-space:nowrap;" onclick="openKioskMovieManager()" title="Add, edit or remove movies">⚙ Manage Movies</button>
-          <button class="header-btn royal-location-btn" onclick="showScreen('screen-branches')" aria-label="Choose cinema location">
-            <i data-lucide="map-pin" class="rc-icon-btn" aria-hidden="true"></i> <span id="headerBranchName">Select Branch</span>
+          <button class="header-btn royal-location-btn" onclick="handleWebsiteBranchButtonClick()" aria-label="Choose cinema location">
+            <i data-lucide="map-pin" class="rc-icon-btn" aria-hidden="true"></i> <span id="headerBranchName">Loading branch...</span>
           </button>
           <button class="royal-profile-button" id="customerProfileButton" type="button" onclick="openCustomerLogin()" aria-label="Customer profile and login" title="Profile / Login">
             <span id="customerProfileInitial" hidden></span><svg id="customerProfileIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -3626,17 +3626,17 @@
             (previousNumber && activeBranch.screens.find(screen => Number(screen.screenNumber) === Number(previousNumber))) ||
             activeBranch.screens[0];
           if (activeScreen.id !== previousScreenId) selectedSeats.clear();
-          const cityLabel = activeBranch.city || activeBranch.name || 'Cinema';
+          const branchDisplayLabel = activeBranch.name || activeBranch.city || qBranchName || 'Main Branch';
           const chipEl = document.getElementById('currentBranchChip');
-          if (chipEl) chipEl.textContent = cityLabel;
+          if (chipEl) chipEl.textContent = branchDisplayLabel;
           const hdrNameEl = document.getElementById('headerBranchName');
-          if (hdrNameEl) hdrNameEl.textContent = cityLabel;
+          if (hdrNameEl) hdrNameEl.textContent = branchDisplayLabel;
           const hdrLblEl = document.getElementById('hdrBranchLabel');
-          if (hdrLblEl) hdrLblEl.textContent = `${cityLabel.toUpperCase()} · ${(activeScreen.name || 'SCREEN 1').toUpperCase()}`;
+          if (hdrLblEl) hdrLblEl.textContent = `${branchDisplayLabel.toUpperCase()} · ${(activeScreen.name || 'SCREEN 1').toUpperCase()}`;
           const catHeadEl = document.getElementById('catalogHeading');
-          if (catHeadEl) catHeadEl.textContent = `Now Showing at ${activeBranch.name}`;
+          if (catHeadEl) catHeadEl.textContent = `Now Showing at ${branchDisplayLabel}`;
           const canvasLblEl = document.getElementById('canvasScreenName');
-          if (canvasLblEl) canvasLblEl.textContent = `${activeScreen.name} (${cityLabel})`;
+          if (canvasLblEl) canvasLblEl.textContent = `${activeScreen.name} (${branchDisplayLabel})`;
           syncScheduledShowTime();
           syncBookingInvoiceEntityUi();
           if (typeof renderScreenPicker === 'function') renderScreenPicker();
@@ -3654,12 +3654,61 @@
         }
       } catch (_) {}
     }
+    (function hydrateInitialBranchHeaderFromUrl() {
+      try {
+        const up = new URLSearchParams(window.location.search);
+        const uBrId = up.get('branchId') || '';
+        const uBrName = up.get('branchName') || '';
+        const uCompId = up.get('companyId') || '';
+        const uCompName = up.get('company') || '';
+        if (uBrId || uBrName) {
+          activeBranch = {
+            ...activeBranch,
+            id: uBrId || activeBranch.id,
+            name: uBrName || activeBranch.name,
+            city: uBrName || activeBranch.city,
+            companyId: uCompId || activeBranch.companyId,
+            companyName: uCompName || activeBranch.companyName
+          };
+          const hName = document.getElementById('headerBranchName');
+          if (hName && uBrName) hName.textContent = uBrName;
+          const hLbl = document.getElementById('hdrBranchLabel');
+          if (hLbl && uBrName) hLbl.textContent = uBrName.toUpperCase();
+        }
+      } catch (_) {}
+    })();
+
+    function handleWebsiteBranchButtonClick() {
+      try {
+        const isEmbedded = new URLSearchParams(window.location.search).get('embed') === '1';
+        if (isEmbedded && window.parent && window.parent !== window && typeof window.parent.openBranchSelectorModal === 'function') {
+          window.parent.openBranchSelectorModal();
+          return;
+        }
+      } catch (_) {}
+      showScreen('screen-branches');
+    }
+
     syncPublishedClientScreens();
 
     window.addEventListener('message', (event) => {
       if (event.origin !== window.location.origin) return;
       if (event.data && event.data.type === 'rc-branch-changed') {
-        syncPublishedClientScreens(event.data.branchId || '', event.data.companyId || '');
+        const newBrId = event.data.branchId || '';
+        const newBrName = event.data.branchName || '';
+        const newCompId = event.data.companyId || '';
+        if (newBrName) {
+          const hName = document.getElementById('headerBranchName');
+          if (hName) hName.textContent = newBrName;
+          const hLbl = document.getElementById('hdrBranchLabel');
+          if (hLbl) hLbl.textContent = newBrName.toUpperCase();
+        }
+        selectedSeats.clear();
+        pricingQuoteKey = '';
+        pricingQuotes = {};
+        kioskMovies = [];
+        kioskShows = [];
+        syncPublishedClientScreens(newBrId, newCompId);
       }
     });
 

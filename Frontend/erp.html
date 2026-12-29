@@ -3053,8 +3053,8 @@ body.rc-sidebar-collapsed #sidebarExpandBtn { display: none; }
       localStorage.setItem('rc_active_branch_' + cid, branchId);
     } catch (_) {}
     const disp = document.getElementById('currentBranchDisplay');
+    const compName = currentUser?.companyName ? String(currentUser.companyName).trim() : '';
     if (disp) {
-      const compName = currentUser?.companyName ? String(currentUser.companyName).trim() : '';
       let cleanName = String(tName).trim();
       if (compName && cleanName.toLowerCase().startsWith(compName.toLowerCase() + ' - ')) {
         cleanName = cleanName.slice(compName.length + 3);
