@@ -230,6 +230,7 @@ export const ERPShellPage: React.FC = () => {
   };
 
   const routeMap: Record<string, string> = {
+    command: '/command-center',
     'command-center': '/command-center',
     foodpos: '/food',
     boxoffice: '/counter',
