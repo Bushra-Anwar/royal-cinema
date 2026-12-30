@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { royalFetch } from '../../api/royalApiClient';
 import { useSession } from '../../hooks/useSession';
 import { Button, Container, Modal, ResponsiveTable } from '../../components/ui';
+import { MovieManagerModal, type CastMember, type MovieRecord } from '../erp/MovieManagerModal';
 import './customer-booking.css';
 
 interface BranchItem {
@@ -30,9 +31,17 @@ interface MovieItem {
   language?: string;
   genre?: string;
   certificate?: string;
+  certification?: string;
   durationMinutes?: number;
   basePrice?: number;
   posterUrl?: string;
+  backdropUrl?: string;
+  trailerUrl?: string;
+  synopsis?: string;
+  description?: string;
+  director?: string;
+  directorImage?: string;
+  castMembers?: CastMember[];
   rating?: string | number;
   status?: string;
 }
@@ -119,7 +128,8 @@ export const CustomerBookingPage: React.FC = () => {
   const [promoCode, setPromoCode] = useState<string>('');
   const [quote, setQuote] = useState<QuoteData | null>(null);
   const [promoMsg, setPromoMsg] = useState<string>('');
-  const [activeView, setActiveView] = useState<'movies' | 'booking' | 'offers'>('movies');
+  const [activeView, setActiveView] = useState<'movies' | 'detail' | 'booking' | 'offers'>('movies');
+  const [movieManagerOpen, setMovieManagerOpen] = useState(false);
   const [offers, setOffers] = useState<PublicOfferItem[]>([]);
   const [offersLoading, setOffersLoading] = useState(false);
   const [selectedOffer, setSelectedOffer] = useState<PublicOfferItem | null>(null);
@@ -388,7 +398,18 @@ export const CustomerBookingPage: React.FC = () => {
             <div>
               <div style={{ fontWeight: 800, fontSize: 15, color: '#1e1b18' }}>{resolvedCompanyName}</div>
               <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', color: '#8e631b', textTransform: 'uppercase' }}>{resolvedBranchName}</div>
-            </div>
+              <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
           </button>
 
           <nav className="desktop-nav-links royal-main-nav" aria-label="Main navigation" style={{ display: 'flex', gap: 20, fontSize: 13.5, fontWeight: 700 }}>
@@ -401,6 +422,16 @@ export const CustomerBookingPage: React.FC = () => {
           </nav>
 
           <div className="nav-actions royal-customer-actions" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {session.authenticated && (
+              <button
+                type="button"
+                className="header-btn"
+                onClick={() => setMovieManagerOpen(true)}
+                style={{ padding: '7px 12px', borderRadius: 10, border: '2px solid #e87900', background: '#fff1dd', color: '#7c3500', fontSize: 12.5, fontWeight: 800, cursor: 'pointer' }}
+              >
+                ⚙ Manage Movies
+              </button>
+            )}
             {branches.length > 0 && (
               <select
                 className="header-btn royal-location-btn"
@@ -429,8 +460,30 @@ export const CustomerBookingPage: React.FC = () => {
             >
               Legal
             </Link>
-          </div>
-        </div>
+            <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
+          <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
       </header>
 
       <div className="page-container">
@@ -440,7 +493,18 @@ export const CustomerBookingPage: React.FC = () => {
               <div className="royal-hero-copy">
                 <div className="royal-eyebrow">
                   <span /> NOW PLAYING AT <strong>{resolvedCompanyName.toUpperCase()}</strong>
-                </div>
+                  <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                 <h1>Every story deserves<br /><em>the big screen.</em></h1>
                 <p>Feel every frame, every sound, every emotion. Your next cinema night starts here.</p>
                 <div className="royal-hero-actions">
@@ -459,20 +523,53 @@ export const CustomerBookingPage: React.FC = () => {
                     className="royal-watch-featured"
                     onClick={() => {
                       if (activeMovie) setSelectedMovieId(activeMovie.id);
-                      setActiveView('booking');
+                      setActiveView('detail');
                     }}
                   >
                     <span className="royal-play-icon" aria-hidden="true">▶</span> Explore movie
                   </button>
-                </div>
+                  <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                 <div className="royal-tech-notes">
                   <span><b>4K</b><small>Laser projection</small></span>
                   <i />
                   <span><b>Dolby</b><small>Atmos sound</small></span>
                   <i />
                   <span><b>7.1</b><small>Surround audio</small></span>
-                </div>
-              </div>
+                  <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
+                <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
 
               <button
                 type="button"
@@ -498,11 +595,33 @@ export const CustomerBookingPage: React.FC = () => {
                 <div>
                   <span className="royal-eyebrow">CURATED FOR YOU</span>
                   <h2 className="sec-title">What do you want to watch?</h2>
-                </div>
+                  <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                 <button type="button" className="royal-text-link" onClick={() => setActiveView('booking')}>
                   Book seats directly →
                 </button>
-              </div>
+                <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
 
               <div className="search-box-row">
                 <div className="search-bar">
@@ -512,7 +631,18 @@ export const CustomerBookingPage: React.FC = () => {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />
-                </div>
+                  <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                 <select
                   className="branch-pill-btn"
                   value={languageFilter}
@@ -524,31 +654,86 @@ export const CustomerBookingPage: React.FC = () => {
                     <option key={lang} value={lang}>{lang}</option>
                   ))}
                 </select>
-              </div>
+                <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
 
               <div className="pill-tabs">
                 <button type="button" className={`pill-tab ${categoryTab === 'now' ? 'active' : ''}`} onClick={() => setCategoryTab('now')}>Now Playing</button>
                 <button type="button" className={`pill-tab ${categoryTab === 'soon' ? 'active' : ''}`} onClick={() => setCategoryTab('soon')}>Coming Soon</button>
                 <button type="button" className={`pill-tab ${categoryTab === 'top' ? 'active' : ''}`} onClick={() => setCategoryTab('top')}>Dolby Atmos Specials</button>
-              </div>
+                <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
 
               <div className="sec-header">
                 <div>
                   <h2 className="sec-title">Now Showing</h2>
                   <small className="sec-subtitle">Hardware-accelerated 3D view &amp; instant atomic seat booking</small>
-                </div>
-              </div>
+                  <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
+                <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
 
               {filteredMovies.length === 0 ? (
                 <div style={{ padding: 36, textAlign: 'center', border: '1.5px dashed #e2d5c8', borderRadius: 16, background: '#fffaf5' }}>
                   <p style={{ margin: 0, fontWeight: 700, color: '#1e1b18' }}>No movies scheduled for the current filter.</p>
-                </div>
+                  <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
               ) : (
                 <div className="movie-cards-grid">
                   {filteredMovies.map((m) => (
                     <article
                       key={m.id}
-                      onClick={() => { setSelectedMovieId(m.id); setActiveView('booking'); }}
+                      onClick={() => { setSelectedMovieId(m.id); setActiveView('detail'); }}
                       style={{ border: '1px solid #eadfd4', borderRadius: 16, overflow: 'hidden', background: '#fff', cursor: 'pointer', display: 'flex', flexDirection: 'column' }}
                     >
                       <div style={{ aspectRatio: '3/4', background: '#1e1b18', position: 'relative' }}>
@@ -557,7 +742,18 @@ export const CustomerBookingPage: React.FC = () => {
                         ) : (
                           <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 800, padding: 16, textAlign: 'center' }}>{m.title}</div>
                         )}
-                      </div>
+                        <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                       <div style={{ padding: 14 }}>
                         <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#1e1b18' }}>{m.title}</h3>
                         <p style={{ margin: '4px 0 10px', fontSize: 12, color: '#64748b' }}>
@@ -566,10 +762,32 @@ export const CustomerBookingPage: React.FC = () => {
                         <button type="button" className="btn-action-primary" style={{ width: '100%', justifyContent: 'center' }}>
                           Book Tickets →
                         </button>
-                      </div>
+                        <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                     </article>
                   ))}
-                </div>
+                  <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
               )}
             </section>
 
@@ -578,7 +796,18 @@ export const CustomerBookingPage: React.FC = () => {
                 <span className="royal-eyebrow">A LITTLE EXTRA MAGIC</span>
                 <h2>Make movie night a little more special.</h2>
                 <p>Find your next favourite story, then pick your seats in a few clicks.</p>
-              </div>
+                <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
               <button type="button" className="btn-action-primary" onClick={() => setActiveView('offers')}>
                 View active offers <span aria-hidden="true">→</span>
               </button>
@@ -589,11 +818,82 @@ export const CustomerBookingPage: React.FC = () => {
                 <span className="royal-eyebrow">BEYOND CINEMA</span>
                 <h2>Not just a movie.<br />A whole new world.</h2>
                 <p>Crystal-clear projection, immersive sound and comfort crafted around you.</p>
-              </div>
+                <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
               <article><small>01</small><div className="royal-feature-icon" aria-hidden="true">◉</div><h3>Dolby Atmos</h3><p>Sound that moves around you with breathtaking realism.</p></article>
               <article><small>02</small><div className="royal-feature-icon" aria-hidden="true">✦</div><h3>Laser 4K</h3><p>Richer blacks and brilliant detail in every frame.</p></article>
               <article><small>03</small><div className="royal-feature-icon" aria-hidden="true">▱</div><h3>Luxe seating</h3><p>Extra space and plush recliners for total comfort.</p></article>
             </section>
+          </section>
+        )}
+
+        {activeView === 'detail' && activeMovie && (
+          <section className="view-screen active" id="screen-detail">
+            <div style={{ marginBottom: 14 }}>
+              <button type="button" className="header-btn" onClick={() => setActiveView('movies')}>← Back to Movies</button>
+            </div>
+            <div className="hero-movie-detail">
+              <div
+                className="hero-poster"
+                style={activeMovie.posterUrl ? { backgroundImage: `url(${activeMovie.posterUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
+              />
+              <div className="hero-info-pane">
+                <div className="hero-badge-row">
+                  <span className="tag-badge red">{activeMovie.certification || activeMovie.certificate || 'UA'}</span>
+                  <span className="tag-badge">{activeMovie.durationMinutes || 140} min</span>
+                  <span className="tag-badge">{activeMovie.language || 'Hindi'}</span>
+                  <span className="tag-badge">★ {activeMovie.rating || '8.5'}</span>
+                </div>
+                <h1>{activeMovie.title}</h1>
+                <p className="hero-description">{activeMovie.synopsis || activeMovie.description || 'Experience this feature film in 4K Laser & Dolby Atmos.'}</p>
+                <div className="rc-detail-actions" style={{ marginTop: 16 }}>
+                  <button type="button" className="btn-action-primary" onClick={() => setActiveView('booking')}>▣ Book tickets</button>
+                  {activeMovie.trailerUrl && (
+                    <a href={activeMovie.trailerUrl} target="_blank" rel="noreferrer" className="header-btn">▶ Official trailer</a>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {(activeMovie.director || (activeMovie.castMembers && activeMovie.castMembers.length > 0)) && (
+              <div style={{ marginTop: 28, padding: 20, borderRadius: 18, background: '#fff', border: '1px solid #eadfd4' }}>
+                <h2 style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 800, color: '#1e1b18' }}>Cast &amp; Creative Team</h2>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 14 }}>
+                  {activeMovie.director && (
+                    <div style={{ border: '1px solid #eadfd4', borderRadius: 14, overflow: 'hidden', background: '#faf8f5', textAlign: 'center', padding: 10 }}>
+                      {activeMovie.directorImage ? (
+                        <img src={activeMovie.directorImage} alt={activeMovie.director} style={{ width: 76, height: 76, borderRadius: '50%', objectFit: 'cover', margin: '0 auto 8px' }} />
+                      ) : (
+                        <div style={{ width: 76, height: 76, borderRadius: '50%', background: '#eadfd4', margin: '0 auto 8px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>{activeMovie.director.slice(0, 1)}</div>
+                      )}
+                      <div style={{ fontWeight: 800, fontSize: 13 }}>{activeMovie.director}</div>
+                      <div style={{ fontSize: 11, color: '#ea580c', fontWeight: 700 }}>Director</div>
+                    </div>
+                  )}
+                  {(activeMovie.castMembers || []).map((c, idx) => (
+                    <div key={idx} style={{ border: '1px solid #eadfd4', borderRadius: 14, overflow: 'hidden', background: '#faf8f5', textAlign: 'center', padding: 10 }}>
+                      {c.image ? (
+                        <img src={c.image} alt={c.name} style={{ width: 76, height: 76, borderRadius: '50%', objectFit: 'cover', margin: '0 auto 8px' }} />
+                      ) : (
+                        <div style={{ width: 76, height: 76, borderRadius: '50%', background: '#eadfd4', margin: '0 auto 8px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>{(c.name || 'A').slice(0, 1)}</div>
+                      )}
+                      <div style={{ fontWeight: 800, fontSize: 13 }}>{c.name}</div>
+                      <div style={{ fontSize: 11, color: '#64748b' }}>{c.character || 'Cast'}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
         )}
 
@@ -605,7 +905,18 @@ export const CustomerBookingPage: React.FC = () => {
                   <span className="text-xs font-extrabold uppercase tracking-wider text-royal-orange">Cinema Promotions</span>
                   <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">Active Offers &amp; Deals</h1>
                   <p className="mt-1.5 text-sm text-royal-ink-muted">Tap any offer to view full eligibility conditions and apply it to your booking.</p>
-                </div>
+                  <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                 <Button variant="outline" size="sm" onClick={() => setActiveView('movies')}>← Back to Movies</Button>
               </header>
 
@@ -617,8 +928,30 @@ export const CustomerBookingPage: React.FC = () => {
                   <p className="mt-1 text-sm text-royal-ink-muted">Check back soon for new ticket promotions, or browse currently playing movies.</p>
                   <div className="mt-4">
                     <Button variant="primary" size="sm" onClick={() => setActiveView('movies')}>Explore Movies →</Button>
-                  </div>
-                </div>
+                    <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
+                  <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                   {offers.map((offer) => {
@@ -646,27 +979,93 @@ export const CustomerBookingPage: React.FC = () => {
                             <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-amber-900 to-orange-700 text-white">
                               <span className="text-2xl font-black">{badge}</span>
                               <span className="mt-2 text-sm opacity-90">{offer.name || 'Special Offer'}</span>
-                            </div>
+                              <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                           )}
                           <span className="absolute top-3 left-3 rounded-full bg-royal-orange px-3 py-1 text-[11px] font-extrabold text-white shadow">{badge}</span>
-                        </div>
+                          <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                         <div className="p-4 flex flex-col gap-2 flex-1">
                           <h3 className="font-display text-base font-bold text-royal-ink">{offer.name || 'Special Offer'}</h3>
                           <p className="text-xs text-royal-ink-muted line-clamp-2">{offer.description || 'Limited time cinema promotion.'}</p>
                           <div className="mt-auto pt-2 border-t border-royal-border flex items-center justify-between text-[11px] text-royal-ink-muted">
                             <span>{offer.movieNames?.length ? offer.movieNames.join(', ') : 'All Movies'}</span>
                             <span>{daysLabel}</span>
-                          </div>
+                            <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                           {offer.code && (
                             <div className="rounded-lg border border-dashed border-orange-300 bg-orange-50 px-2.5 py-1 text-center text-xs font-bold text-orange-800">
                               Code: {offer.code}
-                            </div>
+                              <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                           )}
-                        </div>
+                          <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                       </article>
                     );
                   })}
-                </div>
+                  <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
               )}
 
               <Modal open={Boolean(selectedOffer)} onClose={() => setSelectedOffer(null)} title={selectedOffer?.name || 'Offer Details'}>
@@ -678,7 +1077,18 @@ export const CustomerBookingPage: React.FC = () => {
                       ) : (
                         <div className="p-10 text-center text-white font-bold">{selectedOffer.name}</div>
                       )}
-                    </div>
+                      <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                     <div className="space-y-3 text-sm">
                       <p className="text-royal-ink-muted">{selectedOffer.description || 'Applicable on eligible movie bookings.'}</p>
                       <div className="rounded-xl bg-royal-surface-2 border border-royal-border p-3 text-xs space-y-1.5">
@@ -687,7 +1097,18 @@ export const CustomerBookingPage: React.FC = () => {
                         <div><strong>Validity:</strong> {(selectedOffer.startDate || selectedOffer.endDate) ? `${selectedOffer.startDate || 'Now'} to ${selectedOffer.endDate || 'Ongoing'}` : 'Limited Time'}</div>
                         <div><strong>Min Tickets:</strong> {selectedOffer.minTickets || 1}</div>
                         {selectedOffer.code && <div><strong>Promo Code:</strong> <code>{selectedOffer.code}</code></div>}
-                      </div>
+                        <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                       <div className="flex gap-2 pt-1">
                         <Button
                           variant="primary"
@@ -702,9 +1123,42 @@ export const CustomerBookingPage: React.FC = () => {
                           Book with this Offer →
                         </Button>
                         <Button variant="outline" size="sm" onClick={() => setSelectedOffer(null)}>Close</Button>
-                      </div>
-                    </div>
-                  </div>
+                        <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
+                      <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
+                    <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                 )}
               </Modal>
             </Container>
@@ -718,7 +1172,18 @@ export const CustomerBookingPage: React.FC = () => {
                 <div>
                   <Button variant="outline" size="sm" onClick={() => setActiveView('movies')}>← Back to Movies</Button>
                   <h1 className="mt-3 font-display text-2xl font-bold text-royal-ink">{activeMovie?.title || 'Select Seats & Showtime'}</h1>
-                </div>
+                  <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                 <input
                   type="date"
                   className="min-h-[40px] rounded-xl border border-royal-border-strong bg-white px-3 text-sm"
@@ -726,7 +1191,18 @@ export const CustomerBookingPage: React.FC = () => {
                   onChange={(e) => setSelectedDate(e.target.value)}
                   aria-label="Show Date"
                 />
-              </div>
+                <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 <section className="lg:col-span-8 min-w-0 rounded-2xl bg-white border border-royal-border p-5 sm:p-6 shadow-xs">
@@ -750,12 +1226,34 @@ export const CustomerBookingPage: React.FC = () => {
                         </>
                       )}
                     </select>
-                  </div>
+                    <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
 
                   <div className="mb-6 text-center">
                     <div className="mx-auto max-w-md h-2 rounded-full bg-royal-orange/30 mb-1.5" />
                     <p className="text-[11px] uppercase tracking-widest text-royal-ink-muted font-semibold">Screen This Way</p>
-                  </div>
+                    <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
 
                   <div className="overflow-x-auto pb-2">
                     <div className="inline-flex flex-col gap-2 min-w-max mx-auto">
@@ -779,11 +1277,55 @@ export const CustomerBookingPage: React.FC = () => {
                                 </button>
                               );
                             })}
-                          </div>
-                        </div>
+                            <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
+                          <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                       ))}
-                    </div>
-                  </div>
+                      <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
+                    <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                 </section>
 
                 <aside className="lg:col-span-4 min-w-0 rounded-2xl bg-white border border-royal-border p-5 sm:p-6 shadow-xs">
@@ -793,17 +1335,50 @@ export const CustomerBookingPage: React.FC = () => {
                       <p><strong className="text-royal-ink">Movie:</strong> {activeMovie?.title || 'Select a Movie'}</p>
                       <p><strong className="text-royal-ink">Show:</strong> {selectedDate} · {showTime}</p>
                       <p><strong className="text-royal-ink">Seats:</strong> {selectedSeats.length > 0 ? selectedSeats.join(', ') : 'None'}</p>
-                    </div>
+                      <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                     <div className="flex gap-2">
                       <input className={fieldClass} placeholder="Promo Code" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} />
                       <Button type="button" variant="outline" size="md" onClick={() => void requestQuote(selectedSeats, promoCode)}>Apply</Button>
-                    </div>
+                      <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                     {promoMsg && <p className="text-xs text-royal-orange font-medium">{promoMsg}</p>}
                     <div className="rounded-xl bg-royal-surface-2 border border-royal-border p-3.5 text-sm space-y-1">
                       <div className="flex justify-between"><span>Base Total</span><span>₹{quote?.baseTotal ?? fallbackTotal}</span></div>
                       {quote?.discountAmount ? <div className="flex justify-between text-emerald-700"><span>Discount</span><span>-₹{quote.discountAmount}</span></div> : null}
                       <div className="flex justify-between font-bold text-base pt-1.5 border-t border-royal-border"><span>Payable</span><span>₹{payableTotal}</span></div>
-                    </div>
+                      <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                     <input className={fieldClass} placeholder="Your Full Name" value={customer.name} onChange={(e) => setCustomer({ ...customer, name: e.target.value })} required />
                     <input className={fieldClass} placeholder="Mobile Number" value={customer.mobile} onChange={(e) => setCustomer({ ...customer, mobile: e.target.value })} required />
                     <input type="email" className={fieldClass} placeholder="Email Address" value={customer.email} onChange={(e) => setCustomer({ ...customer, email: e.target.value })} required />
@@ -819,11 +1394,33 @@ export const CustomerBookingPage: React.FC = () => {
                   </form>
                   {bookingMsg && <p role="status" className="mt-3 text-sm font-medium text-royal-orange">{bookingMsg}</p>}
                 </aside>
-              </div>
+                <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
             </Container>
           </main>
         )}
-      </div>
+        <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
 
       <Modal open={ticketModalOpen} onClose={() => setTicketModalOpen(false)} title="Digital E-Ticket Confirmed">
         <div className="space-y-3 text-sm">
@@ -841,17 +1438,61 @@ export const CustomerBookingPage: React.FC = () => {
                   <div>{dtVal} · {tmVal}</div>
                   <div className="font-bold text-royal-ink">Seat: {seat}</div>
                   <div className="text-[11px] font-mono text-royal-ink-muted">{confirmedRecord?.bookingId || confirmedBookingId}</div>
-                </div>
+                  <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
                 <div className="flex-1 p-3.5 space-y-1">
                   <p className="font-bold text-royal-ink">{mvName}</p>
                   <p className="text-xs text-royal-ink-muted">{coName} — {brName}</p>
                   <p className="text-xs"><strong>Screen:</strong> {confirmedRecord?.screenName || 'Screen 1'} · <strong>Seat:</strong> {seat}</p>
                   <p className="text-xs"><strong>Total Paid:</strong> ₹{confirmedRecord?.amount ?? payableTotal}</p>
-                </div>
-              </div>
+                  <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
+                <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
             );
           })}
-        </div>
+          <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
+    </div>
       </Modal>
 
       <Modal open={historyOpen} onClose={() => setHistoryOpen(false)} title="My Ticket Bookings">
@@ -884,6 +1525,17 @@ export const CustomerBookingPage: React.FC = () => {
           </ResponsiveTable>
         )}
       </Modal>
+      <MovieManagerModal
+        open={movieManagerOpen}
+        onClose={() => setMovieManagerOpen(false)}
+        movie={null}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens.map((s) => ({ id: s.id, name: s.name || s.screenName || s.id }))}
+        onSaved={async () => {
+          const res = await royalFetch<{ ok?: boolean; movies?: MovieItem[] }>('/api/public/movies');
+          if (res.ok && Array.isArray(res.json?.movies)) setMovies(res.json!.movies);
+        }}
+      />
     </div>
   );
 };

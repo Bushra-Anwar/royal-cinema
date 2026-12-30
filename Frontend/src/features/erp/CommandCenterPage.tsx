@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { royalFetch } from '../../api/royalApiClient';
 import { useSession } from '../../hooks/useSession';
 import { Button, Modal, ResponsiveTable, SidebarShell, type SidebarItem } from '../../components/ui';
+import { MovieManagerModal, type MovieRecord } from './MovieManagerModal';
 
 interface AnalyticsData {
   totalRevenue?: number;
@@ -87,6 +88,8 @@ export const CommandCenterPage: React.FC = () => {
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [movies, setMovies] = useState<MovieRow[]>([]);
   const [movieViewTab, setMovieViewTab] = useState<'ACTIVE' | 'ARCHIVED'>('ACTIVE');
+  const [movieModalOpen, setMovieModalOpen] = useState(false);
+  const [editingMovie, setEditingMovie] = useState<MovieRecord | null>(null);
   const [shows, setShows] = useState<ShowRow[]>([]);
   const [screens, setScreens] = useState<ScreenRow[]>([]);
   const [entitlement, setEntitlement] = useState<{ maxScreens?: number; usedScreens?: number }>({});
@@ -481,7 +484,12 @@ export const CommandCenterPage: React.FC = () => {
           <div className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <form onSubmit={handleSaveMovie} className="bg-white border border-royal-border rounded-2xl p-5 space-y-3">
-                <h2 className="font-bold text-base text-royal-ink">Add Movie</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-bold text-base text-royal-ink">Add Movie</h2>
+                  <Button type="button" variant="outline" size="sm" onClick={() => { setEditingMovie(null); setMovieModalOpen(true); }}>
+                    ⚙ Full Movie Manager
+                  </Button>
+                </div>
                 <input className={fieldClass} placeholder="Movie Title *" value={movieForm.title} onChange={(e) => setMovieForm({ ...movieForm, title: e.target.value })} required />
                 <div className="grid grid-cols-2 gap-2.5">
                   <input className={fieldClass} placeholder="Language" value={movieForm.language} onChange={(e) => setMovieForm({ ...movieForm, language: e.target.value })} />
@@ -560,7 +568,10 @@ export const CommandCenterPage: React.FC = () => {
                           <td className="py-2 pr-3 font-semibold">{m.title}</td>
                           <td className="py-2 pr-3">{m.language || '-'}</td>
                           <td className="py-2 pr-3">{m.archived ? 'Archived' : (m.availabilityStatus || 'Active')}</td>
-                          <td className="py-2">
+                          <td className="py-2 flex flex-wrap gap-1.5">
+                            <Button variant="outline" size="sm" onClick={() => { setEditingMovie(m as unknown as MovieRecord); setMovieModalOpen(true); }}>
+                              Edit
+                            </Button>
                             <Button variant="outline" size="sm" onClick={() => void handleArchiveMovie(m)}>
                               {m.archived ? 'Restore' : 'Archive'}
                             </Button>
@@ -814,6 +825,14 @@ export const CommandCenterPage: React.FC = () => {
           </div>
         </div>
       </Modal>
+      <MovieManagerModal
+        open={movieModalOpen}
+        onClose={() => setMovieModalOpen(false)}
+        movie={editingMovie}
+        movies={movies as unknown as MovieRecord[]}
+        screens={screens}
+        onSaved={loadAll}
+      />
     </SidebarShell>
   );
 };
