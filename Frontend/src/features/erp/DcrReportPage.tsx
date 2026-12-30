@@ -40,6 +40,10 @@ export const DcrReportPage: React.FC = () => {
   const [screenFilter, setScreenFilter] = useState('ALL');
   const [movieFilter, setMovieFilter] = useState('');
   const [paymentFilter, setPaymentFilter] = useState('ALL');
+  const [distributorFilter, setDistributorFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [offerFilter, setOfferFilter] = useState('');
+  const [sourceFilter, setSourceFilter] = useState('ALL');
   const [branchId, setBranchId] = useState(() => searchParams.get('branchId') || '');
   const [state, setState] = useState<ReportState>({ loading: false, error: null, payload: null });
 
@@ -65,6 +69,10 @@ export const DcrReportPage: React.FC = () => {
         qs.set('payment', paymentFilter);
         qs.set('paymentMode', paymentFilter);
       }
+      if (distributorFilter.trim()) qs.set('distributor', distributorFilter.trim());
+      if (categoryFilter && categoryFilter !== 'ALL') qs.set('category', categoryFilter);
+      if (offerFilter.trim()) qs.set('offer', offerFilter.trim());
+      if (sourceFilter && sourceFilter !== 'ALL') qs.set('source', sourceFilter);
       if (branchId.trim()) qs.set('branchId', branchId.trim());
 
       const res = await royalFetch<Record<string, unknown>>(`${ENDPOINTS[type]}?${qs.toString()}`);
@@ -210,6 +218,52 @@ export const DcrReportPage: React.FC = () => {
             placeholder="All"
             className="h-9 px-3 rounded-lg border border-royal-border bg-white text-sm w-28"
           />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-royal-muted mb-1">Distributor</label>
+          <input
+            type="text"
+            value={distributorFilter}
+            onChange={(e) => setDistributorFilter(e.target.value)}
+            placeholder="All Distributors"
+            className="h-9 px-3 rounded-lg border border-royal-border bg-white text-sm w-32"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-royal-muted mb-1">Ticket Category</label>
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="h-9 px-3 rounded-lg border border-royal-border bg-white text-sm"
+          >
+            <option value="ALL">All Classes</option>
+            <option value="Silver">Silver</option>
+            <option value="Gold">Gold</option>
+            <option value="Platinum">Platinum</option>
+            <option value="VIP">VIP</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-royal-muted mb-1">Offer / Promo</label>
+          <input
+            type="text"
+            value={offerFilter}
+            onChange={(e) => setOfferFilter(e.target.value)}
+            placeholder="All Offers"
+            className="h-9 px-3 rounded-lg border border-royal-border bg-white text-sm w-28"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-royal-muted mb-1">Booking Source</label>
+          <select
+            value={sourceFilter}
+            onChange={(e) => setSourceFilter(e.target.value)}
+            className="h-9 px-3 rounded-lg border border-royal-border bg-white text-sm"
+          >
+            <option value="ALL">All Sources</option>
+            <option value="BOX_OFFICE">Box Office</option>
+            <option value="ONLINE">Online Web</option>
+          </select>
         </div>
         <Button onClick={() => void loadReport(reportType)}>Generate Report</Button>
         <Button variant="secondary" onClick={() => window.print()}>Print / Multi-Page PDF</Button>

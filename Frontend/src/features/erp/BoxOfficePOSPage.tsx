@@ -38,6 +38,9 @@ interface BookingRow {
 const SIDEBAR_ITEMS: SidebarItem[] = [
   { id: 'ticket', label: 'Ticket Booking', badge: 'POS' },
   { id: 'bookings', label: 'Bookings & Refunds' },
+  { id: 'qr', label: 'QR Gate Scanner' },
+  { id: 'distributors', label: 'Distributors' },
+  { id: 'audit', label: 'Audit & Security' },
   { id: 'shift', label: 'Shift & Settlement' }
 ];
 
@@ -64,6 +67,11 @@ export const BoxOfficePOSPage: React.FC = () => {
   const [openingCash, setOpeningCash] = useState<string>('2000');
   const [actualCash, setActualCash] = useState<string>('');
   const [activeShiftId, setActiveShiftId] = useState<string>('');
+  const [gateCode, setGateCode] = useState<string>('');
+  const [gateResult, setGateResult] = useState<string>('');
+  const [scanLogs, setScanLogs] = useState<Array<{ id?: string; ticketCode?: string; status?: string; screenName?: string; scannedAt?: string }>>([]);
+  const [distributors, setDistributors] = useState<Array<{ id: string; companyName?: string; contactPerson?: string; gstin?: string }>>([]);
+  const [auditLogs, setAuditLogs] = useState<Array<{ id?: string; action?: string; actorName?: string; targetResource?: string; createdAt?: string }>>([]);
 
   const activeShow = shows.find((s) => s.id === showId);
 
@@ -99,7 +107,28 @@ export const BoxOfficePOSPage: React.FC = () => {
       const list = Array.isArray(bRes.json) ? bRes.json : (Array.isArray(bRes.json.bookings) ? bRes.json.bookings : []);
       setBookings(list.slice(0, 40));
     }
+    const [logsRes, erpRes, audRes] = await Promise.all([
+      royalFetch<{ ok?: boolean; logs?: Array<{ id?: string; ticketCode?: string; status?: string; screenName?: string; scannedAt?: string }> }>('/api/tickets/scan-logs').catch(() => null),
+      royalFetch<{ ok?: boolean; distributors?: Array<{ id: string; companyName?: string; contactPerson?: string; gstin?: string }> }>('/api/movies-erp/bootstrap').catch(() => null),
+      royalFetch<{ ok?: boolean; logs?: Array<{ id?: string; action?: string; actorName?: string; targetResource?: string; createdAt?: string }> }>('/api/audit-logs/list').catch(() => null)
+    ]);
+    if (logsRes?.ok && Array.isArray(logsRes.json?.logs)) setScanLogs(logsRes.json!.logs);
+    if (erpRes?.ok && Array.isArray(erpRes.json?.distributors)) setDistributors(erpRes.json!.distributors);
+    if (audRes?.ok && Array.isArray(audRes.json?.logs)) setAuditLogs(audRes.json!.logs.slice(0, 50));
   }, [showId]);
+
+  const handleValidateGate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!gateCode.trim()) return;
+    setGateResult('Validating ticket...');
+    const res = await royalFetch<{ ok?: boolean; status?: string; error?: string }>('/api/tickets/validate-entry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticketCode: gateCode.trim(), gateName: 'Main Gate #1' })
+    });
+    setGateResult(res.ok && res.json?.ok ? `VALID ENTRY (${res.json.status || 'VERIFIED'})` : `BLOCKED: ${res.json?.error || 'Invalid ticket'}`);
+    await loadBoxOffice();
+  };
 
   useEffect(() => {
     loadBoxOffice().catch(() => { });
@@ -415,6 +444,103 @@ export const BoxOfficePOSPage: React.FC = () => {
               </table>
             </ResponsiveTable>
           </div>
+        )}
+
+        {activeTab === 'qr' && (
+          <div className="space-y-4">
+            <form onSubmit={handleValidateGate} className="rounded-2xl bg-white border border-royal-border p-5 flex flex-wrap gap-3 items-end">
+              <div className="flex-1 min-w-[220px]">
+                <label className="block text-xs font-bold text-royal-ink-muted mb-1">Scan QR or Enter Booking Ref / Ticket ID</label>
+                <input
+                  className="w-full min-h-[40px] rounded-xl border border-royal-border px-3 text-sm"
+                  placeholder="e.g. RC88412 or TKT-..."
+                  value={gateCode}
+                  onChange={(e) => setGateCode(e.target.value)}
+                  required
+                />
+              </div>
+              <Button type="submit" variant="primary" size="md">Validate Gate Entry</Button>
+            </form>
+            {gateResult && (
+              <div className="rounded-xl bg-royal-orange-soft border border-royal-orange-border px-4 py-3 text-sm font-bold text-royal-orange">{gateResult}</div>
+            )}
+            <ResponsiveTable>
+              <table className="w-full text-left text-xs">
+                <thead className="bg-royal-surface-2 text-royal-ink-muted">
+                  <tr>
+                    <th className="px-4 py-2.5">Ticket / Ref</th>
+                    <th className="px-4 py-2.5">Screen</th>
+                    <th className="px-4 py-2.5">Status</th>
+                    <th className="px-4 py-2.5">Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {scanLogs.length === 0 ? (
+                    <tr><td colSpan={4} className="px-4 py-6 text-center text-royal-ink-muted">No gate scans recorded yet.</td></tr>
+                  ) : scanLogs.map((l, idx) => (
+                    <tr key={l.id || idx} className="border-t border-royal-border">
+                      <td className="px-4 py-2.5 font-mono">{l.ticketCode || '-'}</td>
+                      <td className="px-4 py-2.5">{l.screenName || '-'}</td>
+                      <td className="px-4 py-2.5 font-bold">{l.status || '-'}</td>
+                      <td className="px-4 py-2.5">{l.scannedAt || '-'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ResponsiveTable>
+          </div>
+        )}
+
+        {activeTab === 'distributors' && (
+          <ResponsiveTable>
+            <table className="w-full text-left text-xs">
+              <thead className="bg-royal-surface-2 text-royal-ink-muted">
+                <tr>
+                  <th className="px-4 py-2.5">Distributor Company</th>
+                  <th className="px-4 py-2.5">Contact Person</th>
+                  <th className="px-4 py-2.5">GSTIN</th>
+                </tr>
+              </thead>
+              <tbody>
+                {distributors.length === 0 ? (
+                  <tr><td colSpan={3} className="px-4 py-6 text-center text-royal-ink-muted">No distributors configured yet.</td></tr>
+                ) : distributors.map((d) => (
+                  <tr key={d.id} className="border-t border-royal-border">
+                    <td className="px-4 py-2.5 font-bold">{d.companyName || '-'}</td>
+                    <td className="px-4 py-2.5">{d.contactPerson || '-'}</td>
+                    <td className="px-4 py-2.5 font-mono">{d.gstin || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ResponsiveTable>
+        )}
+
+        {activeTab === 'audit' && (
+          <ResponsiveTable>
+            <table className="w-full text-left text-xs">
+              <thead className="bg-royal-surface-2 text-royal-ink-muted">
+                <tr>
+                  <th className="px-4 py-2.5">Action</th>
+                  <th className="px-4 py-2.5">Actor</th>
+                  <th className="px-4 py-2.5">Resource</th>
+                  <th className="px-4 py-2.5">Timestamp</th>
+                </tr>
+              </thead>
+              <tbody>
+                {auditLogs.length === 0 ? (
+                  <tr><td colSpan={4} className="px-4 py-6 text-center text-royal-ink-muted">No audit events recorded yet.</td></tr>
+                ) : auditLogs.map((a, idx) => (
+                  <tr key={a.id || idx} className="border-t border-royal-border">
+                    <td className="px-4 py-2.5 font-bold">{a.action || '-'}</td>
+                    <td className="px-4 py-2.5">{a.actorName || '-'}</td>
+                    <td className="px-4 py-2.5 font-mono">{a.targetResource || '-'}</td>
+                    <td className="px-4 py-2.5">{a.createdAt || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ResponsiveTable>
         )}
 
         {activeTab === 'shift' && (

@@ -31,7 +31,10 @@ interface CalcSummary {
 const SIDEBAR_ITEMS: SidebarItem[] = [
   { id: 'pos', label: 'Counter POS' },
   { id: 'kds', label: 'Kitchen KDS' },
-  { id: 'inventory', label: 'Stock & Inventory' }
+  { id: 'inventory', label: 'Stock & Inventory' },
+  { id: 'combos', label: 'Combos & Offers' },
+  { id: 'history', label: 'Order History & Refunds' },
+  { id: 'shift', label: 'Shift Closing' }
 ];
 
 export const FoodPOSPage: React.FC = () => {
@@ -48,6 +51,11 @@ export const FoodPOSPage: React.FC = () => {
   const [receiptOrder, setReceiptOrder] = useState<KdsOrder | null>(null);
   const [newProduct, setNewProduct] = useState({ name: '', category: 'Combos', price: '180' });
   const [stockDelta, setStockDelta] = useState<Record<string, string>>({});
+  const [combos, setCombos] = useState<Array<{ id: string; name?: string; comboPrice?: number }>>([]);
+  const [comboForm, setComboForm] = useState({ name: '', comboPrice: '299' });
+  const [fnbShiftId, setFnbShiftId] = useState<string>('');
+  const [fnbOpeningCash, setFnbOpeningCash] = useState<string>('1500');
+  const [fnbActualCash, setFnbActualCash] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [brandLabel, setBrandLabel] = useState<{ companyName: string; branchName: string }>({
@@ -57,10 +65,12 @@ export const FoodPOSPage: React.FC = () => {
 
   const loadFnb = useCallback(async () => {
     const [res, ordersRes, brRes] = await Promise.all([
-      royalFetch<{ ok?: boolean; products?: FnbProduct[]; orders?: KdsOrder[] }>('/api/fnb/bootstrap'),
+      royalFetch<{ ok?: boolean; products?: FnbProduct[]; orders?: KdsOrder[]; combos?: Array<{ id: string; name?: string; comboPrice?: number }>; openShift?: { id?: string } }>('/api/fnb/bootstrap'),
       royalFetch<{ ok?: boolean; orders?: KdsOrder[] }>('/api/food-orders?includeDelivered=true&excludeCancelled=true'),
       royalFetch<{ ok?: boolean; company?: { name?: string }; companyName?: string; branches?: Array<{ id?: string; branchId?: string; name?: string; branchName?: string; city?: string }> }>('/api/client/branches')
     ]);
+    if (res.ok && res.json && Array.isArray(res.json.combos)) setCombos(res.json.combos);
+    if (res.ok && res.json && res.json.openShift?.id) setFnbShiftId(res.json.openShift.id);
     if (res.ok && res.json && Array.isArray(res.json.products) && res.json.products.length > 0) {
       setProducts(res.json.products);
     } else {
@@ -469,6 +479,133 @@ export const FoodPOSPage: React.FC = () => {
               </tbody>
             </table>
           </ResponsiveTable>
+        )}
+        {activeTab === 'combos' && (
+          <div className="space-y-4">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const r = await royalFetch<{ ok?: boolean; error?: string }>('/api/fnb/combos', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ name: comboForm.name, comboPrice: Number(comboForm.comboPrice || 0), active: true, items: [] })
+                });
+                setPosMsg(r.ok && r.json?.ok ? 'Combo saved.' : (r.json?.error || 'Could not save combo.'));
+                setComboForm({ name: '', comboPrice: '299' });
+                await loadFnb();
+              }}
+              className="rounded-2xl bg-white border border-royal-border p-4 flex flex-wrap gap-3 items-end"
+            >
+              <div className="flex-1 min-w-[200px]">
+                <label className="block text-xs font-bold text-royal-ink-muted mb-1">Combo Name</label>
+                <input className="w-full min-h-[38px] rounded-xl border border-royal-border px-3 text-sm" value={comboForm.name} onChange={(e) => setComboForm({ ...comboForm, name: e.target.value })} placeholder="Family Popcorn + 2 Coke" required />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-royal-ink-muted mb-1">Combo Price (₹)</label>
+                <input type="number" className="w-32 min-h-[38px] rounded-xl border border-royal-border px-3 text-sm" value={comboForm.comboPrice} onChange={(e) => setComboForm({ ...comboForm, comboPrice: e.target.value })} required />
+              </div>
+              <Button type="submit" variant="primary" size="sm">Create Combo</Button>
+            </form>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {combos.length === 0 ? (
+                <div className="col-span-full rounded-2xl bg-white border border-royal-border p-6 text-center text-sm text-royal-ink-muted">No combos created yet.</div>
+              ) : combos.map((c) => (
+                <div key={c.id} className="rounded-2xl bg-white border border-royal-border p-4 flex justify-between items-center">
+                  <span className="font-bold text-royal-ink">{c.name}</span>
+                  <span className="font-extrabold text-royal-orange">₹{c.comboPrice || 0}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'history' && (
+          <ResponsiveTable>
+            <table className="w-full text-left text-xs">
+              <thead className="bg-royal-surface-2 text-royal-ink-muted">
+                <tr>
+                  <th className="px-4 py-2.5">Order ID / KOT</th>
+                  <th className="px-4 py-2.5">Mode</th>
+                  <th className="px-4 py-2.5">Total</th>
+                  <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {kdsOrders.length === 0 ? (
+                  <tr><td colSpan={5} className="px-4 py-6 text-center text-royal-ink-muted">No F&amp;B orders recorded yet.</td></tr>
+                ) : kdsOrders.map((o) => (
+                  <tr key={o.id} className="border-t border-royal-border">
+                    <td className="px-4 py-2.5 font-mono">{o.kotNumber || o.id}</td>
+                    <td className="px-4 py-2.5">{o.paymentMethod || 'Cash'}</td>
+                    <td className="px-4 py-2.5 font-bold">₹{o.total ?? 0}</td>
+                    <td className="px-4 py-2.5">{o.status}</td>
+                    <td className="px-4 py-2.5">
+                      {o.status !== 'REFUNDED' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={async () => {
+                            const r = await royalFetch<{ ok?: boolean; error?: string }>('/api/fnb/refund', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ orderId: o.id, refundAmount: Number(o.total || 0), reason: 'Counter refund' })
+                            });
+                            setPosMsg(r.ok && r.json?.ok ? `Order ${o.id} refunded.` : (r.json?.error || 'Refund failed.'));
+                            await loadFnb();
+                          }}
+                        >
+                          Refund
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ResponsiveTable>
+        )}
+
+        {activeTab === 'shift' && (
+          <div className="rounded-2xl bg-white border border-royal-border p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="p-4 rounded-xl border border-royal-border space-y-3">
+              <div className="text-xs font-bold text-royal-ink-muted uppercase">Open F&amp;B Shift</div>
+              <input type="number" className="w-full min-h-[40px] rounded-xl border border-royal-border px-3 text-sm" value={fnbOpeningCash} onChange={(e) => setFnbOpeningCash(e.target.value)} placeholder="Opening Cash (₹)" />
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={async () => {
+                  const r = await royalFetch<{ ok?: boolean; shift?: { id?: string }; error?: string }>('/api/fnb/shift/open', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ counterName: 'F&B Counter #01', openingCash: Number(fnbOpeningCash || 0) })
+                  });
+                  if (r.ok && r.json?.shift?.id) setFnbShiftId(r.json.shift.id);
+                  setPosMsg(r.ok && r.json?.ok ? 'F&B shift opened.' : (r.json?.error || 'Failed to open shift.'));
+                }}
+              >
+                Open F&amp;B Shift
+              </Button>
+            </div>
+            <div className="p-4 rounded-xl border border-royal-border space-y-3">
+              <div className="text-xs font-bold text-royal-ink-muted uppercase">Close F&amp;B Shift</div>
+              <input type="number" className="w-full min-h-[40px] rounded-xl border border-royal-border px-3 text-sm" value={fnbActualCash} onChange={(e) => setFnbActualCash(e.target.value)} placeholder="Actual Cash Counted (₹)" />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  const r = await royalFetch<{ ok?: boolean; error?: string }>('/api/fnb/shift/close', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ shiftId: fnbShiftId, actualCash: Number(fnbActualCash || 0), managerApproval: true })
+                  });
+                  setPosMsg(r.ok && r.json?.ok ? 'F&B shift closed.' : (r.json?.error || 'Failed to close shift.'));
+                }}
+              >
+                Close F&amp;B Shift
+              </Button>
+            </div>
+          </div>
         )}
       </div>
 
