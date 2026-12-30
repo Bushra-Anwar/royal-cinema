@@ -1,3 +1,4 @@
+@layer base {
 
 :root {
   --font-main: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
@@ -25,9 +26,7 @@
   --emerald-soft: #ecfdf5;
   --card-shadow: 0 22px 50px -15px rgba(74, 52, 18, 0.12), 0 4px 16px -4px rgba(197, 148, 58, 0.08);
   --card-shadow-hover: 0 28px 60px -15px rgba(138, 95, 24, 0.22), 0 6px 18px rgba(197, 148, 58, 0.14);
-}
-
-* { box-sizing: border-box; margin: 0; padding: 0; }
+}.saas-legacy-page *, .saas-legacy-page *::before, .saas-legacy-page *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 .saas-legacy-page {
   font-family: var(--font-main);
@@ -1362,3 +1361,5 @@ section[id] {
   
 .saas-legacy-page .filigree-pill { display: inline-flex; align-items: center; gap: 8px; }
 .saas-legacy-page .filigree-pill svg { display: inline-block; flex-shrink: 0; }
+
+}

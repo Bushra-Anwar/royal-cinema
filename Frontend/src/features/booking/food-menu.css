@@ -1,3 +1,4 @@
+@layer base {
 
         :root {
             --bg-color: #0a0a0a;
@@ -14,9 +15,7 @@
             --bg-inner: #8a4b0b;
             --bg-mid: #4e2604;
             --bg-outer: #140901;
-        }
-
-        * {
+        }.rc-foodmenu-legacy *, .rc-foodmenu-legacy *::before, .rc-foodmenu-legacy *::after {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
@@ -1138,3 +1137,4 @@
         }
         #fmLoginModal .fm-google-btn:hover { background: #f8fafc; }
     
+}

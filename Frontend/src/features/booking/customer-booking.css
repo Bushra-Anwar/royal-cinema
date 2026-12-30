@@ -1,3 +1,4 @@
+@layer base {
 
     /* ==========================================================================
        THEME SYSTEM: ICE SILVER, DEEP AUBERGINE & MARIGOLD (REFERENCE PHOTO)
@@ -94,9 +95,7 @@
       --seat-booked-bg: #100613;
       --seat-booked-border: #230c2a;
       --seat-booked-color: #694a73;
-    }
-
-    * {
+    }.rc-booking-legacy *, .rc-booking-legacy *::before, .rc-booking-legacy *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -2113,3 +2112,4 @@
     #kioskMovieForm[hidden],#kioskMovieListWrap[hidden]{display:none!important}
     @media(max-width:650px){.km-basic.active,.km-fields{grid-template-columns:1fr}.km-wide{grid-column:auto}.km-head,.km-body,.km-footer,.km-list-wrap{padding:12px}}
   
+}
