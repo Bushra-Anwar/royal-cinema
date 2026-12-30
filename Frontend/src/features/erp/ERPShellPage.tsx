@@ -1,8 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { royalFetch } from '../../api/royalApiClient';
 import { useSession } from '../../hooks/useSession';
 import { Button, Modal, SidebarShell, SidebarItem } from '../../components/ui';
+
+const CustomerBookingPage = lazy(() => import('../booking/CustomerBookingPage').then(m => ({ default: m.CustomerBookingPage })));
+const FoodMenuPage = lazy(() => import('../booking/FoodMenuPage').then(m => ({ default: m.FoodMenuPage })));
 
 interface OwnerKpis {
   ticketRevenue?: number;
@@ -10,28 +13,34 @@ interface OwnerKpis {
   totalRevenue?: number;
 }
 
+const NavIcon: React.FC<{ d: string }> = ({ d }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+
 const WORKSPACE_ITEMS: SidebarItem[] = [
-  { id: 'command', label: 'Owner Command Center' },
-  { id: 'command-center', label: 'Operations Hub' },
-  { id: 'booking', label: 'Customer Kiosk' },
-  { id: 'foodpos', label: 'Food POS' },
-  { id: 'foodmenu', label: 'Food Menu' },
-  { id: 'boxoffice', label: 'Box Office' },
-  { id: 'dcr', label: 'DCR & Reports' },
-  { id: 'portal', label: 'E-Bill & Client Portal' },
-  { id: 'settings', label: 'Settings' }
+  { id: 'booking', label: 'Ticket Booking', icon: <NavIcon d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z M13 5v2 M13 17v2 M13 11v2" /> },
+  { id: 'foodpos', label: 'Food POS', icon: <NavIcon d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2 M7 2v20 M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /> },
+  { id: 'foodmenu', label: 'Food Menu', icon: <NavIcon d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" /> },
+  { id: 'boxoffice', label: 'Box Office', icon: <NavIcon d="M2 7h20v10H2z M6 7v10 M18 7v10" /> },
+  { id: 'portal', label: 'E-Bill & Client Portal', icon: <NavIcon d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z M8 7h8 M8 11h8 M8 15h5" /> },
+  { id: 'command', label: 'Owner Command Center', icon: <NavIcon d="M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z" /> },
+  { id: 'command-center', label: 'Operations Hub', icon: <NavIcon d="M22 12h-4l-3 9L9 3l-3 9H2" /> },
+  { id: 'dcr', label: 'DCR & Reports', icon: <NavIcon d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M16 13H8 M16 17H8" /> },
+  { id: 'settings', label: 'Settings', icon: <NavIcon d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /> }
 ];
 
 const SAAS_ITEMS: SidebarItem[] = [
-  { id: 'subscription', label: 'Subscription' },
-  { id: 'saas-console', label: 'SaaS Console' },
-  { id: 'public-website', label: 'Public Website' }
+  { id: 'subscription', label: 'Subscription', icon: <NavIcon d="M2 7h20v10H2z M2 11h20" /> },
+  { id: 'saas-console', label: 'SaaS Console', icon: <NavIcon d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /> },
+  { id: 'public-website', label: 'Public Website', icon: <NavIcon d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M2 12h20 M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /> }
 ];
 
 export const ERPShellPage: React.FC = () => {
   const navigate = useNavigate();
   const session = useSession();
-  const [activeId, setActiveId] = useState<string>('command');
+  const [activeId, setActiveId] = useState<string>('booking');
   const [kpis, setKpis] = useState<OwnerKpis>({});
   const [loginForm, setLoginForm] = useState({ identifier: '', password: '' });
   const [rememberMe, setRememberMe] = useState<boolean>(() => {
@@ -222,9 +231,7 @@ export const ERPShellPage: React.FC = () => {
 
   const routeMap: Record<string, string> = {
     'command-center': '/command-center',
-    booking: '/booking',
     foodpos: '/food',
-    foodmenu: '/food-menu',
     boxoffice: '/counter',
     dcr: '/dcr-report',
     portal: '/portal',
@@ -518,19 +525,95 @@ export const ERPShellPage: React.FC = () => {
     }
   };
 
+  const activeLabel =
+    [...WORKSPACE_ITEMS, ...SAAS_ITEMS].find((i) => i.id === activeId)?.label || 'Ticket Booking';
+  const companyLabel =
+    settings.cinemaName || String(session.user?.companyName || '') || 'Arteyssa IT Solutions';
+  const activeBranchLabel =
+    branches.find((b) => (b.branchId || b.id) === selectedBranchId)?.branchName ||
+    branches.find((b) => (b.branchId || b.id) === selectedBranchId)?.name ||
+    settings.branchName ||
+    'Main Branch';
+
+  const erpHeaderBar = (
+    <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-royal-border px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <span className="font-bold text-sm sm:text-base text-royal-ink truncate">{activeLabel}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+          Cloud Synced
+        </span>
+        <button
+          type="button"
+          onClick={() => void openBranchModal()}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-royal-border bg-white text-xs font-semibold text-royal-ink hover:border-royal-orange cursor-pointer"
+        >
+          <span>{activeBranchLabel}</span>
+          <span aria-hidden="true">▾</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate('/portal')}
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-royal-border bg-white text-xs font-semibold text-royal-ink hover:border-royal-orange cursor-pointer"
+        >
+          Client Portal
+        </button>
+        <button
+          type="button"
+          onClick={() => { setDemoMsg(''); setDemoOpen(true); }}
+          className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-royal-border bg-white text-xs font-semibold text-royal-ink hover:border-royal-orange cursor-pointer"
+        >
+          Support
+        </button>
+        <span className="hidden lg:inline-block text-xs font-semibold text-royal-ink-muted max-w-[140px] truncate px-1">
+          {companyLabel}
+        </span>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 text-xs font-semibold text-red-600 hover:bg-red-100 cursor-pointer"
+        >
+          Logout
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <SidebarShell
-      title={settings.cinemaName || String(session.user?.companyName || '') || 'ARTEYSSA IT SOLUTIONS'}
+      title={companyLabel}
       subtitle={isSaasOwner ? 'SAAS OWNER' : 'WORKSPACES'}
       items={sidebarItems}
       activeId={activeId}
       onSelect={handleSelect}
+      headerBar={erpHeaderBar}
+      contentClassName={activeId === 'booking' || activeId === 'foodmenu' ? 'p-0' : 'p-4 sm:p-6 lg:p-8'}
       footer={
-        <Button variant="outline" size="sm" className="w-full" onClick={handleLogout}>
-          Logout
-        </Button>
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => navigate('/legal')}
+            className="w-full text-left text-[11px] font-semibold text-royal-orange hover:underline cursor-pointer"
+          >
+            Legal &amp; Compliance Centre
+          </button>
+          <Button variant="outline" size="sm" className="w-full" onClick={handleLogout}>
+            Logout
+          </Button>
+        </div>
       }
     >
+      {activeId === 'booking' ? (
+        <Suspense fallback={<div className="p-8 text-sm text-royal-ink-muted">Loading Ticket Booking...</div>}>
+          <CustomerBookingPage />
+        </Suspense>
+      ) : activeId === 'foodmenu' ? (
+        <Suspense fallback={<div className="p-8 text-sm text-royal-ink-muted">Loading Food Menu...</div>}>
+          <FoodMenuPage />
+        </Suspense>
+      ) : (
       <div className="max-w-7xl mx-auto space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -666,6 +749,7 @@ export const ERPShellPage: React.FC = () => {
           </div>
         )}
       </div>
+      )}
 
       <Modal open={branchModalOpen} onClose={() => setBranchModalOpen(false)} title="Select Cinema Branch to Launch">
         <div className="space-y-3">

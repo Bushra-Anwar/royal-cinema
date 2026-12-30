@@ -16,6 +16,8 @@ export interface SidebarProps {
   footer?: React.ReactNode;
   defaultPinned?: boolean;
   expandMode?: 'overlay' | 'push';
+  headerBar?: React.ReactNode;
+  contentClassName?: string;
   children: React.ReactNode;
 }
 
@@ -28,6 +30,8 @@ export const SidebarShell: React.FC<SidebarProps> = ({
   footer,
   defaultPinned = false,
   expandMode = 'overlay',
+  headerBar,
+  contentClassName = 'p-4 sm:p-6 lg:p-8',
   children
 }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -157,7 +161,7 @@ export const SidebarShell: React.FC<SidebarProps> = ({
         )}
       </aside>
 
-      <div className={`flex-1 min-w-0 flex flex-col transition-all duration-200 ${isOverlay ? 'lg:pl-16' : ''}`}>
+      <div className={`flex-1 min-w-0 flex flex-col transition-all duration-200 ${pinned || !isOverlay ? 'lg:pl-64' : 'lg:pl-16'}`}>
         <div className="lg:hidden sticky top-0 z-30 flex items-center gap-3 px-4 py-3 bg-white/95 backdrop-blur-md border-b border-royal-border">
           <button
             type="button"
@@ -171,7 +175,9 @@ export const SidebarShell: React.FC<SidebarProps> = ({
           <span className="font-bold text-sm truncate">{title}</span>
         </div>
 
-        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">{children}</main>
+        {headerBar}
+
+        <main className={`flex-1 min-w-0 ${contentClassName}`}>{children}</main>
       </div>
     </div>
   );

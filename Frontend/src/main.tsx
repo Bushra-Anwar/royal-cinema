@@ -2,7 +2,6 @@ import React, { Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes, useSearchParams } from 'react-router-dom';
 import './styles/tailwind.css';
-import { useSession } from './hooks/useSession';
 import { ErrorBoundary } from './components/ui';
 
 const SaasWebsitePage = lazy(() => import('./features/saas/SaasWebsitePage').then(m => ({ default: m.SaasWebsitePage })));
@@ -54,15 +53,8 @@ const QueryAwareDefaultRoute: React.FC = () => {
 };
 
 const ModernPilotShell: React.FC = () => {
-  const session = useSession();
-
   return (
     <div className="min-h-dvh w-full flex flex-col bg-royal-cream text-royal-ink">
-      {!session.isLoading && session.authenticated && (
-        <div className="px-4 py-1.5 bg-royal-orange-soft border-b border-royal-orange-border text-xs font-medium">
-          Signed in ({session.role})
-        </div>
-      )}
       <div className="flex-1 min-w-0 w-full flex flex-col">
         <ErrorBoundary>
           <Suspense fallback={<PageShellSkeleton />}>
