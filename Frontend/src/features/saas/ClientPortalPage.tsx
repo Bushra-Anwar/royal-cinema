@@ -132,16 +132,30 @@ export const ClientPortalPage: React.FC = () => {
       }
     >
       <div className="max-w-7xl mx-auto space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-3">
+        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border border-royal-border px-5 py-4 shadow-xs">
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
-              {SIDEBAR_ITEMS.find((i) => i.id === activeTab)?.label || 'Overview'}
+            <div className="text-xs font-semibold text-royal-ink-muted">
+              Client Portal <span className="mx-1">/</span>
+              <span className="text-royal-ink font-bold">{SIDEBAR_ITEMS.find((i) => i.id === activeTab)?.label || 'Overview'}</span>
+            </div>
+            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-royal-ink mt-0.5">
+              {summary.companyName || 'Cinema Client Portal'}
             </h1>
-            <p className="text-sm text-royal-ink-muted">Manage branches, subscriptions, digital E-Bills, and devices.</p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => loadPortalData()}>
-            Refresh Data
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => navigate('/erp')}>
+              ← Back to ERP
+            </Button>
+            <Button href="/saas" variant="outline" size="sm">
+              Public Website
+            </Button>
+            <Button type="button" variant="primary" size="sm" onClick={() => navigate('/subscription-plans')}>
+              + Add New Branch
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => loadPortalData()}>
+              Refresh
+            </Button>
+          </div>
         </header>
 
         {statusMsg && (
@@ -151,21 +165,74 @@ export const ClientPortalPage: React.FC = () => {
         )}
 
         {activeTab === 'overview' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div className="h-full flex flex-col justify-between rounded-2xl bg-white border border-royal-border p-5">
-              <span className="text-xs font-bold uppercase tracking-wider text-royal-ink-muted">Total Branches</span>
-              <span className="mt-2 text-3xl font-extrabold text-royal-ink tabular-nums">{branches.length}</span>
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="rounded-2xl bg-white border border-royal-border border-l-4 border-l-royal-orange p-5">
+                <span className="text-xs font-bold uppercase tracking-wider text-royal-ink-muted">Total Branches</span>
+                <div className="mt-2 text-3xl font-extrabold text-royal-ink tabular-nums">{branches.length}</div>
+              </div>
+              <div className="rounded-2xl bg-white border border-royal-border border-l-4 border-l-emerald-600 p-5">
+                <span className="text-xs font-bold uppercase tracking-wider text-royal-ink-muted">Active Subscriptions</span>
+                <div className="mt-2 text-3xl font-extrabold text-emerald-700 tabular-nums">
+                  {summary.activeSubscriptions ?? branches.length}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-white border border-royal-border border-l-4 border-l-amber-500 p-5">
+                <span className="text-xs font-bold uppercase tracking-wider text-royal-ink-muted">Saved E-Bills</span>
+                <div className="mt-2 text-3xl font-extrabold text-royal-ink tabular-nums">{ebills.length}</div>
+              </div>
+              <div className="rounded-2xl bg-white border border-royal-border border-l-4 border-l-sky-600 p-5">
+                <span className="text-xs font-bold uppercase tracking-wider text-royal-ink-muted">Tax Invoices</span>
+                <div className="mt-2 text-3xl font-extrabold text-royal-ink tabular-nums">{invoices.length}</div>
+              </div>
             </div>
-            <div className="h-full flex flex-col justify-between rounded-2xl bg-white border border-royal-border p-5">
-              <span className="text-xs font-bold uppercase tracking-wider text-royal-ink-muted">Active Subscriptions</span>
-              <span className="mt-2 text-3xl font-extrabold text-royal-orange tabular-nums">
-                {summary.activeSubscriptions ?? branches.length}
-              </span>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <section className="rounded-2xl bg-white border border-royal-border p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-lg font-bold text-royal-ink">Client Information</h2>
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-royal-orange-soft text-royal-orange">Tenant Isolated</span>
+                </div>
+                <div className="text-sm space-y-1.5 text-royal-ink-muted">
+                  <div><strong className="text-royal-ink">Company:</strong> {summary.companyName || 'Sign in to view'}</div>
+                  <div><strong className="text-royal-ink">Branches Configured:</strong> {branches.length}</div>
+                  <div><strong className="text-royal-ink">Statutory GSTIN:</strong> Configured in Account Settings</div>
+                </div>
+              </section>
+
+              <section className="rounded-2xl bg-white border border-royal-border p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-lg font-bold text-royal-ink">Current Subscription</h2>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setActiveTab('subscriptions')}>
+                    Manage Billing &rarr;
+                  </Button>
+                </div>
+                <div className="text-sm space-y-1.5 text-royal-ink-muted">
+                  <div><strong className="text-royal-ink">Active Plans:</strong> {summary.activeSubscriptions ?? branches.length}</div>
+                  <div><strong className="text-royal-ink">Billing Status:</strong> {invoices[0]?.status || 'Active'}</div>
+                </div>
+              </section>
             </div>
-            <div className="h-full flex flex-col justify-between rounded-2xl bg-white border border-royal-border p-5">
-              <span className="text-xs font-bold uppercase tracking-wider text-royal-ink-muted">Saved E-Bills</span>
-              <span className="mt-2 text-3xl font-extrabold text-royal-ink tabular-nums">{ebills.length}</span>
-            </div>
+
+            <section className="rounded-2xl bg-white border border-royal-border p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-lg font-bold text-royal-ink">Your Cinema Branches</h2>
+                <Button type="button" variant="outline" size="sm" onClick={() => setActiveTab('branches')}>View All</Button>
+              </div>
+              {branches.length === 0 ? (
+                <p className="text-sm text-royal-ink-muted">Sign in to view and manage your cinema branches.</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {branches.map((br) => (
+                    <article key={br.id} className="rounded-xl border border-royal-border bg-royal-surface-2 p-4">
+                      <h3 className="font-bold text-royal-ink">{br.name}</h3>
+                      <p className="text-xs text-royal-ink-muted">{br.city || 'India'} {br.state ? `· ${br.state}` : ''}</p>
+                      <p className="mt-2 text-xs font-bold uppercase text-royal-orange">{br.screensCount || 1} Screens · {br.status || 'Active'}</p>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
         )}
 

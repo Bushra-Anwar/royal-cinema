@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { royalFetch } from '../../api/royalApiClient';
 import { useSession } from '../../hooks/useSession';
-import { Button, Container, Modal, Navbar, ResponsiveTable } from '../../components/ui';
+import { Button, Container, Modal, ResponsiveTable } from '../../components/ui';
+import './customer-booking.css';
 
 interface BranchItem {
   id: string;
@@ -30,6 +32,9 @@ interface MovieItem {
   certificate?: string;
   durationMinutes?: number;
   basePrice?: number;
+  posterUrl?: string;
+  rating?: string | number;
+  status?: string;
 }
 
 interface ShowItem {
@@ -93,11 +98,6 @@ interface CustomerBookingRecord {
 }
 
 const DEFAULT_ROWS = ['A', 'B', 'C', 'D', 'E', 'F'];
-const NAV_ITEMS = [
-  { label: 'Food Menu', href: '/food-menu' },
-  { label: 'Client Portal', href: '/portal' },
-  { label: 'Legal', href: '/legal-centre' }
-];
 
 export const CustomerBookingPage: React.FC = () => {
   const session = useSession();
@@ -110,6 +110,8 @@ export const CustomerBookingPage: React.FC = () => {
   const [confirmedRecord, setConfirmedRecord] = useState<CustomerBookingRecord | null>(null);
   const [selectedMovieId, setSelectedMovieId] = useState<string>('ALL');
   const [languageFilter, setLanguageFilter] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [categoryTab, setCategoryTab] = useState<'now' | 'soon' | 'top'>('now');
   const [selectedDate, setSelectedDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [selectedScreenId, setSelectedScreenId] = useState<string>('');
   const [showTime, setShowTime] = useState<string>('18:30');
@@ -117,7 +119,7 @@ export const CustomerBookingPage: React.FC = () => {
   const [promoCode, setPromoCode] = useState<string>('');
   const [quote, setQuote] = useState<QuoteData | null>(null);
   const [promoMsg, setPromoMsg] = useState<string>('');
-  const [activeView, setActiveView] = useState<'booking' | 'offers'>('booking');
+  const [activeView, setActiveView] = useState<'movies' | 'booking' | 'offers'>('movies');
   const [offers, setOffers] = useState<PublicOfferItem[]>([]);
   const [offersLoading, setOffersLoading] = useState(false);
   const [selectedOffer, setSelectedOffer] = useState<PublicOfferItem | null>(null);
@@ -137,6 +139,7 @@ export const CustomerBookingPage: React.FC = () => {
   });
 
   useEffect(() => {
+    document.title = 'Royal Cinema — Movies, Shows & Tickets';
     const params = new URLSearchParams(window.location.search);
     const compId = String(session.user?.companyId || params.get('companyId') || '');
     const brId = String(selectedBranchId || params.get('branchId') || '');
@@ -197,8 +200,14 @@ export const CustomerBookingPage: React.FC = () => {
   );
 
   const filteredMovies = useMemo(() => {
-    return movies.filter((m) => languageFilter === 'ALL' || m.language === languageFilter);
-  }, [movies, languageFilter]);
+    const q = searchQuery.trim().toLowerCase();
+    return movies.filter((m) => {
+      if (languageFilter !== 'ALL' && m.language !== languageFilter) return false;
+      if (categoryTab === 'soon' && String(m.status || '').toUpperCase() !== 'UPCOMING') return false;
+      if (q && !m.title.toLowerCase().includes(q) && !String(m.genre || '').toLowerCase().includes(q) && !String(m.language || '').toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [movies, languageFilter, searchQuery, categoryTab]);
 
   const filteredShows = useMemo(() => {
     return shows.filter((s) => {
@@ -209,7 +218,7 @@ export const CustomerBookingPage: React.FC = () => {
   }, [shows, selectedMovieId, selectedDate]);
 
   const activeMovie = useMemo(
-    () => movies.find((m) => m.id === selectedMovieId) || filteredMovies[0],
+    () => movies.find((m) => m.id === selectedMovieId) || filteredMovies[0] || movies[0],
     [movies, filteredMovies, selectedMovieId]
   );
 
@@ -223,9 +232,9 @@ export const CustomerBookingPage: React.FC = () => {
     [branches, activeScreen, selectedBranchId]
   );
   const resolvedCompanyId = String(session.user?.companyId || activeBranch?.companyId || activeScreen?.companyId || '');
-  const resolvedCompanyName = String(session.user?.companyName || companyName || activeBranch?.companyName || '').trim();
+  const resolvedCompanyName = String(session.user?.companyName || companyName || activeBranch?.companyName || 'Arteyssa IT Solutions').trim();
   const resolvedBranchId = String(activeBranch?.id || activeScreen?.branchId || selectedBranchId || '');
-  const resolvedBranchName = String(activeBranch?.name || activeScreen?.branchName || '').trim();
+  const resolvedBranchName = String(activeBranch?.name || activeScreen?.branchName || 'Main Branch').trim();
 
   const rows = activeScreen?.rows && activeScreen.rows.length > 0 ? activeScreen.rows : DEFAULT_ROWS;
   const cols = activeScreen?.seatsPerRow || 8;
@@ -242,13 +251,19 @@ export const CustomerBookingPage: React.FC = () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        companyId: resolvedCompanyId,
+        branchId: resolvedBranchId,
         movieId: activeMovie?.id || '',
         movieTitle: activeMovie?.title || '',
         screenId: selectedScreenId || 'screen-1',
+        date: selectedDate,
         showDate: selectedDate,
+        time: showTime,
         showTime,
         seats,
+        quantity: seats.length,
         seatCount: seats.length,
+        coupon: code.trim() || undefined,
         promoCode: code.trim() || undefined
       })
     });
@@ -317,31 +332,40 @@ export const CustomerBookingPage: React.FC = () => {
         branchId: resolvedBranchId,
         branchName: resolvedBranchName,
         movieTitle: activeMovie?.title || 'Feature Film',
-        screenName: activeScreen?.screenName || activeScreen?.name || selectedScreenId || 'Screen 1',
+        screenId: selectedScreenId || 'screen-1',
+        screenName: activeScreen?.name || activeScreen?.screenName || 'Screen 1',
         showDate: selectedDate,
         showTime,
         seats: [...selectedSeats],
         amount: payableTotal,
         paymentMode,
-        status: 'CONFIRMED'
+        status: 'Confirmed'
       };
       setConfirmedRecord(nextRec);
       const updated = [nextRec, ...bookingHistory].slice(0, 20);
       setBookingHistory(updated);
       try {
         localStorage.setItem('rc_customer_booking_history', JSON.stringify(updated));
-      } catch {}
+      } catch {
+        // ignore storage quota
+      }
       setTicketModalOpen(true);
     } else {
-      setBookingMsg(res.json?.message || 'Unable to confirm booking.');
+      setBookingMsg(res.json?.message || 'Booking confirmation failed.');
     }
   };
 
   const releaseSeats = async () => {
+    if (selectedSeats.length === 0) return;
     await royalFetch('/api/bookings/release', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ screenId: selectedScreenId || 'screen-1', seats: selectedSeats })
+      body: JSON.stringify({
+        screenId: selectedScreenId || 'screen-1',
+        showDate: selectedDate,
+        showTime,
+        seats: selectedSeats
+      })
     }).catch(() => {});
     setSelectedSeats([]);
     setQuote(null);
@@ -349,68 +373,250 @@ export const CustomerBookingPage: React.FC = () => {
   };
 
   const fieldClass =
-    'w-full min-h-[44px] rounded-xl border border-royal-border-strong bg-white px-4 py-2.5 text-sm text-royal-ink placeholder:text-royal-ink-muted focus:outline-2 focus:outline-royal-orange';
+    'w-full min-h-[44px] rounded-xl border border-royal-border-strong bg-white px-3.5 text-sm text-royal-ink focus:outline-2 focus:outline-royal-orange';
 
   return (
-    <div className="min-h-dvh flex flex-col bg-royal-cream text-royal-ink">
-      <Navbar
-        brandTitle={resolvedCompanyName ? `${resolvedCompanyName} Tickets` : 'Cinema Tickets'}
-        brandHref="/booking"
-        items={NAV_ITEMS}
-        actions={
-          <div className="flex items-center gap-2">
-            <Button
-              variant={activeView === 'offers' ? 'primary' : 'outline'}
-              size="sm"
-              onClick={() => setActiveView(activeView === 'offers' ? 'booking' : 'offers')}
-            >
-              {activeView === 'offers' ? '← Back to Movies' : `Offers (${offers.length})`}
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)}>
-              My Bookings ({bookingHistory.length})
-            </Button>
-            <Button href="/food-menu" variant="primary" size="sm">
-              Order Food
-            </Button>
-          </div>
-        }
-      />
+    <div className="rc-booking-legacy" style={{ minHeight: '100dvh' }}>
+      <header className="site-header" style={{ position: 'sticky', top: 0, zIndex: 40, background: 'rgba(251, 248, 242, 0.95)', backdropFilter: 'blur(12px)', borderBottom: '1px solid #eadfd4' }}>
+        <div style={{ maxWidth: 1280, margin: '0 auto', padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setActiveView('movies')}
+            style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer' }}
+          >
+            <img src="/arteyssa-symbol.png" alt={resolvedCompanyName} style={{ width: 34, height: 34, objectFit: 'contain' }} />
+            <div>
+              <div style={{ fontWeight: 800, fontSize: 15, color: '#1e1b18' }}>{resolvedCompanyName}</div>
+              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', color: '#8e631b', textTransform: 'uppercase' }}>{resolvedBranchName}</div>
+            </div>
+          </button>
 
-      <main className="flex-1 min-w-0 py-10 md:py-14">
-        <Container>
-          {activeView === 'offers' ? (
-            <section aria-label="Cinema Offers">
+          <nav className="desktop-nav-links royal-main-nav" aria-label="Main navigation" style={{ display: 'flex', gap: 20, fontSize: 13.5, fontWeight: 700 }}>
+            <button type="button" onClick={() => setActiveView('movies')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: activeView === 'movies' ? '#ea580c' : '#44403c' }}>Movies</button>
+            <a href="#experienceSection" onClick={() => setActiveView('movies')} style={{ color: '#44403c' }}>Experience</a>
+            <button type="button" onClick={() => setActiveView('offers')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: activeView === 'offers' ? '#ea580c' : '#44403c' }}>
+              Offers {offers.length > 0 ? `(${offers.length})` : ''}
+            </button>
+            <Link to="/food-menu" style={{ color: '#44403c' }}>Food Menu</Link>
+          </nav>
+
+          <div className="nav-actions royal-customer-actions" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {branches.length > 0 && (
+              <select
+                className="header-btn royal-location-btn"
+                value={selectedBranchId}
+                onChange={(e) => setSelectedBranchId(e.target.value)}
+                aria-label="Select Branch"
+                style={{ padding: '7px 12px', borderRadius: 10, border: '1px solid #e2d5c8', background: '#fff', fontSize: 12.5, fontWeight: 700 }}
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>{b.name || b.id}</option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              className="header-btn primary royal-tickets-btn"
+              onClick={() => setHistoryOpen(true)}
+              style={{ padding: '8px 14px', borderRadius: 10, background: '#ea580c', color: '#fff', border: 'none', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}
+            >
+              My tickets ({bookingHistory.length})
+            </button>
+            <Link
+              to="/legal-centre"
+              className="header-btn"
+              style={{ padding: '8px 12px', borderRadius: 10, border: '1px solid #e2d5c8', background: '#fff', fontSize: 12.5, fontWeight: 700, color: '#1e1b18' }}
+            >
+              Legal
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <div className="page-container">
+        {activeView === 'movies' && (
+          <section className="view-screen active" id="screen-movies">
+            <section className="royal-hero" aria-label="Featured movie">
+              <div className="royal-hero-copy">
+                <div className="royal-eyebrow">
+                  <span /> NOW PLAYING AT <strong>{resolvedCompanyName.toUpperCase()}</strong>
+                </div>
+                <h1>Every story deserves<br /><em>the big screen.</em></h1>
+                <p>Feel every frame, every sound, every emotion. Your next cinema night starts here.</p>
+                <div className="royal-hero-actions">
+                  <button
+                    type="button"
+                    className="btn-action-primary royal-book-featured"
+                    onClick={() => {
+                      if (activeMovie) setSelectedMovieId(activeMovie.id);
+                      setActiveView('booking');
+                    }}
+                  >
+                    🎟️ Book tickets
+                  </button>
+                  <button
+                    type="button"
+                    className="royal-watch-featured"
+                    onClick={() => {
+                      if (activeMovie) setSelectedMovieId(activeMovie.id);
+                      setActiveView('booking');
+                    }}
+                  >
+                    <span className="royal-play-icon" aria-hidden="true">▶</span> Explore movie
+                  </button>
+                </div>
+                <div className="royal-tech-notes">
+                  <span><b>4K</b><small>Laser projection</small></span>
+                  <i />
+                  <span><b>Dolby</b><small>Atmos sound</small></span>
+                  <i />
+                  <span><b>7.1</b><small>Surround audio</small></span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="royal-hero-poster"
+                onClick={() => {
+                  if (activeMovie) setSelectedMovieId(activeMovie.id);
+                  setActiveView('booking');
+                }}
+                style={activeMovie?.posterUrl ? { backgroundImage: `url(${activeMovie.posterUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
+              >
+                <span className="royal-rating-chip">★ <b>{activeMovie?.rating || '8.5'}</b><small>Rating</small></span>
+                <span className="royal-poster-shade" />
+                <span className="royal-poster-copy">
+                  <small>{activeMovie ? 'NOW SHOWING' : 'CINEMA LINEUP'}</small>
+                  <strong>{activeMovie?.title || 'NO MOVIES SCHEDULED'}</strong>
+                  <span>{activeMovie ? 'ONLY IN CINEMAS' : 'CHECK BACK SOON'}</span>
+                </span>
+              </button>
+            </section>
+
+            <section className="royal-section royal-catalog" id="catalogSection">
+              <div className="royal-section-heading">
+                <div>
+                  <span className="royal-eyebrow">CURATED FOR YOU</span>
+                  <h2 className="sec-title">What do you want to watch?</h2>
+                </div>
+                <button type="button" className="royal-text-link" onClick={() => setActiveView('booking')}>
+                  Book seats directly →
+                </button>
+              </div>
+
+              <div className="search-box-row">
+                <div className="search-bar">
+                  <input
+                    type="text"
+                    placeholder="Search films, languages, genres..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+                <select
+                  className="branch-pill-btn"
+                  value={languageFilter}
+                  onChange={(e) => setLanguageFilter(e.target.value)}
+                  aria-label="Filter by Language"
+                >
+                  <option value="ALL">All Languages</option>
+                  {languages.map((lang) => (
+                    <option key={lang} value={lang}>{lang}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="pill-tabs">
+                <button type="button" className={`pill-tab ${categoryTab === 'now' ? 'active' : ''}`} onClick={() => setCategoryTab('now')}>Now Playing</button>
+                <button type="button" className={`pill-tab ${categoryTab === 'soon' ? 'active' : ''}`} onClick={() => setCategoryTab('soon')}>Coming Soon</button>
+                <button type="button" className={`pill-tab ${categoryTab === 'top' ? 'active' : ''}`} onClick={() => setCategoryTab('top')}>Dolby Atmos Specials</button>
+              </div>
+
+              <div className="sec-header">
+                <div>
+                  <h2 className="sec-title">Now Showing</h2>
+                  <small className="sec-subtitle">Hardware-accelerated 3D view &amp; instant atomic seat booking</small>
+                </div>
+              </div>
+
+              {filteredMovies.length === 0 ? (
+                <div style={{ padding: 36, textAlign: 'center', border: '1.5px dashed #e2d5c8', borderRadius: 16, background: '#fffaf5' }}>
+                  <p style={{ margin: 0, fontWeight: 700, color: '#1e1b18' }}>No movies scheduled for the current filter.</p>
+                </div>
+              ) : (
+                <div className="movie-cards-grid">
+                  {filteredMovies.map((m) => (
+                    <article
+                      key={m.id}
+                      onClick={() => { setSelectedMovieId(m.id); setActiveView('booking'); }}
+                      style={{ border: '1px solid #eadfd4', borderRadius: 16, overflow: 'hidden', background: '#fff', cursor: 'pointer', display: 'flex', flexDirection: 'column' }}
+                    >
+                      <div style={{ aspectRatio: '3/4', background: '#1e1b18', position: 'relative' }}>
+                        {m.posterUrl ? (
+                          <img src={m.posterUrl} alt={m.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        ) : (
+                          <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 800, padding: 16, textAlign: 'center' }}>{m.title}</div>
+                        )}
+                      </div>
+                      <div style={{ padding: 14 }}>
+                        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#1e1b18' }}>{m.title}</h3>
+                        <p style={{ margin: '4px 0 10px', fontSize: 12, color: '#64748b' }}>
+                          {m.language || 'Hindi'} · {m.certificate || 'UA'} · {m.durationMinutes || 140}m
+                        </p>
+                        <button type="button" className="btn-action-primary" style={{ width: '100%', justifyContent: 'center' }}>
+                          Book Tickets →
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="royal-promo-strip" id="offersSection">
+              <div>
+                <span className="royal-eyebrow">A LITTLE EXTRA MAGIC</span>
+                <h2>Make movie night a little more special.</h2>
+                <p>Find your next favourite story, then pick your seats in a few clicks.</p>
+              </div>
+              <button type="button" className="btn-action-primary" onClick={() => setActiveView('offers')}>
+                View active offers <span aria-hidden="true">→</span>
+              </button>
+            </section>
+
+            <section className="royal-experience" id="experienceSection">
+              <div className="royal-experience-intro">
+                <span className="royal-eyebrow">BEYOND CINEMA</span>
+                <h2>Not just a movie.<br />A whole new world.</h2>
+                <p>Crystal-clear projection, immersive sound and comfort crafted around you.</p>
+              </div>
+              <article><small>01</small><div className="royal-feature-icon" aria-hidden="true">◉</div><h3>Dolby Atmos</h3><p>Sound that moves around you with breathtaking realism.</p></article>
+              <article><small>02</small><div className="royal-feature-icon" aria-hidden="true">✦</div><h3>Laser 4K</h3><p>Richer blacks and brilliant detail in every frame.</p></article>
+              <article><small>03</small><div className="royal-feature-icon" aria-hidden="true">▱</div><h3>Luxe seating</h3><p>Extra space and plush recliners for total comfort.</p></article>
+            </section>
+          </section>
+        )}
+
+        {activeView === 'offers' && (
+          <main className="flex-1 min-w-0 py-10">
+            <Container>
               <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-royal-orange">
-                    Cinema Promotions
-                  </span>
-                  <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
-                    Active Offers &amp; Deals
-                  </h1>
-                  <p className="mt-1.5 text-sm text-royal-ink-muted">
-                    Tap any offer to view full eligibility conditions and apply it to your booking.
-                  </p>
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-royal-orange">Cinema Promotions</span>
+                  <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">Active Offers &amp; Deals</h1>
+                  <p className="mt-1.5 text-sm text-royal-ink-muted">Tap any offer to view full eligibility conditions and apply it to your booking.</p>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => setActiveView('booking')}>
-                  ← Browse Movies
-                </Button>
+                <Button variant="outline" size="sm" onClick={() => setActiveView('movies')}>← Back to Movies</Button>
               </header>
 
               {offersLoading ? (
-                <div className="rounded-2xl border border-royal-border bg-white p-10 text-center text-sm text-royal-ink-muted">
-                  Loading active cinema offers...
-                </div>
+                <div className="rounded-2xl border border-royal-border bg-white p-10 text-center text-sm text-royal-ink-muted">Loading active cinema offers...</div>
               ) : offers.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-royal-border-strong bg-white p-12 text-center">
                   <h2 className="font-display text-lg font-bold text-royal-ink">No active offers right now</h2>
-                  <p className="mt-1 text-sm text-royal-ink-muted">
-                    Check back soon for new ticket promotions, or browse currently playing movies.
-                  </p>
+                  <p className="mt-1 text-sm text-royal-ink-muted">Check back soon for new ticket promotions, or browse currently playing movies.</p>
                   <div className="mt-4">
-                    <Button variant="primary" size="sm" onClick={() => setActiveView('booking')}>
-                      Explore Movies →
-                    </Button>
+                    <Button variant="primary" size="sm" onClick={() => setActiveView('movies')}>Explore Movies →</Button>
                   </div>
                 </div>
               ) : (
@@ -442,9 +648,7 @@ export const CustomerBookingPage: React.FC = () => {
                               <span className="mt-2 text-sm opacity-90">{offer.name || 'Special Offer'}</span>
                             </div>
                           )}
-                          <span className="absolute top-3 left-3 rounded-full bg-royal-orange px-3 py-1 text-[11px] font-extrabold text-white shadow">
-                            {badge}
-                          </span>
+                          <span className="absolute top-3 left-3 rounded-full bg-royal-orange px-3 py-1 text-[11px] font-extrabold text-white shadow">{badge}</span>
                         </div>
                         <div className="p-4 flex flex-col gap-2 flex-1">
                           <h3 className="font-display text-base font-bold text-royal-ink">{offer.name || 'Special Offer'}</h3>
@@ -465,11 +669,7 @@ export const CustomerBookingPage: React.FC = () => {
                 </div>
               )}
 
-              <Modal
-                open={Boolean(selectedOffer)}
-                onClose={() => setSelectedOffer(null)}
-                title={selectedOffer?.name || 'Offer Details'}
-              >
+              <Modal open={Boolean(selectedOffer)} onClose={() => setSelectedOffer(null)} title={selectedOffer?.name || 'Offer Details'}>
                 {selectedOffer && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                     <div className="rounded-xl overflow-hidden border border-royal-border bg-royal-ink">
@@ -507,361 +707,183 @@ export const CustomerBookingPage: React.FC = () => {
                   </div>
                 )}
               </Modal>
-            </section>
-          ) : (
-            <>
-          <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
-                Book Movie Tickets
-              </h1>
-              <p className="mt-1.5 text-sm text-royal-ink-muted">
-                Filter movies by language and date, apply promo offers, and lock seats instantly.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <select
-                className="min-h-[40px] rounded-xl border border-royal-border-strong bg-white px-3 text-sm"
-                value={languageFilter}
-                onChange={(e) => setLanguageFilter(e.target.value)}
-                aria-label="Filter by Language"
-              >
-                <option value="ALL">All Languages</option>
-                {languages.map((lang) => (
-                  <option key={lang} value={lang}>{lang}</option>
-                ))}
-              </select>
-              <input
-                type="date"
-                className="min-h-[40px] rounded-xl border border-royal-border-strong bg-white px-3 text-sm"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                aria-label="Show Date"
-              />
-            </div>
-          </header>
+            </Container>
+          </main>
+        )}
 
-          {filteredMovies.length > 0 && (
-            <div className="mb-6 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setSelectedMovieId('ALL')}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold border ${
-                  selectedMovieId === 'ALL'
-                    ? 'bg-royal-orange text-white border-royal-orange'
-                    : 'bg-white text-royal-ink border-royal-border'
-                }`}
-              >
-                All Movies ({filteredMovies.length})
-              </button>
-              {filteredMovies.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setSelectedMovieId(m.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border ${
-                    selectedMovieId === m.id
-                      ? 'bg-royal-orange text-white border-royal-orange'
-                      : 'bg-white text-royal-ink border-royal-border'
-                  }`}
-                >
-                  {m.title} {m.language ? `(${m.language})` : ''}
-                </button>
-              ))}
-            </div>
-          )}
+        {activeView === 'booking' && (
+          <main className="flex-1 min-w-0 py-10">
+            <Container>
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <Button variant="outline" size="sm" onClick={() => setActiveView('movies')}>← Back to Movies</Button>
+                  <h1 className="mt-3 font-display text-2xl font-bold text-royal-ink">{activeMovie?.title || 'Select Seats & Showtime'}</h1>
+                </div>
+                <input
+                  type="date"
+                  className="min-h-[40px] rounded-xl border border-royal-border-strong bg-white px-3 text-sm"
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                  aria-label="Show Date"
+                />
+              </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <section className="lg:col-span-8 min-w-0 rounded-2xl bg-white border border-royal-border p-5 sm:p-6 shadow-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
-                <select
-                  className={fieldClass}
-                  value={selectedScreenId}
-                  onChange={(e) => setSelectedScreenId(e.target.value)}
-                  aria-label="Select Screen"
-                >
-                  {screens.length === 0 ? (
-                    <option value="screen-1">Screen 1 — Dolby Atmos</option>
-                  ) : (
-                    screens.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.branchName ? `${s.branchName} · ` : ''}
-                        {s.screenName || s.name || s.id}
-                      </option>
-                    ))
-                  )}
-                </select>
-
-                <select
-                  className={fieldClass}
-                  value={showTime}
-                  onChange={(e) => setShowTime(e.target.value)}
-                  aria-label="Select Showtime"
-                >
-                  {filteredShows.length > 0 ? (
-                    filteredShows.map((sh) => {
-                      const t = sh.startTime || sh.showtime || '18:30';
-                      return (
-                        <option key={sh.id} value={t}>
-                          {sh.movieTitle ? `${sh.movieTitle} · ` : ''}{t}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <section className="lg:col-span-8 min-w-0 rounded-2xl bg-white border border-royal-border p-5 sm:p-6 shadow-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+                    <select className={fieldClass} value={selectedScreenId} onChange={(e) => setSelectedScreenId(e.target.value)} aria-label="Select Screen">
+                      {screens.length === 0 ? <option value="screen-1">Screen 1 (Dolby Atmos)</option> : screens.map((s) => (
+                        <option key={s.id} value={s.id}>{s.name || s.screenName || s.id}</option>
+                      ))}
+                    </select>
+                    <select className={fieldClass} value={showTime} onChange={(e) => setShowTime(e.target.value)} aria-label="Select Showtime">
+                      {filteredShows.length > 0 ? filteredShows.map((s) => (
+                        <option key={s.id} value={s.startTime || s.showtime || '18:30'}>
+                          {s.movieTitle || 'Show'} · {s.startTime || s.showtime || '18:30'}
                         </option>
-                      );
-                    })
-                  ) : (
-                    <>
-                      <option value="11:30">11:30 AM</option>
-                      <option value="15:00">03:00 PM</option>
-                      <option value="18:30">06:30 PM</option>
-                      <option value="21:45">09:45 PM</option>
-                    </>
-                  )}
-                </select>
-              </div>
+                      )) : (
+                        <>
+                          <option value="10:30">10:30 AM</option>
+                          <option value="14:15">02:15 PM</option>
+                          <option value="18:30">06:30 PM</option>
+                          <option value="21:45">09:45 PM</option>
+                        </>
+                      )}
+                    </select>
+                  </div>
 
-              <div className="text-center text-xs font-bold uppercase tracking-widest text-royal-ink-muted pb-3 mb-4 border-b-2 border-royal-orange/40">
-                Cinema Screen This Way
-              </div>
+                  <div className="mb-6 text-center">
+                    <div className="mx-auto max-w-md h-2 rounded-full bg-royal-orange/30 mb-1.5" />
+                    <p className="text-[11px] uppercase tracking-widest text-royal-ink-muted font-semibold">Screen This Way</p>
+                  </div>
 
-              <ResponsiveTable className="p-3 border-0 bg-royal-subtle/40">
-                <div className="min-w-[440px] flex flex-col gap-2.5">
-                  {rows.map((row) => (
-                    <div key={row} className="flex items-center justify-center gap-2">
-                      <span className="w-6 text-xs font-bold text-royal-ink-muted">{row}</span>
-                      {Array.from({ length: cols }, (_, idx) => {
-                        const seatId = `${row}${idx + 1}`;
-                        const isSelected = selectedSeats.includes(seatId);
-                        return (
-                          <button
-                            key={seatId}
-                            type="button"
-                            onClick={() => toggleSeat(seatId)}
-                            className={`min-w-[44px] min-h-[44px] rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-                              isSelected
-                                ? 'bg-royal-orange text-white border-royal-orange'
-                                : 'bg-white text-royal-ink border-royal-border-strong hover:border-royal-orange'
-                            }`}
-                          >
-                            {seatId}
-                          </button>
-                        );
-                      })}
+                  <div className="overflow-x-auto pb-2">
+                    <div className="inline-flex flex-col gap-2 min-w-max mx-auto">
+                      {rows.map((row) => (
+                        <div key={row} className="flex items-center gap-2">
+                          <span className="w-5 text-xs font-bold text-royal-ink-muted">{row}</span>
+                          <div className="flex gap-1.5">
+                            {Array.from({ length: cols }, (_, i) => {
+                              const seatId = `${row}${i + 1}`;
+                              const isSelected = selectedSeats.includes(seatId);
+                              return (
+                                <button
+                                  key={seatId}
+                                  type="button"
+                                  onClick={() => toggleSeat(seatId)}
+                                  className={`w-9 h-9 rounded-lg text-xs font-semibold border transition-colors ${
+                                    isSelected ? 'bg-royal-orange text-white border-royal-orange' : 'bg-white text-royal-ink border-royal-border-strong hover:border-royal-orange'
+                                  }`}
+                                >
+                                  {seatId}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </ResponsiveTable>
-            </section>
-
-            <aside className="lg:col-span-4 min-w-0 rounded-2xl bg-white border border-royal-border p-5 sm:p-6 shadow-xs">
-              <h2 className="text-lg sm:text-xl font-bold text-royal-ink mb-3">Booking Summary</h2>
-              <div className="text-sm space-y-1.5 pb-4 mb-4 border-b border-royal-border">
-                <div className="flex justify-between">
-                  <span className="text-royal-ink-muted">Movie</span>
-                  <span className="font-bold">{activeMovie?.title || 'Feature Show'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-royal-ink-muted">Date &amp; Show</span>
-                  <span className="font-bold">{selectedDate} · {showTime}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-royal-ink-muted">Seats</span>
-                  <span className="font-bold">{selectedSeats.join(', ') || 'None'}</span>
-                </div>
-                {quote?.discountAmount ? (
-                  <div className="flex justify-between text-emerald-700">
-                    <span>Promo Discount</span>
-                    <span>-₹{quote.discountAmount}</span>
                   </div>
-                ) : null}
-                {quote?.taxAmount ? (
-                  <div className="flex justify-between text-royal-ink-muted">
-                    <span>GST / Taxes</span>
-                    <span>₹{quote.taxAmount}</span>
-                  </div>
-                ) : null}
-                <div className="flex justify-between text-base font-extrabold pt-1">
-                  <span>Total Payable</span>
-                  <span className="tabular-nums">₹{payableTotal}</span>
-                </div>
+                </section>
+
+                <aside className="lg:col-span-4 min-w-0 rounded-2xl bg-white border border-royal-border p-5 sm:p-6 shadow-xs">
+                  <h2 className="font-display text-lg font-bold text-royal-ink mb-4">Booking Summary</h2>
+                  <form onSubmit={confirmBooking} className="space-y-4">
+                    <div className="text-xs text-royal-ink-muted space-y-1">
+                      <p><strong className="text-royal-ink">Movie:</strong> {activeMovie?.title || 'Select a Movie'}</p>
+                      <p><strong className="text-royal-ink">Show:</strong> {selectedDate} · {showTime}</p>
+                      <p><strong className="text-royal-ink">Seats:</strong> {selectedSeats.length > 0 ? selectedSeats.join(', ') : 'None'}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <input className={fieldClass} placeholder="Promo Code" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} />
+                      <Button type="button" variant="outline" size="md" onClick={() => void requestQuote(selectedSeats, promoCode)}>Apply</Button>
+                    </div>
+                    {promoMsg && <p className="text-xs text-royal-orange font-medium">{promoMsg}</p>}
+                    <div className="rounded-xl bg-royal-surface-2 border border-royal-border p-3.5 text-sm space-y-1">
+                      <div className="flex justify-between"><span>Base Total</span><span>₹{quote?.baseTotal ?? fallbackTotal}</span></div>
+                      {quote?.discountAmount ? <div className="flex justify-between text-emerald-700"><span>Discount</span><span>-₹{quote.discountAmount}</span></div> : null}
+                      <div className="flex justify-between font-bold text-base pt-1.5 border-t border-royal-border"><span>Payable</span><span>₹{payableTotal}</span></div>
+                    </div>
+                    <input className={fieldClass} placeholder="Your Full Name" value={customer.name} onChange={(e) => setCustomer({ ...customer, name: e.target.value })} required />
+                    <input className={fieldClass} placeholder="Mobile Number" value={customer.mobile} onChange={(e) => setCustomer({ ...customer, mobile: e.target.value })} required />
+                    <input type="email" className={fieldClass} placeholder="Email Address" value={customer.email} onChange={(e) => setCustomer({ ...customer, email: e.target.value })} required />
+                    <select className={fieldClass} value={paymentMode} onChange={(e) => setPaymentMode(e.target.value as 'UPI' | 'Card' | 'Pay at Counter')}>
+                      <option value="UPI">UPI Instant Pay</option>
+                      <option value="Card">Debit / Credit Card</option>
+                      <option value="Pay at Counter">Pay at Box Office Counter</option>
+                    </select>
+                    <Button type="submit" variant="primary" size="lg" className="w-full">Confirm Tickets (₹{payableTotal})</Button>
+                    {selectedSeats.length > 0 && (
+                      <Button type="button" variant="outline" size="sm" onClick={() => void releaseSeats()}>Release Seats</Button>
+                    )}
+                  </form>
+                  {bookingMsg && <p role="status" className="mt-3 text-sm font-medium text-royal-orange">{bookingMsg}</p>}
+                </aside>
               </div>
-
-              <div className="flex gap-2 mb-4">
-                <input
-                  className={fieldClass}
-                  placeholder="Promo Code (optional)"
-                  value={promoCode}
-                  onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                />
-                <Button type="button" variant="outline" size="sm" onClick={() => void requestQuote(selectedSeats, promoCode)}>
-                  Apply
-                </Button>
-              </div>
-              {promoMsg && <p className="text-xs font-medium text-royal-orange mb-3">{promoMsg}</p>}
-
-              <form onSubmit={confirmBooking} className="grid grid-cols-1 gap-3">
-                <input
-                  className={fieldClass}
-                  placeholder="Full Name"
-                  value={customer.name}
-                  onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
-                  required
-                />
-                <input
-                  className={fieldClass}
-                  placeholder="Mobile Number"
-                  value={customer.mobile}
-                  onChange={(e) => setCustomer({ ...customer, mobile: e.target.value })}
-                  required
-                />
-                <input
-                  className={fieldClass}
-                  type="email"
-                  placeholder="Email (for E-Ticket)"
-                  value={customer.email}
-                  onChange={(e) => setCustomer({ ...customer, email: e.target.value })}
-                />
-                <div className="flex flex-wrap gap-2">
-                  {(['UPI', 'Card', 'Pay at Counter'] as const).map((mode) => (
-                    <Button
-                      key={mode}
-                      type="button"
-                      size="sm"
-                      variant={paymentMode === mode ? 'primary' : 'outline'}
-                      onClick={() => setPaymentMode(mode)}
-                    >
-                      {mode}
-                    </Button>
-                  ))}
-                </div>
-                <Button type="submit" variant="primary" size="lg" className="w-full">
-                  Confirm Tickets (₹{payableTotal})
-                </Button>
-                {selectedSeats.length > 0 && (
-                  <Button type="button" variant="outline" size="sm" onClick={() => void releaseSeats()}>
-                    Release Seats
-                  </Button>
-                )}
-              </form>
-
-              {bookingMsg && (
-                <p role="status" className="mt-3 text-sm font-medium text-royal-orange">
-                  {bookingMsg}
-                </p>
-              )}
-            </aside>
-          </div>
-            </>
-          )}
-        </Container>
-      </main>
+            </Container>
+          </main>
+        )}
+      </div>
 
       <Modal open={ticketModalOpen} onClose={() => setTicketModalOpen(false)} title="Digital E-Ticket Confirmed">
         <div className="space-y-3 text-sm">
           {(confirmedRecord?.seats || selectedSeats).map((seat) => {
-            const coName = confirmedRecord?.companyName || resolvedCompanyName || 'Cinema';
-            const brName = confirmedRecord?.branchName || resolvedBranchName || '';
+            const coName = confirmedRecord?.companyName || resolvedCompanyName;
+            const brName = confirmedRecord?.branchName || resolvedBranchName;
             const mvName = confirmedRecord?.movieTitle || activeMovie?.title || 'Feature Film';
             const dtVal = confirmedRecord?.showDate || selectedDate;
             const tmVal = confirmedRecord?.showTime || showTime;
             return (
-              <div
-                key={seat}
-                className="flex flex-col sm:flex-row rounded-2xl border border-royal-border bg-royal-subtle/40 overflow-hidden"
-              >
-                <div className="sm:w-48 shrink-0 p-3.5 bg-royal-subtle border-b sm:border-b-0 sm:border-r border-dashed border-royal-border-strong flex flex-col justify-between gap-2 font-mono">
-                  <div className="space-y-1">
-                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-royal-orange truncate">
-                      {coName}
-                    </div>
-                    <div className="text-[10px] font-extrabold text-royal-orange uppercase">
-                      SCREEN: {confirmedRecord?.screenName || activeScreen?.screenName || activeScreen?.name || 'Screen 1'}
-                    </div>
-                    <div className="text-xs font-extrabold text-royal-ink leading-snug line-clamp-2 break-words">
-                      {mvName.toUpperCase()}
-                    </div>
-                    <div className="text-[10px] font-bold text-royal-ink-muted">
-                      {dtVal} &middot; {tmVal}
-                    </div>
-                    <div className="text-[11px] font-extrabold text-royal-ink">
-                      {(confirmedRecord?.seatClasses?.[seat] || 'STANDARD').toUpperCase()} &middot; SEAT: {seat}
-                    </div>
-                  </div>
-                  <div
-                    className="h-7 w-full"
-                    style={{
-                      background:
-                        'repeating-linear-gradient(90deg, #111 0 2px, #fff 2px 4px, #111 4px 5px, #fff 5px 8px)'
-                    }}
-                    aria-label="Ticket Barcode"
-                  />
-                  <div className="text-[9px] text-center text-royal-ink-muted">
-                    {confirmedBookingId}{confirmedRecord?.ticketNumber ? ` · ${confirmedRecord.ticketNumber}` : ''}
-                  </div>
+              <div key={seat} className="rounded-xl border border-royal-border bg-white overflow-hidden flex flex-col sm:flex-row">
+                <div className="sm:w-44 bg-royal-surface-2 border-b sm:border-b-0 sm:border-r border-dashed border-royal-border-strong p-3 flex flex-col justify-between gap-1.5 text-xs">
+                  <div className="font-bold text-royal-orange uppercase">{coName}</div>
+                  <div className="font-bold text-royal-ink">{mvName}</div>
+                  <div>{dtVal} · {tmVal}</div>
+                  <div className="font-bold text-royal-ink">Seat: {seat}</div>
+                  <div className="text-[11px] font-mono text-royal-ink-muted">{confirmedRecord?.bookingId || confirmedBookingId}</div>
                 </div>
-                <div className="flex-1 p-3.5 flex flex-col justify-between gap-2">
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-royal-ink-muted">
-                      {confirmedRecord?.paymentMode || paymentMode} &middot; CONFIRMED
-                    </div>
-                    <div className="font-bold text-base text-royal-ink">{mvName.toUpperCase()}</div>
-                    <div className="text-xs text-royal-ink-muted">
-                      {brName}{confirmedRecord?.screenName ? ` · ${confirmedRecord.screenName}` : ''}
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-2 border-t border-royal-border/60">
-                    <div>
-                      <div className="text-[9px] text-royal-ink-muted">DATE</div>
-                      <strong className="text-royal-orange">{dtVal}</strong>
-                    </div>
-                    <div>
-                      <div className="text-[9px] text-royal-ink-muted">TIME</div>
-                      <strong className="text-royal-orange">{tmVal}</strong>
-                    </div>
-                    <div>
-                      <div className="text-[9px] text-royal-ink-muted">SCREEN &amp; SEAT</div>
-                      <strong className="text-royal-orange">{confirmedRecord?.screenName || 'Screen 1'} · {seat}</strong>
-                    </div>
-                    <div>
-                      <div className="text-[9px] text-royal-ink-muted">BOOKING ID</div>
-                      <strong className="text-royal-orange break-all">{confirmedBookingId}</strong>
-                    </div>
-                  </div>
+                <div className="flex-1 p-3.5 space-y-1">
+                  <p className="font-bold text-royal-ink">{mvName}</p>
+                  <p className="text-xs text-royal-ink-muted">{coName} — {brName}</p>
+                  <p className="text-xs"><strong>Screen:</strong> {confirmedRecord?.screenName || 'Screen 1'} · <strong>Seat:</strong> {seat}</p>
+                  <p className="text-xs"><strong>Total Paid:</strong> ₹{confirmedRecord?.amount ?? payableTotal}</p>
                 </div>
               </div>
             );
           })}
-          <p className="text-xs text-royal-ink-muted">
-            <strong>Payment:</strong> {confirmedRecord?.paymentMode || paymentMode} &middot;{' '}
-            <strong>Total Paid:</strong> ₹{confirmedRecord?.amount ?? payableTotal}
-          </p>
-          <div className="pt-2 flex flex-wrap gap-2">
-            <Button href="/food-menu" variant="primary" size="sm">
-              Pre-order Snacks to Seat
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => window.print()}>
-              Print E-Ticket
-            </Button>
-          </div>
         </div>
       </Modal>
 
-      <Modal open={historyOpen} onClose={() => setHistoryOpen(false)} title="My Booking History">
+      <Modal open={historyOpen} onClose={() => setHistoryOpen(false)} title="My Ticket Bookings">
         {bookingHistory.length === 0 ? (
-          <p className="text-sm text-royal-ink-muted">No bookings recorded in this browser yet.</p>
+          <p className="text-sm text-royal-ink-muted">No recent bookings in this browser yet.</p>
         ) : (
-          <div className="space-y-2.5 text-xs">
-            {bookingHistory.map((b) => (
-              <div key={b.bookingId} className="p-3 rounded-xl border border-royal-border bg-royal-subtle/40">
-                <div className="font-bold text-sm">{b.movieTitle} · {b.bookingId}</div>
-                {b.companyName && <div className="text-[11px] font-semibold text-royal-orange">{b.companyName}{b.branchName ? ` · ${b.branchName}` : ''}</div>}
-                <div>{b.screenName} · {b.showDate} {b.showTime}</div>
-                <div>Seats: <strong>{b.seats.join(', ')}</strong> · ₹{b.amount} ({b.paymentMode})</div>
-              </div>
-            ))}
-          </div>
+          <ResponsiveTable>
+            <table className="w-full text-left text-xs">
+              <thead className="bg-royal-surface-2 text-royal-ink-muted">
+                <tr>
+                  <th className="px-3 py-2">Booking ID</th>
+                  <th className="px-3 py-2">Movie</th>
+                  <th className="px-3 py-2">Seats</th>
+                  <th className="px-3 py-2">Amount</th>
+                  <th className="px-3 py-2">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {bookingHistory.map((b) => (
+                  <tr key={b.bookingId} className="border-t border-royal-border">
+                    <td className="px-3 py-2 font-mono">{b.bookingId}</td>
+                    <td className="px-3 py-2">{b.movieTitle}</td>
+                    <td className="px-3 py-2">{b.seats.join(', ')}</td>
+                    <td className="px-3 py-2">₹{b.amount}</td>
+                    <td className="px-3 py-2">{b.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ResponsiveTable>
         )}
       </Modal>
     </div>
   );
 };
-
-export default CustomerBookingPage;

@@ -261,95 +261,178 @@ export const ERPShellPage: React.FC = () => {
 
   if (!session.isLoading && !session.authenticated) {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-royal-cream p-4">
-        <div className="w-full max-w-md rounded-2xl bg-white border border-royal-border p-6 sm:p-8 shadow-sm">
-          <div className="flex items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-2.5">
-              <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" className="w-9 h-9 object-contain" />
-              <div>
-                <div className="text-[11px] font-extrabold tracking-wider text-royal-orange">ARTEYSSA IT SOLUTIONS</div>
-                <div className="text-xs text-royal-ink-muted">Cloud Cinema Platform</div>
+      <div className="min-h-dvh flex flex-col items-center justify-center bg-[#fbf8f3] p-4 sm:p-6">
+        <div className="w-full max-w-4xl rounded-3xl overflow-hidden bg-white border border-[#eadfd4] shadow-xl grid grid-cols-1 md:grid-cols-12">
+          {/* Left Dark Cinema Brand Panel */}
+          <div
+            className="md:col-span-5 p-7 sm:p-9 text-white flex flex-col justify-between gap-6"
+            style={{ background: 'linear-gradient(155deg, #2b170b 0%, #160b06 55%, #231107 100%)' }}
+          >
+            <div>
+              <div className="flex items-center gap-3 mb-7">
+                <div className="w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0">
+                  <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" className="w-full h-full object-contain" />
+                </div>
+                <div>
+                  <div className="text-sm font-extrabold tracking-widest text-white">ARTEYSSA</div>
+                  <div className="text-[10px] font-bold tracking-[0.18em] text-amber-400">IT SOLUTIONS</div>
+                </div>
+              </div>
+
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold leading-tight text-white">
+                Sign in to your<br />Cinema Management Account
+              </h1>
+              <p className="mt-3 text-xs sm:text-sm text-amber-100/75 leading-relaxed">
+                Manage ticketing, bookings, and operations with ease — all in one powerful platform.
+              </p>
+              <div className="mt-4 h-0.5 w-10 rounded-full bg-orange-500" />
+
+              <div className="mt-6 grid grid-cols-3 gap-2.5 text-center">
+                <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                  <div className="text-amber-400 text-base mb-1">🎟️</div>
+                  <div className="text-[11px] font-semibold text-white/90 leading-tight">Ticket Booking</div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                  <div className="text-amber-400 text-base mb-1">🍴</div>
+                  <div className="text-[11px] font-semibold text-white/90 leading-tight">Food &amp; Beverage</div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                  <div className="text-amber-400 text-base mb-1">📊</div>
+                  <div className="text-[11px] font-semibold text-white/90 leading-tight">Reports &amp; Analytics</div>
+                </div>
+              </div>
+
+              <div className="mt-5 rounded-2xl border border-amber-500/25 bg-white/5 p-4">
+                <div className="flex items-center justify-between text-[10px] font-bold tracking-wider uppercase text-amber-400 mb-1">
+                  <span>ENTERPRISE ANALYTICS</span>
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">LIVE 3D</span>
+                </div>
+                <div className="text-xs font-bold text-white">Multi-Branch Cloud ERP &amp; Automated DCR Reports</div>
+                <div className="text-[11px] text-amber-100/65 mt-1">Distributor shares, cash closing &amp; GST-ready statements in one click.</div>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => { setDemoMsg(''); setDemoOpen(true); }}
-              className="text-xs font-bold text-royal-orange hover:underline"
-            >
-              Book a Demo &rarr;
-            </button>
+
+            <div className="pt-4 border-t border-white/10 text-[11px] text-amber-100/75 flex items-center gap-2">
+              <span>🏢</span>
+              <span>Trusted by Cinema Businesses Across India</span>
+            </div>
           </div>
 
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
-            Sign In to Cinema ERP
-          </h1>
-          <p className="mt-1 text-sm text-royal-ink-muted">Sign in to access your cinema workspaces.</p>
-          <form onSubmit={handleLogin} className="mt-5 grid grid-cols-1 gap-3.5">
-            <input
-              className={fieldClass}
-              value={loginForm.identifier}
-              onChange={(e) => setLoginForm({ ...loginForm, identifier: e.target.value })}
-              placeholder="Email or Username"
-              autoComplete="username"
-              required
-            />
-            <input
-              className={fieldClass}
-              type="password"
-              value={loginForm.password}
-              onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-              placeholder="Password"
-              autoComplete="current-password"
-              required
-            />
-            <div className="flex items-center justify-between text-xs">
-              <label className="inline-flex items-center gap-2 text-royal-ink cursor-pointer">
+          {/* Right Sign-In Form Panel */}
+          <div className="md:col-span-7 p-7 sm:p-9 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-end gap-1.5 text-xs text-royal-ink-muted mb-4">
+                <span>Don&apos;t have an account?</span>
+                <button type="button" onClick={() => { setDemoMsg(''); setDemoOpen(true); }} className="font-bold text-royal-ink hover:text-royal-orange">
+                  Book a Demo &rarr;
+                </button>
+              </div>
+
+              <div className="inline-flex rounded-xl bg-[#faf6f0] border border-[#eadfd4] p-1 mb-5">
+                <span className="px-4 py-1.5 rounded-lg bg-[#ea580c] text-white text-xs font-bold">Sign In</span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/subscription-plans')}
+                  className="px-4 py-1.5 rounded-lg text-xs font-bold text-royal-ink-muted hover:text-royal-ink"
+                >
+                  Client &amp; Subscription
+                </button>
+              </div>
+
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-royal-ink text-center">Welcome Back!</h2>
+              <p className="mt-1 text-xs sm:text-sm text-royal-ink-muted text-center">Sign in to access your Arteyssa IT Solutions account</p>
+
+              <form onSubmit={handleLogin} className="mt-5 grid grid-cols-1 gap-3.5">
                 <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 accent-royal-orange"
+                  className={fieldClass}
+                  value={loginForm.identifier}
+                  onChange={(e) => setLoginForm({ ...loginForm, identifier: e.target.value })}
+                  placeholder="Email or Username"
+                  autoComplete="username"
+                  required
                 />
-                <span>Remember me</span>
-              </label>
+                <input
+                  className={fieldClass}
+                  type="password"
+                  value={loginForm.password}
+                  onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                  placeholder="Password"
+                  autoComplete="current-password"
+                  required
+                />
+                <div className="flex items-center justify-between text-xs">
+                  <label className="inline-flex items-center gap-2 text-royal-ink cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="w-4 h-4 accent-royal-orange"
+                    />
+                    <span>Remember me</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={openForgotModal}
+                    className="font-semibold text-royal-orange hover:underline"
+                  >
+                    Forgot Password?
+                  </button>
+                </div>
+
+                {authMsg && <p role="alert" className="text-xs font-semibold text-red-600 text-center">{authMsg}</p>}
+
+                <Button type="submit" variant="primary" size="lg" className="w-full rounded-full">
+                  Sign In &rarr;
+                </Button>
+              </form>
+
+              {(oauthConfig.google?.enabled !== false || oauthConfig.microsoft?.enabled !== false) && (
+                <div className="mt-4 pt-4 border-t border-royal-border">
+                  <div className="text-[11px] font-semibold text-royal-ink-muted text-center mb-2.5">OR</div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {oauthConfig.google?.enabled !== false && (
+                      <a
+                        href="/api/auth/oauth/google/start?redirect=%2Ferp"
+                        className="min-h-[42px] flex items-center justify-center gap-2 rounded-full border border-royal-border bg-white text-xs font-bold text-royal-ink hover:bg-royal-subtle"
+                      >
+                        Continue with Google
+                      </a>
+                    )}
+                    {oauthConfig.microsoft?.enabled !== false && (
+                      <a
+                        href="/api/auth/oauth/microsoft/start?redirect=%2Ferp"
+                        className="min-h-[42px] flex items-center justify-center gap-2 rounded-full border border-royal-border bg-white text-xs font-bold text-royal-ink hover:bg-royal-subtle"
+                      >
+                        Continue with Microsoft
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 rounded-xl bg-[#fbf8f3] border border-[#eadfd4] px-4 py-3 flex items-center justify-between gap-2 text-xs">
+              <div>
+                <div className="font-bold text-royal-ink">Need Help?</div>
+                <div className="text-royal-ink-muted">Our support team is here for you.</div>
+              </div>
               <button
                 type="button"
-                onClick={openForgotModal}
-                className="font-semibold text-royal-orange hover:underline"
+                onClick={() => { setDemoMsg(''); setDemoOpen(true); }}
+                className="px-3 py-1.5 rounded-full border border-[#eadfd4] bg-white font-bold text-royal-ink hover:border-royal-orange"
               >
-                Forgot Password?
+                Contact Support &rarr;
               </button>
             </div>
-            <Button type="submit" variant="primary" size="lg" className="w-full">
-              Sign In
-            </Button>
-          </form>
+          </div>
+        </div>
 
-          {(oauthConfig.google?.enabled !== false || oauthConfig.microsoft?.enabled !== false) && (
-            <div className="mt-4 pt-4 border-t border-royal-border">
-              <div className="text-[11px] font-semibold text-royal-ink-muted text-center mb-2.5">OR CONTINUE WITH</div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {oauthConfig.google?.enabled !== false && (
-                  <a
-                    href="/api/auth/oauth/google/start?redirect=%2Ferp"
-                    className="min-h-[40px] flex items-center justify-center rounded-xl border border-royal-border bg-white text-xs font-bold text-royal-ink hover:bg-royal-subtle"
-                  >
-                    Google
-                  </a>
-                )}
-                {oauthConfig.microsoft?.enabled !== false && (
-                  <a
-                    href="/api/auth/oauth/microsoft/start?redirect=%2Ferp"
-                    className="min-h-[40px] flex items-center justify-center rounded-xl border border-royal-border bg-white text-xs font-bold text-royal-ink hover:bg-royal-subtle"
-                  >
-                    Microsoft
-                  </a>
-                )}
-              </div>
-            </div>
-          )}
-
-          {authMsg && <p role="alert" className="mt-3 text-sm font-medium text-royal-orange">{authMsg}</p>}
+        <div className="mt-4 text-[11px] text-royal-ink-muted flex flex-wrap items-center justify-center gap-4">
+          <span>🛡️ Secure &amp; Encrypted</span>
+          <span>|</span>
+          <span>📞 24/7 Support</span>
+          <span>|</span>
+          <span>Powered by Arteyssa IT Solutions</span>
         </div>
 
         <Modal open={forgotOpen} onClose={() => setForgotOpen(false)} title="Reset Password via Gmail">

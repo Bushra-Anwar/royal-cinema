@@ -386,6 +386,19 @@ export const CommandCenterPage: React.FC = () => {
       }
     >
       <div className="max-w-6xl mx-auto w-full space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-white border border-royal-border text-[11px] font-bold text-royal-ink-muted">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-emerald-700"><span className="w-2 h-2 rounded-full bg-emerald-500" /> CLOUD SYNC ACTIVE</span>
+            <span>·</span>
+            <span>80MM THERMAL READY</span>
+            <span>·</span>
+            <span className="text-royal-orange">LIVE ERP</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span>IST {new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour12: false })}</span>
+          </div>
+        </div>
+
         <div className="bg-white border border-royal-border rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" className="w-10 h-10 object-contain" />
@@ -395,14 +408,19 @@ export const CommandCenterPage: React.FC = () => {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link to="/booking"><Button variant="secondary" size="sm">Ticket Booking</Button></Link>
             <Link to="/counter"><Button variant="secondary" size="sm">Box Office POS</Button></Link>
             <Link to="/food"><Button variant="secondary" size="sm">Food POS</Button></Link>
+            <Link to="/portal"><Button variant="secondary" size="sm">Client Portal</Button></Link>
             <Link to="/dcr-report"><Button size="sm">DCR &amp; Reports</Button></Link>
           </div>
         </div>
 
         {error && (
-          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">{error}</div>
+          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm flex flex-wrap items-center justify-between gap-2">
+            <div><strong>CONNECTION STATUS:</strong> {error}</div>
+            <Link to="/erp" className="text-xs font-bold underline text-royal-orange">Sign In to Connect Live Data &rarr;</Link>
+          </div>
         )}
         {statusMsg && (
           <div role="status" className="p-3 rounded-xl bg-royal-orange-soft border border-royal-orange-border text-sm font-medium text-royal-ink">
@@ -411,22 +429,50 @@ export const CommandCenterPage: React.FC = () => {
         )}
 
         {activeTab === 'overview' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white border border-royal-border rounded-2xl p-5">
-              <div className="text-xs text-royal-ink-muted">Ticket Revenue</div>
-              <div className="text-2xl font-extrabold text-royal-ink mt-1">₹{Number(analytics?.totalRevenue || 0).toLocaleString('en-IN')}</div>
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white border border-royal-border border-l-4 border-l-royal-orange rounded-2xl p-5">
+                <div className="text-xs font-bold uppercase tracking-wider text-royal-ink-muted">Ticket Revenue</div>
+                <div className="text-2xl font-extrabold text-royal-ink mt-1 tabular-nums">₹{Number(analytics?.totalRevenue || 0).toLocaleString('en-IN')}</div>
+              </div>
+              <div className="bg-white border border-royal-border border-l-4 border-l-emerald-600 rounded-2xl p-5">
+                <div className="text-xs font-bold uppercase tracking-wider text-royal-ink-muted">Tickets Sold</div>
+                <div className="text-2xl font-extrabold text-emerald-700 mt-1 tabular-nums">{Number(analytics?.totalTickets || 0).toLocaleString('en-IN')}</div>
+              </div>
+              <div className="bg-white border border-royal-border border-l-4 border-l-amber-500 rounded-2xl p-5">
+                <div className="text-xs font-bold uppercase tracking-wider text-royal-ink-muted">F&amp;B Revenue</div>
+                <div className="text-2xl font-extrabold text-royal-ink mt-1 tabular-nums">₹{Number(analytics?.foodRevenue || 0).toLocaleString('en-IN')}</div>
+              </div>
+              <div className="bg-white border border-royal-border border-l-4 border-l-sky-600 rounded-2xl p-5">
+                <div className="text-xs font-bold uppercase tracking-wider text-royal-ink-muted">Active Shows</div>
+                <div className="text-2xl font-extrabold text-royal-ink mt-1 tabular-nums">{shows.length || Number(analytics?.activeShows || 0)}</div>
+              </div>
             </div>
-            <div className="bg-white border border-royal-border rounded-2xl p-5">
-              <div className="text-xs text-royal-ink-muted">Tickets Sold</div>
-              <div className="text-2xl font-extrabold text-royal-ink mt-1">{Number(analytics?.totalTickets || 0).toLocaleString('en-IN')}</div>
-            </div>
-            <div className="bg-white border border-royal-border rounded-2xl p-5">
-              <div className="text-xs text-royal-ink-muted">F&amp;B Revenue</div>
-              <div className="text-2xl font-extrabold text-royal-ink mt-1">₹{Number(analytics?.foodRevenue || 0).toLocaleString('en-IN')}</div>
-            </div>
-            <div className="bg-white border border-royal-border rounded-2xl p-5">
-              <div className="text-xs text-royal-ink-muted">Active Shows</div>
-              <div className="text-2xl font-extrabold text-royal-ink mt-1">{shows.length || Number(analytics?.activeShows || 0)}</div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="bg-white border border-royal-border rounded-2xl p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-bold text-base text-royal-ink">Movies &amp; Screen Telemetry</h2>
+                  <button type="button" onClick={() => setActiveTab('movies')} className="text-xs font-bold text-royal-orange hover:underline">Manage Movies &rarr;</button>
+                </div>
+                <div className="text-sm text-royal-ink-muted space-y-1">
+                  <div><strong className="text-royal-ink">Active Movies:</strong> {movies.filter((m) => !m.archived).length}</div>
+                  <div><strong className="text-royal-ink">Configured Screens:</strong> {screens.length}</div>
+                  <div><strong className="text-royal-ink">Scheduled Shows:</strong> {shows.length}</div>
+                </div>
+              </div>
+              <div className="bg-white border border-royal-border rounded-2xl p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-bold text-base text-royal-ink">Quick Operational Actions</h2>
+                  <Link to="/dcr-report" className="text-xs font-bold text-royal-orange hover:underline">Open DCR &rarr;</Link>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setActiveTab('screens')}>Screen Inventory</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setActiveTab('staff')}>Staff RBAC</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setActiveTab('inventory')}>F&amp;B Stock</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setActiveTab('branches')}>Branches</Button>
+                </div>
+              </div>
             </div>
           </div>
         )}

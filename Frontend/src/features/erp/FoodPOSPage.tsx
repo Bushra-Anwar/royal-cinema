@@ -48,6 +48,8 @@ export const FoodPOSPage: React.FC = () => {
   const [receiptOrder, setReceiptOrder] = useState<KdsOrder | null>(null);
   const [newProduct, setNewProduct] = useState({ name: '', category: 'Combos', price: '180' });
   const [stockDelta, setStockDelta] = useState<Record<string, string>>({});
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [searchTerm, setSearchTerm] = useState<string>('');
   const [brandLabel, setBrandLabel] = useState<{ companyName: string; branchName: string }>({
     companyName: '',
     branchName: ''
@@ -59,9 +61,16 @@ export const FoodPOSPage: React.FC = () => {
       royalFetch<{ ok?: boolean; orders?: KdsOrder[] }>('/api/food-orders?includeDelivered=true&excludeCancelled=true'),
       royalFetch<{ ok?: boolean; company?: { name?: string }; companyName?: string; branches?: Array<{ id?: string; branchId?: string; name?: string; branchName?: string; city?: string }> }>('/api/client/branches')
     ]);
-    if (res.ok && res.json) {
-      if (Array.isArray(res.json.products)) setProducts(res.json.products);
-      if (Array.isArray(res.json.orders)) setKdsOrders(res.json.orders);
+    if (res.ok && res.json && Array.isArray(res.json.products) && res.json.products.length > 0) {
+      setProducts(res.json.products);
+    } else {
+      const pubRes = await royalFetch<{ ok?: boolean; products?: FnbProduct[] }>('/api/food-products/public').catch(() => null);
+      if (pubRes?.ok && Array.isArray(pubRes.json?.products)) {
+        setProducts(pubRes.json!.products);
+      }
+    }
+    if (res.ok && res.json && Array.isArray(res.json.orders)) {
+      setKdsOrders(res.json.orders);
     }
     if (ordersRes.ok && ordersRes.json && Array.isArray(ordersRes.json.orders) && ordersRes.json.orders.length > 0) {
       setKdsOrders(ordersRes.json.orders);
@@ -265,29 +274,71 @@ export const FoodPOSPage: React.FC = () => {
         )}
 
         {activeTab === 'pos' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <section className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {products.map((p) => (
-                <article
-                  key={p.id}
-                  className="h-full flex flex-col justify-between rounded-2xl bg-white border border-royal-border p-4"
-                >
-                  <div>
-                    <h3 className="font-bold text-base text-royal-ink">{p.name}</h3>
-                    <div className="text-xs text-royal-ink-muted flex items-center justify-between mt-0.5">
-                      <span>{p.category || 'Menu'}</span>
-                      {typeof p.stock === 'number' && <span>Stock: {p.stock}</span>}
-                    </div>
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border border-royal-border p-3.5">
+              <div className="flex flex-wrap gap-1.5">
+                {['ALL', ...Array.from(new Set(products.map((p) => p.category || 'Menu')))].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategoryFilter(cat)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
+                      categoryFilter === cat
+                        ? 'bg-royal-orange text-white border-royal-orange'
+                        : 'bg-white text-royal-ink border-royal-border hover:border-royal-orange'
+                    }`}
+                  >
+                    {cat === 'ALL' ? `All Items (${products.length})` : cat}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search food or beverage..."
+                className="min-h-[36px] rounded-lg border border-royal-border-strong bg-white px-3 text-xs text-royal-ink"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <section className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {products.length === 0 ? (
+                  <div className="col-span-full rounded-2xl border border-dashed border-royal-border-strong bg-white p-10 text-center space-y-2">
+                    <h2 className="font-display text-lg font-bold text-royal-ink">No Food Products Loaded</h2>
+                    <p className="text-xs text-royal-ink-muted">
+                      {session.authenticated
+                        ? 'Add your first concession item using "+ Add Product" above.'
+                        : 'Sign in with your cinema manager or F&B cashier account to load your branch menu.'}
+                    </p>
                   </div>
-                  <div className="mt-4 flex items-center justify-between gap-2">
-                    <span className="font-extrabold text-royal-orange tabular-nums">₹{p.price}</span>
-                    <Button size="sm" variant="primary" onClick={() => addItem(p)}>
-                      Add
-                    </Button>
-                  </div>
-                </article>
-              ))}
-            </section>
+                ) : (
+                  products
+                    .filter((p) => (categoryFilter === 'ALL' || (p.category || 'Menu') === categoryFilter) && (!searchTerm.trim() || p.name.toLowerCase().includes(searchTerm.trim().toLowerCase())))
+                    .map((p) => (
+                      <article
+                        key={p.id}
+                        className="h-full flex flex-col justify-between rounded-2xl bg-white border border-royal-border p-4 shadow-xs"
+                      >
+                        <div>
+                          <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-royal-surface-2 text-royal-ink-muted mb-2">
+                            {p.category || 'Menu'}
+                          </span>
+                          <h3 className="font-bold text-base text-royal-ink">{p.name}</h3>
+                          <div className="text-xs text-royal-ink-muted mt-1">
+                            {typeof p.stock === 'number' ? `Stock: ${p.stock} units` : 'In Stock'}
+                          </div>
+                        </div>
+                        <div className="mt-4 flex items-center justify-between gap-2 pt-3 border-t border-royal-border">
+                          <span className="font-extrabold text-royal-orange tabular-nums">₹{p.price}</span>
+                          <Button size="sm" variant="primary" onClick={() => addItem(p)}>
+                            + Add
+                          </Button>
+                        </div>
+                      </article>
+                    ))
+                )}
+              </section>
 
             <aside className="lg:col-span-4 rounded-2xl bg-white border border-royal-border p-5 space-y-4">
               <h2 className="text-lg sm:text-xl font-bold text-royal-ink">POS Bill</h2>
@@ -335,6 +386,7 @@ export const FoodPOSPage: React.FC = () => {
                 Complete Sale &amp; Print KOT
               </Button>
             </aside>
+            </div>
           </div>
         )}
 

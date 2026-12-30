@@ -1,6 +1,8 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { royalFetch } from '../../api/royalApiClient';
-import { Button, Container, Modal, Navbar } from '../../components/ui';
+import { Button, Modal } from '../../components/ui';
+import './food-menu.css';
 
 const Product3DViewer = lazy(() =>
   import('./Product3DViewer').then(m => ({ default: m.Product3DViewer }))
@@ -40,7 +42,8 @@ const FALLBACK_PRODUCTS: FoodProduct[] = [
     description: 'Jumbo Butter Popcorn + 600ml Chilled Cola delivered directly to your seat.',
     price: 380,
     stock: 48,
-    badge: 'SAVE ₹60 • MOVIE COMBO'
+    badge: 'SAVE ₹60 • MOVIE COMBO',
+    image: 'https://images.unsplash.com/photo-1585647347483-22b66260dfff?auto=format&fit=crop&w=600&q=80'
   },
   {
     id: 'popcorn-cheese',
@@ -49,7 +52,8 @@ const FALLBACK_PRODUCTS: FoodProduct[] = [
     description: 'Freshly popped gourmet kernels coated with aged cheddar dust.',
     price: 240,
     stock: 60,
-    badge: 'BESTSELLER'
+    badge: 'BESTSELLER',
+    image: 'https://images.unsplash.com/photo-1578849278619-e73505e9610f?auto=format&fit=crop&w=600&q=80'
   },
   {
     id: 'nachos-salsa',
@@ -58,14 +62,19 @@ const FALLBACK_PRODUCTS: FoodProduct[] = [
     description: 'Crisp corn tortilla chips with warm cheese dip and house salsa.',
     price: 220,
     stock: 35,
-    badge: 'CHEF SPECIAL'
+    badge: 'CHEF SPECIAL',
+    image: 'https://images.unsplash.com/photo-1513456852971-30c0b8199d4d?auto=format&fit=crop&w=600&q=80'
   }
 ];
 
-const NAV_ITEMS = [
-  { label: 'Tickets', href: '/booking' },
-  { label: 'Client Portal', href: '/portal' },
-  { label: 'Legal', href: '/legal-centre' }
+const CATEGORY_TABS = [
+  { id: 'All', label: 'All' },
+  { id: 'Combos', label: 'Combos' },
+  { id: 'Popcorn', label: 'Popcorn' },
+  { id: 'Nachos', label: 'Nachos' },
+  { id: 'Puffs', label: 'Puffs & Sweet' },
+  { id: 'Drinks', label: 'Drinks' },
+  { id: 'Offers', label: 'Offers' }
 ];
 
 export const FoodMenuPage: React.FC = () => {
@@ -76,6 +85,7 @@ export const FoodMenuPage: React.FC = () => {
   const [seatCtx, setSeatCtx] = useState<SeatContext>({ verified: false });
   const [seatInput, setSeatInput] = useState({ bookingId: '', mobile: '', branchId: '', screen: '', seat: '' });
   const [seatStatus, setSeatStatus] = useState<string>('');
+  const [seatModalOpen, setSeatModalOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [orderLookupId, setOrderLookupId] = useState('');
@@ -83,6 +93,7 @@ export const FoodMenuPage: React.FC = () => {
   const [checkoutMsg, setCheckoutMsg] = useState('');
 
   useEffect(() => {
+    document.title = 'Royal Cinema | 3D Food & Beverage Menu';
     const params = new URLSearchParams(window.location.search);
     const branchId = params.get('branchId') || '';
     const token = params.get('token') || params.get('qr') || '';
@@ -101,399 +112,399 @@ export const FoodMenuPage: React.FC = () => {
       .catch(() => {});
 
     if (token) {
-      royalFetch<{ ok?: boolean; seat?: SeatContext }>(
-        `/api/qr-seats/resolve?token=${encodeURIComponent(token)}`
-      )
+      royalFetch<{
+        ok?: boolean;
+        cinemaName?: string;
+        branchId?: string;
+        branchName?: string;
+        screenName?: string;
+        seatLabel?: string;
+        bookingId?: string;
+      }>(`/api/qr-seats/resolve?token=${encodeURIComponent(token)}`)
         .then((res) => {
-          if (res.ok && res.json?.seat) {
-            setSeatCtx({ ...res.json.seat, verified: true });
+          if (res.ok && res.json?.ok) {
+            setSeatCtx({
+              verified: true,
+              cinemaName: res.json.cinemaName,
+              branchId: res.json.branchId,
+              branchName: res.json.branchName,
+              screenName: res.json.screenName,
+              seatLabel: res.json.seatLabel,
+              bookingId: res.json.bookingId
+            });
+            setSeatStatus('QR Seat verified for in-seat delivery.');
           }
         })
         .catch(() => {});
     }
   }, []);
 
-  const categories = useMemo(() => {
-    const set = new Set<string>(['All']);
-    products.forEach((p) => {
-      if (p.category) set.add(p.category);
-    });
-    return Array.from(set);
-  }, [products]);
-
   const filteredProducts = useMemo(() => {
     if (selectedCategory === 'All') return products;
-    return products.filter((p) => p.category === selectedCategory);
+    const catLower = selectedCategory.toLowerCase();
+    return products.filter((p) => {
+      const c = String(p.category || '').toLowerCase();
+      if (catLower === 'puffs') return c.includes('puff') || c.includes('sweet') || c.includes('snack');
+      return c.includes(catLower);
+    });
   }, [products, selectedCategory]);
 
-  const addToCart = (product: FoodProduct) => {
+  useEffect(() => {
+    if (filteredProducts.length > 0 && !filteredProducts.some((p) => p.id === activeProduct.id)) {
+      setActiveProduct(filteredProducts[0]);
+    }
+  }, [filteredProducts, activeProduct.id]);
+
+  const activeIdx = Math.max(0, filteredProducts.findIndex((p) => p.id === activeProduct.id));
+
+  const stepCarousel = (delta: number) => {
+    if (!filteredProducts.length) return;
+    const nextIdx = (activeIdx + delta + filteredProducts.length) % filteredProducts.length;
+    setActiveProduct(filteredProducts[nextIdx]);
+  };
+
+  const addToCart = useCallback((product: FoodProduct) => {
     setCart((prev) => {
-      const idx = prev.findIndex((i) => i.product.id === product.id);
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = { ...next[idx], qty: next[idx].qty + 1 };
-        return next;
+      const existing = prev.find((c) => c.product.id === product.id);
+      if (existing) {
+        return prev.map((c) => (c.product.id === product.id ? { ...c, qty: c.qty + 1 } : c));
       }
       return [...prev, { product, qty: 1 }];
     });
-  };
+    setCartOpen(true);
+  }, []);
 
-  const updateQty = (id: string, delta: number) => {
+  const updateQty = (productId: string, delta: number) => {
     setCart((prev) =>
       prev
-        .map((i) => (i.product.id === id ? { ...i, qty: i.qty + delta } : i))
-        .filter((i) => i.qty > 0)
+        .map((c) => (c.product.id === productId ? { ...c, qty: c.qty + delta } : c))
+        .filter((c) => c.qty > 0)
     );
   };
 
-  const cartCount = useMemo(() => cart.reduce((acc, i) => acc + i.qty, 0), [cart]);
-  const subtotal = useMemo(() => cart.reduce((acc, i) => acc + i.product.price * i.qty, 0), [cart]);
-  const gstAmount = useMemo(() => Math.round(subtotal * 0.05 * 100) / 100, [subtotal]);
-  const totalPayable = useMemo(() => Math.round((subtotal + gstAmount) * 100) / 100, [subtotal, gstAmount]);
+  const subtotal = useMemo(() => cart.reduce((sum, c) => sum + c.product.price * c.qty, 0), [cart]);
+  const gstAmount = useMemo(() => Math.round(subtotal * 0.05), [subtotal]);
+  const grandTotal = subtotal + gstAmount;
+  const totalCount = useMemo(() => cart.reduce((sum, c) => sum + c.qty, 0), [cart]);
 
-  const verifySeatManual = async (e: React.FormEvent) => {
+  const verifySeatByBooking = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSeatStatus('Verifying seat...');
-    const res = await royalFetch<{ ok?: boolean; message?: string; booking?: SeatContext }>(
-      '/api/qr-seats/verify-manual',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(seatInput)
-      }
-    );
+    setSeatStatus('Verifying booking...');
+    const res = await royalFetch<{
+      ok?: boolean;
+      branchId?: string;
+      branchName?: string;
+      screenName?: string;
+      seatLabel?: string;
+      bookingId?: string;
+      message?: string;
+    }>('/api/qr-seats/verify-by-booking', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bookingId: seatInput.bookingId.trim(),
+        mobile: seatInput.mobile.trim()
+      })
+    });
     if (res.ok && res.json?.ok) {
       setSeatCtx({
         verified: true,
-        bookingId: seatInput.bookingId || res.json.booking?.bookingId,
-        branchName: res.json.booking?.branchName || seatInput.branchId || 'Verified Cinema',
-        screenName: res.json.booking?.screenName || seatInput.screen || 'Screen 1',
-        seatLabel: res.json.booking?.seatLabel || seatInput.seat || 'Verified Seat'
+        branchId: res.json.branchId,
+        branchName: res.json.branchName,
+        screenName: res.json.screenName,
+        seatLabel: res.json.seatLabel,
+        bookingId: res.json.bookingId || seatInput.bookingId.trim()
       });
-      setSeatStatus('Seat verified for delivery.');
+      setSeatStatus('Booking verified. Seat delivery unlocked.');
+      setSeatModalOpen(false);
     } else {
-      setSeatStatus(res.json?.message || 'Could not verify seat or booking.');
+      const manualRes = await royalFetch<{ ok?: boolean; message?: string }>('/api/qr-seats/verify-manual', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          branchId: seatInput.branchId.trim() || 'main',
+          screenName: seatInput.screen.trim() || 'Screen 1',
+          seatLabel: seatInput.seat.trim()
+        })
+      });
+      if (manualRes.ok && manualRes.json?.ok) {
+        setSeatCtx({
+          verified: true,
+          branchId: seatInput.branchId.trim() || 'main',
+          screenName: seatInput.screen.trim() || 'Screen 1',
+          seatLabel: seatInput.seat.trim()
+        });
+        setSeatStatus('Manual seat verified.');
+        setSeatModalOpen(false);
+      } else {
+        setSeatStatus(res.json?.message || manualRes.json?.message || 'Unable to verify seat.');
+      }
     }
   };
 
-  const placeSeatOrder = async () => {
+  const checkoutFoodOrder = async () => {
     if (cart.length === 0) return;
-    setCheckoutMsg('Creating Seat Delivery order...');
-    const res = await royalFetch<{ ok?: boolean; orderId?: string; kotNumber?: string; message?: string }>(
+    setCheckoutMsg('Creating seat order...');
+    const res = await royalFetch<{ ok?: boolean; orderId?: string; kotId?: string; message?: string }>(
       '/api/qr-food-orders/checkout',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          branchId: seatCtx.branchId || 'main',
+          screenName: seatCtx.screenName || 'Screen 1',
+          seatLabel: seatCtx.seatLabel || seatInput.seat || 'COUNTER',
+          bookingId: seatCtx.bookingId,
           items: cart.map((c) => ({ productId: c.product.id, name: c.product.name, qty: c.qty, price: c.product.price })),
-          seatContext: seatCtx,
           subtotal,
           gstAmount,
-          totalPayable
+          totalAmount: grandTotal
         })
       }
     );
     if (res.ok && res.json?.ok) {
-      setCheckoutMsg(
-        `Order ${res.json.orderId || ''} placed! ${res.json.kotNumber ? `KOT: ${res.json.kotNumber}` : ''}`
-      );
-      if (res.json.orderId) setOrderLookupId(res.json.orderId);
+      setCheckoutMsg(`Order placed! Order ID: ${res.json.orderId || 'ORD-NEW'} · KOT: ${res.json.kotId || 'PENDING'}`);
       setCart([]);
     } else {
-      setCheckoutMsg(res.json?.message || 'Order checkout requires verified seat or active session.');
+      setCheckoutMsg(res.json?.message || 'Checkout failed.');
     }
   };
 
-  const checkOrderStatus = async () => {
+  const lookupOrderStatus = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!orderLookupId.trim()) return;
-    const res = await royalFetch<{ ok?: boolean; status?: string; kotNumber?: string; message?: string }>(
+    const res = await royalFetch<{ ok?: boolean; status?: string; kotStatus?: string; message?: string }>(
       `/api/qr-food-orders/status?orderId=${encodeURIComponent(orderLookupId.trim())}`
     );
-    setOrderStatusMsg(
-      res.ok && res.json?.ok
-        ? `Status: ${res.json.status || 'Confirmed'} ${res.json.kotNumber ? `· KOT ${res.json.kotNumber}` : ''}`
-        : res.json?.message || 'Order not found.'
-    );
+    if (res.ok && res.json) {
+      setOrderStatusMsg(`Status: ${res.json.kotStatus || res.json.status || 'PREPARING'}`);
+    } else {
+      setOrderStatusMsg(res.json?.message || 'Order not found.');
+    }
   };
 
-  const renderInteractiveStage = useCallback(
-    (canvas: HTMLCanvasElement) => {
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      let frameId = 0;
-      let angle = 0;
-
-      const draw = () => {
-        const w = canvas.width;
-        const h = canvas.height;
-        ctx.clearRect(0, 0, w, h);
-
-        const grad = ctx.createRadialGradient(w * 0.5, h * 0.48, w * 0.05, w * 0.5, h * 0.5, w * 0.55);
-        grad.addColorStop(0, 'rgba(234, 88, 12, 0.22)');
-        grad.addColorStop(1, 'rgba(24, 20, 18, 0.04)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, w, h);
-
-        angle += 0.015;
-        const cx = w * 0.5 + Math.sin(angle) * (w * 0.025);
-        const cy = h * 0.5 + Math.cos(angle * 0.8) * (h * 0.02);
-        const r = Math.min(w, h) * 0.24;
-
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(Math.sin(angle * 0.6) * 0.08);
-        ctx.fillStyle = '#EA580C';
-        ctx.beginPath();
-        ctx.roundRect(-r * 0.72, -r * 0.75, r * 1.44, r * 1.55, r * 0.16);
-        ctx.fill();
-
-        ctx.fillStyle = '#FFF7ED';
-        for (let i = -2; i <= 2; i += 2) {
-          ctx.fillRect(i * r * 0.22 - r * 0.08, -r * 0.68, r * 0.16, r * 1.4);
-        }
-
-        ctx.fillStyle = '#F59E0B';
-        for (let k = 0; k < 7; k++) {
-          const kx = ((k - 3) * r) / 3.4;
-          const ky = -r * 0.82 - (k % 2) * (r * 0.14);
-          ctx.beginPath();
-          ctx.arc(kx, ky, r * 0.22, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-
-        frameId = requestAnimationFrame(draw);
-      };
-      draw();
-      return () => cancelAnimationFrame(frameId);
-    },
-    [activeProduct.id]
-  );
-
-  const fieldClass =
-    'w-full min-h-[44px] rounded-xl border border-royal-border-strong bg-white px-4 py-2.5 text-sm text-royal-ink placeholder:text-royal-ink-muted focus:outline-2 focus:outline-royal-orange';
-
   return (
-    <div className="min-h-dvh flex flex-col bg-royal-cream text-royal-ink">
-      <Navbar
-        brandTitle="ROYAL CONCESSIONS"
-        brandHref="/food-menu"
-        items={NAV_ITEMS}
-        actions={
-          <>
-            <Button variant="outline" size="sm" onClick={() => setOrdersOpen(true)}>
-              My Orders
-            </Button>
-            <Button variant="primary" size="sm" onClick={() => setCartOpen(true)}>
-              Seat Cart ({cartCount})
-            </Button>
-          </>
-        }
-      />
+    <div className="rc-foodmenu-legacy" style={{ minHeight: '100dvh', position: 'relative' }}>
+      <header className="header">
+        <Link to="/booking" className="logo">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" />
+            <path d="M12 8V16M8 12H16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          <span>Royal Concessions</span>
+        </Link>
 
-      <main className="flex-1 min-w-0 py-8 md:py-14">
-        <Container>
-          <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-8">
-            {categories.map((cat) => (
-              <Button
-                key={cat}
-                size="sm"
-                className="shrink-0"
-                variant={selectedCategory === cat ? 'primary' : 'outline'}
-                onClick={() => setSelectedCategory(cat)}
-              >
-                {cat}
-              </Button>
-            ))}
+        <nav className="nav glass" aria-label="Food Categories">
+          {CATEGORY_TABS.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              className={`nav-item ${selectedCategory === cat.id ? 'active' : ''}`}
+              onClick={() => setSelectedCategory(cat.id)}
+            >
+              {cat.id === 'All' ? `All (${products.length})` : cat.label}
+            </button>
+          ))}
+        </nav>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="contact-btn"
+            style={{ background: 'rgba(255,255,255,0.1)', borderColor: 'rgba(255,255,255,0.22)' }}
+            onClick={() => setSeatModalOpen(true)}
+          >
+            {seatCtx.verified ? `Seat ${seatCtx.seatLabel}` : 'Verify Seat'}
+          </button>
+          <button
+            type="button"
+            className="contact-btn"
+            style={{ background: 'rgba(255,255,255,0.1)', borderColor: 'rgba(255,255,255,0.22)' }}
+            onClick={() => setOrdersOpen(true)}
+          >
+            My Orders
+          </button>
+          <button type="button" className="contact-btn" onClick={() => setCartOpen(true)}>
+            Seat Cart <span className="cart-badge">{totalCount}</span>
+          </button>
+        </div>
+      </header>
+
+      <main className="hero">
+        <div className="hero-content">
+          <div className="hero-left">
+            <span className="offer-pill">{activeProduct.badge || 'CINEMA SPECIAL'}</span>
+            <h1 className="main-title">{activeProduct.name}</h1>
+            <p className="description">
+              {activeProduct.description || 'Freshly prepared and delivered directly to your cinema seat.'}
+            </p>
+            <div className="price-meta">
+              <span className="price-tag">₹{activeProduct.price}</span>
+              <span className="stock-note">{activeProduct.stock ?? 25} in stock</span>
+            </div>
+            <div className="cta-group">
+              <button type="button" className="primary-btn" onClick={() => addToCart(activeProduct)}>
+                Add to Seat Order
+                <span className="plus-icon">+</span>
+              </button>
+            </div>
+            <div className="award-badge">
+              <div className="award-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 15L15 18L19 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M7 10L12 15L17 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+              <div className="award-text">
+                <span className="award-title">ROYAL CINEMA F&amp;B</span>
+                <span className="award-subtitle">QR SEAT DELIVERY · 2026</span>
+              </div>
+            </div>
           </div>
 
-          <section className="grid grid-cols-1 lg:grid-cols-2 items-center gap-8 lg:gap-12 rounded-2xl bg-white border border-royal-border p-5 sm:p-8 shadow-xs mb-10">
-            <div className="order-first lg:order-last w-full">
-              <Suspense
-                fallback={
-                  <div className="relative w-full aspect-square sm:aspect-[4/3] lg:aspect-[16/10] max-h-[550px] rounded-2xl bg-royal-cream-warm border border-royal-border animate-pulse flex items-center justify-center text-xs font-semibold text-royal-ink-muted">
-                    Loading 3D Food Showcase...
-                  </div>
-                }
-              >
-                <Product3DViewer
-                  onCanvasReady={renderInteractiveStage}
-                  posterUrl={activeProduct.image}
-                  alt={activeProduct.name}
-                  badgeText={`360° 3D · ${activeProduct.name}`}
-                />
-              </Suspense>
-            </div>
-
-            <div className="flex flex-col items-start gap-4">
-              {activeProduct.badge && (
-                <span className="inline-flex items-center rounded-full bg-royal-orange-soft border border-royal-orange-border px-3 py-1 text-xs font-bold text-royal-orange">
-                  {activeProduct.badge}
-                </span>
-              )}
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink leading-tight">
-                {activeProduct.name}
-              </h1>
-              <p className="text-sm text-royal-ink-muted max-w-xl leading-relaxed">
-                {activeProduct.description || 'Freshly prepared and delivered directly to your cinema seat.'}
-              </p>
-              <div className="flex items-baseline gap-3">
-                <span className="text-2xl sm:text-3xl font-extrabold text-royal-ink tabular-nums">
-                  ₹{activeProduct.price}
-                </span>
-                {typeof activeProduct.stock === 'number' && (
-                  <span className="text-xs font-semibold text-royal-ink-muted">{activeProduct.stock} in stock</span>
+          <div className="hero-center">
+            <div className="food-stage-3d">
+              <div className="food-halo" />
+              <div className="photo-layer-wrap">
+                {activeProduct.image ? (
+                  <img className="photo-main-card" src={activeProduct.image} alt={activeProduct.name} />
+                ) : (
+                  <Suspense fallback={<div style={{ color: '#fff', fontSize: 13 }}>Loading 3D Showcase...</div>}>
+                    <Product3DViewer posterUrl={activeProduct.image} alt={activeProduct.name} badgeText={activeProduct.badge || '360° Interactive 3D'} />
+                  </Suspense>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-3 w-full pt-2">
-                <Button variant="primary" size="lg" fullWidthMobile onClick={() => addToCart(activeProduct)}>
-                  Add to Seat Order
-                </Button>
-                <Button variant="outline" size="lg" fullWidthMobile onClick={() => setCartOpen(true)}>
-                  View Cart ({cartCount})
-                </Button>
-              </div>
-            </div>
-          </section>
-
-          <section className="mb-12">
-            <h2 className="text-lg sm:text-xl font-bold text-royal-ink mb-5">Cinema Menu</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredProducts.map((item) => (
-                <article
-                  key={item.id}
-                  className="h-full flex flex-col justify-between rounded-2xl bg-white border border-royal-border p-5 shadow-xs"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-base font-bold text-royal-ink">{item.name}</h3>
-                      <span className="text-base font-extrabold text-royal-orange whitespace-nowrap tabular-nums">
-                        ₹{item.price}
-                      </span>
-                    </div>
-                    {item.category && (
-                      <span className="inline-block mt-1 text-xs font-semibold uppercase tracking-wider text-royal-ink-muted">
-                        {item.category}
-                      </span>
-                    )}
-                    <p className="mt-2 text-sm text-royal-ink-muted leading-relaxed">{item.description}</p>
-                  </div>
-                  <div className="mt-5 pt-4 border-t border-royal-border flex flex-wrap gap-2.5">
-                    <Button variant="outline" size="sm" onClick={() => setActiveProduct(item)}>
-                      Preview 3D
-                    </Button>
-                    <Button variant="primary" size="sm" onClick={() => addToCart(item)}>
-                      Add +
-                    </Button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <section className="rounded-2xl bg-white border border-royal-border p-5 sm:p-7 shadow-xs">
-            <h2 className="text-lg sm:text-xl font-bold text-royal-ink">Seat Delivery Verification</h2>
-            <p className="mt-1 text-sm text-royal-ink-muted">
-              {seatCtx.verified
-                ? `Verified: ${seatCtx.branchName || 'Cinema'} · ${seatCtx.screenName || 'Screen'} · ${seatCtx.seatLabel || 'Seat'}`
-                : 'Enter your Booking ID or Mobile & Seat details to verify seat delivery.'}
-            </p>
-            <form onSubmit={verifySeatManual} className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <input
-                className={fieldClass}
-                value={seatInput.bookingId}
-                onChange={(e) => setSeatInput({ ...seatInput, bookingId: e.target.value })}
-                placeholder="Booking ID (e.g. RC...)"
-              />
-              <input
-                className={fieldClass}
-                value={seatInput.mobile}
-                onChange={(e) => setSeatInput({ ...seatInput, mobile: e.target.value })}
-                placeholder="Registered Mobile"
-              />
-              <input
-                className={fieldClass}
-                value={seatInput.seat}
-                onChange={(e) => setSeatInput({ ...seatInput, seat: e.target.value })}
-                placeholder="Seat (e.g. A4)"
-              />
-              <Button type="submit" variant="secondary" fullWidthMobile>
-                Auto-Fill &amp; Verify
-              </Button>
-            </form>
-            {seatStatus && <p className="mt-2.5 text-sm font-medium text-royal-orange">{seatStatus}</p>}
-          </section>
-        </Container>
-      </main>
-
-      <Modal open={cartOpen} onClose={() => setCartOpen(false)} title="Seat Delivery Cart">
-        {cart.length === 0 ? (
-          <p className="text-sm text-royal-ink-muted">Your seat cart is empty.</p>
-        ) : (
-          <div className="space-y-4">
-            {cart.map(({ product, qty }) => (
-              <div
-                key={product.id}
-                className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-royal-border"
-              >
-                <div>
-                  <div className="font-bold text-sm text-royal-ink">{product.name}</div>
-                  <div className="text-xs text-royal-ink-muted">₹{product.price} each</div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button size="sm" variant="outline" onClick={() => updateQty(product.id, -1)}>
-                    -
-                  </Button>
-                  <span className="min-w-[24px] text-center font-bold text-sm">{qty}</span>
-                  <Button size="sm" variant="outline" onClick={() => updateQty(product.id, 1)}>
-                    +
-                  </Button>
-                </div>
-              </div>
-            ))}
-            <div className="space-y-1 text-sm">
-              <div className="flex justify-between">
-                <span>Subtotal</span>
-                <span className="tabular-nums">₹{subtotal.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-royal-ink-muted">
-                <span>GST (5%)</span>
-                <span className="tabular-nums">₹{gstAmount.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-base font-extrabold pt-2 border-t border-royal-border">
-                <span>Total Payable</span>
-                <span className="tabular-nums">₹{totalPayable.toFixed(2)}</span>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <Button variant="primary" fullWidthMobile onClick={placeSeatOrder}>
-                Place Seat Order
-              </Button>
-              <Button variant="outline" fullWidthMobile onClick={() => setCartOpen(false)}>
-                Close
-              </Button>
             </div>
           </div>
-        )}
-        {checkoutMsg && <p className="mt-3 text-sm font-semibold text-royal-orange">{checkoutMsg}</p>}
+
+          <div className="drag-360-hint">↻ Drag to Tilt / Rotate in 3D</div>
+
+          <div className="hero-right">
+            <div className="product-carousel">
+              <div className="carousel-viewport">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {filteredProducts.slice(0, 4).map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setActiveProduct(p)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        padding: '10px 14px',
+                        borderRadius: 14,
+                        border: activeProduct.id === p.id ? '1.5px solid #fbcfe8' : '1px solid rgba(255,255,255,0.16)',
+                        background: activeProduct.id === p.id ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.06)',
+                        color: '#fff',
+                        textAlign: 'left',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 700 }}>{p.name}</div>
+                        <div style={{ fontSize: 11, opacity: 0.75 }}>{p.category || 'Concession'}</div>
+                      </div>
+                      <strong style={{ fontSize: 13 }}>₹{p.price}</strong>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="carousel-controls">
+                <span className="carousel-counter">{activeIdx + 1} / {filteredProducts.length || 1}</span>
+                <div className="carousel-nav">
+                  <button type="button" className="nav-arrow" aria-label="Previous item" onClick={() => stepCarousel(-1)}>←</button>
+                  <button type="button" className="nav-arrow" aria-label="Next item" onClick={() => stepCarousel(1)}>→</button>
+                </div>
+              </div>
+            </div>
+            <h2 className="side-title">Cinema<br />Cravings</h2>
+          </div>
+        </div>
+      </main>
+
+      <Modal open={seatModalOpen} onClose={() => setSeatModalOpen(false)} title="Seat Delivery Verification">
+        <form onSubmit={verifySeatByBooking} className="space-y-3 text-sm text-royal-ink">
+          <input
+            className="w-full min-h-[42px] rounded-xl border border-royal-border-strong px-3"
+            placeholder="Booking ID (e.g. RC-1042)"
+            value={seatInput.bookingId}
+            onChange={(e) => setSeatInput({ ...seatInput, bookingId: e.target.value })}
+          />
+          <input
+            className="w-full min-h-[42px] rounded-xl border border-royal-border-strong px-3"
+            placeholder="Mobile Number"
+            value={seatInput.mobile}
+            onChange={(e) => setSeatInput({ ...seatInput, mobile: e.target.value })}
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              className="min-h-[42px] rounded-xl border border-royal-border-strong px-3"
+              placeholder="Screen (e.g. Screen 1)"
+              value={seatInput.screen}
+              onChange={(e) => setSeatInput({ ...seatInput, screen: e.target.value })}
+            />
+            <input
+              className="min-h-[42px] rounded-xl border border-royal-border-strong px-3"
+              placeholder="Seat (e.g. G12)"
+              value={seatInput.seat}
+              onChange={(e) => setSeatInput({ ...seatInput, seat: e.target.value })}
+            />
+          </div>
+          {seatStatus && <p className="text-xs font-medium text-royal-orange">{seatStatus}</p>}
+          <Button type="submit" variant="primary" size="md" className="w-full">Verify Seat for Delivery</Button>
+        </form>
       </Modal>
 
-      <Modal open={ordersOpen} onClose={() => setOrdersOpen(false)} title="My Food Orders">
-        <div className="flex flex-wrap gap-3">
+      <Modal open={cartOpen} onClose={() => setCartOpen(false)} title="Your Seat Order Cart">
+        <div className="space-y-4 text-sm text-royal-ink">
+          {cart.length === 0 ? (
+            <p className="text-royal-ink-muted">Your seat cart is empty.</p>
+          ) : (
+            <>
+              <div className="space-y-2.5">
+                {cart.map((c) => (
+                  <div key={c.product.id} className="flex items-center justify-between gap-3 border-b border-royal-border pb-2.5">
+                    <div>
+                      <p className="font-semibold">{c.product.name}</p>
+                      <p className="text-xs text-royal-ink-muted">₹{c.product.price} × {c.qty}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" onClick={() => updateQty(c.product.id, -1)}>−</Button>
+                      <span className="w-5 text-center font-semibold">{c.qty}</span>
+                      <Button variant="outline" size="sm" onClick={() => updateQty(c.product.id, 1)}>+</Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-xl bg-royal-surface-2 p-3.5 space-y-1 text-xs">
+                <div className="flex justify-between"><span>Subtotal</span><span>₹{subtotal}</span></div>
+                <div className="flex justify-between"><span>GST (5%)</span><span>₹{gstAmount}</span></div>
+                <div className="flex justify-between font-bold text-sm pt-1 border-t border-royal-border"><span>Total</span><span>₹{grandTotal}</span></div>
+              </div>
+              <Button variant="primary" size="lg" className="w-full" onClick={checkoutFoodOrder}>
+                Place Seat Food Order (₹{grandTotal})
+              </Button>
+            </>
+          )}
+          {checkoutMsg && <p className="text-sm font-medium text-royal-orange">{checkoutMsg}</p>}
+        </div>
+      </Modal>
+
+      <Modal open={ordersOpen} onClose={() => setOrdersOpen(false)} title="Track Seat Food Order">
+        <form onSubmit={lookupOrderStatus} className="space-y-4 text-sm text-royal-ink">
           <input
-            className={`${fieldClass} flex-1 min-w-[180px]`}
+            className="w-full min-h-[44px] rounded-xl border border-royal-border-strong bg-white px-4"
+            placeholder="Enter Order ID (e.g. ORD-...)"
             value={orderLookupId}
             onChange={(e) => setOrderLookupId(e.target.value)}
-            placeholder="Enter Order ID"
+            required
           />
-          <Button variant="primary" fullWidthMobile onClick={checkOrderStatus}>
-            Track Order
-          </Button>
-        </div>
-        {orderStatusMsg && <p className="mt-3 text-sm font-medium text-royal-ink">{orderStatusMsg}</p>}
+          <Button type="submit" variant="primary" size="md" className="w-full">Check Kitchen Status</Button>
+          {orderStatusMsg && <p className="font-medium text-royal-orange">{orderStatusMsg}</p>}
+        </form>
       </Modal>
     </div>
   );
 };
-
-export default FoodMenuPage;
