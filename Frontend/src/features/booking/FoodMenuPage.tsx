@@ -206,8 +206,11 @@ export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
     if (selectedCategory === 'All') return products;
     const catLower = selectedCategory.toLowerCase();
     return products.filter((p) => {
-      const c = String(p.category || '').toLowerCase();
-      if (catLower === 'puffs') return c.includes('puff') || c.includes('sweet') || c.includes('snack');
+      const c = `${p.category || ''} ${p.name || ''}`.toLowerCase();
+      if (catLower === 'puffs') return c.includes('puff') || c.includes('sweet') || c.includes('snack') || c.includes('samosa');
+      if (catLower === 'drinks') return c.includes('drink') || c.includes('beverage') || c.includes('cola') || c.includes('coke') || c.includes('sprite') || c.includes('fanta') || c.includes('thums') || c.includes('coffee');
+      if (catLower === 'combos') return c.includes('combo');
+      if (catLower === 'offers') return c.includes('offer') || c.includes('combo') || Boolean(p.badge);
       return c.includes(catLower);
     });
   }, [products, selectedCategory]);
@@ -469,9 +472,13 @@ export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
                   alt={activeProduct.name}
                   style={{ borderRadius: '50%', objectFit: 'cover' }}
                 />
-                <img src="/assets/food-floats/popcorn.png" alt="" aria-hidden="true" className="photo-combo-item slot-top" />
-                <img src="/assets/food-floats/ice-cube.png" alt="" aria-hidden="true" className="photo-combo-item slot-left" />
-                <img src="/assets/food-cans/coca-cola-can.png" alt="" aria-hidden="true" className="photo-combo-item slot-right" />
+                {`${activeProduct.category || ''} ${activeProduct.name || ''}`.toLowerCase().includes('combo') && (
+                  <>
+                    <img src="/assets/food-floats/popcorn.png" alt="" aria-hidden="true" className="photo-combo-item slot-top" />
+                    <img src="/assets/food-floats/ice-cube.png" alt="" aria-hidden="true" className="photo-combo-item slot-left" />
+                    <img src="/assets/food-cans/coca-cola-can.png" alt="" aria-hidden="true" className="photo-combo-item slot-right" />
+                  </>
+                )}
               </div>
               {activeProduct.description && (
                 <div className="combo-contents-pill visible">{activeProduct.description}</div>
