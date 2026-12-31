@@ -441,7 +441,7 @@ export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
                 'interaction-prompt': 'none',
                 'camera-orbit': '0deg 90deg 380%',
                 'field-of-view': '30deg',
-                class: 'main-product-3d'
+                class: 'main-product-3d active-3d'
               })
             ) : (
             <div
