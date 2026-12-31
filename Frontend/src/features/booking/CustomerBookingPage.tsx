@@ -421,13 +421,13 @@ export const CustomerBookingPage: React.FC = () => {
             <Link to="/food-menu" style={{ color: '#44403c' }}>Food Menu</Link>
           </nav>
 
-          <div className="nav-actions royal-customer-actions" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="nav-actions royal-customer-actions" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'nowrap' }}>
             {session.authenticated && (
               <button
                 type="button"
                 className="header-btn"
                 onClick={() => setMovieManagerOpen(true)}
-                style={{ padding: '7px 12px', borderRadius: 10, border: '2px solid #e87900', background: '#fff1dd', color: '#7c3500', fontSize: 12.5, fontWeight: 800, cursor: 'pointer' }}
+                style={{ padding: '7px 12px', borderRadius: 10, border: '2px solid #e87900', background: '#fff1dd', color: '#7c3500', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}
               >
                 ⚙ Manage Movies
               </button>
@@ -438,7 +438,7 @@ export const CustomerBookingPage: React.FC = () => {
                 value={selectedBranchId}
                 onChange={(e) => setSelectedBranchId(e.target.value)}
                 aria-label="Select Branch"
-                style={{ padding: '7px 12px', borderRadius: 10, border: '1px solid #e2d5c8', background: '#fff', fontSize: 12.5, fontWeight: 700 }}
+                style={{ padding: '7px 12px', borderRadius: 10, border: '1px solid #e2d5c8', background: '#fff', fontSize: 12.5, fontWeight: 700, maxWidth: 200, textOverflow: 'ellipsis' }}
               >
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>{b.name || b.id}</option>
@@ -449,7 +449,7 @@ export const CustomerBookingPage: React.FC = () => {
               type="button"
               className="header-btn primary royal-tickets-btn"
               onClick={() => setHistoryOpen(true)}
-              style={{ padding: '8px 14px', borderRadius: 10, background: '#ea580c', color: '#fff', border: 'none', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}
+              style={{ padding: '8px 14px', borderRadius: 10, background: '#ea580c', color: '#fff', border: 'none', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
             >
               My tickets ({bookingHistory.length})
             </button>
