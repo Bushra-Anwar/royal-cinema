@@ -559,6 +559,8 @@ export const ERPShellPage: React.FC = () => {
   const activeLabel =
     activeId === 'foodpos'
       ? 'Food Counter POS'
+      : activeId === 'foodmenu'
+      ? 'Food Menu (QR)'
       : [...WORKSPACE_ITEMS, ...SAAS_ITEMS].find((i) => i.id === activeId)?.label || 'Ticket Booking';
   const companyLabel =
     settings.cinemaName || String(session.user?.companyName || '') || 'Arteyssa IT Solutions';

@@ -349,8 +349,66 @@ export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
     }
   };
 
+const resolveThemeAndMeta = (p: FoodProduct) => {
+  const text = `${p.name || ''} ${p.category || ''}`.toLowerCase();
+  if (text.includes('coca') || text.includes('coke') || text.includes('cola')) {
+    return { inner: '#8a0b1e', mid: '#4e0410', outer: '#140104', badge: p.badge || 'ICE COLD COCA-COLA', statusNote: 'CO2 Pressure OK' };
+  }
+  if (text.includes('thums')) {
+    return { inner: '#0f2d5e', mid: '#071836', outer: '#010610', badge: p.badge || 'TASTE THE THUNDER', statusNote: 'Chilled in Cooler' };
+  }
+  if (text.includes('sprite')) {
+    return { inner: '#0b8a78', mid: '#044e3b', outer: '#011411', badge: p.badge || 'CLEAR LIME CHILL', statusNote: 'Chilled Dispenser' };
+  }
+  if (text.includes('fanta')) {
+    return { inner: '#c2410c', mid: '#641e04', outer: '#1a0701', badge: p.badge || 'TANGY ORANGE POP', statusNote: 'Chilled Dispenser' };
+  }
+  if (text.includes('coffee')) {
+    return { inner: '#5c3317', mid: '#2f1809', outer: '#0e0702', badge: p.badge || 'CINEMA CAFE SIGNATURE', statusNote: 'Fresh Barista Brew' };
+  }
+  if (text.includes('nacho')) {
+    return { inner: '#991b1b', mid: '#4c0d0d', outer: '#170303', badge: p.badge || 'HOT SALSA & QUESO', statusNote: `${p.stock ?? 45} in stock` };
+  }
+  return { inner: '#8a4b0b', mid: '#4e2604', outer: '#140901', badge: p.badge || 'CINEMA SPECIAL', statusNote: `${p.stock ?? 25} in stock` };
+};
+
+  const activeTheme = resolveThemeAndMeta(activeProduct);
+
   return (
-    <div className={`rc-foodmenu-legacy ${embedded ? 'rc-foodmenu-embedded' : ''}`} style={{ minHeight: embedded ? 'calc(100dvh - 56px)' : '100dvh', position: 'relative' }}>
+    <div
+      className={`rc-foodmenu-legacy ${embedded ? 'rc-foodmenu-embedded' : ''}`}
+      style={{
+        minHeight: embedded ? 'calc(100dvh - 54px)' : '100dvh',
+        position: 'relative',
+        ['--bg-inner' as string]: activeTheme.inner,
+        ['--bg-mid' as string]: activeTheme.mid,
+        ['--bg-outer' as string]: activeTheme.outer
+      }}
+    >
+      <div className="leaves-container" aria-hidden="true">
+        {React.createElement('model-viewer', { class: 'leaf l1', src: 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/leaves.glb', 'environment-image': 'neutral', exposure: '1.0', 'interaction-prompt': 'none', 'camera-orbit': '45deg 75deg 105%' })}
+        {React.createElement('model-viewer', { class: 'leaf l2', src: 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/leaves.glb', 'environment-image': 'neutral', exposure: '1.0', 'interaction-prompt': 'none', 'camera-orbit': '-30deg 60deg 105%' })}
+        {React.createElement('model-viewer', { class: 'leaf l3', src: 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/leaves.glb', 'environment-image': 'neutral', exposure: '1.0', 'interaction-prompt': 'none', 'camera-orbit': '120deg 85deg 105%' })}
+        {React.createElement('model-viewer', { class: 'leaf l4', src: 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/leaves.glb', 'environment-image': 'neutral', exposure: '1.0', 'interaction-prompt': 'none', 'camera-orbit': '10deg 45deg 105%' })}
+      </div>
+      <div className="berries-container" aria-hidden="true">
+        <div className="berry b1">
+          <img className="float-sprite" src={activeDrinkUv ? '/assets/food-floats/ice-cube.png' : '/assets/food-floats/popcorn.png'} alt="" />
+          {activeDrinkUv && React.createElement('model-viewer', { class: 'float-glb', src: 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/cherry.glb', 'environment-image': 'neutral', exposure: '1.2', 'interaction-prompt': 'none', 'camera-orbit': '45deg 120deg 105%' })}
+        </div>
+        <div className="berry b2">
+          <img className="float-sprite" src={activeDrinkUv ? '/assets/food-floats/water-splash.png' : '/assets/food-floats/ice-cube.png'} alt="" />
+        </div>
+        <div className="berry b3">
+          <img className="float-sprite" src={activeDrinkUv ? '/assets/food-floats/ice-cube.png' : '/assets/food-floats/popcorn.png'} alt="" />
+        </div>
+        <div className="berry b4">
+          <img className="float-sprite" src={activeDrinkUv ? '/assets/food-floats/water-splash.png' : '/assets/food-floats/ice-cube.png'} alt="" />
+        </div>
+        <div className="berry b5">
+          <img className="float-sprite" src={activeDrinkUv ? '/assets/food-floats/ice-cube.png' : '/assets/food-floats/popcorn.png'} alt="" />
+        </div>
+      </div>
       <header className="header">
         <Link to="/booking" className="logo">
           <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
@@ -399,14 +457,14 @@ export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
       <main className="hero">
         <div className="hero-content">
           <div className="hero-left">
-            <span className="offer-pill">{activeProduct.badge || 'CINEMA SPECIAL'}</span>
+            <span className="offer-pill">{activeTheme.badge}</span>
             <h1 className="main-title">{activeProduct.name}</h1>
             <p className="description">
               {activeProduct.description || 'Freshly prepared and delivered directly to your cinema seat.'}
             </p>
             <div className="price-meta">
               <span className="price-tag">₹{activeProduct.price}</span>
-              <span className="stock-note">{activeProduct.stock ?? 25} in stock</span>
+              <span className="stock-note">{activeTheme.statusNote}</span>
             </div>
             <div className="cta-group">
               <button type="button" className="primary-btn" onClick={() => addToCart(activeProduct)}>
@@ -487,7 +545,7 @@ export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
             )}
           </div>
 
-          <div className="drag-360-hint">↻ Drag to Tilt / Rotate in 3D</div>
+          <div className="drag-360-hint">{activeDrinkUv ? '↻ Drag 3D Can to Rotate 360°' : '↻ Drag to Tilt / Rotate in 3D'}</div>
 
           <div className="hero-right">
             <div className="product-carousel">
