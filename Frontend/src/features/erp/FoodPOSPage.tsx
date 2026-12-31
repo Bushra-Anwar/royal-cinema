@@ -37,6 +37,23 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { id: 'shift', label: 'Shift Closing' }
 ];
 
+const resolvePosFoodImage = (p: FnbProduct): string => {
+  const text = `${p.name || ''} ${p.category || ''}`.toLowerCase();
+  if (text.includes('coffee')) return 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80';
+  if (text.includes('coke') || text.includes('cola') || text.includes('drink') || text.includes('beverage')) return '/assets/food-cans/coca-cola-can.png';
+  if (text.includes('samosa') || text.includes('puff')) return '/assets/food-floats/samosa.png';
+  if (text.includes('nacho')) return 'https://images.unsplash.com/photo-1513456852971-30c0b8199d4d?auto=format&fit=crop&w=600&q=80';
+  if (text.includes('popcorn')) return 'https://images.unsplash.com/photo-1585647347483-22b66260dfff?auto=format&fit=crop&w=600&q=80';
+  return 'https://images.unsplash.com/photo-1578849278619-e73505e9610f?auto=format&fit=crop&w=600&q=80';
+};
+
+const POS_VARIANTS = [
+  { label: 'Classic', delta: 0 },
+  { label: 'Large (+₹50)', delta: 50 },
+  { label: 'Extra Cheese (+₹40)', delta: 40 },
+  { label: 'Peri-Peri (+₹20)', delta: 20 }
+];
+
 export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const session = useSession();
   const [activeTab, setActiveTab] = useState<string>('pos');
@@ -58,6 +75,10 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
   const [fnbActualCash, setFnbActualCash] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const [featuredIdx, setFeaturedIdx] = useState<number>(0);
+  const [featuredQty, setFeaturedQty] = useState<number>(1);
+  const [featuredVariantIdx, setFeaturedVariantIdx] = useState<number>(0);
+  const [platterPaused, setPlatterPaused] = useState<boolean>(false);
   const [brandLabel, setBrandLabel] = useState<{ companyName: string; branchName: string }>({
     companyName: '',
     branchName: ''
@@ -313,30 +334,60 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
         {activeTab === 'pos' && (
           <div className="space-y-4">
             {products.length > 0 && (() => {
-              const featured = products[0];
+              const safeIdx = featuredIdx % products.length;
+              const featured = products[safeIdx];
+              const variant = POS_VARIANTS[featuredVariantIdx] || POS_VARIANTS[0];
+              const effectivePrice = (Number(featured.price) || 0) + variant.delta;
               return (
                 <div
-                  className="rounded-3xl p-5 sm:p-7 text-white grid grid-cols-1 lg:grid-cols-12 gap-6 items-center shadow-lg"
+                  className="rounded-3xl p-5 sm:p-7 text-white grid grid-cols-1 lg:grid-cols-12 gap-6 items-center shadow-lg relative overflow-hidden"
                   style={{ background: 'linear-gradient(125deg, #9a1b0c 0%, #c2410c 55%, #ea580c 100%)' }}
                 >
-                  <div className="lg:col-span-5 rounded-2xl bg-black/35 border border-white/15 backdrop-blur-md p-5 space-y-3">
+                  <div className="lg:col-span-5 rounded-2xl bg-black/35 border border-white/15 backdrop-blur-md p-5 space-y-3 relative z-10">
                     <div className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
-                      01 / {String(products.length).padStart(2, '0')} · {featured.category || 'FEATURED'}
+                      {String(safeIdx + 1).padStart(2, '0')} / {String(products.length).padStart(2, '0')} · {(featured.category || 'FEATURED').toUpperCase()}
                     </div>
                     <h2 className="font-display text-2xl font-extrabold text-white leading-tight">{featured.name}</h2>
                     <p className="text-xs text-white/80">Freshly prepared cinema concession — instant 80mm KOT &amp; GST billing.</p>
-                    <div className="flex items-center justify-between pt-2">
-                      <span className="text-3xl font-extrabold tabular-nums">₹{featured.price}</span>
-                      <button
-                        type="button"
-                        onClick={() => addItem(featured)}
-                        className="px-4 py-2 rounded-full bg-white text-royal-ink text-xs font-extrabold hover:bg-amber-50 cursor-pointer"
-                      >
-                        ADD TO ORDER &rarr;
-                      </button>
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {POS_VARIANTS.map((v, vIdx) => (
+                        <button
+                          key={v.label}
+                          type="button"
+                          onClick={() => setFeaturedVariantIdx(vIdx)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                            featuredVariantIdx === vIdx
+                              ? 'bg-amber-400 text-royal-ink border-amber-300'
+                              : 'bg-black/25 text-white/90 border-white/25 hover:bg-white/15'
+                          }`}
+                        >
+                          {v.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                      <span className="text-3xl font-extrabold tabular-nums">₹{effectivePrice * featuredQty}</span>
+                      <div className="flex items-center gap-2">
+                        <div className="inline-flex items-center rounded-full bg-black/30 border border-white/20 px-1.5 py-1 gap-2 text-xs font-bold">
+                          <button type="button" onClick={() => setFeaturedQty((q) => Math.max(1, q - 1))} className="w-6 h-6 rounded-full hover:bg-white/15 cursor-pointer">-</button>
+                          <span className="min-w-[14px] text-center tabular-nums">{featuredQty}</span>
+                          <button type="button" onClick={() => setFeaturedQty((q) => q + 1)} className="w-6 h-6 rounded-full hover:bg-white/15 cursor-pointer">+</button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const itemToAdd = { ...featured, price: effectivePrice };
+                            for (let i = 0; i < featuredQty; i++) addItem(itemToAdd);
+                            setFeaturedQty(1);
+                          }}
+                          className="px-4 py-2 rounded-full bg-white text-royal-ink text-xs font-extrabold hover:bg-amber-50 cursor-pointer"
+                        >
+                          ADD TO ORDER &rarr;
+                        </button>
+                      </div>
                     </div>
                   </div>
-                  <div className="lg:col-span-7 flex flex-col items-end justify-between gap-4">
+                  <div className="lg:col-span-7 flex flex-col items-center lg:items-end justify-between gap-4 relative z-10">
                     <div className="flex flex-wrap justify-end gap-1.5">
                       {['ALL', ...Array.from(new Set(products.map((p) => p.category || 'Menu')))].map((cat) => (
                         <button
@@ -353,12 +404,54 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                         </button>
                       ))}
                     </div>
-                    <div className="text-right">
-                      <div className="text-4xl sm:text-5xl font-black uppercase tracking-widest text-white/20 select-none">
-                        {(categoryFilter === 'ALL' ? featured.category || 'COMBOS' : categoryFilter).toUpperCase()}
+                    <div className="w-full flex flex-col items-center justify-center py-2">
+                      <div
+                        className="w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-white/95 border-4 border-amber-300 shadow-2xl flex items-center justify-center p-3 relative"
+                        style={{ animation: platterPaused ? 'none' : 'spin 18s linear infinite' }}
+                      >
+                        <img
+                          src={resolvePosFoodImage(featured)}
+                          alt={featured.name}
+                          className="w-36 h-36 sm:w-44 sm:h-44 rounded-full object-cover shadow-md"
+                        />
                       </div>
-                      <div className="text-xs text-white/80 mt-1">
-                        Station #02 · Concessions Foyer · Thermal 80mm Online
+                      <div className="mt-3 flex items-center gap-2">
+                        <button
+                          type="button"
+                          aria-label="Previous featured item"
+                          onClick={() => setFeaturedIdx((i) => (i - 1 + products.length) % products.length)}
+                          className="w-7 h-7 rounded-full bg-black/30 border border-white/20 text-white text-xs font-bold hover:bg-black/50 cursor-pointer"
+                        >
+                          &lsaquo;
+                        </button>
+                        <div className="flex items-center gap-1.5 px-2">
+                          {products.slice(0, 6).map((p, idx) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              aria-label={`Select ${p.name}`}
+                              onClick={() => setFeaturedIdx(idx)}
+                              className={`h-2 rounded-full transition-all cursor-pointer ${
+                                idx === safeIdx ? 'w-5 bg-amber-300' : 'w-2 bg-white/40'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="Next featured item"
+                          onClick={() => setFeaturedIdx((i) => (i + 1) % products.length)}
+                          className="w-7 h-7 rounded-full bg-black/30 border border-white/20 text-white text-xs font-bold hover:bg-black/50 cursor-pointer"
+                        >
+                          &rsaquo;
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPlatterPaused((p) => !p)}
+                          className="ml-2 px-3 py-1 rounded-full bg-black/35 border border-white/20 text-[11px] font-bold text-white hover:bg-black/50 cursor-pointer"
+                        >
+                          {platterPaused ? 'Resume 360°' : 'Pause 360°'}
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -437,18 +530,27 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                     .map((p) => (
                       <article
                         key={p.id}
-                        className="h-full flex flex-col justify-between rounded-2xl bg-white border border-royal-border p-4 shadow-xs"
+                        className="h-full flex flex-col justify-between rounded-2xl bg-white border border-royal-border overflow-hidden shadow-xs hover:border-royal-orange transition-colors"
                       >
                         <div>
-                          <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-royal-surface-2 text-royal-ink-muted mb-2">
-                            {p.category || 'Menu'}
-                          </span>
-                          <h3 className="font-bold text-base text-royal-ink">{p.name}</h3>
-                          <div className="text-xs text-royal-ink-muted mt-1">
-                            {typeof p.stock === 'number' ? `Stock: ${p.stock} units` : 'In Stock'}
+                          <div className="relative h-32 w-full bg-royal-subtle overflow-hidden">
+                            <img
+                              src={resolvePosFoodImage(p)}
+                              alt={p.name}
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute top-2 left-2 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-royal-orange text-white shadow-2xs">
+                              {p.category || 'Menu'}
+                            </span>
+                          </div>
+                          <div className="p-3.5 pb-0">
+                            <h3 className="font-bold text-sm text-royal-ink leading-snug">{p.name}</h3>
+                            <div className="text-xs text-royal-ink-muted mt-1">
+                              {typeof p.stock === 'number' ? `Stock: ${p.stock} units` : 'In Stock'}
+                            </div>
                           </div>
                         </div>
-                        <div className="mt-4 flex items-center justify-between gap-2 pt-3 border-t border-royal-border">
+                        <div className="mt-3 flex items-center justify-between gap-2 p-3.5 pt-2.5 border-t border-royal-border">
                           <span className="font-extrabold text-royal-orange tabular-nums">₹{p.price}</span>
                           <Button size="sm" variant="primary" onClick={() => addItem(p)}>
                             + Add
@@ -459,18 +561,64 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                 )}
               </section>
 
-            <aside className="lg:col-span-4 rounded-2xl bg-white border border-royal-border p-5 space-y-4">
-              <h2 className="text-lg sm:text-xl font-bold text-royal-ink">POS Bill</h2>
+            <aside className="lg:col-span-4 rounded-2xl bg-white border border-royal-border p-5 space-y-4 shadow-xs sticky top-16">
+              <div className="flex items-start justify-between gap-2 border-b border-royal-border pb-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-lg font-extrabold text-royal-ink">Cart #CLP-8842</h2>
+                    <span className="px-2 py-0.5 rounded bg-royal-orange-soft text-royal-orange text-[10px] font-extrabold">
+                      ACTIVE TOKEN
+                    </span>
+                  </div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-royal-ink-muted mt-0.5">
+                    COUNTER POS EXPRESS
+                  </div>
+                </div>
+                {cart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCart([])}
+                    className="text-xs font-bold text-red-600 hover:underline cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
               {cart.length === 0 ? (
-                <p className="text-sm text-royal-ink-muted">Select items to start billing.</p>
+                <p className="text-sm text-royal-ink-muted py-4 text-center">Select items to start billing.</p>
               ) : (
-                <div className="space-y-2 text-sm">
+                <div className="space-y-2.5 text-sm max-h-60 overflow-y-auto pr-1">
                   {cart.map((c) => (
-                    <div key={c.product.id} className="flex justify-between">
-                      <span>
-                        {c.product.name} × {c.qty}
-                      </span>
-                      <span className="font-bold tabular-nums">₹{c.product.price * c.qty}</span>
+                    <div key={c.product.id} className="flex items-center justify-between gap-2 rounded-xl bg-royal-subtle px-3 py-2 border border-royal-border">
+                      <div className="min-w-0">
+                        <div className="font-bold text-xs text-royal-ink truncate">{c.product.name}</div>
+                        <div className="text-[11px] text-royal-ink-muted tabular-nums">₹{c.product.price} each</div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCart((prev) =>
+                              prev
+                                .map((x) => (x.product.id === c.product.id ? { ...x, qty: x.qty - 1 } : x))
+                                .filter((x) => x.qty > 0)
+                            )
+                          }
+                          className="w-6 h-6 rounded-lg border border-royal-border bg-white text-xs font-bold cursor-pointer"
+                        >
+                          -
+                        </button>
+                        <span className="w-5 text-center text-xs font-extrabold tabular-nums">{c.qty}</span>
+                        <button
+                          type="button"
+                          onClick={() => addItem(c.product)}
+                          className="w-6 h-6 rounded-lg border border-royal-border bg-white text-xs font-bold cursor-pointer"
+                        >
+                          +
+                        </button>
+                        <span className="ml-1 font-extrabold text-xs tabular-nums">₹{c.product.price * c.qty}</span>
+                      </div>
                     </div>
                   ))}
                 </div>
