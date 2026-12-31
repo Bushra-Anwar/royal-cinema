@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { royalFetch } from '../../api/royalApiClient';
 import { Button, Modal } from '../../components/ui';
@@ -84,11 +84,25 @@ const resolveFoodImage = (p: FoodProduct): string => {
   return 'https://images.unsplash.com/photo-1578849278619-e73505e9610f?auto=format&fit=crop&w=600&q=80';
 };
 
+const resolveDrinkCanTexture = (p: FoodProduct): string | null => {
+  const text = `${p.name || ''} ${p.category || ''}`.toLowerCase();
+  if (text.includes('coffee') || text.includes('tea') || text.includes('shake')) return null;
+  if (text.includes('thums')) return '/assets/food-cans/thums-up-uv.jpg';
+  if (text.includes('sprite')) return '/assets/food-cans/sprite-uv.jpg';
+  if (text.includes('fanta')) return '/assets/food-cans/fanta-uv.jpg';
+  if (text.includes('coca') || text.includes('coke') || text.includes('cola') || text.includes('drink') || text.includes('beverage')) {
+    return '/assets/food-cans/coca-cola-uv.jpg';
+  }
+  return null;
+};
+
 export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const [products, setProducts] = useState<FoodProduct[]>(FALLBACK_PRODUCTS);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [activeProduct, setActiveProduct] = useState<FoodProduct>(FALLBACK_PRODUCTS[0]);
   const [stageTilt, setStageTilt] = useState({ x: 0, y: 0 });
+  const modelViewerRef = useRef<HTMLElement | null>(null);
+  const canTextureCacheRef = useRef<Record<string, unknown>>({});
   const [cart, setCart] = useState<CartItem[]>([]);
   const [seatCtx, setSeatCtx] = useState<SeatContext>({ verified: false });
   const [seatInput, setSeatInput] = useState({ bookingId: '', mobile: '', branchId: '', screen: '', seat: '' });
@@ -99,6 +113,47 @@ export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
   const [orderLookupId, setOrderLookupId] = useState('');
   const [orderStatusMsg, setOrderStatusMsg] = useState('');
   const [checkoutMsg, setCheckoutMsg] = useState('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (!window.customElements?.get('model-viewer') && !document.querySelector('script[data-rc-model-viewer]')) {
+      const s = document.createElement('script');
+      s.type = 'module';
+      s.dataset.rcModelViewer = '1';
+      s.src = 'https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js';
+      document.head.appendChild(s);
+    }
+  }, []);
+
+  const activeDrinkUv = resolveDrinkCanTexture(activeProduct);
+
+  useEffect(() => {
+    const mv = modelViewerRef.current as (HTMLElement & {
+      model?: { materials?: Array<{ pbrMetallicRoughness?: { baseColorTexture?: { setTexture: (t: unknown) => void } } }> };
+      createTexture?: (url: string) => Promise<unknown>;
+    }) | null;
+    if (!mv || !activeDrinkUv) return;
+
+    const applyTex = async () => {
+      if (!mv.model || !mv.createTexture) return;
+      try {
+        if (!canTextureCacheRef.current[activeDrinkUv]) {
+          canTextureCacheRef.current[activeDrinkUv] = await mv.createTexture(activeDrinkUv);
+        }
+        const tex = canTextureCacheRef.current[activeDrinkUv];
+        mv.model.materials?.forEach((mat) => {
+          mat.pbrMetallicRoughness?.baseColorTexture?.setTexture(tex);
+        });
+      } catch {
+        // ignore texture swap error
+      }
+    };
+
+    void applyTex();
+    const onLoad = () => { void applyTex(); };
+    mv.addEventListener('load', onLoad);
+    return () => mv.removeEventListener('load', onLoad);
+  }, [activeDrinkUv]);
 
   useEffect(() => {
     document.title = 'Royal Cinema | 3D Food & Beverage Menu';
@@ -371,6 +426,24 @@ export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
           </div>
 
           <div className="hero-center">
+            {activeDrinkUv ? (
+              React.createElement('model-viewer', {
+                ref: modelViewerRef,
+                id: 'product-model',
+                src: 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/deit_soda2.glb',
+                alt: activeProduct.name,
+                'camera-controls': true,
+                'auto-rotate': true,
+                'disable-zoom': true,
+                'shadow-intensity': '0',
+                'environment-image': 'neutral',
+                exposure: '1.45',
+                'interaction-prompt': 'none',
+                'camera-orbit': '0deg 90deg 380%',
+                'field-of-view': '30deg',
+                class: 'main-product-3d'
+              })
+            ) : (
             <div
               className="food-stage-3d"
               onMouseMove={(e) => {
@@ -404,6 +477,7 @@ export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
                 <div className="combo-contents-pill visible">{activeProduct.description}</div>
               )}
             </div>
+            )}
           </div>
 
           <div className="drag-360-hint">↻ Drag to Tilt / Rotate in 3D</div>
