@@ -77,7 +77,7 @@ const CATEGORY_TABS = [
   { id: 'Offers', label: 'Offers' }
 ];
 
-export const FoodMenuPage: React.FC = () => {
+export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const [products, setProducts] = useState<FoodProduct[]>(FALLBACK_PRODUCTS);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [activeProduct, setActiveProduct] = useState<FoodProduct>(FALLBACK_PRODUCTS[0]);
@@ -284,7 +284,7 @@ export const FoodMenuPage: React.FC = () => {
   };
 
   return (
-    <div className="rc-foodmenu-legacy" style={{ minHeight: '100dvh', position: 'relative' }}>
+    <div className={`rc-foodmenu-legacy ${embedded ? 'rc-foodmenu-embedded' : ''}`} style={{ minHeight: embedded ? 'calc(100dvh - 56px)' : '100dvh', position: 'relative' }}>
       <header className="header">
         <Link to="/booking" className="logo">
           <svg width="30" height="30" viewBox="0 0 24 24" fill="none">

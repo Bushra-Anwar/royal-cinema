@@ -1,4 +1,14 @@
 @layer base {
+        .rc-foodmenu-embedded {
+            height: auto !important;
+            min-height: calc(100dvh - 56px);
+            overflow-y: auto !important;
+        }
+        .rc-foodmenu-embedded .header {
+            position: relative !important;
+            top: auto !important;
+            z-index: 10 !important;
+        }
 
         :root {
             --bg-color: #0a0a0a;

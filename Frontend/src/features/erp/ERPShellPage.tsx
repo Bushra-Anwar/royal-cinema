@@ -654,7 +654,7 @@ export const ERPShellPage: React.FC = () => {
         </Suspense>
       ) : activeId === 'foodmenu' ? (
         <Suspense fallback={<div className="p-8 text-sm text-royal-ink-muted">Loading Food Menu...</div>}>
-          <FoodMenuPage />
+          <FoodMenuPage embedded />
         </Suspense>
       ) : activeId === 'boxoffice' ? (
         <Suspense fallback={<div className="p-8 text-sm text-royal-ink-muted">Loading Box Office...</div>}>
