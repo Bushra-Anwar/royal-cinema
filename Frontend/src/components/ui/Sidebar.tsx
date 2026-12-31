@@ -5,11 +5,13 @@ export interface SidebarItem {
   label: string;
   badge?: string;
   icon?: React.ReactNode;
+  section?: string;
 }
 
 export interface SidebarProps {
   title?: string;
   subtitle?: string;
+  brandIcon?: React.ReactNode;
   items: SidebarItem[];
   activeId: string;
   onSelect: (id: string) => void;
@@ -24,6 +26,7 @@ export interface SidebarProps {
 export const SidebarShell: React.FC<SidebarProps> = ({
   title = 'ARTEYSSA',
   subtitle = 'IT SOLUTIONS',
+  brandIcon,
   items,
   activeId,
   onSelect,
@@ -80,10 +83,10 @@ export const SidebarShell: React.FC<SidebarProps> = ({
         <div className="p-3 overflow-y-auto overflow-x-hidden flex-1">
           <div className={`flex items-center gap-2 pb-4 mb-4 border-b border-royal-border ${expanded ? 'justify-between' : 'lg:justify-center justify-between'}`}>
             <div className="flex items-center gap-2.5 min-w-0">
-              <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" className="w-7 h-7 object-contain shrink-0" />
+              {brandIcon || <img src="/arteyssa-symbol.png" alt="Arteyssa IT Solutions" className="w-7 h-7 object-contain shrink-0" />}
               <div className={`min-w-0 transition-opacity duration-150 ${expanded ? 'block' : 'lg:hidden block'}`}>
                 <div className="font-extrabold text-sm tracking-tight text-royal-ink truncate">{title}</div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-royal-orange truncate">{subtitle}</div>
+                {subtitle && <div className="text-[10px] font-bold uppercase tracking-widest text-royal-orange truncate">{subtitle}</div>}
               </div>
             </div>
             <button
@@ -108,47 +111,58 @@ export const SidebarShell: React.FC<SidebarProps> = ({
             </button>
           </div>
 
-          <nav className="flex flex-col gap-1.5" aria-label="Workspace Navigation">
-            {items.map((item) => {
+          <nav className="flex flex-col gap-1" aria-label="Workspace Navigation">
+            {items.map((item, idx) => {
               const active = item.id === activeId;
+              const prevSection = idx > 0 ? items[idx - 1].section : undefined;
+              const showSectionHeader = Boolean(item.section && item.section !== prevSection);
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  title={!expanded ? item.label : undefined}
-                  aria-label={item.label}
-                  onClick={() => {
-                    onSelect(item.id);
-                    setDrawerOpen(false);
-                  }}
-                  className={`w-full min-h-[44px] rounded-xl text-left text-sm font-semibold flex items-center gap-2.5 transition-colors cursor-pointer ${
-                    expanded ? 'px-3.5 py-2.5 justify-between' : 'px-3.5 py-2.5 lg:px-0 lg:justify-center justify-between'
-                  } ${
-                    active
-                      ? 'bg-royal-orange text-white shadow-xs'
-                      : 'text-royal-ink/80 hover:bg-royal-orange-soft hover:text-royal-orange'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-5 h-5 inline-flex items-center justify-center shrink-0 text-xs font-extrabold">
-                      {item.icon || item.label.slice(0, 2).toUpperCase()}
-                    </span>
-                    <span className={`truncate whitespace-nowrap ${expanded ? 'inline' : 'lg:hidden inline'}`}>
-                      {item.label}
-                    </span>
-                  </span>
-                  {item.badge && (
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
-                        expanded ? 'inline-block' : 'lg:hidden inline-block'
-                      } ${
-                        active ? 'bg-white/20 text-white' : 'bg-royal-subtle text-royal-ink-muted'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
+                <React.Fragment key={item.id}>
+                  {showSectionHeader && (
+                    <div className={`${idx > 0 ? 'mt-3 pt-3 border-t border-royal-border' : ''} px-2.5 pb-1 ${expanded ? 'block' : 'lg:hidden block'}`}>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-royal-ink-muted">{item.section}</span>
+                    </div>
                   )}
-                </button>
+                  {!expanded && idx > 0 && item.section && item.section !== prevSection && (
+                    <div className="hidden lg:block my-2 border-t border-royal-border" />
+                  )}
+                  <button
+                    type="button"
+                    title={!expanded ? item.label : undefined}
+                    aria-label={item.label}
+                    onClick={() => {
+                      onSelect(item.id);
+                      setDrawerOpen(false);
+                    }}
+                    className={`w-full min-h-[42px] rounded-xl text-left text-sm font-semibold flex items-center gap-2.5 transition-colors cursor-pointer ${
+                      expanded ? 'px-3 py-2 justify-between' : 'px-3 py-2 lg:px-0 lg:justify-center justify-between'
+                    } ${
+                      active
+                        ? 'bg-royal-orange-soft text-royal-orange border border-royal-orange-border shadow-2xs'
+                        : 'text-royal-ink/80 hover:bg-royal-orange-soft/60 hover:text-royal-orange border border-transparent'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-5 h-5 inline-flex items-center justify-center shrink-0 text-xs font-extrabold">
+                        {item.icon || item.label.slice(0, 2).toUpperCase()}
+                      </span>
+                      <span className={`truncate whitespace-nowrap ${expanded ? 'inline' : 'lg:hidden inline'}`}>
+                        {item.label}
+                      </span>
+                    </span>
+                    {item.badge && (
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
+                          expanded ? 'inline-block' : 'lg:hidden inline-block'
+                        } ${
+                          active ? 'bg-royal-orange text-white' : 'bg-royal-subtle text-royal-ink-muted'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                </React.Fragment>
               );
             })}
           </nav>

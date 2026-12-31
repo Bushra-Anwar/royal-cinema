@@ -46,7 +46,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
 
 const FALLBACK_ROWS = ['A', 'B', 'C', 'D', 'E'];
 
-export const BoxOfficePOSPage: React.FC = () => {
+export const BoxOfficePOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const session = useSession();
   const [activeTab, setActiveTab] = useState<string>('ticket');
   const [shows, setShows] = useState<ShowOption[]>([]);
@@ -255,20 +255,27 @@ export const BoxOfficePOSPage: React.FC = () => {
 
   const groupedRows = Array.from(new Set(seats.map((s) => s.row)));
 
-  return (
-    <SidebarShell
-      title="BOX OFFICE POS"
-      subtitle={`${counterName} · ${session.role || 'STAFF'}`}
-      items={SIDEBAR_ITEMS}
-      activeId={activeTab}
-      onSelect={setActiveTab}
-      footer={
-        <Button href="/erp" variant="outline" size="sm" className="w-full">
-          Return to Command Center
-        </Button>
-      }
-    >
+  const innerContent = (
+    <>
       <div className="max-w-7xl mx-auto space-y-6">
+        {embedded && (
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-royal-border p-2.5 shadow-2xs">
+            {SIDEBAR_ITEMS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  activeTab === t.id
+                    ? 'bg-royal-orange text-white'
+                    : 'text-royal-ink hover:bg-royal-orange-soft hover:text-royal-orange'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
@@ -619,6 +626,27 @@ export const BoxOfficePOSPage: React.FC = () => {
           </div>
         </form>
       </Modal>
+    </>
+  );
+
+  if (embedded) {
+    return <div className="p-4 sm:p-6">{innerContent}</div>;
+  }
+
+  return (
+    <SidebarShell
+      title="BOX OFFICE POS"
+      subtitle={`${counterName} · ${session.role || 'STAFF'}`}
+      items={SIDEBAR_ITEMS}
+      activeId={activeTab}
+      onSelect={setActiveTab}
+      footer={
+        <Button href="/erp" variant="outline" size="sm" className="w-full">
+          Return to Command Center
+        </Button>
+      }
+    >
+      {innerContent}
     </SidebarShell>
   );
 };

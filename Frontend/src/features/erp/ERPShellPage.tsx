@@ -6,6 +6,9 @@ import { Button, Modal, SidebarShell, SidebarItem } from '../../components/ui';
 
 const CustomerBookingPage = lazy(() => import('../booking/CustomerBookingPage').then(m => ({ default: m.CustomerBookingPage })));
 const FoodMenuPage = lazy(() => import('../booking/FoodMenuPage').then(m => ({ default: m.FoodMenuPage })));
+const FoodPOSPage = lazy(() => import('./FoodPOSPage').then(m => ({ default: m.FoodPOSPage })));
+const BoxOfficePOSPage = lazy(() => import('./BoxOfficePOSPage').then(m => ({ default: m.BoxOfficePOSPage })));
+const ClientPortalPage = lazy(() => import('../saas/ClientPortalPage').then(m => ({ default: m.ClientPortalPage })));
 
 interface OwnerKpis {
   ticketRevenue?: number;
@@ -20,21 +23,21 @@ const NavIcon: React.FC<{ d: string }> = ({ d }) => (
 );
 
 const WORKSPACE_ITEMS: SidebarItem[] = [
-  { id: 'booking', label: 'Ticket Booking', icon: <NavIcon d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z M13 5v2 M13 17v2 M13 11v2" /> },
-  { id: 'foodpos', label: 'Food POS', icon: <NavIcon d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2 M7 2v20 M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /> },
-  { id: 'foodmenu', label: 'Food Menu', icon: <NavIcon d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" /> },
-  { id: 'boxoffice', label: 'Box Office', icon: <NavIcon d="M2 7h20v10H2z M6 7v10 M18 7v10" /> },
-  { id: 'portal', label: 'E-Bill & Client Portal', icon: <NavIcon d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z M8 7h8 M8 11h8 M8 15h5" /> },
-  { id: 'command', label: 'Owner Command Center', icon: <NavIcon d="M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z" /> },
-  { id: 'command-center', label: 'Operations Hub', icon: <NavIcon d="M22 12h-4l-3 9L9 3l-3 9H2" /> },
-  { id: 'dcr', label: 'DCR & Reports', icon: <NavIcon d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M16 13H8 M16 17H8" /> },
-  { id: 'settings', label: 'Settings', icon: <NavIcon d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /> }
+  { id: 'booking', section: 'WORKSPACES', label: 'Ticket Booking', icon: <NavIcon d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z M13 5v2 M13 17v2 M13 11v2" /> },
+  { id: 'foodpos', section: 'WORKSPACES', label: 'Food POS', icon: <NavIcon d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2 M7 2v20 M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /> },
+  { id: 'foodmenu', section: 'WORKSPACES', label: 'Food Menu', icon: <NavIcon d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" /> },
+  { id: 'boxoffice', section: 'WORKSPACES', label: 'Box Office', icon: <NavIcon d="M2 7h20v10H2z M6 7v10 M18 7v10" /> },
+  { id: 'portal', section: 'WORKSPACES', label: 'E-Bill & Client Portal', icon: <NavIcon d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z M8 7h8 M8 11h8 M8 15h5" /> },
+  { id: 'settings', section: 'SYSTEM', label: 'Settings', icon: <NavIcon d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /> },
+  { id: 'about', section: 'SYSTEM', label: 'About', icon: <NavIcon d="M12 16v-4 M12 8h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z" /> },
+  { id: 'support', section: 'SYSTEM', label: 'Support', icon: <NavIcon d="M3 18v-6a9 9 0 0 1 18 0v6 M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" /> }
 ];
 
 const SAAS_ITEMS: SidebarItem[] = [
-  { id: 'subscription', label: 'Subscription', icon: <NavIcon d="M2 7h20v10H2z M2 11h20" /> },
-  { id: 'saas-console', label: 'SaaS Console', icon: <NavIcon d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /> },
-  { id: 'public-website', label: 'Public Website', icon: <NavIcon d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M2 12h20 M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /> }
+  { id: 'command-center', section: 'SAAS OWNER', label: 'Owner Command Center', icon: <NavIcon d="M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z" /> },
+  { id: 'subscription', section: 'SAAS OWNER', label: 'Subscription', icon: <NavIcon d="M2 7h20v10H2z M2 11h20" /> },
+  { id: 'saas-console', section: 'SAAS OWNER', label: 'SaaS Console', icon: <NavIcon d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /> },
+  { id: 'public-website', section: 'SAAS OWNER', label: 'Public Website', icon: <NavIcon d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M2 12h20 M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /> }
 ];
 
 export const ERPShellPage: React.FC = () => {
@@ -57,6 +60,7 @@ export const ERPShellPage: React.FC = () => {
   const [forgotForm, setForgotForm] = useState({ identifier: '', otp: '', newPassword: '' });
   const [forgotMsg, setForgotMsg] = useState('');
   const [demoOpen, setDemoOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [demoForm, setDemoForm] = useState({ cinemaName: '', contactName: '', phone: '', cityState: '', screenCount: '1', email: '' });
   const [demoMsg, setDemoMsg] = useState('');
   const [authMsg, setAuthMsg] = useState<string>('');
@@ -230,18 +234,22 @@ export const ERPShellPage: React.FC = () => {
   };
 
   const routeMap: Record<string, string> = {
-    command: '/command-center',
     'command-center': '/command-center',
-    foodpos: '/food',
-    boxoffice: '/counter',
-    dcr: '/dcr-report',
-    portal: '/portal',
     subscription: '/subscription-plans',
     'saas-console': '/admin',
     'public-website': '/saas'
   };
 
   const handleSelect = (id: string) => {
+    if (id === 'about') {
+      setAboutOpen(true);
+      return;
+    }
+    if (id === 'support') {
+      setDemoMsg('');
+      setDemoOpen(true);
+      return;
+    }
     if (routeMap[id]) {
       navigate(routeMap[id]);
       return;
@@ -527,7 +535,9 @@ export const ERPShellPage: React.FC = () => {
   };
 
   const activeLabel =
-    [...WORKSPACE_ITEMS, ...SAAS_ITEMS].find((i) => i.id === activeId)?.label || 'Ticket Booking';
+    activeId === 'foodpos'
+      ? 'Food Counter POS'
+      : [...WORKSPACE_ITEMS, ...SAAS_ITEMS].find((i) => i.id === activeId)?.label || 'Ticket Booking';
   const companyLabel =
     settings.cinemaName || String(session.user?.companyName || '') || 'Arteyssa IT Solutions';
   const activeBranchLabel =
@@ -556,10 +566,10 @@ export const ERPShellPage: React.FC = () => {
         </button>
         <button
           type="button"
-          onClick={() => navigate('/portal')}
+          onClick={handleLogout}
           className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-royal-border bg-white text-xs font-semibold text-royal-ink hover:border-royal-orange cursor-pointer"
         >
-          Client Portal
+          Lock Portal
         </button>
         <button
           type="button"
@@ -582,17 +592,26 @@ export const ERPShellPage: React.FC = () => {
     </div>
   );
 
+  const isFullBleed = activeId === 'booking' || activeId === 'foodmenu' || activeId === 'foodpos' || activeId === 'boxoffice' || activeId === 'portal';
+
   return (
     <SidebarShell
-      title={companyLabel}
-      subtitle={isSaasOwner ? 'SAAS OWNER' : 'WORKSPACES'}
+      title="ARTEYSSA"
+      subtitle=""
+      brandIcon={
+        <div className="w-8 h-8 rounded-xl bg-royal-orange text-white flex items-center justify-center shrink-0 shadow-xs">
+          <NavIcon d="M2 7h20v10H2z M6 7v10 M18 7v10" />
+        </div>
+      }
       items={sidebarItems}
       activeId={activeId}
       onSelect={handleSelect}
       headerBar={erpHeaderBar}
-      contentClassName={activeId === 'booking' || activeId === 'foodmenu' ? 'p-0' : 'p-4 sm:p-6 lg:p-8'}
+      contentClassName={isFullBleed ? 'p-0' : 'p-4 sm:p-6 lg:p-8'}
       footer={
-        <div className="space-y-2">
+        <div className="space-y-1.5">
+          <div className="text-[10px] text-royal-ink-muted leading-tight">Cloud POS &amp; Multi-Station</div>
+          <div className="text-[11px] font-bold text-royal-ink">Arteyssa IT Solutions v0.3.2</div>
           <button
             type="button"
             onClick={() => navigate('/legal')}
@@ -600,9 +619,6 @@ export const ERPShellPage: React.FC = () => {
           >
             Legal &amp; Compliance Centre
           </button>
-          <Button variant="outline" size="sm" className="w-full" onClick={handleLogout}>
-            Logout
-          </Button>
         </div>
       }
     >
@@ -610,9 +626,21 @@ export const ERPShellPage: React.FC = () => {
         <Suspense fallback={<div className="p-8 text-sm text-royal-ink-muted">Loading Ticket Booking...</div>}>
           <CustomerBookingPage />
         </Suspense>
+      ) : activeId === 'foodpos' ? (
+        <Suspense fallback={<div className="p-8 text-sm text-royal-ink-muted">Loading Food Counter POS...</div>}>
+          <FoodPOSPage embedded />
+        </Suspense>
       ) : activeId === 'foodmenu' ? (
         <Suspense fallback={<div className="p-8 text-sm text-royal-ink-muted">Loading Food Menu...</div>}>
           <FoodMenuPage />
+        </Suspense>
+      ) : activeId === 'boxoffice' ? (
+        <Suspense fallback={<div className="p-8 text-sm text-royal-ink-muted">Loading Box Office...</div>}>
+          <BoxOfficePOSPage embedded />
+        </Suspense>
+      ) : activeId === 'portal' ? (
+        <Suspense fallback={<div className="p-8 text-sm text-royal-ink-muted">Loading E-Bill &amp; Client Portal...</div>}>
+          <ClientPortalPage embedded />
         </Suspense>
       ) : (
       <div className="max-w-7xl mx-auto space-y-6">
@@ -825,12 +853,24 @@ export const ERPShellPage: React.FC = () => {
               size="sm"
               onClick={() => {
                 setBranchModalOpen(false);
-                navigate('/portal');
+                setActiveId('portal');
               }}
             >
               Open Client Portal for Branch Licenses &rarr;
             </Button>
             <Button type="button" variant="outline" size="sm" onClick={() => setBranchModalOpen(false)}>
+              Close
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal open={aboutOpen} onClose={() => setAboutOpen(false)} title="About Arteyssa IT Solutions">
+        <div className="space-y-2 text-sm text-royal-ink-muted">
+          <p className="font-bold text-royal-ink">Arteyssa IT Solutions v0.3.2</p>
+          <p>Cloud Cinema ERP, Multi-Branch Box Office, Food &amp; Beverage POS, KDS, and Client Portal.</p>
+          <div className="pt-3 flex justify-end">
+            <Button type="button" variant="outline" size="sm" onClick={() => setAboutOpen(false)}>
               Close
             </Button>
           </div>

@@ -37,7 +37,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { id: 'shift', label: 'Shift Closing' }
 ];
 
-export const FoodPOSPage: React.FC = () => {
+export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const session = useSession();
   const [activeTab, setActiveTab] = useState<string>('pos');
   const [products, setProducts] = useState<FnbProduct[]>([]);
@@ -241,41 +241,68 @@ export const FoodPOSPage: React.FC = () => {
   const fieldClass =
     'w-full min-h-[44px] rounded-xl border border-royal-border-strong bg-white px-4 py-2.5 text-sm';
 
-  return (
-    <SidebarShell
-      title="FOOD POS & KDS"
-      subtitle={`CONCESSIONS · ${session.role || 'STAFF'}`}
-      items={SIDEBAR_ITEMS}
-      activeId={activeTab}
-      onSelect={setActiveTab}
-      footer={
-        <Button href="/erp" variant="outline" size="sm" className="w-full">
-          Return to Command Center
-        </Button>
-      }
-    >
+  const innerContent = (
+    <>
       <div className="max-w-7xl mx-auto space-y-6 pb-24 md:pb-6 min-w-0">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            {Boolean(brandLabel.companyName || session.user?.companyName) && (
-              <div className="text-xs font-extrabold uppercase tracking-wider text-royal-orange mb-0.5">
-                {brandLabel.companyName || String(session.user?.companyName || '')}
-                {brandLabel.branchName ? ` — ${brandLabel.branchName}` : ''}
-              </div>
-            )}
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-royal-ink">
-              {activeTab === 'kds'
-                ? 'Kitchen Display System (KDS)'
-                : activeTab === 'inventory'
-                ? 'F&B Stock & Inventory'
-                : 'Food & Beverage POS'}
-            </h1>
-            <p className="text-sm text-royal-ink-muted">Live menu sync, GST billing, thermal KOT printing, and refunds.</p>
+        {embedded && (
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-royal-border p-2.5 shadow-2xs">
+            {SIDEBAR_ITEMS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  activeTab === t.id
+                    ? 'bg-royal-orange text-white'
+                    : 'text-royal-ink hover:bg-royal-orange-soft hover:text-royal-orange'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
-          <Button variant="primary" size="sm" onClick={() => setAddModalOpen(true)}>
-            + Add Product
-          </Button>
+        )}
+        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border border-royal-border px-4 py-3 shadow-2xs">
+          <div className="flex flex-wrap items-center gap-3 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-royal-orange text-white flex items-center justify-center font-bold text-sm shrink-0">
+              F&amp;B
+            </div>
+            <div className="min-w-0">
+              <div className="font-bold text-sm text-royal-ink truncate">
+                {brandLabel.companyName || String(session.user?.companyName || 'Cinema')}
+                {brandLabel.branchName ? ` — ${brandLabel.branchName}` : ''}
+                <span className="ml-2 text-[10px] font-extrabold uppercase tracking-wider text-royal-ink-muted">F&amp;B COUNTER</span>
+              </div>
+              <div className="text-[11px] text-royal-ink-muted">Live menu sync, GST billing, thermal KOT printing, and refunds.</div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setActiveTab('kds')}>
+              Active Orders ({kdsOrders.length})
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => setAddModalOpen(true)}>
+              + Add Product
+            </Button>
+          </div>
         </header>
+
+        {products.some((p) => typeof p.stock === 'number' && p.stock <= 2) && (
+          <div className="rounded-xl bg-royal-orange text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold shadow-xs">
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded bg-white/20 uppercase tracking-wider">STOCK ALERT ≤ 2 LEFT</span>
+              <span>
+                {products.filter((p) => typeof p.stock === 'number' && p.stock <= 2).length} Product(s) low on stock — Click to restock immediately!
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('inventory')}
+              className="px-3 py-1 rounded-lg bg-white text-royal-orange font-extrabold hover:bg-orange-50 cursor-pointer"
+            >
+              QUICK RESTOCK NOW
+            </button>
+          </div>
+        )}
 
         {posMsg && (
           <div role="status" className="rounded-xl bg-royal-orange-soft border border-royal-orange-border px-4 py-3 text-sm font-semibold text-royal-orange">
@@ -285,6 +312,88 @@ export const FoodPOSPage: React.FC = () => {
 
         {activeTab === 'pos' && (
           <div className="space-y-4">
+            {products.length > 0 && (() => {
+              const featured = products[0];
+              return (
+                <div
+                  className="rounded-3xl p-5 sm:p-7 text-white grid grid-cols-1 lg:grid-cols-12 gap-6 items-center shadow-lg"
+                  style={{ background: 'linear-gradient(125deg, #9a1b0c 0%, #c2410c 55%, #ea580c 100%)' }}
+                >
+                  <div className="lg:col-span-5 rounded-2xl bg-black/35 border border-white/15 backdrop-blur-md p-5 space-y-3">
+                    <div className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
+                      01 / {String(products.length).padStart(2, '0')} · {featured.category || 'FEATURED'}
+                    </div>
+                    <h2 className="font-display text-2xl font-extrabold text-white leading-tight">{featured.name}</h2>
+                    <p className="text-xs text-white/80">Freshly prepared cinema concession — instant 80mm KOT &amp; GST billing.</p>
+                    <div className="flex items-center justify-between pt-2">
+                      <span className="text-3xl font-extrabold tabular-nums">₹{featured.price}</span>
+                      <button
+                        type="button"
+                        onClick={() => addItem(featured)}
+                        className="px-4 py-2 rounded-full bg-white text-royal-ink text-xs font-extrabold hover:bg-amber-50 cursor-pointer"
+                      >
+                        ADD TO ORDER &rarr;
+                      </button>
+                    </div>
+                  </div>
+                  <div className="lg:col-span-7 flex flex-col items-end justify-between gap-4">
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      {['ALL', ...Array.from(new Set(products.map((p) => p.category || 'Menu')))].map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setCategoryFilter(cat)}
+                          className={`px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider cursor-pointer ${
+                            categoryFilter === cat
+                              ? 'bg-white text-royal-orange'
+                              : 'bg-white/15 text-white hover:bg-white/25'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="text-right">
+                      <div className="text-4xl sm:text-5xl font-black uppercase tracking-widest text-white/20 select-none">
+                        {(categoryFilter === 'ALL' ? featured.category || 'COMBOS' : categoryFilter).toUpperCase()}
+                      </div>
+                      <div className="text-xs text-white/80 mt-1">
+                        Station #02 · Concessions Foyer · Thermal 80mm Online
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 rounded-2xl bg-white border border-royal-border p-4 items-center">
+              <div className="md:col-span-6 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-royal-orange text-white flex items-center justify-center font-bold shrink-0">
+                  POS
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-sm text-royal-ink">Station #02 · Concessions Foyer</span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                      TERMINAL LIVE
+                    </span>
+                  </div>
+                  <div className="text-xs text-royal-ink-muted">Thermal 80mm Online · Scanner Ready · Cashier: {String(session.user?.name || session.role || 'Staff')}</div>
+                </div>
+              </div>
+              <div className="md:col-span-2 rounded-xl bg-royal-subtle px-3 py-2 border border-royal-border">
+                <div className="text-[10px] font-bold uppercase text-royal-ink-muted">ORDERS BILLED</div>
+                <div className="text-base font-extrabold text-royal-ink tabular-nums">{kdsOrders.length} txns</div>
+              </div>
+              <div className="md:col-span-2 rounded-xl bg-royal-subtle px-3 py-2 border border-royal-border">
+                <div className="text-[10px] font-bold uppercase text-royal-ink-muted">MENU ITEMS</div>
+                <div className="text-base font-extrabold text-royal-orange tabular-nums">{products.length} active</div>
+              </div>
+              <div className="md:col-span-2 rounded-xl bg-royal-subtle px-3 py-2 border border-royal-border">
+                <div className="text-[10px] font-bold uppercase text-royal-ink-muted">AVG DISPATCH</div>
+                <div className="text-base font-extrabold text-royal-ink tabular-nums">3.8 min</div>
+              </div>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border border-royal-border p-3.5">
               <div className="flex flex-wrap gap-1.5">
                 {['ALL', ...Array.from(new Set(products.map((p) => p.category || 'Menu')))].map((cat) => (
@@ -727,6 +836,27 @@ export const FoodPOSPage: React.FC = () => {
           </div>
         )}
       </Modal>
+    </>
+  );
+
+  if (embedded) {
+    return <div className="p-4 sm:p-6">{innerContent}</div>;
+  }
+
+  return (
+    <SidebarShell
+      title="FOOD POS & KDS"
+      subtitle={`CONCESSIONS · ${session.role || 'STAFF'}`}
+      items={SIDEBAR_ITEMS}
+      activeId={activeTab}
+      onSelect={setActiveTab}
+      footer={
+        <Button href="/erp" variant="outline" size="sm" className="w-full">
+          Return to Command Center
+        </Button>
+      }
+    >
+      {innerContent}
     </SidebarShell>
   );
 };

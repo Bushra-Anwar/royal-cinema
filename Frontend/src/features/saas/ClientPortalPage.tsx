@@ -45,7 +45,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { id: 'devices', label: 'License & Devices' }
 ];
 
-export const ClientPortalPage: React.FC = () => {
+export const ClientPortalPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<string>('overview');
   const [branches, setBranches] = useState<BranchRecord[]>([]);
@@ -118,20 +118,27 @@ export const ClientPortalPage: React.FC = () => {
   const fieldClass =
     'w-full min-h-[44px] rounded-xl border border-royal-border-strong bg-white px-4 py-2.5 text-sm text-royal-ink placeholder:text-royal-ink-muted focus:outline-2 focus:outline-royal-orange';
 
-  return (
-    <SidebarShell
-      title={summary.companyName || 'ROYAL CINEMA'}
-      subtitle="CLIENT PORTAL"
-      items={SIDEBAR_ITEMS}
-      activeId={activeTab}
-      onSelect={setActiveTab}
-      footer={
-        <Button href="/saas" variant="outline" size="sm" className="w-full">
-          SaaS Website
-        </Button>
-      }
-    >
+  const innerContent = (
+    <>
       <div className="max-w-7xl mx-auto space-y-6">
+        {embedded && (
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-royal-border p-2.5 shadow-2xs">
+            {SIDEBAR_ITEMS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  activeTab === t.id
+                    ? 'bg-royal-orange text-white'
+                    : 'text-royal-ink hover:bg-royal-orange-soft hover:text-royal-orange'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
         <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border border-royal-border px-5 py-4 shadow-xs">
           <div>
             <div className="text-xs font-semibold text-royal-ink-muted">
@@ -455,6 +462,27 @@ export const ClientPortalPage: React.FC = () => {
           </Button>
         </div>
       </Modal>
+    </>
+  );
+
+  if (embedded) {
+    return <div className="p-4 sm:p-6">{innerContent}</div>;
+  }
+
+  return (
+    <SidebarShell
+      title={summary.companyName || 'ROYAL CINEMA'}
+      subtitle="CLIENT PORTAL"
+      items={SIDEBAR_ITEMS}
+      activeId={activeTab}
+      onSelect={setActiveTab}
+      footer={
+        <Button href="/saas" variant="outline" size="sm" className="w-full">
+          SaaS Website
+        </Button>
+      }
+    >
+      {innerContent}
     </SidebarShell>
   );
 };
