@@ -1,12 +1,8 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { royalFetch } from '../../api/royalApiClient';
 import { Button, Modal } from '../../components/ui';
 import './food-menu.css';
-
-const Product3DViewer = lazy(() =>
-  import('./Product3DViewer').then(m => ({ default: m.Product3DViewer }))
-);
 
 interface FoodProduct {
   id: string;
@@ -77,10 +73,22 @@ const CATEGORY_TABS = [
   { id: 'Offers', label: 'Offers' }
 ];
 
+const resolveFoodImage = (p: FoodProduct): string => {
+  if (p.image) return p.image;
+  const text = `${p.name || ''} ${p.category || ''}`.toLowerCase();
+  if (text.includes('coffee')) return 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80';
+  if (text.includes('coke') || text.includes('cola') || text.includes('drink') || text.includes('beverage')) return '/assets/food-cans/coca-cola-can.png';
+  if (text.includes('samosa') || text.includes('puff')) return '/assets/food-floats/samosa.png';
+  if (text.includes('nacho')) return 'https://images.unsplash.com/photo-1513456852971-30c0b8199d4d?auto=format&fit=crop&w=600&q=80';
+  if (text.includes('popcorn')) return 'https://images.unsplash.com/photo-1585647347483-22b66260dfff?auto=format&fit=crop&w=600&q=80';
+  return 'https://images.unsplash.com/photo-1578849278619-e73505e9610f?auto=format&fit=crop&w=600&q=80';
+};
+
 export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const [products, setProducts] = useState<FoodProduct[]>(FALLBACK_PRODUCTS);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [activeProduct, setActiveProduct] = useState<FoodProduct>(FALLBACK_PRODUCTS[0]);
+  const [stageTilt, setStageTilt] = useState({ x: 0, y: 0 });
   const [cart, setCart] = useState<CartItem[]>([]);
   const [seatCtx, setSeatCtx] = useState<SeatContext>({ verified: false });
   const [seatInput, setSeatInput] = useState({ bookingId: '', mobile: '', branchId: '', screen: '', seat: '' });
@@ -363,17 +371,38 @@ export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
           </div>
 
           <div className="hero-center">
-            <div className="food-stage-3d">
+            <div
+              className="food-stage-3d"
+              onMouseMove={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 24;
+                const ny = ((e.clientY - rect.top) / rect.height - 0.5) * -24;
+                setStageTilt({ x: ny, y: nx });
+              }}
+              onMouseLeave={() => setStageTilt({ x: 0, y: 0 })}
+              style={{ perspective: 900 }}
+            >
               <div className="food-halo" />
-              <div className="photo-layer-wrap">
-                {activeProduct.image ? (
-                  <img className="photo-main-card" src={activeProduct.image} alt={activeProduct.name} />
-                ) : (
-                  <Suspense fallback={<div style={{ color: '#fff', fontSize: 13 }}>Loading 3D Showcase...</div>}>
-                    <Product3DViewer posterUrl={activeProduct.image} alt={activeProduct.name} badgeText={activeProduct.badge || '360° Interactive 3D'} />
-                  </Suspense>
-                )}
+              <div
+                className="photo-layer-wrap"
+                style={{
+                  transform: `rotateX(${stageTilt.x}deg) rotateY(${stageTilt.y}deg)`,
+                  transition: 'transform 160ms ease-out'
+                }}
+              >
+                <img
+                  className="photo-main-card"
+                  src={resolveFoodImage(activeProduct)}
+                  alt={activeProduct.name}
+                  style={{ borderRadius: '50%', objectFit: 'cover' }}
+                />
+                <img src="/assets/food-floats/popcorn.png" alt="" aria-hidden="true" className="photo-combo-item slot-top" />
+                <img src="/assets/food-floats/ice-cube.png" alt="" aria-hidden="true" className="photo-combo-item slot-left" />
+                <img src="/assets/food-cans/coca-cola-can.png" alt="" aria-hidden="true" className="photo-combo-item slot-right" />
               </div>
+              {activeProduct.description && (
+                <div className="combo-contents-pill visible">{activeProduct.description}</div>
+              )}
             </div>
           </div>
 
@@ -382,31 +411,35 @@ export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
           <div className="hero-right">
             <div className="product-carousel">
               <div className="carousel-viewport">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 4 }}>
                   {filteredProducts.slice(0, 4).map((p) => (
                     <button
                       key={p.id}
                       type="button"
                       onClick={() => setActiveProduct(p)}
                       style={{
+                        minWidth: 112,
                         display: 'flex',
+                        flexDirection: 'column',
                         alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 10,
-                        padding: '10px 14px',
-                        borderRadius: 14,
+                        gap: 8,
+                        padding: '12px 10px',
+                        borderRadius: 18,
                         border: activeProduct.id === p.id ? '1.5px solid #fbcfe8' : '1px solid rgba(255,255,255,0.16)',
                         background: activeProduct.id === p.id ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.06)',
                         color: '#fff',
-                        textAlign: 'left',
-                        cursor: 'pointer'
+                        textAlign: 'center',
+                        cursor: 'pointer',
+                        flexShrink: 0
                       }}
                     >
-                      <div>
-                        <div style={{ fontSize: 13, fontWeight: 700 }}>{p.name}</div>
-                        <div style={{ fontSize: 11, opacity: 0.75 }}>{p.category || 'Concession'}</div>
-                      </div>
-                      <strong style={{ fontSize: 13 }}>₹{p.price}</strong>
+                      <img
+                        src={resolveFoodImage(p)}
+                        alt={p.name}
+                        style={{ width: 62, height: 62, borderRadius: '50%', objectFit: 'cover', border: '2px solid rgba(255,255,255,0.25)' }}
+                      />
+                      <div style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.25 }}>{p.name}</div>
+                      <strong style={{ fontSize: 12, opacity: 0.9 }}>₹{p.price}</strong>
                     </button>
                   ))}
                 </div>
