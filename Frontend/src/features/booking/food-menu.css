@@ -1,13 +1,31 @@
 @layer base {
         .rc-foodmenu-embedded {
-            height: auto !important;
-            min-height: calc(100dvh - 56px);
-            overflow-y: auto !important;
+            height: calc(100dvh - 54px) !important;
+            min-height: calc(100dvh - 54px) !important;
+            overflow: hidden !important;
         }
         .rc-foodmenu-embedded .header {
             position: relative !important;
             top: auto !important;
             z-index: 10 !important;
+            padding: 0.75rem 3% !important;
+        }
+        .rc-foodmenu-embedded .hero {
+            height: calc(100dvh - 118px) !important;
+            padding-top: 0.5rem !important;
+            padding-bottom: 1rem !important;
+        }
+        .rc-foodmenu-embedded .main-title,
+        .rc-foodmenu-embedded .side-title {
+            font-size: clamp(2.8rem, 5.2vw, 5.4rem) !important;
+        }
+        .rc-foodmenu-embedded .main-product-3d {
+            position: relative !important;
+            top: auto !important;
+            left: auto !important;
+            transform: none !important;
+            width: min(36vw, 440px) !important;
+            height: min(56vh, 450px) !important;
         }
 
         :root {
