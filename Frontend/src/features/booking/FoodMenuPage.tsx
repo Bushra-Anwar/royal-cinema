@@ -143,6 +143,85 @@ export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
   }, []);
 
   useEffect(() => {
+    let rafId = 0;
+    const mouse = { x: 0, y: 0, px: -9999, py: -9999 };
+    const currentMouse = { x: 0, y: 0 };
+    const onMove = (e: MouseEvent) => {
+      mouse.x = (e.clientX / window.innerWidth - 0.5) * 2;
+      mouse.y = (e.clientY / window.innerHeight - 0.5) * 2;
+      mouse.px = e.clientX;
+      mouse.py = e.clientY;
+    };
+    window.addEventListener('mousemove', onMove);
+
+    const animate = () => {
+      const time = performance.now() * 0.001;
+      const isMobile = window.innerWidth <= 960;
+      currentMouse.x += (mouse.x - currentMouse.x) * 0.05;
+      currentMouse.y += (mouse.y - currentMouse.y) * 0.05;
+
+      const berriesFG = document.querySelector<HTMLElement>('.rc-foodmenu-legacy .berries-container');
+      const berriesBG = document.querySelector<HTMLElement>('.rc-foodmenu-legacy .berries-container-bg');
+      const leavesBG = document.querySelector<HTMLElement>('.rc-foodmenu-legacy .leaves-container');
+      if (berriesFG) berriesFG.style.transform = isMobile ? 'none' : `translate(${(currentMouse.x * 60).toFixed(1)}px, ${(currentMouse.y * 60).toFixed(1)}px)`;
+      if (berriesBG) berriesBG.style.transform = isMobile ? 'none' : `translate(${(currentMouse.x * -30).toFixed(1)}px, ${(currentMouse.y * -30).toFixed(1)}px)`;
+      if (leavesBG) leavesBG.style.transform = isMobile ? 'none' : `translate(${(currentMouse.x * -15).toFixed(1)}px, ${(currentMouse.y * -15).toFixed(1)}px)`;
+
+      document.querySelectorAll<HTMLElement>('.rc-foodmenu-legacy .berry').forEach((berry, i) => {
+        let targetRx = 0;
+        let targetRy = 0;
+        let speedMult = 1;
+        if (!isMobile) {
+          const rect = berry.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const dx = mouse.px - cx;
+          const dy = mouse.py - cy;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 400 && dist > 0) {
+            const force = (400 - dist) / 400;
+            targetRx = (dx / dist) * force * -80;
+            targetRy = (dy / dist) * force * -80;
+            speedMult = 1 + force * 5;
+          }
+        }
+        let rx = parseFloat(berry.dataset.rx || '0') || 0;
+        let ry = parseFloat(berry.dataset.ry || '0') || 0;
+        let angle = parseFloat(berry.dataset.angle || '0') || 0;
+        rx += (targetRx - rx) * 0.1;
+        ry += (targetRy - ry) * 0.1;
+        angle += (isMobile ? 0.12 : 0.2) * speedMult;
+        berry.dataset.rx = String(rx);
+        berry.dataset.ry = String(ry);
+        berry.dataset.angle = String(angle);
+
+        const dur = [5, 7, 6, 8, 5.5, 6.5, 9, 11, 10][i % 9];
+        const phase = (time + i * 0.7) * ((Math.PI * 2) / dur);
+        const floatY = Math.sin(phase) * (isMobile ? 5 : 15);
+        const floatAngle = Math.cos(phase) * (isMobile ? 3 : 6);
+        berry.style.transform = `translate(${rx.toFixed(1)}px, ${(ry + floatY).toFixed(1)}px) rotate(${(angle + floatAngle).toFixed(1)}deg)`;
+      });
+
+      document.querySelectorAll<HTMLElement>('.rc-foodmenu-legacy .leaf').forEach((leaf, i) => {
+        const dur = 10 + i * 2;
+        const phase = (time + i * 1.2) * ((Math.PI * 2) / dur);
+        const floatY = Math.sin(phase) * (isMobile ? 5 : 20);
+        const floatX = Math.cos(phase * 0.5) * (isMobile ? 4 : 15);
+        const floatAngle = Math.sin(phase * 0.3) * (isMobile ? 6 : 15);
+        leaf.style.transform = `translate(${floatX.toFixed(1)}px, ${floatY.toFixed(1)}px) rotate(${floatAngle.toFixed(1)}deg)`;
+      });
+
+      rafId = window.requestAnimationFrame(animate);
+    };
+
+    rafId = window.requestAnimationFrame(animate);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     if (!window.customElements?.get('model-viewer') && !document.querySelector('script[data-rc-model-viewer]')) {
       const s = document.createElement('script');
