@@ -132,7 +132,7 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        items: cart.map((c) => ({ productId: c.product.id, name: c.product.name, qty: c.qty, price: c.product.price }))
+        items: cart.map((c) => ({ id: c.product.id, productId: c.product.id, name: c.product.name, qty: c.qty, price: c.product.price }))
       })
     })
       .then((res) => {
@@ -166,7 +166,7 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
 
   const checkoutCounter = async () => {
     if (cart.length === 0) return;
-    const itemsPayload = cart.map((c) => ({ productId: c.product.id, name: c.product.name, qty: c.qty, price: c.product.price }));
+    const itemsPayload = cart.map((c) => ({ id: c.product.id, productId: c.product.id, name: c.product.name, qty: c.qty, price: c.product.price }));
     const res = await royalFetch<{ ok?: boolean; orderId?: string; kotNumber?: string; order?: KdsOrder; message?: string; error?: string }>('/api/fnb/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
