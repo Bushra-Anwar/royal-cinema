@@ -9,6 +9,7 @@ interface FnbProduct {
   category?: string;
   price: number;
   stock?: number;
+  image?: string;
 }
 
 interface KdsOrder {
@@ -46,8 +47,12 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
 ];
 
 const resolvePosFoodImage = (p: FnbProduct): string => {
+  if (p.image) return p.image;
   const text = `${p.name || ''} ${p.category || ''}`.toLowerCase();
   if (text.includes('coffee')) return 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80';
+  if (text.includes('thums')) return '/assets/food-cans/thums-up-can.png';
+  if (text.includes('sprite')) return '/assets/food-cans/sprite-can.png';
+  if (text.includes('fanta')) return '/assets/food-cans/fanta-can.png';
   if (text.includes('coke') || text.includes('cola') || text.includes('drink') || text.includes('beverage')) return '/assets/food-cans/coca-cola-can.png';
   if (text.includes('samosa') || text.includes('puff')) return '/assets/food-floats/samosa.png';
   if (text.includes('nacho')) return 'https://images.unsplash.com/photo-1513456852971-30c0b8199d4d?auto=format&fit=crop&w=600&q=80';
@@ -289,8 +294,12 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
               F&amp;B
             </div>
             <div className="font-bold text-xs sm:text-sm text-royal-ink truncate">
-              {brandLabel.companyName || String(session.user?.companyName || 'Cinema')}
-              {brandLabel.branchName ? ` — ${brandLabel.branchName}` : ''}
+              {(() => {
+                const cName = brandLabel.companyName || String(session.user?.companyName || 'Cinema');
+                const bName = brandLabel.branchName || '';
+                if (bName && bName.toLowerCase().includes(cName.toLowerCase())) return bName;
+                return bName ? `${cName} — ${bName}` : cName;
+              })()}
               <span className="ml-1.5 text-[10px] font-extrabold uppercase tracking-wider text-royal-ink-muted">F&amp;B COUNTER</span>
             </div>
           </div>
