@@ -14,13 +14,20 @@ interface FnbProduct {
 interface KdsOrder {
   id: string;
   kotNumber?: string;
+  kotId?: string;
   status: string;
   total?: number;
+  totalAmount?: number;
   gstAmount?: number;
+  cgst?: number;
+  sgst?: number;
   paymentMethod?: string;
-  items?: Array<{ name?: string; qty?: number; price?: number }>;
+  items?: Array<{ name?: string; qty?: number; price?: number; unitPrice?: number; lineTotal?: number }>;
   createdAt?: string;
 }
+
+const getOrderTotal = (o: KdsOrder): number => Number(o.total ?? o.totalAmount ?? 0);
+const getOrderGst = (o: KdsOrder): number => Number(o.gstAmount ?? (Number(o.cgst || 0) + Number(o.sgst || 0)));
 
 interface CalcSummary {
   subtotal: number;
@@ -670,7 +677,7 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                   {kdsOrders.slice(0, 3).map((o) => (
                     <div key={o.id} className="rounded-xl border border-royal-border bg-royal-subtle/60 p-3.5 space-y-2 text-xs">
                       <div className="flex items-center justify-between">
-                        <strong className="text-royal-ink">{o.kotNumber || o.id}</strong>
+                        <strong className="text-royal-ink">{o.kotNumber || o.kotId || o.id}</strong>
                         <span className="px-2 py-0.5 rounded bg-royal-orange-soft text-royal-orange font-bold">{o.status || 'PREPARING'}</span>
                       </div>
                       <div className="text-royal-ink-muted">
@@ -678,7 +685,7 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                       </div>
                       <div className="flex items-center justify-between pt-1 border-t border-royal-border font-bold">
                         <span>{o.paymentMethod || 'Cash'}</span>
-                        <span className="tabular-nums">₹{o.total ?? 0}</span>
+                        <span className="tabular-nums">₹{getOrderTotal(o)}</span>
                       </div>
                     </div>
                   ))}
@@ -690,10 +697,10 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
 
         {activeTab === 'ledger' && (() => {
           const validOrders = kdsOrders.filter((o) => !String(o.status || '').toLowerCase().includes('cancel') && !String(o.status || '').toLowerCase().includes('refund'));
-          const grossSales = validOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
-          const cashSales = validOrders.filter((o) => String(o.paymentMethod || 'Cash').toLowerCase() === 'cash').reduce((s, o) => s + (Number(o.total) || 0), 0);
-          const onlineSales = validOrders.filter((o) => String(o.paymentMethod || '').toLowerCase() !== 'cash').reduce((s, o) => s + (Number(o.total) || 0), 0);
-          const gstTotal = validOrders.reduce((s, o) => s + (Number(o.gstAmount) || 0), 0);
+          const grossSales = validOrders.reduce((s, o) => s + getOrderTotal(o), 0);
+          const cashSales = validOrders.filter((o) => String(o.paymentMethod || 'Cash').toLowerCase() === 'cash').reduce((s, o) => s + getOrderTotal(o), 0);
+          const onlineSales = validOrders.filter((o) => String(o.paymentMethod || '').toLowerCase() !== 'cash').reduce((s, o) => s + getOrderTotal(o), 0);
+          const gstTotal = validOrders.reduce((s, o) => s + getOrderGst(o), 0);
           return (
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -756,8 +763,8 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                 {kdsOrders.map((o) => (
                   <tr key={o.id} className="border-t border-royal-border">
                     <td className="px-4 py-3 font-mono text-xs">{o.id}</td>
-                    <td className="px-4 py-3 font-bold">{o.kotNumber || '—'}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">₹{o.total ?? 0}</td>
+                    <td className="px-4 py-3 font-bold">{o.kotNumber || o.kotId || '—'}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">₹{getOrderTotal(o)}</td>
                     <td className="px-4 py-3 font-semibold">{o.status}</td>
                     <td className="px-4 py-3 flex flex-wrap gap-2">
                       <Button size="sm" variant="outline" onClick={() => void updateKdsStatus(o.id, 'Preparing')}>
@@ -876,9 +883,9 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                   <tr><td colSpan={5} className="px-4 py-6 text-center text-royal-ink-muted">No F&amp;B orders recorded yet.</td></tr>
                 ) : kdsOrders.map((o) => (
                   <tr key={o.id} className="border-t border-royal-border">
-                    <td className="px-4 py-2.5 font-mono">{o.kotNumber || o.id}</td>
+                    <td className="px-4 py-2.5 font-mono">{o.kotNumber || o.kotId || o.id}</td>
                     <td className="px-4 py-2.5">{o.paymentMethod || 'Cash'}</td>
-                    <td className="px-4 py-2.5 font-bold">₹{o.total ?? 0}</td>
+                    <td className="px-4 py-2.5 font-bold">₹{getOrderTotal(o)}</td>
                     <td className="px-4 py-2.5">{o.status}</td>
                     <td className="px-4 py-2.5">
                       {o.status !== 'REFUNDED' && (
@@ -889,7 +896,7 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                             const r = await royalFetch<{ ok?: boolean; error?: string }>('/api/fnb/refund', {
                               method: 'POST',
                               headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ orderId: o.id, refundAmount: Number(o.total || 0), reason: 'Counter refund' })
+                              body: JSON.stringify({ orderId: o.id, refundAmount: getOrderTotal(o), reason: 'Counter refund' })
                             });
                             setPosMsg(r.ok && r.json?.ok ? `Order ${o.id} refunded.` : (r.json?.error || 'Refund failed.'));
                             await loadFnb();
@@ -1043,18 +1050,18 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
               {Array.isArray(receiptOrder.items) && receiptOrder.items.map((it, idx) => (
                 <div key={idx} className="flex justify-between">
                   <span>{it.name} &times; {it.qty}</span>
-                  <span>₹{(it.price || 0) * (it.qty || 1)}</span>
+                  <span>₹{Number(it.lineTotal ?? ((it.unitPrice ?? it.price ?? 0) * (it.qty || 1)))}</span>
                 </div>
               ))}
-              {typeof receiptOrder.gstAmount === 'number' && (
+              {getOrderGst(receiptOrder) > 0 && (
                 <div className="flex justify-between text-royal-ink-muted">
                   <span>GST</span>
-                  <span>₹{receiptOrder.gstAmount}</span>
+                  <span>₹{getOrderGst(receiptOrder)}</span>
                 </div>
               )}
               <div className="text-sm font-bold pt-1 border-t border-dashed border-royal-border flex justify-between">
                 <span>TOTAL</span>
-                <span>₹{receiptOrder.total ?? 0}</span>
+                <span>₹{getOrderTotal(receiptOrder)}</span>
               </div>
             </div>
             <div className="text-center text-[10px] text-royal-ink-muted border-t border-dashed border-royal-border pt-2">
