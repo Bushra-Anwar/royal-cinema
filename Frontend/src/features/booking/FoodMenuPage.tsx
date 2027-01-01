@@ -102,6 +102,7 @@ export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
   const [activeProduct, setActiveProduct] = useState<FoodProduct>(FALLBACK_PRODUCTS[0]);
   const [stageTilt, setStageTilt] = useState({ x: 0, y: 0 });
   const modelViewerRef = useRef<HTMLElement | null>(null);
+  const bubblesRef = useRef<HTMLDivElement | null>(null);
   const canTextureCacheRef = useRef<Record<string, unknown>>({});
   const [cart, setCart] = useState<CartItem[]>([]);
   const [seatCtx, setSeatCtx] = useState<SeatContext>({ verified: false });
@@ -113,6 +114,33 @@ export const FoodMenuPage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
   const [orderLookupId, setOrderLookupId] = useState('');
   const [orderStatusMsg, setOrderStatusMsg] = useState('');
   const [checkoutMsg, setCheckoutMsg] = useState('');
+
+  useEffect(() => {
+    const container = bubblesRef.current;
+    if (!container) return;
+    const spawnBubble = () => {
+      if (document.hidden || container.childElementCount > 16) return;
+      const b = document.createElement('img');
+      b.src = 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/bubble.png';
+      b.alt = '';
+      b.className = 'bubble-img';
+      b.style.width = `${Math.round(Math.random() * 20 + 10)}px`;
+      b.style.height = 'auto';
+      b.style.left = `${(Math.random() * 100).toFixed(1)}%`;
+      b.style.bottom = '-50px';
+      b.style.opacity = String((Math.random() * 0.4 + 0.2).toFixed(2));
+      const dur = Math.random() * 6 + 4;
+      b.style.animation = `floatUpImg ${dur.toFixed(2)}s linear forwards`;
+      container.appendChild(b);
+      window.setTimeout(() => b.remove(), dur * 1000);
+    };
+    for (let i = 0; i < 6; i++) window.setTimeout(spawnBubble, i * 250);
+    const id = window.setInterval(spawnBubble, 750);
+    return () => {
+      window.clearInterval(id);
+      container.innerHTML = '';
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -385,22 +413,36 @@ const resolveThemeAndMeta = (p: FoodProduct) => {
         ['--bg-outer' as string]: activeTheme.outer
       }}
     >
+      <div id="bubbles-container" ref={bubblesRef} aria-hidden="true" />
       <div className="leaves-container" aria-hidden="true">
         {React.createElement('model-viewer', { class: 'leaf l1', src: 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/leaves.glb', 'environment-image': 'neutral', exposure: '1.0', 'interaction-prompt': 'none', 'camera-orbit': '45deg 75deg 105%' })}
         {React.createElement('model-viewer', { class: 'leaf l2', src: 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/leaves.glb', 'environment-image': 'neutral', exposure: '1.0', 'interaction-prompt': 'none', 'camera-orbit': '-30deg 60deg 105%' })}
         {React.createElement('model-viewer', { class: 'leaf l3', src: 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/leaves.glb', 'environment-image': 'neutral', exposure: '1.0', 'interaction-prompt': 'none', 'camera-orbit': '120deg 85deg 105%' })}
         {React.createElement('model-viewer', { class: 'leaf l4', src: 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/leaves.glb', 'environment-image': 'neutral', exposure: '1.0', 'interaction-prompt': 'none', 'camera-orbit': '10deg 45deg 105%' })}
       </div>
+      <div className="berries-container-bg" aria-hidden="true">
+        <div className={`berry b7 ${activeDrinkUv ? 'is-glb' : ''}`}>
+          <img className="float-sprite" src="/assets/food-floats/popcorn.png" alt="" />
+          {activeDrinkUv && React.createElement('model-viewer', { class: 'float-glb', src: 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/cherry.glb', 'environment-image': 'neutral', exposure: '1.0', 'interaction-prompt': 'none', 'camera-orbit': '-20deg 110deg 105%' })}
+        </div>
+        <div className="berry b8">
+          <img className="float-sprite" src={activeDrinkUv ? '/assets/food-floats/ice-cube.png' : '/assets/food-floats/popcorn.png'} alt="" />
+        </div>
+        <div className="berry b9">
+          <img className="float-sprite" src={activeDrinkUv ? '/assets/food-floats/water-splash.png' : '/assets/food-floats/ice-cube.png'} alt="" />
+        </div>
+      </div>
       <div className="berries-container" aria-hidden="true">
-        <div className="berry b1">
+        <div className={`berry b1 ${activeDrinkUv ? 'is-glb' : ''}`}>
           <img className="float-sprite" src={activeDrinkUv ? '/assets/food-floats/ice-cube.png' : '/assets/food-floats/popcorn.png'} alt="" />
           {activeDrinkUv && React.createElement('model-viewer', { class: 'float-glb', src: 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/cherry.glb', 'environment-image': 'neutral', exposure: '1.2', 'interaction-prompt': 'none', 'camera-orbit': '45deg 120deg 105%' })}
         </div>
         <div className="berry b2">
           <img className="float-sprite" src={activeDrinkUv ? '/assets/food-floats/water-splash.png' : '/assets/food-floats/ice-cube.png'} alt="" />
         </div>
-        <div className="berry b3">
+        <div className={`berry b3 ${activeDrinkUv ? 'is-glb' : ''}`}>
           <img className="float-sprite" src={activeDrinkUv ? '/assets/food-floats/ice-cube.png' : '/assets/food-floats/popcorn.png'} alt="" />
+          {activeDrinkUv && React.createElement('model-viewer', { class: 'float-glb', src: 'https://api.getlayers.ai/storage/v1/object/public/public/assets/soda-14ff8a788d/cherry.glb', 'environment-image': 'neutral', exposure: '1.2', 'interaction-prompt': 'none', 'camera-orbit': '200deg 90deg 105%' })}
         </div>
         <div className="berry b4">
           <img className="float-sprite" src={activeDrinkUv ? '/assets/food-floats/water-splash.png' : '/assets/food-floats/ice-cube.png'} alt="" />

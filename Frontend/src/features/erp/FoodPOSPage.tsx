@@ -29,11 +29,12 @@ interface CalcSummary {
 }
 
 const SIDEBAR_ITEMS: SidebarItem[] = [
-  { id: 'pos', label: 'Counter POS' },
-  { id: 'kds', label: 'Kitchen KDS' },
-  { id: 'inventory', label: 'Stock & Inventory' },
+  { id: 'pos', label: 'POS Food Billing' },
+  { id: 'inventory', label: 'Menu Catalog' },
+  { id: 'kds', label: 'Kitchen KDS Stream' },
+  { id: 'ledger', label: 'Data & Sales Ledger' },
   { id: 'combos', label: 'Combos & Offers' },
-  { id: 'history', label: 'Order History & Refunds' },
+  { id: 'history', label: 'Active Orders & Refunds' },
   { id: 'shift', label: 'Shift Closing' }
 ];
 
@@ -654,8 +655,90 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
               </Button>
             </aside>
             </div>
+
+            <div className="rounded-2xl bg-white border border-royal-border p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-base font-bold text-royal-ink">Active Kitchen KDS Stream</h3>
+                <button type="button" onClick={() => setActiveTab('kds')} className="text-xs font-bold text-royal-orange hover:underline cursor-pointer">
+                  Open Full KDS ({kdsOrders.length}) &rarr;
+                </button>
+              </div>
+              {kdsOrders.length === 0 ? (
+                <p className="text-xs text-royal-ink-muted py-3">No active KOT orders yet. Complete a sale above to stream to Kitchen KDS.</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {kdsOrders.slice(0, 3).map((o) => (
+                    <div key={o.id} className="rounded-xl border border-royal-border bg-royal-subtle/60 p-3.5 space-y-2 text-xs">
+                      <div className="flex items-center justify-between">
+                        <strong className="text-royal-ink">{o.kotNumber || o.id}</strong>
+                        <span className="px-2 py-0.5 rounded bg-royal-orange-soft text-royal-orange font-bold">{o.status || 'PREPARING'}</span>
+                      </div>
+                      <div className="text-royal-ink-muted">
+                        {(o.items || []).map((it) => `${it.name || 'Item'} ×${it.qty || 1}`).join(', ') || 'Counter Order'}
+                      </div>
+                      <div className="flex items-center justify-between pt-1 border-t border-royal-border font-bold">
+                        <span>{o.paymentMethod || 'Cash'}</span>
+                        <span className="tabular-nums">₹{o.total ?? 0}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
+
+        {activeTab === 'ledger' && (() => {
+          const validOrders = kdsOrders.filter((o) => !String(o.status || '').toLowerCase().includes('cancel') && !String(o.status || '').toLowerCase().includes('refund'));
+          const grossSales = validOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
+          const cashSales = validOrders.filter((o) => String(o.paymentMethod || 'Cash').toLowerCase() === 'cash').reduce((s, o) => s + (Number(o.total) || 0), 0);
+          const onlineSales = validOrders.filter((o) => String(o.paymentMethod || '').toLowerCase() !== 'cash').reduce((s, o) => s + (Number(o.total) || 0), 0);
+          const gstTotal = validOrders.reduce((s, o) => s + (Number(o.gstAmount) || 0), 0);
+          return (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="rounded-2xl bg-white border border-royal-border p-4">
+                  <div className="text-[11px] font-bold uppercase text-royal-ink-muted">TOTAL GROSS SALES</div>
+                  <div className="mt-2 text-2xl font-extrabold text-royal-ink tabular-nums">₹{grossSales.toLocaleString('en-IN')}</div>
+                </div>
+                <div className="rounded-2xl bg-white border border-royal-border p-4">
+                  <div className="text-[11px] font-bold uppercase text-royal-ink-muted">CASH COLLECTION</div>
+                  <div className="mt-2 text-2xl font-extrabold text-emerald-700 tabular-nums">₹{cashSales.toLocaleString('en-IN')}</div>
+                </div>
+                <div className="rounded-2xl bg-white border border-royal-border p-4">
+                  <div className="text-[11px] font-bold uppercase text-royal-ink-muted">ONLINE UPI / CARD</div>
+                  <div className="mt-2 text-2xl font-extrabold text-royal-orange tabular-nums">₹{onlineSales.toLocaleString('en-IN')}</div>
+                </div>
+                <div className="rounded-2xl bg-white border border-royal-border p-4">
+                  <div className="text-[11px] font-bold uppercase text-royal-ink-muted">GST COLLECTED (5%)</div>
+                  <div className="mt-2 text-2xl font-extrabold text-royal-ink tabular-nums">₹{gstTotal.toLocaleString('en-IN')}</div>
+                </div>
+              </div>
+              <ResponsiveTable>
+                <table className="w-full min-w-[640px] text-left text-xs">
+                  <thead className="bg-royal-subtle uppercase text-royal-ink-muted">
+                    <tr>
+                      <th className="px-4 py-3">Product</th>
+                      <th className="px-4 py-3">Category</th>
+                      <th className="px-4 py-3 text-right">Price</th>
+                      <th className="px-4 py-3 text-right">Remaining Stock</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {products.map((p) => (
+                      <tr key={p.id} className="border-t border-royal-border">
+                        <td className="px-4 py-2.5 font-bold">{p.name}</td>
+                        <td className="px-4 py-2.5">{p.category || 'Menu'}</td>
+                        <td className="px-4 py-2.5 text-right tabular-nums">₹{p.price}</td>
+                        <td className="px-4 py-2.5 text-right tabular-nums">{p.stock ?? '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ResponsiveTable>
+            </div>
+          );
+        })()}
 
         {activeTab === 'kds' && (
           <ResponsiveTable>
