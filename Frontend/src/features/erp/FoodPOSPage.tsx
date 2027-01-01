@@ -270,48 +270,57 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
   const fieldClass =
     'w-full min-h-[44px] rounded-xl border border-royal-border-strong bg-white px-4 py-2.5 text-sm';
 
+  const validOrdersForTelemetry = kdsOrders.filter(
+    (o) => !String(o.status || '').toLowerCase().includes('cancel') && !String(o.status || '').toLowerCase().includes('refund')
+  );
+  const shiftCashTotal = validOrdersForTelemetry
+    .filter((o) => String(o.paymentMethod || 'Cash').toLowerCase() === 'cash')
+    .reduce((s, o) => s + getOrderTotal(o), 0);
+  const shiftOnlineTotal = validOrdersForTelemetry
+    .filter((o) => String(o.paymentMethod || '').toLowerCase() !== 'cash')
+    .reduce((s, o) => s + getOrderTotal(o), 0);
+
   const innerContent = (
     <>
-      <div className="max-w-7xl mx-auto space-y-6 pb-24 md:pb-6 min-w-0">
-        {embedded && (
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-royal-border p-2.5 shadow-2xs">
+      <div className="max-w-7xl mx-auto space-y-4 pb-24 md:pb-6 min-w-0">
+        <header className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-white border border-royal-border px-4 py-2.5 shadow-2xs">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-royal-orange text-white flex items-center justify-center font-bold text-xs shrink-0">
+              F&amp;B
+            </div>
+            <div className="font-bold text-xs sm:text-sm text-royal-ink truncate">
+              {brandLabel.companyName || String(session.user?.companyName || 'Cinema')}
+              {brandLabel.branchName ? ` — ${brandLabel.branchName}` : ''}
+              <span className="ml-1.5 text-[10px] font-extrabold uppercase tracking-wider text-royal-ink-muted">F&amp;B COUNTER</span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1">
             {SIDEBAR_ITEMS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
                   activeTab === t.id
-                    ? 'bg-royal-orange text-white'
+                    ? 'bg-royal-orange text-white shadow-2xs'
                     : 'text-royal-ink hover:bg-royal-orange-soft hover:text-royal-orange'
                 }`}
               >
                 {t.label}
+                {t.id === 'kds' && kdsOrders.length > 0 ? ` (${kdsOrders.length})` : ''}
               </button>
             ))}
           </div>
-        )}
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border border-royal-border px-4 py-3 shadow-2xs">
-          <div className="flex flex-wrap items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-royal-orange text-white flex items-center justify-center font-bold text-sm shrink-0">
-              F&amp;B
+
+          <div className="flex items-center gap-2">
+            <div className="text-right hidden sm:block">
+              <div className="text-xs font-bold text-royal-ink leading-tight">{String(session.user?.name || 'Counter Cashier')}</div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-royal-ink-muted">CASHIER · STATION #02</div>
             </div>
-            <div className="min-w-0">
-              <div className="font-bold text-sm text-royal-ink truncate">
-                {brandLabel.companyName || String(session.user?.companyName || 'Cinema')}
-                {brandLabel.branchName ? ` — ${brandLabel.branchName}` : ''}
-                <span className="ml-2 text-[10px] font-extrabold uppercase tracking-wider text-royal-ink-muted">F&amp;B COUNTER</span>
-              </div>
-              <div className="text-[11px] text-royal-ink-muted">Live menu sync, GST billing, thermal KOT printing, and refunds.</div>
+            <div className="w-8 h-8 rounded-full bg-royal-orange text-white flex items-center justify-center text-xs font-extrabold shrink-0">
+              {String(session.user?.name || 'C').slice(0, 1).toUpperCase()}
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setActiveTab('kds')}>
-              Active Orders ({kdsOrders.length})
-            </Button>
-            <Button variant="primary" size="sm" onClick={() => setAddModalOpen(true)}>
-              + Add Product
-            </Button>
           </div>
         </header>
 
@@ -412,16 +421,47 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                         </button>
                       ))}
                     </div>
-                    <div className="w-full flex flex-col items-center justify-center py-2">
+                    <div className="w-full flex flex-col items-center justify-center py-2 relative">
+                      <div className="pointer-events-none select-none absolute -top-2 right-2 text-4xl sm:text-6xl font-black uppercase tracking-widest text-white/10">
+                        {(categoryFilter === 'ALL' ? featured.category || 'COMBOS' : categoryFilter).toUpperCase()}
+                      </div>
+                      <img src="/assets/food-floats/popcorn.png" alt="" aria-hidden="true" className="hidden sm:block absolute left-4 bottom-8 w-10 h-10 object-contain opacity-90 pointer-events-none" />
+                      <img src="/assets/food-floats/ice-cube.png" alt="" aria-hidden="true" className="hidden sm:block absolute right-6 top-6 w-9 h-9 object-contain opacity-90 pointer-events-none" />
+                      <img src="/assets/food-floats/water-splash.png" alt="" aria-hidden="true" className="hidden sm:block absolute right-4 bottom-6 w-10 h-10 object-contain opacity-80 pointer-events-none" />
                       <div
-                        className="w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-white/95 border-4 border-amber-300 shadow-2xl flex items-center justify-center p-3 relative"
-                        style={{ animation: platterPaused ? 'none' : 'spin 18s linear infinite' }}
+                        className="w-56 h-56 sm:w-64 sm:h-64 rounded-full bg-white border-[5px] border-amber-300 shadow-2xl relative flex items-center justify-center"
+                        style={{ animation: platterPaused ? 'none' : 'spin 24s linear infinite' }}
                       >
-                        <img
-                          src={resolvePosFoodImage(featured)}
-                          alt={featured.name}
-                          className="w-36 h-36 sm:w-44 sm:h-44 rounded-full object-cover shadow-md"
-                        />
+                        <div className="w-16 h-16 rounded-full bg-amber-50 border-2 border-amber-200 flex items-center justify-center text-[10px] font-black text-amber-800 uppercase tracking-wider shadow-inner">
+                          POS 3D
+                        </div>
+                        {products.slice(0, 6).map((item, idx, arr) => {
+                          const angle = (idx / arr.length) * Math.PI * 2 - Math.PI / 2;
+                          const r = 74;
+                          const x = Math.cos(angle) * r;
+                          const y = Math.sin(angle) * r;
+                          const isCurrent = idx === safeIdx;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => setFeaturedIdx(idx)}
+                              title={item.name}
+                              style={{
+                                transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+                              }}
+                              className={`absolute w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white border-2 p-1 shadow-md cursor-pointer transition-transform ${
+                                isCurrent ? 'border-royal-orange scale-110 ring-2 ring-amber-300' : 'border-amber-200 hover:scale-105'
+                              }`}
+                            >
+                              <img
+                                src={resolvePosFoodImage(item)}
+                                alt={item.name}
+                                className="w-full h-full rounded-full object-cover"
+                              />
+                            </button>
+                          );
+                        })}
                       </div>
                       <div className="mt-3 flex items-center gap-2">
                         <button
@@ -479,46 +519,61 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                       TERMINAL LIVE
                     </span>
                   </div>
-                  <div className="text-xs text-royal-ink-muted">Thermal 80mm Online · Scanner Ready · Cashier: {String(session.user?.name || session.role || 'Staff')}</div>
+                  <div className="text-xs text-royal-ink-muted">Thermal 80mm Online · Scanner Ready [F2 Search] · Cashier: {String(session.user?.name || session.role || 'Staff')}</div>
                 </div>
               </div>
               <div className="md:col-span-2 rounded-xl bg-royal-subtle px-3 py-2 border border-royal-border">
+                <div className="text-[10px] font-bold uppercase text-royal-ink-muted">SHIFT CASH HANDLED</div>
+                <div className="text-base font-extrabold text-royal-ink tabular-nums">₹{shiftCashTotal.toLocaleString('en-IN')}</div>
+                <div className="text-[10px] text-royal-ink-muted tabular-nums">Online UPI/Card: ₹{shiftOnlineTotal.toLocaleString('en-IN')}</div>
+              </div>
+              <div className="md:col-span-2 rounded-xl bg-royal-subtle px-3 py-2 border border-royal-border">
                 <div className="text-[10px] font-bold uppercase text-royal-ink-muted">ORDERS BILLED</div>
-                <div className="text-base font-extrabold text-royal-ink tabular-nums">{kdsOrders.length} txns</div>
+                <div className="text-base font-extrabold text-royal-ink tabular-nums">{validOrdersForTelemetry.length} txns</div>
+                <div className="text-[10px] text-royal-orange font-semibold tabular-nums">{validOrdersForTelemetry.length} POS · 0 App</div>
               </div>
               <div className="md:col-span-2 rounded-xl bg-royal-subtle px-3 py-2 border border-royal-border">
-                <div className="text-[10px] font-bold uppercase text-royal-ink-muted">MENU ITEMS</div>
-                <div className="text-base font-extrabold text-royal-orange tabular-nums">{products.length} active</div>
-              </div>
-              <div className="md:col-span-2 rounded-xl bg-royal-subtle px-3 py-2 border border-royal-border">
-                <div className="text-[10px] font-bold uppercase text-royal-ink-muted">AVG DISPATCH</div>
+                <div className="text-[10px] font-bold uppercase text-royal-ink-muted">AVG DISPATCH TIME</div>
                 <div className="text-base font-extrabold text-royal-ink tabular-nums">3.8 min</div>
+                <div className="text-[10px] text-royal-ink-muted">Target &lt; 4.5 min</div>
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border border-royal-border p-3.5">
-              <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-white border border-royal-border p-3">
+              <div className="relative flex-1 min-w-[200px] max-w-xs">
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Search items or press [F2] / Barcode scan..."
+                  className="w-full min-h-[36px] rounded-xl border border-royal-border-strong bg-white pl-3 pr-10 text-xs text-royal-ink"
+                />
+                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold px-1.5 py-0.5 rounded bg-royal-subtle border border-royal-border text-royal-ink-muted">
+                  F2
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
                 {['ALL', ...Array.from(new Set(products.map((p) => p.category || 'Menu')))].map((cat) => (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => setCategoryFilter(cat)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold uppercase tracking-wider border cursor-pointer ${
                       categoryFilter === cat
                         ? 'bg-royal-orange text-white border-royal-orange'
                         : 'bg-white text-royal-ink border-royal-border hover:border-royal-orange'
                     }`}
                   >
-                    {cat === 'ALL' ? `All Items (${products.length})` : cat}
+                    {cat === 'ALL' ? 'ALL' : cat}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setAddModalOpen(true)}
+                  className="px-3 py-1.5 rounded-lg text-[11px] font-extrabold uppercase tracking-wider border border-royal-orange-border bg-royal-orange-soft text-royal-orange hover:bg-royal-orange hover:text-white cursor-pointer"
+                >
+                  RESTOCK / +ITEM
+                </button>
               </div>
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search food or beverage..."
-                className="min-h-[36px] rounded-lg border border-royal-border-strong bg-white px-3 text-xs text-royal-ink"
-              />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -535,19 +590,22 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                 ) : (
                   products
                     .filter((p) => (categoryFilter === 'ALL' || (p.category || 'Menu') === categoryFilter) && (!searchTerm.trim() || p.name.toLowerCase().includes(searchTerm.trim().toLowerCase())))
-                    .map((p) => (
+                    .map((p) => {
+                      const imgSrc = resolvePosFoodImage(p);
+                      const isPng = imgSrc.endsWith('.png');
+                      return (
                       <article
                         key={p.id}
                         className="h-full flex flex-col justify-between rounded-2xl bg-white border border-royal-border overflow-hidden shadow-xs hover:border-royal-orange transition-colors"
                       >
                         <div>
-                          <div className="relative h-32 w-full bg-royal-subtle overflow-hidden">
+                          <div className="relative h-32 w-full bg-royal-subtle overflow-hidden flex items-center justify-center">
                             <img
-                              src={resolvePosFoodImage(p)}
+                              src={imgSrc}
                               alt={p.name}
-                              className="w-full h-full object-cover"
+                              className={isPng ? 'h-28 w-auto object-contain p-2' : 'w-full h-full object-cover'}
                             />
-                            <span className="absolute top-2 left-2 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-royal-orange text-white shadow-2xs">
+                            <span className="absolute top-2 right-2 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-royal-orange text-white shadow-2xs">
                               {p.category || 'Menu'}
                             </span>
                           </div>
@@ -565,7 +623,8 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                           </Button>
                         </div>
                       </article>
-                    ))
+                      );
+                    })
                 )}
               </section>
 
