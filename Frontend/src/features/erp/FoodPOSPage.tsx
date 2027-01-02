@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { royalFetch } from '../../api/royalApiClient';
 import { useSession } from '../../hooks/useSession';
 import { Button, Modal, ResponsiveTable, SidebarShell, type SidebarItem } from '../../components/ui';
+import { PosThreePlatter } from './PosThreePlatter';
 
 interface FnbProduct {
   id: string;
@@ -360,8 +361,13 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
         {activeTab === 'pos' && (
           <div className="space-y-4">
             {products.length > 0 && (() => {
-              const safeIdx = featuredIdx % products.length;
-              const featured = products[safeIdx];
+              const platterItems = (categoryFilter === 'ALL'
+                ? products
+                : products.filter((p) => String(p.category || '').toUpperCase().includes(categoryFilter.toUpperCase()))
+              ).slice(0, 6);
+              const tableList = platterItems.length > 0 ? platterItems : products.slice(0, 6);
+              const safeIdx = featuredIdx % tableList.length;
+              const featured = tableList[safeIdx];
               const variant = POS_VARIANTS[featuredVariantIdx] || POS_VARIANTS[0];
               const effectivePrice = (Number(featured.price) || 0) + variant.delta;
               return (
@@ -371,9 +377,16 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                 >
                   <div className="lg:col-span-5 rounded-2xl bg-black/35 border border-white/15 backdrop-blur-md p-5 space-y-3 relative z-10">
                     <div className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
-                      {String(safeIdx + 1).padStart(2, '0')} / {String(products.length).padStart(2, '0')} · {(featured.category || 'FEATURED').toUpperCase()}
+                      {String(safeIdx + 1).padStart(2, '0')} / {String(tableList.length).padStart(2, '0')} · {(featured.category || 'FEATURED').toUpperCase()}
                     </div>
-                    <h2 className="font-display text-2xl font-extrabold text-white leading-tight">{featured.name}</h2>
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={resolvePosFoodImage(featured)}
+                        alt={featured.name}
+                        className="w-11 h-11 rounded-xl object-cover border border-white/25 bg-white/10 shrink-0"
+                      />
+                      <h2 className="font-display text-2xl font-extrabold text-white leading-tight">{featured.name}</h2>
+                    </div>
                     <p className="text-xs text-white/80">Freshly prepared cinema concession — instant 80mm KOT &amp; GST billing.</p>
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {POS_VARIANTS.map((v, vIdx) => (
@@ -437,52 +450,28 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                       <img src="/assets/food-floats/popcorn.png" alt="" aria-hidden="true" className="hidden sm:block absolute left-4 bottom-8 w-10 h-10 object-contain opacity-90 pointer-events-none" />
                       <img src="/assets/food-floats/ice-cube.png" alt="" aria-hidden="true" className="hidden sm:block absolute right-6 top-6 w-9 h-9 object-contain opacity-90 pointer-events-none" />
                       <img src="/assets/food-floats/water-splash.png" alt="" aria-hidden="true" className="hidden sm:block absolute right-4 bottom-6 w-10 h-10 object-contain opacity-80 pointer-events-none" />
-                      <div
-                        className="w-56 h-56 sm:w-64 sm:h-64 rounded-full bg-white border-[5px] border-amber-300 shadow-2xl relative flex items-center justify-center"
-                        style={{ animation: platterPaused ? 'none' : 'spin 24s linear infinite' }}
-                      >
-                        <div className="w-16 h-16 rounded-full bg-amber-50 border-2 border-amber-200 flex items-center justify-center text-[10px] font-black text-amber-800 uppercase tracking-wider shadow-inner">
-                          POS 3D
-                        </div>
-                        {products.slice(0, 6).map((item, idx, arr) => {
-                          const angle = (idx / arr.length) * Math.PI * 2 - Math.PI / 2;
-                          const r = 74;
-                          const x = Math.cos(angle) * r;
-                          const y = Math.sin(angle) * r;
-                          const isCurrent = idx === safeIdx;
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => setFeaturedIdx(idx)}
-                              title={item.name}
-                              style={{
-                                transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
-                              }}
-                              className={`absolute w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white border-2 p-1 shadow-md cursor-pointer transition-transform ${
-                                isCurrent ? 'border-royal-orange scale-110 ring-2 ring-amber-300' : 'border-amber-200 hover:scale-105'
-                              }`}
-                            >
-                              <img
-                                src={resolvePosFoodImage(item)}
-                                alt={item.name}
-                                className="w-full h-full rounded-full object-cover"
-                              />
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <div className="mt-3 flex items-center gap-2">
+                      <PosThreePlatter
+                        items={tableList.map((it) => ({
+                          id: it.id,
+                          name: it.name,
+                          category: it.category,
+                          image: resolvePosFoodImage(it)
+                        }))}
+                        activeIdx={safeIdx}
+                        paused={platterPaused}
+                        onSelectIdx={(idx) => setFeaturedIdx(idx)}
+                      />
+                      <div className="mt-2 flex items-center gap-2">
                         <button
                           type="button"
                           aria-label="Previous featured item"
-                          onClick={() => setFeaturedIdx((i) => (i - 1 + products.length) % products.length)}
+                          onClick={() => setFeaturedIdx((i) => (i - 1 + tableList.length) % tableList.length)}
                           className="w-7 h-7 rounded-full bg-black/30 border border-white/20 text-white text-xs font-bold hover:bg-black/50 cursor-pointer"
                         >
                           &lsaquo;
                         </button>
                         <div className="flex items-center gap-1.5 px-2">
-                          {products.slice(0, 6).map((p, idx) => (
+                          {tableList.map((p, idx) => (
                             <button
                               key={p.id}
                               type="button"
@@ -497,7 +486,7 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                         <button
                           type="button"
                           aria-label="Next featured item"
-                          onClick={() => setFeaturedIdx((i) => (i + 1) % products.length)}
+                          onClick={() => setFeaturedIdx((i) => (i + 1) % tableList.length)}
                           className="w-7 h-7 rounded-full bg-black/30 border border-white/20 text-white text-xs font-bold hover:bg-black/50 cursor-pointer"
                         >
                           &rsaquo;
@@ -507,7 +496,7 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                           onClick={() => setPlatterPaused((p) => !p)}
                           className="ml-2 px-3 py-1 rounded-full bg-black/35 border border-white/20 text-[11px] font-bold text-white hover:bg-black/50 cursor-pointer"
                         >
-                          {platterPaused ? 'Resume 360°' : 'Pause 360°'}
+                          {platterPaused ? 'Play 360°' : 'Pause 360°'}
                         </button>
                       </div>
                     </div>
