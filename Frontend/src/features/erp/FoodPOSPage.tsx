@@ -288,13 +288,13 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
 
   const innerContent = (
     <>
-      <div className="max-w-7xl mx-auto space-y-4 pb-24 md:pb-6 min-w-0">
-        <header className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-white border border-royal-border px-4 py-2.5 shadow-2xs">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-royal-orange text-white flex items-center justify-center font-bold text-xs shrink-0">
+      <div className="w-full space-y-4 pb-24 md:pb-6 min-w-0">
+        <header className="flex items-center justify-between gap-2 bg-white border-b border-royal-border px-4 py-2 shadow-2xs overflow-x-auto">
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-royal-orange text-white flex items-center justify-center font-bold text-[11px] shrink-0">
               F&amp;B
             </div>
-            <div className="font-bold text-xs sm:text-sm text-royal-ink truncate">
+            <div className="font-bold text-xs text-royal-ink whitespace-nowrap">
               {(() => {
                 const cName = brandLabel.companyName || String(session.user?.companyName || 'Cinema');
                 const bName = brandLabel.branchName || '';
@@ -305,13 +305,13 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             {SIDEBAR_ITEMS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
                   activeTab === t.id
                     ? 'bg-royal-orange text-white shadow-2xs'
                     : 'text-royal-ink hover:bg-royal-orange-soft hover:text-royal-orange'
@@ -323,16 +323,17 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="text-right hidden sm:block">
-              <div className="text-xs font-bold text-royal-ink leading-tight">{String(session.user?.name || 'Counter Cashier')}</div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-royal-ink-muted">CASHIER · STATION #02</div>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="text-right hidden md:block">
+              <div className="text-[11px] font-bold text-royal-ink leading-tight max-w-[140px] truncate">{String(session.user?.name || 'Counter Cashier')}</div>
+              <div className="text-[9px] font-bold uppercase tracking-wider text-royal-ink-muted">CASHIER · STATION #02</div>
             </div>
-            <div className="w-8 h-8 rounded-full bg-royal-orange text-white flex items-center justify-center text-xs font-extrabold shrink-0">
+            <div className="w-7 h-7 rounded-full bg-royal-orange text-white flex items-center justify-center text-[11px] font-extrabold shrink-0">
               {String(session.user?.name || 'C').slice(0, 1).toUpperCase()}
             </div>
           </div>
         </header>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-4">
 
         {products.some((p) => typeof p.stock === 'number' && p.stock <= 2) && (
           <div className="rounded-xl bg-royal-orange text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold shadow-xs">
@@ -373,7 +374,11 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
               return (
                 <div
                   className="rounded-3xl p-5 sm:p-7 text-white grid grid-cols-1 lg:grid-cols-12 gap-6 items-center shadow-lg relative overflow-hidden"
-                  style={{ background: 'linear-gradient(125deg, #9a1b0c 0%, #c2410c 55%, #ea580c 100%)' }}
+                  style={{
+                    backgroundColor: '#b92b0e',
+                    backgroundImage: 'linear-gradient(125deg, rgba(154,27,12,0.94) 0%, rgba(194,65,12,0.9) 55%, rgba(234,88,12,0.94) 100%), linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)',
+                    backgroundSize: '100% 100%, 42px 42px, 42px 42px'
+                  }}
                 >
                   <div className="lg:col-span-5 rounded-2xl bg-black/35 border border-white/15 backdrop-blur-md p-5 space-y-3 relative z-10">
                     <div className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
@@ -404,26 +409,26 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
                         </button>
                       ))}
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                      <span className="text-3xl font-extrabold tabular-nums">₹{effectivePrice * featuredQty}</span>
-                      <div className="flex items-center gap-2">
+                    <div className="space-y-3 pt-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-3xl font-extrabold tabular-nums">₹{effectivePrice * featuredQty}</span>
                         <div className="inline-flex items-center rounded-full bg-black/30 border border-white/20 px-1.5 py-1 gap-2 text-xs font-bold">
                           <button type="button" onClick={() => setFeaturedQty((q) => Math.max(1, q - 1))} className="w-6 h-6 rounded-full hover:bg-white/15 cursor-pointer">-</button>
                           <span className="min-w-[14px] text-center tabular-nums">{featuredQty}</span>
                           <button type="button" onClick={() => setFeaturedQty((q) => q + 1)} className="w-6 h-6 rounded-full hover:bg-white/15 cursor-pointer">+</button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const itemToAdd = { ...featured, price: effectivePrice };
-                            for (let i = 0; i < featuredQty; i++) addItem(itemToAdd);
-                            setFeaturedQty(1);
-                          }}
-                          className="px-4 py-2 rounded-full bg-white text-royal-ink text-xs font-extrabold hover:bg-amber-50 cursor-pointer"
-                        >
-                          ADD TO ORDER &rarr;
-                        </button>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const itemToAdd = { ...featured, price: effectivePrice };
+                          for (let i = 0; i < featuredQty; i++) addItem(itemToAdd);
+                          setFeaturedQty(1);
+                        }}
+                        className="px-5 py-2.5 rounded-full bg-white text-royal-ink text-xs font-extrabold hover:bg-amber-50 cursor-pointer inline-flex items-center gap-1.5 shadow-sm"
+                      >
+                        ADD TO ORDER &rarr;
+                      </button>
                     </div>
                   </div>
                   <div className="lg:col-span-7 flex flex-col items-center lg:items-end justify-between gap-4 relative z-10">
@@ -1011,6 +1016,7 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
             </div>
           </div>
         )}
+        </div>
       </div>
 
       <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-royal-border px-4 py-2.5 flex items-center gap-3 shadow-2xl">
@@ -1135,7 +1141,7 @@ export const FoodPOSPage: React.FC<{ embedded?: boolean }> = ({ embedded = false
   );
 
   if (embedded) {
-    return <div className="p-4 sm:p-6">{innerContent}</div>;
+    return <div className="w-full">{innerContent}</div>;
   }
 
   return (
